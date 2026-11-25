@@ -86,6 +86,18 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   fichier à la seconde près (mesuré sur 34.0.3) : deux écritures dans la même
   seconde partagent le même ETag, si bien que le verrou contre un ETag périmé
   de `files_update` ne joue qu'à partir d'une seconde d'écart,
+- remplacer un fichier binaire a son propre interrupteur :
+  `NC_MCP_FILES_UPDATE_ATTACHMENT` est désactivé par défaut et n'agit qu'avec
+  `NC_MCP_FILES_UPDATE`, si bien qu'un administrateur peut autoriser les
+  modifications de texte sans autoriser le remplacement de fichiers Word, Excel ou
+  PDF. Une fois activé, la pièce jointe ChatGPT doit être du même type que le
+  fichier existant avant toute écriture, quel que soit le type qu'elle déclare :
+  un fichier Office ou OpenDocument est ouvert et sa structure vérifiée
+  (répertoire du fichier ZIP dans des limites et sans deux entrées du même nom,
+  `[Content_Types].xml` ou `manifest.xml`, premier élément de la partie
+  principale, et partie principale entièrement décompressée à partir de ses
+  propres octets, 64 Mio au plus et avec la taille et la somme de contrôle que le fichier ZIP déclare), un PDF ou une image n'est comparé que sur ses premiers
+  octets, et les anciens fichiers doc, xls et ppt ne sont pas remplaçables,
 - les contenus reviennent avec leur origine en champs structurés, le client
   peut voir d'où vient un texte,
 - le canal sortant peut être fermé pour toute l'instance (section 4).

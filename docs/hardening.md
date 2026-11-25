@@ -80,6 +80,16 @@ instead is bound the damage:
   gives a file its ETag to the second (measured on 34.0.3): two writes within
   the same second share one ETag, so the stale-ETag guard of `files_update`
   only holds for changes at least one second apart,
+- replacing a binary file is a switch of its own: `NC_MCP_FILES_UPDATE_ATTACHMENT`
+  ships off and has an effect only together with `NC_MCP_FILES_UPDATE`, so an
+  administrator can allow text edits without allowing Word, Excel or PDF files to
+  be replaced. With it on, the ChatGPT attachment must be of the same type as the
+  existing file before anything is written, whatever type it declares: an Office
+  or OpenDocument file is opened and its structure is checked (the directory of
+  the ZIP file within limits and without two members of the same name,
+  `[Content_Types].xml` or `manifest.xml`, the first element of the main part, and
+  the main part inflated in full from its own bytes, at most 64 MiB and with the size and checksum the ZIP file declares), a PDF or an image is compared on its
+  first bytes only, and the older doc, xls and ppt files cannot be replaced,
 - content is returned with its origin as structured fields, so the client can
   tell where text came from,
 - the outgoing channel can be closed instance-wide (section 4).

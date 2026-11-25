@@ -6,11 +6,13 @@ immediately attributable.
 
 Measured with every switch on since phase 33 (TMOD-05, pitfall 6 of 33-RESEARCH.md): the
 optional tools register only behind ``NC_MCP_FILES_UPDATE``, ``NC_MCP_TASKS_UPDATE``,
-``NC_MCP_PROFILE_FIELDS_READ`` (since 0.9.0) and ``NC_MCP_FORMS`` (since issue 61), and a
-gate that weighs the default registry never sees them, neither in the total nor under the per
-tool ceiling. The switches are read when ``mcp_connector.server`` is imported, so each state
-is measured in a fresh interpreter, and the script sets them itself: the CI call stays as it
-is. The default state is printed as a control line and is not what the limits hold.
+``NC_MCP_PROFILE_FIELDS_READ`` (since 0.9.0) and ``NC_MCP_FORMS`` (since issue 61), and
+``NC_MCP_FILES_UPDATE_ATTACHMENT`` adds the ``file`` parameter to ``files_update`` (since
+pull request 54). A gate that weighs the default registry never sees them, neither in the
+total nor under the per tool ceiling. The switches are read when ``mcp_connector.server``
+is imported, so each state is measured in a fresh interpreter, and the script sets them
+itself: the CI call stays as it is. The default state is printed as a control line and is
+not what the limits hold.
 """
 
 import json
@@ -23,6 +25,7 @@ from typing import Any
 #: contract gates by ``tests/contract/test_tool_surface.py``.
 SWITCHES = (
     "NC_MCP_FILES_UPDATE",
+    "NC_MCP_FILES_UPDATE_ATTACHMENT",
     "NC_MCP_TASKS_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",
