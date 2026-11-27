@@ -403,14 +403,14 @@ Auf `main` (nach 5.4.4) neu: `opens` (Öffnungsdatum); vor dem Öffnen ist `ques
 | A8 | Formularsperre (+15 min) stört die Person beim Veröffentlichen nicht, weil sie dasselbe Konto ist | Messung Schritt 3 | verwirrende "locked"-Meldung bei Mitbearbeitern |
 | A9 | Der Form-Hash im Weblink `/apps/forms/<hash>` ist kein Geheimnis (Zugriff verlangt Anmeldung und Recht) | Projektion | Link im Werkzeugergebnis wäre zu entfernen |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Q-37-01 Schalter (E-v1.9-04):** offen beim Owner. Empfehlung ja (kein Schalter), weil `forms_create` nur neu anlegt und unveröffentlicht lässt; wie `calendar_create_event`.
-2. **Q-37-02 Stichtag:** offen beim Owner.
-3. **Neu, Q-37-03 `kein-ki` und Forms:** Datei-Antworten tragen `fileId` einer hochgeladenen Datei im Ordner `Forms/` des Eigentümers; die verknüpfte Tabelle (`fileId`/`filePath`) ist eine gespeicherte Kopie aller Antworten. Nach dem Muster D-28-14 (Tables-Linkzellen) müsste eine Datei-Antwort auf eine getaggte Datei wie eine leere Antwort aussehen. Soll `forms_browse` das tun, und soll ein Formular, dessen verknüpfte Tabelle `kein-ki` trägt, seine Antworten zurückhalten? Empfehlung: Datei-Antworten gegen den Guard prüfen (wie Tables), Tabellenpfad nicht ausgeben; zweites als Owner-Entscheid.
-4. **Neu, Q-37-04 erster PATCH:** Der Owner sollte vor dem Review wissen, dass Forms ohne PATCH kein Formular mit Titel anlegen kann und dass die Lösung eine Schlüssel-Positivliste auf eigenen neuen Ids ist. Das ändert die README-Zeile nicht ("cannot change existing"), braucht aber einen Satz in `docs/threat-model.md`.
-5. **Budget-Reihenfolge (Pitfall 6):** Neuverankerung vor Aufnahme des PR oder im selben Plan.
-6. **Fragenbeschreibung:** Question hat `description` (bis 4096); #61 nennt sie nicht. Nicht anbieten, außer Excauboi begründet es.
+1. **Q-37-01 Schalter (E-v1.9-04):** offen beim Owner. Empfehlung ja (kein Schalter), weil `forms_create` nur neu anlegt und unveröffentlicht lässt; wie `calendar_create_event`. RESOLVED: Owner-Checkpoint 37-01 Task 2 (`ENTSCHEID Q-37-01`), geprüft in 37-07 Task 1 (Struktur F).
+2. **Q-37-02 Stichtag:** offen beim Owner. RESOLVED: Owner-Checkpoint 37-01 Task 3 (`ENTSCHEID Q-37-02`), ausgewertet im PR-Gate 37-06 Task 1.
+3. **Neu, Q-37-03 `kein-ki` und Forms:** Datei-Antworten tragen `fileId` einer hochgeladenen Datei im Ordner `Forms/` des Eigentümers; die verknüpfte Tabelle (`fileId`/`filePath`) ist eine gespeicherte Kopie aller Antworten. Nach dem Muster D-28-14 (Tables-Linkzellen) müsste eine Datei-Antwort auf eine getaggte Datei wie eine leere Antwort aussehen. Soll `forms_browse` das tun, und soll ein Formular, dessen verknüpfte Tabelle `kein-ki` trägt, seine Antworten zurückhalten? Empfehlung: Datei-Antworten gegen den Guard prüfen (wie Tables), Tabellenpfad nicht ausgeben; zweites als Owner-Entscheid. RESOLVED: Owner-Checkpoint 37-01 Task 2 (`ENTSCHEID Q-37-03`, Teile a und b), Checkliste E (37-05 Task 2), Probe in 37-07 Task 2 (`KEIN-KI`), Threat Model in 37-12 Task 3.
+4. **Neu, Q-37-04 erster PATCH:** Der Owner sollte vor dem Review wissen, dass Forms ohne PATCH kein Formular mit Titel anlegen kann und dass die Lösung eine Schlüssel-Positivliste auf eigenen neuen Ids ist. Das ändert die README-Zeile nicht ("cannot change existing"), braucht aber einen Satz in `docs/threat-model.md`. RESOLVED: Owner-Checkpoint 37-01 Task 2 (`ENTSCHEID Q-37-04`), Checkliste C (37-05 Task 2), Nadeln und Pin in 37-07 Task 1, Threat Model in 37-12 Task 3.
+5. **Budget-Reihenfolge (Pitfall 6):** Neuverankerung vor Aufnahme des PR oder im selben Plan. RESOLVED: Neuverankerung vor dem Merge in 37-10 (Messung am Merge-Stand, Checkpoints `budget-e1` und `push-budget`).
+6. **Fragenbeschreibung:** Question hat `description` (bis 4096); #61 nennt sie nicht. Nicht anbieten, außer Excauboi begründet es. RESOLVED: Prüfpunkt "Fragenbeschreibung" in Checkliste C (37-05 Task 2) und `PRUEFPUNKT C-BESCHREIBUNG` in 37-07 Task 1.
 
 ## Environment Availability
 
