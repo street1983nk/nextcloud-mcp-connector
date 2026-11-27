@@ -4,3 +4,4 @@ ENTSCHEID q-36-02 antwort=nein datum=2026-11-27 quelle=owner zitat="Wie empfohle
 ENTSCHEID wortlaut-cont-06 antwort=vorschlag status=404 datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
 ENTSCHEID wortlaut-cont-05 antwort=vorschlag datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
 ENTSCHEID name-geteilt antwort=wie-contacts-search datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
+ENTSCHEID gate-27 antwort=freigabe zahlen=27->28,28->29 testnamen=28 datum=2026-11-27 quelle=owner zitat="Ja"
