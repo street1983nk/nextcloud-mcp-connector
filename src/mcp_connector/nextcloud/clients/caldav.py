@@ -112,11 +112,13 @@ def safe_segment(value: str, what: str) -> str:
     raw = (value or "").strip()
     if not raw:
         raise ToolError(message=f"No {what} was given.", hint=_URI_HINT)
+    # The value itself stays out of every message: a discovered URI of a shared calendar
+    # carries the account id of its owner (T-36-F-06).
     if raw in (".", ".."):
-        raise ToolError(message=f"{raw!r} is not a {what} name.", hint=_URI_HINT)
+        raise ToolError(message=f"The {what} name is a dot path segment.", hint=_URI_HINT)
     if "/" in raw or "\\" in raw:
         raise ToolError(
-            message=f"The {what} name {raw!r} contains a path separator.",
+            message=f"The {what} name contains a path separator.",
             hint=_URI_HINT,
         )
     if any(ord(char) < 32 or ord(char) == 127 for char in raw):
