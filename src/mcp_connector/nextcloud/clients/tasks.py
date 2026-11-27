@@ -64,7 +64,7 @@ from ...errors import (
     ToolError,
 )
 from ..credentials import Credentials
-from . import caldav, dav, xml
+from . import caldav, dav, shared_names, xml
 
 #: The namespace of ``owner-displayname`` and of the trash bin and deleted calendar types.
 #: Not ``xml.NC``: that one is ``http://nextcloud.org/ns``, and the sharing plugin of the
@@ -344,9 +344,11 @@ def _list_name(
 
     Own list: the display name, or the URI when there is none. Shared list: the display name
     without exactly `` (<owner-displayname>)`` at its end, the rule plan 32-02 measured on
-    Nextcloud 32 and 35. When that suffix does not match or the owner name is missing, the
-    raw display name is never used; the name is then the part of the URI before the share
-    marker, and the key when nothing is left of it.
+    Nextcloud 32 and 35 (D-32-14). Since phase 36.1 that rule is the one helper
+    :func:`shared_names.public_name` of contacts, calendars and task lists (D-36.1-02). When
+    the helper answers with the neutral word, because the suffix does not match or the owner
+    name is missing, the raw display name is never used; the name is then the part of the
+    URI before the share marker, and the key when nothing is left of it (D-32-14, D-36.1-04).
 
     The second value is the suffix that was removed, empty whenever the rule did not carry;
     :func:`clean_subline` needs it and nothing else may print it (D-32-17).
@@ -356,14 +358,12 @@ def _list_name(
     if not shared:
         return display or uri, ""
 
-    owner_element = props.get(f"{{{NS_NEXTCLOUD_COM}}}owner-displayname")
-    owner = (owner_element.text or "").strip() if owner_element is not None else ""
-    if owner:
-        suffix = f" ({owner})"
-        if display.endswith(suffix):
-            stripped = display[: -len(suffix)].strip()
-            if stripped:
-                return stripped, suffix
+    owner = shared_names.owner_display_of(props.get(shared_names.OWNER_DISPLAY_PROP))
+    name = shared_names.public_name(
+        display, shared=True, neutral=shared_names.SHARED_TASK_LIST, owner_display=owner
+    )
+    if name != shared_names.SHARED_TASK_LIST:
+        return name, f" ({owner})"
     fallback = uri.split(SHARED_MARKER, 1)[0].strip()
     return fallback or key, ""
 
