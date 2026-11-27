@@ -1,0 +1,5 @@
+ENTSCHEID q-361-01 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID q-361-02 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID q-361-03 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+FREIGABE zustand-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell rueckweg=-vor361 datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID t-36-f-07 antwort=b massnahme=owner-displayname-messen-und-genau-den-zusatz-entfernen-sonst-neutral ort=phase-36.1-gemeinsame-hilfsfunktion datum=2026-11-27 quelle=owner zitat="Ja"
