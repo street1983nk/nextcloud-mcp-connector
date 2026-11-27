@@ -374,10 +374,16 @@ def _pick_target(targets: list[carddav.WriteTarget], wanted: str | None) -> card
                 _writable_hint(targets),
             )
         if not target.writable:
+            hint = _writable_hint(targets)
+            if not target.own:
+                hint = (
+                    "It is shared with this account read only; ask its owner for write "
+                    f"permission, or name another address book. {hint}"
+                )
             raise _refused(
                 f"The address book {_quoted_label(target)} does not allow writing for this "
                 "account.",
-                _writable_hint(targets),
+                hint,
             )
         return target
 
@@ -397,17 +403,15 @@ def _pick_target(targets: list[carddav.WriteTarget], wanted: str | None) -> card
 
 
 def _resolve(targets: list[carddav.WriteTarget], wanted: str) -> carddav.WriteTarget:
-    """One book by its display name, or an own book by its URI; casefolded, stripped.
+    """One book by its name, or an own book by its URI; casefolded, stripped.
 
-    Only against the discovery, never as a URL. The URI of a shared book carries the
-    account id of its owner, so it does not resolve and no message carries it.
+    A shared book answers to the name its owner gave it (:func:`_shown`) and to its full
+    display name as contacts_search reports it. Only against the discovery, never as a URL.
+    The URI of a shared book carries the account id of its owner, so it does not resolve
+    and no message carries it.
     """
     needle = wanted.strip().casefold()
-    matches = [
-        entry
-        for entry in targets
-        if entry.display_name.casefold() == needle or (entry.own and entry.uri.casefold() == needle)
-    ]
+    matches = [entry for entry in targets if needle in _names(entry)]
     if len(matches) == 1:
         return matches[0]
     if not matches:
@@ -466,15 +470,50 @@ def _candidate(entry: carddav.WriteTarget) -> str:
     return f"{_shown(entry)} (shared)"
 
 
-def _shown(entry: carddav.WriteTarget) -> str:
-    """The name of a book for answers and messages, as contacts_search reports it.
+def _names(entry: carddav.WriteTarget) -> set[str]:
+    """The casefolded names a book answers to; never the URI of a shared book."""
+    names: set[str] = set()
+    if entry.own:
+        names.update((entry.display_name.casefold(), entry.uri.casefold()))
+    elif _SHARED_MARKER not in entry.display_name:
+        names.add(entry.display_name.casefold())
+    shown = _shown(entry)
+    if shown != _SHARED_LABEL:
+        names.add(shown.casefold())
+    return names
 
+
+def _shown(entry: carddav.WriteTarget) -> str:
+    """The name of a book for answers and messages, without the owner of a shared book.
+
+    Nextcloud shows a book shared into the account as "<name> (<owner display name>)";
+    the trailing group in parentheses is the owner and is cut off, on shared books only.
     A book without a display name falls back to its URI in the discovery; on a shared book
-    that would carry the account id of its owner, so it is shown generically instead.
+    that would carry the account id of its owner. Both, and a shared name that is empty
+    without the owner, are shown generically instead.
     """
-    if _SHARED_MARKER in entry.display_name:
+    name = entry.display_name
+    if _SHARED_MARKER in name:
         return _SHARED_LABEL
-    return entry.display_name
+    if entry.own or not name.endswith(")"):
+        return name
+    start = _group_start(name)
+    if start is not None and (start == 0 or name[start - 1] == " "):
+        name = name[:start].strip()
+    return name or _SHARED_LABEL
+
+
+def _group_start(name: str) -> int | None:
+    """Where the group in parentheses that ends ``name`` opens, nested groups included."""
+    depth = 0
+    for index in range(len(name) - 1, -1, -1):
+        if name[index] == ")":
+            depth += 1
+        elif name[index] == "(":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
 
 
 def _quoted_label(entry: carddav.WriteTarget) -> str:

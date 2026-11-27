@@ -932,7 +932,7 @@ async def test_a_server_refusal_of_the_put_names_the_book_and_not_its_uri(
     assert put.call_count == 1
     assert caught.value.reason == reason
     assert words in caught.value.message
-    assert f"address book {SHARED_PUBLIC} " in caught.value.message
+    assert f"address book {SHARED_PUBLIC}" in caught.value.message
     assert_no_foreign_id(caught.value)
 
 
