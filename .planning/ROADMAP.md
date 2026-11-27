@@ -173,7 +173,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 34. Doku, Store, Release 0.8.0 | v1.8 | 11/11 | Complete    | 2026-11-14 |
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
 | 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase läuft) | 2026-11-27 |
-| 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 0/? | Planning (Ausführung nach dem grünen Gate-Lauf für T-36-F-04/05/06) | - |
+| 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 0/8 | Planned (geprüft; 36.1-01 hält an den Owner-Fragen q-361-01..03 und zustand-361) | - |
 | 37. Forms aus PR #61 | v1.9 | 0/12 | Planned (Teil A 37-01 bis 37-05 ausführbar, Teil B ab 37-06 wartet auf den PR) | - |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
@@ -220,6 +220,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 1. Unit-Tests mit geteilten Kalendern und Listen (inklusive der Fehl-Beispiele unpaariger Klammern und Backslash-URIs) sind grün; keine Ausgabe enthält Konto-Id oder `_shared_by_`.
 2. Eine gemeinsame Hilfsfunktion trägt die Namensregel für Kontakte, Kalender und Aufgaben.
 3. Livebeleg auf NC34 und NC35 (Hauptsitzung) und unabhängige secure-phase 36.1 mit `threats_open: 0`.
+**Plans:** 8 plans, 7 Wellen (36.1-RULES.md; Plan-Checker passed, d23e7675)- [ ] 36.1-01 Eingangstor, Inventur aller Ausgabewege, Owner-Fragen q-361-01..03, zustand-361- [ ] 36.1-02 TDD gemeinsame Hilfsfunktion `nextcloud/clients/shared_names.py`, Kontakte delegieren- [ ] 36.1-03 TDD Kalenderwerkzeuge (caldav, calendar, ids)- [ ] 36.1-04 TDD Aufgaben über die Hilfsfunktion, D-32-14 bleibt- [ ] 36.1-05 TDD fetch, search, unified_search, prepare_context; drei Familien, eine Regel- [ ] 36.1-06 Livetestcode Kalender und Aufgaben, volle Gates- [ ] 36.1-07 Livelauf NC34, dann NC35 durch die Hauptsitzung, Auswertung- [ ] 36.1-08 CHANGELOG EN/DE/FR, threat-model.md, 36.1-SECURITY.md, Übergabe an die unabhängige secure-phase
 
 ### Phase 37: Forms aus PR #61
 
