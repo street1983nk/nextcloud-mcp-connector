@@ -22,3 +22,6 @@
 
 ## Canonical References
 - PR #54 (Beschreibung, Dateien, Kommentare); `src/mcp_connector/tools/files.py`, `src/mcp_connector/tools/attachment_type.py` (im PR neu), `src/mcp_connector/server/reg_files.py`
+
+## Owner-Entscheid 27.11.2026 (`.planning/OWNER-ENTSCHEIDE-v1.9.md`, Commit b81e9f04)
+- Q-38-01 (E-v1.9-05): PR #54 reist in 0.10.0 nur mit, wenn er bis zum Release rebased ist und die vier Lesebefunde geklärt sind: (1) Schalter aus nicht wie 0.9.x (`etag` in `files_download`, geänderter Hinweistext), (2) Claude-Trailer im Commit, (3) doppelte ZIP-Mitgliedsnamen, (4) unbegrenzte Entpackgröße des Hauptteils. Sonst reist er in 0.10.1. In 38-01 entspricht das der Option b (erst prüfen), mit diesen vier Punkten als Bedingung für `aufnahme-2`.

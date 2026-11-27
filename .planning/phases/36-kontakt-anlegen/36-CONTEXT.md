@@ -45,3 +45,11 @@ Ein neues Werkzeug `contacts_create` im vorhandenen Bundle `contacts`. Es legt g
 
 ## Deferred Ideas
 - Kontakt ändern oder löschen; Kontakt-Id über `fetch`; Adresse, Notiz, Geburtstag (falls Q-36-02 nein).
+
+## Owner-Entscheide 27.11.2026 (`.planning/OWNER-ENTSCHEIDE-v1.9.md`, Commit b81e9f04)
+- Q-36-01: Option B. Ohne `addressbook` das Buch `contacts`, wenn vorhanden, eigen und beschreibbar; sonst genau ein eigenes beschreibbares; sonst Fehler mit Namen. Ein vom Nutzer selbst geteiltes eigenes Buch nur bei ausdrücklicher Nennung.
+- Q-36-02: keine zusätzlichen Felder.
+- Wortlaut: CONT-06 von 403 auf 404 nach der Messung (36-02); CONT-05 ohne "Anzahl der Felder".
+- Name geteilter Bücher in der Antwort: wie `contacts_search` (Empfehlung, mit "alle Empfehlungen" übernommen).
+- Plan 36-10: Weg B (nur lokaler Fast-Forward von main, Push zusammen mit Phase 39).
+- Der Checkpoint 36-02 Task 3 trägt diese Entscheide nach der Messung als ENTSCHEID-Zeilen mit `quelle=owner-entscheide-v1.9` ein; widerspricht die Messung einem Entscheid, wird der Owner erneut gefragt.

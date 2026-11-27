@@ -35,3 +35,11 @@ Bundle `forms` mit `forms_browse` und `forms_create` aus dem PR von Excauboi. Re
 ## Canonical References
 - Issue #61; PR #54 als Muster (Struktur, Tests); Forms API v3 Doku im Repo nextcloud/forms (`docs/API_v3.md`), Forms-Quelltext der Rechteprüfung (`lib/Service/FormsService.php`, `canSeeResults` o. ä., in der Recherche zu belegen)
 - `.planning/phases/35-release-0-9-0-profile-fields/35-RULES.md`, `.planning/REQUIREMENTS.md`
+
+## Owner-Entscheide 27.11.2026 (`.planning/OWNER-ENTSCHEIDE-v1.9.md`, Commit b81e9f04)
+- Q-37-01 (E-v1.9-04): Forms ohne eigenen Admin-Schalter, abschaltbar nur über das Bundle `forms`.
+- Q-37-02: Stichtag für den Forms-PR 2026-12-11. Kommt er nicht, geht 0.10.0 nur mit `contacts_create`, Forms in 0.11.0.
+- Q-37-03: Datei-Antworten von Forms gegen `kein-ki` prüfen (wie Tables-Linkzellen, D-28-14).
+- Q-37-04: `PATCH` nur mit Positivliste `title`, `description`, `isRequired` und Zähl-Pin `EXPECTED_PATCH_CALLS`.
+- E-v1.9-03: Budget-Neuverankerung nach E1 ja (die Freigabe `budget-e1` in 37-10 fragt nur noch nach der gemessenen Zahl).
+- Teil A (37-01 bis 37-05) startet erst nach Phase 36 und nach erneuter Rückmeldung des Koordinators (Auftrag vom 27.11.2026).

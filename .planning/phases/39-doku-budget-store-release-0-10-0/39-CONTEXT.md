@@ -22,3 +22,7 @@ Faktencheck, Doku, Budget-Neuverankerung, Store-Text, Version, CHANGELOG, Vollte
 
 ## Canonical References
 - `docs/store-submission.md`; `.planning/phases/35-release-0-9-0-profile-fields/` (RULES, Pläne, raw/); `scripts/check_tool_budget.py`; `tests/unit/test_store_texts_frozen.py`; `tests/contract/test_tool_surface.py`; `tests/contract/test_write_promise_truth.py`
+
+## Owner-Entscheide 27.11.2026 (`.planning/OWNER-ENTSCHEIDE-v1.9.md`, Commit b81e9f04)
+- Q-39-01 (E-v1.9-03): Budget nach E1 am Endstand neu verankern, Decke 1400 bleibt.
+- Q-39-02: Umfang. Forms-PR bis 2026-12-11, sonst 0.10.0 nur mit `contacts_create` (Forms in 0.11.0). PR #54 nur rebased und mit geklärten vier Lesebefunden, sonst 0.10.1.
