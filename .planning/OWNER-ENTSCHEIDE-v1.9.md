@@ -13,3 +13,5 @@ Zeiten in UTC. Antwort "Ja" (2026-11-27 06:16, Claude-Code-Chat) auf "Darf ich a
 - 36-10: Weg B (nur lokaler Fast-Forward, Push zusammen mit Phase 39). Entscheid: ja
 
 Reihenfolge Docker: seriell, abgestimmt mit Findling 1.7.1 (Phase 46).
+
+- 2026-11-27 (Owner "Ja"): T-36-F-04 und T-36-F-05 aus der unabhängigen secure-phase 36 (416a3303) werden als Lücke behoben, nicht akzeptiert: F-04 Fehlermeldungen nennen den rohen URI-Wert nie (nur "ungültiger Name"); F-05 ein geteilter Name, der nicht genau die Form "Name (Eigentümer)" mit paarigen Klammern hat, wird in beiden Werkzeugen neutral "a shared address book". TDD, ohne Docker, Gates grün, danach erneute unabhängige Prüfung.
