@@ -1,0 +1,131 @@
+
+LAUF kontakte36 stempel=21311f29 kopf=p36live-21311f29 container=nc-mcp-exapp-nc
+VERSION nc=34.0.3.2 versionstring=34.0.3 (occ status)
+BASELINE nc34.0.3.2 konto=alice addressbooks=1 cards=2 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=bob addressbooks=1 cards=1 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live21311f29a addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live21311f29b addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live21311f29s addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live21311f29n addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live21311f29o addressbooks=0 cards=0 shares=0 phase=vorher
+SETUP konto rolle=a occ_user_add_exit=0
+SETUP konto rolle=b occ_user_add_exit=0
+SETUP konto rolle=s occ_user_add_exit=0
+SETUP konto rolle=n occ_user_add_exit=0
+SETUP konto rolle=o occ_user_add_exit=0
+SETUP buch rolle=a uri=contacts weg=occ
+SETUP buch rolle=s uri=contacts weg=occ
+SETUP buch rolle=a name=p36live-21311f29-a-privat weg=mkcol status=201
+SETUP buch rolle=b name=p36live-21311f29-ro weg=mkcol status=201
+SETUP buch rolle=b name=p36live-21311f29-rw weg=mkcol status=201
+SETUP freigabe besitzer=b an=a schreibend=nein status=200
+SETUP freigabe besitzer=b an=a schreibend=ja status=200
+SETUP freigabe besitzer=b an=n schreibend=ja status=200
+SETUP freigabe besitzer=s an=b schreibend=nein status=200
+SETUP buecher-a eigen=ja privat=ja geteilt-lesend=ja geteilt-schreibend=ja system=ja
+
+KONTAKT anlegen-eigen nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; ein PUT 201 in contacts; created=True; confirmed=True; addressbook=Anzeigename; antwort gleich gesendet; cards contacts vorher=0 nachher=1; rohlesen status=200; FN gleich (eigener leser); EMAIL gleich; TEL gleich; ORG eine komponente gleich; UID gleich dateiname; zeile in cards da
+.
+KONTAKT anlegen-eigen nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; ein PUT 201 in contacts; created=True; confirmed=True; addressbook=Anzeigename; antwort gleich gesendet; cards contacts vorher=1 nachher=2; rohlesen status=200; FN gleich (eigener leser); EMAIL gleich; TEL gleich; ORG eine komponente gleich; UID gleich dateiname; zeile in cards da
+.
+KONTAKT suche-findet nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=1; full_name gleich; kein PUT
+.
+KONTAKT suche-findet nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=1; full_name gleich; kein PUT
+.
+KONTAKT zweites-put nc=34.0.3.2 art=appapi status=PUT:412 ergebnis=ok | rolle=a; PUT If-None-Match status=412; etag und sha256(carddata) unveraendert; rohlesen unveraendert
+.
+KONTAKT zweites-put nc=34.0.3.2 art=apppw status=PUT:412 ergebnis=ok | rolle=a; PUT If-None-Match status=412; etag und sha256(carddata) unveraendert; rohlesen unveraendert
+.
+KONTAKT uid-belegt nc=34.0.3.2 art=appapi status=PUT:409 ergebnis=ok | rolle=a; PUT neue adresse gleiche uid status=409; neue adresse rohlesen=404; zeilen mit der uid=1; erste karte unveraendert
+.
+KONTAKT uid-belegt nc=34.0.3.2 art=apppw status=PUT:409 ergebnis=ok | rolle=a; PUT neue adresse gleiche uid status=409; neue adresse rohlesen=404; zeilen mit der uid=1; erste karte unveraendert
+.
+KONTAKT system-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=ok | rolle=a; uri: ToolError reason=guard_tripped; uri: null requests; anzeigename: ToolError reason=guard_tripped; der hook sah kein PUT; cards system vorher=9 nachher=9
+.
+KONTAKT system-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=ok | rolle=a; uri: ToolError reason=guard_tripped; uri: null requests; anzeigename: ToolError reason=guard_tripped; der hook sah kein PUT; cards system vorher=9 nachher=9
+.
+KONTAKT system-direkt nc=34.0.3.2 art=appapi status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (36-02: 404); zeilen mit der uid=0; cards system vorher=9 nachher=9
+.
+KONTAKT system-direkt nc=34.0.3.2 art=apppw status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (36-02: 404); zeilen mit der uid=0; cards system vorher=9 nachher=9
+.
+KONTAKT geteilt-lesend-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=ok | rolle=a; ToolError reason=guard_tripped; der hook sah kein PUT; cards ro vorher=0 nachher=0; meldung ohne konto-id und ohne _shared_by_
+.
+KONTAKT geteilt-lesend-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=ok | rolle=a; ToolError reason=guard_tripped; der hook sah kein PUT; cards ro vorher=0 nachher=0; meldung ohne konto-id und ohne _shared_by_
+.
+KONTAKT geteilt-lesend-direkt nc=34.0.3.2 art=appapi status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (recherche und 36-02: 404); zeilen mit der uid=0; cards ro vorher=0 nachher=0
+.
+KONTAKT geteilt-lesend-direkt nc=34.0.3.2 art=apppw status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (recherche und 36-02: 404); zeilen mit der uid=0; cards ro vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-ohne-nennung nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200,PROPFIND:207 ergebnis=ok | rolle=a; a: PUT in das eigene contacts; n: abgelehnt ToolError reason=unspecified; kein PUT in ein geteiltes buch; cards rw vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-ohne-nennung nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200,PROPFIND:207 ergebnis=ok | rolle=a; a: PUT in das eigene contacts; n: abgelehnt ToolError reason=unspecified; kein PUT in ein geteiltes buch; cards rw vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; PUT [201]; addressbook=Anzeigename; antwort ohne konto-id, ohne uri; cards rw vorher=0 nachher=1; rohlesen beim eigentuemer status=200
+.
+KONTAKT geteilt-schreibend-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; PUT [201]; addressbook=Anzeigename; antwort ohne konto-id, ohne uri; cards rw vorher=1 nachher=2; rohlesen beim eigentuemer status=200
+.
+KONTAKT selbst-geteilt nc=34.0.3.2 art=appapi status=PROPFIND:207,PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=s; ohne nennung: ToolError reason=guard_tripped; meldung nennt die freigabe; ohne nennung kein PUT; cards vorher=0 danach=0; mit nennung ein PUT 201; cards mit nennung nachher=1
+.
+KONTAKT selbst-geteilt nc=34.0.3.2 art=apppw status=PROPFIND:207,PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=s; ohne nennung: ToolError reason=guard_tripped; meldung nennt die freigabe; ohne nennung kein PUT; cards vorher=1 danach=1; mit nennung ein PUT 201; cards mit nennung nachher=2
+.
+KONTAKT zwei-konten nc=34.0.3.2 art=appapi status=PROPFIND:207,addressbooks.PUT:404 ergebnis=ok | rolle=b; werkzeug: ToolError reason=unspecified; werkzeug: kein PUT; harness-PUT auf den pfad von a status=404; keine karte (rohlesen 404, zeilen 0); cards von a unveraendert
+.
+KONTAKT zwei-konten nc=34.0.3.2 art=apppw status=PROPFIND:207,addressbooks.PUT:404 ergebnis=ok | rolle=b; werkzeug: ToolError reason=unspecified; werkzeug: kein PUT; harness-PUT auf den pfad von a status=404; keine karte (rohlesen 404, zeilen 0); cards von a unveraendert
+.
+KONTAKT ohne-buch nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=ok | rolle=o; ausweg im hint: ToolError reason=unspecified; kein PUT; BASELINE addressbooks=0 cards=0 shares=0
+.
+KONTAKT ohne-buch nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=ok | rolle=o; ausweg im hint: ToolError reason=unspecified; kein PUT; BASELINE addressbooks=0 cards=0 shares=0
+.
+KONTAKT eingabe-abgelehnt nc=34.0.3.2 art=appapi status=keine ergebnis=ok | rolle=a; ToolError reason=guard_tripped; null requests; cards vorher=4 nachher=4
+.
+KONTAKT eingabe-abgelehnt nc=34.0.3.2 art=apppw status=keine ergebnis=ok | rolle=a; ToolError reason=guard_tripped; null requests; cards vorher=4 nachher=4
+.
+KONTAKT audit nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; zeilen=2; ok-zeile params=["addressbook"]; abgelehnt-zeile reason=guard_tripped; kein wert in irgendeiner spalte
+.
+KONTAKT audit nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; zeilen=2; ok-zeile params=["addressbook"]; abgelehnt-zeile reason=guard_tripped; kein wert in irgendeiner spalte
+.
+SETUP suche-geteilt karte buch=p36live-21311f29-ro status=201
+SETUP suche-geteilt karte buch=p36live-21311f29-rw status=201
+KONTAKT suche-geteilt nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=2; buchname ro ohne eigentuemer; buchname rw ohne eigentuemer; antwort ohne konto-id und ohne _shared_by_<eigentuemer-fremd> kein degraded; kein PUT
+.
+KONTAKT suche-geteilt nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=2; buchname ro ohne eigentuemer; buchname rw ohne eigentuemer; antwort ohne konto-id und ohne _shared_by_<eigentuemer-fremd> kein degraded; kein PUT
+.
+KONTAKT fremdname nc=34.0.3.2 art=beide status=keine ergebnis=ok | antworten=30 mit-konto-id-oder-uri=0
+.
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=b delete=204 danach=404
+RUECKBAU karte rolle=b delete=204 danach=404
+RUECKBAU karte rolle=s delete=204 danach=404
+RUECKBAU karte rolle=s delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=b delete=204 danach=404
+RUECKBAU karte rolle=b delete=204 danach=404
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=s status=200
+RUECKBAU buch rolle=a name=p36live-21311f29-a-privat delete=204
+RUECKBAU buch rolle=b name=p36live-21311f29-ro delete=204
+RUECKBAU buch rolle=b name=p36live-21311f29-rw delete=204
+AUFRAEUMEN karten=12 freigaben=4 konten=5 rest=0
+BASELINE nc34.0.3.2 konto=alice addressbooks=1 cards=2 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=bob addressbooks=1 cards=1 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live21311f29a addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live21311f29b addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live21311f29s addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live21311f29n addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live21311f29o addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Student\nextcloud-mcp-connector-worktrees\contacts-0100\.venv\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
