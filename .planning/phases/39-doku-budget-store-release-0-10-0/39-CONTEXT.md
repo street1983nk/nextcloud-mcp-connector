@@ -26,3 +26,7 @@ Faktencheck, Doku, Budget-Neuverankerung, Store-Text, Version, CHANGELOG, Vollte
 ## Owner-Entscheide 27.11.2026 (`.planning/OWNER-ENTSCHEIDE-v1.9.md`, Commit b81e9f04)
 - Q-39-01 (E-v1.9-03): Budget nach E1 am Endstand neu verankern, Decke 1400 bleibt.
 - Q-39-02: Umfang. Forms-PR bis 2026-12-11, sonst 0.10.0 nur mit `contacts_create` (Forms in 0.11.0). PR #54 nur rebased und mit geklärten vier Lesebefunden, sonst 0.10.1.
+
+## Merkpunkt aus Phase 36 (36-08-SUMMARY, 2026-11-27)
+- Vor dem Volltest auf NC34 die zusätzliche eigene Aufgabenliste des Testkontos aufräumen (Rest früherer Kanarienläufe) oder das Abnahmeskript mit einer genannten Liste fahren; sonst scheitert `scripts/acceptance_all_tools.py` bei `tasks_create` mit "the test account should hold one own task list and holds more" (Umgebungsbefund, kein Produktbefund).
+- Weiter aus Phase 36: `main` trägt die Phase lokal (ef89aef2), gepusht wird mit dem Release; der ExApp-Container `nc_app_mcp_connector` gehört immer der zuletzt gebootstrappten Instanz, vor jedem Volltest also neu registrieren und bei 401 beim Image-Pull den Daemon `harp_proxy_docker` neu registrieren (36-08-SUMMARY).

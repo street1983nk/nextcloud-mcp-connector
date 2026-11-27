@@ -56,12 +56,12 @@ Folgerung: drei neue Werkzeuge kosten geschätzt 2900 bis 3750 Bytes (rund 730 b
 
 ### Kontakt anlegen (CONT), Phase 36
 
-- [ ] **CONT-01**: Ein Assistent kann über `contacts_create` einen neuen Kontakt mit vollem Namen, E-Mail-Adressen, Telefonnummern und Organisation anlegen; der Connector schreibt eine neue vCard mit neuer UID per CardDAV-`PUT` mit `If-None-Match: *`, im DAV-Pfad die Konto-Id (Lehre aus #60, 0.9.1), und meldet die angelegte Karte zurück.
-- [ ] **CONT-02**: Ziel-Adressbuch: ohne Angabe nur, wenn das Ziel eindeutig ist (Regel wie E4 der Aufgaben: genau ein eigenes beschreibbares Adressbuch, sonst Fehler mit den Namen); nie still in ein geteiltes Adressbuch, nie in das System-Adressbuch (`z-server-generated--system`) oder ein anderes generiertes; ein geteiltes Ziel nur bei Nennung und Schreibrecht. Regel nach E-v1.9-08 (Option B): ohne Angabe das Buch `contacts`, wenn vorhanden, eigen und beschreibbar; sonst genau ein eigenes beschreibbares; sonst Fehler mit den Namen; ein vom Nutzer selbst geteiltes eigenes Buch nur bei ausdrücklicher Nennung.
-- [ ] **CONT-03**: Eine vorhandene Karte wird nie überschrieben: bei 412 oder belegter UID ein klarer Fehler ohne zweiten Schreibversuch; kein Ändern, kein Löschen, kein `MOVE`, kein `PROPPATCH`. Das Destruktiv-Gate (`EXPECTED_PUT_CALLS` von 7 auf 8, genau eine neue Aufrufstelle) und der Grep-Halter in `nextcloud/clients/carddav.py` ("contacts have no write path", T-01-57) werden bewusst und mit Gegenprobe umgestellt.
-- [ ] **CONT-04**: Eingaben können die vCard nicht aufbrechen: Zeilenumbrüche, `;`, `,`, `\` und Steuerzeichen werden nach RFC 6350 maskiert oder abgelehnt (keine eingeschleuste Eigenschaft, kein zweites `BEGIN:VCARD`), Längen und Anzahlen sind gedeckelt; belegt mit Negativtests.
-- [ ] **CONT-05**: Rechte und Audit: Schreiben nur mit den Rechten des verbundenen Kontos (AppAPI-Impersonation und App-Passwort), Audit-Eintrag ohne Kontaktinhalt (nur Ziel und Ergebnis; die frühere "Anzahl der Felder" entfällt, E-v1.9-10); Annotation nicht destruktiv, nicht idempotent; `contacts_search` findet die neue Karte (eine Kontakt-Id über `fetch` gibt es heute nicht und kommt nicht dazu).
-- [ ] **CONT-06**: Live belegt gegen echte Nextcloud (34 und 35) unter Impersonation: Anlegen im eigenen Adressbuch, Ablehnung im System-Adressbuch, geteiltes Adressbuch ohne Schreibrecht wird abgelehnt (laut Quellcode 404; der Owner hat am 27.11.2026 den Wechsel von 403 auf 404 nach der Messung entschieden, E-v1.9-10; die Zahl wird nach 36-02 hier festgeschrieben), Doppel-UID ergibt Ablehnung ohne Überschreiben; Zwei-Konten-Negativbeweis.
+- [x] **CONT-01**: Ein Assistent kann über `contacts_create` einen neuen Kontakt mit vollem Namen, E-Mail-Adressen, Telefonnummern und Organisation anlegen; der Connector schreibt eine neue vCard mit neuer UID per CardDAV-`PUT` mit `If-None-Match: *`, im DAV-Pfad die Konto-Id (Lehre aus #60, 0.9.1), und meldet die angelegte Karte zurück.
+- [x] **CONT-02**: Ziel-Adressbuch: ohne Angabe nur, wenn das Ziel eindeutig ist (Regel wie E4 der Aufgaben: genau ein eigenes beschreibbares Adressbuch, sonst Fehler mit den Namen); nie still in ein geteiltes Adressbuch, nie in das System-Adressbuch (`z-server-generated--system`) oder ein anderes generiertes; ein geteiltes Ziel nur bei Nennung und Schreibrecht. Regel nach E-v1.9-08 (Option B): ohne Angabe das Buch `contacts`, wenn vorhanden, eigen und beschreibbar; sonst genau ein eigenes beschreibbares; sonst Fehler mit den Namen; ein vom Nutzer selbst geteiltes eigenes Buch nur bei ausdrücklicher Nennung.
+- [x] **CONT-03**: Eine vorhandene Karte wird nie überschrieben: bei 412 oder belegter UID ein klarer Fehler ohne zweiten Schreibversuch; kein Ändern, kein Löschen, kein `MOVE`, kein `PROPPATCH`. Das Destruktiv-Gate (`EXPECTED_PUT_CALLS` von 7 auf 8, genau eine neue Aufrufstelle) und der Grep-Halter in `nextcloud/clients/carddav.py` ("contacts have no write path", T-01-57) werden bewusst und mit Gegenprobe umgestellt.
+- [x] **CONT-04**: Eingaben können die vCard nicht aufbrechen: Zeilenumbrüche, `;`, `,`, `\` und Steuerzeichen werden nach RFC 6350 maskiert oder abgelehnt (keine eingeschleuste Eigenschaft, kein zweites `BEGIN:VCARD`), Längen und Anzahlen sind gedeckelt; belegt mit Negativtests.
+- [x] **CONT-05**: Rechte und Audit: Schreiben nur mit den Rechten des verbundenen Kontos (AppAPI-Impersonation und App-Passwort), Audit-Eintrag ohne Kontaktinhalt (nur Ziel und Ergebnis, E-v1.9-10); Annotation nicht destruktiv, nicht idempotent; `contacts_search` findet die neue Karte (eine Kontakt-Id über `fetch` gibt es heute nicht und kommt nicht dazu).
+- [x] **CONT-06**: Live belegt gegen echte Nextcloud (34 und 35) unter Impersonation: Anlegen im eigenen Adressbuch, Ablehnung im System-Adressbuch, geteiltes Adressbuch ohne Schreibrecht ergibt 404 (gemessen in 36-02 und 36-08 auf 34.0.3 und 35.0.0; E-v1.9-10), Doppel-UID ergibt Ablehnung ohne Überschreiben; Zwei-Konten-Negativbeweis.
 
 ### Forms aus dem PR von Excauboi (FORM), Phase 37
 
@@ -119,7 +119,7 @@ Stand 27.11.2026: Der Owner hat alle Punkte 1 bis 9 nach den Empfehlungen entsch
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CONT-01 bis CONT-06 | 36 | Pending |
+| CONT-01 bis CONT-06 | 36 | Complete (2026-11-27, main ef89aef2; secure-phase 36 läuft) |
 | FORM-01 bis FORM-07 | 37 | Pending (FORM-02 bis FORM-07 warten auf den PR) |
 | FUPD-01 bis FUPD-03 | 38 | Pending (Owner-Bestätigung) |
 | BUDG-01, DOC-06, EXAPP-16 bis EXAPP-18 | 39 | Pending |

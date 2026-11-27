@@ -172,7 +172,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 33. Aufgaben ändern | v1.8 | 13/13 | Complete    | 2026-11-14 |
 | 34. Doku, Store, Release 0.8.0 | v1.8 | 11/11 | Complete    | 2026-11-14 |
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
-| 36. Kontakt anlegen | v1.9 | 0/10 | Planned | - |
+| 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase läuft) | 2026-11-27 |
 | 37. Forms aus PR #61 | v1.9 | 0/12 | Planned (Teil A 37-01 bis 37-05 ausführbar, Teil B ab 37-06 wartet auf den PR) | - |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
@@ -181,7 +181,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (21, alle zugeordnet). Reihenfolge: 36 und 38 sind sofort baubar und voneinander unabhängig; 37 beginnt mit der eigenen Referenzmessung (FORM-01) und wartet für den Rest auf den PR von Excauboi; 39 setzt 36, 37 und, falls bestätigt, 38 voraus. Jede Phase ist abtrennbar: fehlt der Forms-PR zum vom Owner gesetzten Stichtag, entscheidet der Owner, ob 0.10.0 ohne Forms geht (offene Frage 4 in REQUIREMENTS.md).
 
-- [ ] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir)
+- [x] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir), completed 2026-11-27, lokal auf main (ef89aef2), Push mit Phase 39
 - [ ] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme)
 - [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
 - [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
@@ -198,16 +198,16 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (21, alle zugeordnet). Reihenfo
 4. Destruktiv-Gate auf 8 `PUT`-Aufrufstellen umgestellt, Grep-Halter T-01-57 bewusst ersetzt, Audit ohne Kontaktinhalt; alle Gates grün.
 
 **Plans:** 10 plans, 10 Wellen seriell (36-RULES.md; geprüft vom Plan-Checker, Revision a11e42d7)
-- [ ] 36-01 Worktree `contacts-0100`, Ausgangszahlen, bewegliche Gates, Messprogramm `scripts/contacts_measure.py`
-- [ ] 36-02 Kurze Livemessung NC34 und NC35, Owner-Checkpoint Q-36-01, Q-36-02, Wortlaut CONT-05/CONT-06
-- [ ] 36-03 TDD vCard-Bauer (4.0) mit Steuerzeichen-Ablehnung, unabhängiger Gegenparser, Schreibziel-Discovery
-- [ ] 36-04 `put_new_card` mit `If-None-Match: *`, AST-Nadel statt Grep-Halter T-01-57, `EXPECTED_PUT_CALLS` 8
-- [ ] 36-05 `tools/contacts.create`: Deckel, Zielwahl nach Owner-Entscheid, Rücklesen
-- [ ] 36-06 Registrierung, Audit, Budget-Messzeile, Oberflächen-Gates, READMEs, CHANGELOG [Unreleased] EN/DE/FR
-- [ ] 36-07 Livetest, Kanarie, Abnahmeskript, CI-Schritte
-- [ ] 36-08 Livevalidierung NC34, dann NC35 unter Impersonation und App-Passwort
-- [ ] 36-09 Threat Model, 36-SECURITY.md, Übergabe secure-phase
-- [ ] 36-10 Weg nach main (Owner wählt Push mit PR oder lokalen Fast-Forward, je Schritt Freigabe)
+- [x] 36-01 Worktree `contacts-0100`, Ausgangszahlen, bewegliche Gates, Messprogramm `scripts/contacts_measure.py`
+- [x] 36-02 Kurze Livemessung NC34 und NC35, Owner-Checkpoint Q-36-01, Q-36-02, Wortlaut CONT-05/CONT-06
+- [x] 36-03 TDD vCard-Bauer (4.0) mit Steuerzeichen-Ablehnung, unabhängiger Gegenparser, Schreibziel-Discovery
+- [x] 36-04 `put_new_card` mit `If-None-Match: *`, AST-Nadel statt Grep-Halter T-01-57, `EXPECTED_PUT_CALLS` 8
+- [x] 36-05 `tools/contacts.create`: Deckel, Zielwahl nach Owner-Entscheid, Rücklesen
+- [x] 36-06 Registrierung, Audit, Budget-Messzeile, Oberflächen-Gates, READMEs, CHANGELOG [Unreleased] EN/DE/FR
+- [x] 36-07 Livetest, Kanarie, Abnahmeskript, CI-Schritte
+- [x] 36-08 Livevalidierung NC34, dann NC35 unter Impersonation und App-Passwort
+- [x] 36-09 Threat Model, 36-SECURITY.md, Übergabe secure-phase
+- [x] 36-10 Weg nach main (Owner wählt Push mit PR oder lokalen Fast-Forward, je Schritt Freigabe)
 
 ### Phase 37: Forms aus PR #61
 
