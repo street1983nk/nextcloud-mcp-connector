@@ -1,0 +1,150 @@
+---
+phase: 36
+slug: kontakt-anlegen
+status: open
+threats_open: 1
+asvs_level: 1
+block_on: high
+register_authored_at_plan_time: true
+created: 2026-11-27
+audited_head: bc483423
+---
+
+# Phase 36: Security
+
+> Sicherheitsvertrag je Phase: Bedrohungsregister, akzeptierte Risiken, Prüfspur.
+> Register aus den `<threat_model>`-Blöcken von 36-01 bis 36-09 (47 Einträge, zur Planzeit verfasst; T-36-SC steht in 36-01 und 36-03 und zählt einmal), dazu drei Einträge aus der Ausführung: T-36-F-01 (Befund 36-08, behoben), T-36-F-02 (Befund 36-08, offen beim Owner) und T-36-F-03 (Umfeldprüfung).
+> Audit gegen HEAD bc483423 auf dem lokalen Branch `plan/v1.9-0100` (Basis B = 133ef319 "docs(36): create phase plan", 39 Commits darüber, nichts gepusht, kein Upstream). Jeder Beleg ist am Code dieses Stands geöffnet; die Gegenproben laufen nicht über das Muster der Umsetzung (R9), siehe Abschnitt "Gegenproben dieses Audits".
+> **Ergebnis: 50 Einträge, 49 CLOSED (48 mitigate, 1 accept), 1 OPEN: T-36-F-02 (niedrig), `contacts_search` nennt bei geteilten Adressbüchern den Eigentümer. Er lässt sich nur per Owner-Entscheid schließen (Gap-Plan oder akzeptiertes Risiko); bis dahin trägt der Vertrag `threats_open: 1` und Phase 39 übernimmt nicht (39-RULES.md Abschnitt 1).**
+
+---
+
+## Trust Boundaries
+
+| Boundary | Description | Data Crossing |
+|----------|-------------|---------------|
+| MCP-Client (Modell) -> contacts_create | `full_name`, `emails`, `phones`, `organization`, `addressbook` sind fremde Eingabe | Kontaktdaten einer dritten Person, Buchname |
+| Connector -> Nextcloud CardDAV | PROPFIND, PUT, GET mit den Zugangsdaten des verbundenen Kontos (ExApp: AppAPI-Impersonation genau dieses Kontos) | vCard, Rechte und Eigentümer der Bücher |
+| Nextcloud-Antwort -> Meldung an das Modell | Anzeigenamen und Status werden zu Sätzen | Buchnamen, Eigentümername (Nextcloud hängt ihn an) |
+| Audit-Log | ein Eintrag je Aufruf | Parameternamen, Ergebnis |
+| Mess- und Livelauf -> Rohprotokoll im Repo | Ausgaben mit Env-Werten und Konto-Ids in Reichweite | Geheimnisse, Konto-Ids |
+| Phase 36 -> Phase 39 | Phase 39 übernimmt nur mit geschlossenem Vertrag | dieser Vertrag |
+
+---
+
+## Threat Register
+
+### Register aus den Plänen (zur Planzeit verfasst)
+
+| Threat ID | Category | Component | Disposition | Mitigation | Status | Beleg |
+|-----------|----------|-----------|-------------|------------|--------|-------|
+| T-36-01-01 | Information Disclosure | Protokollzeilen des Messprogramms | mitigate | Scan aus tasks_spike.py je Zeile, Gegenprobe | CLOSED | scripts/contacts_measure.py:330-337 (`format_line` ruft `spike.scan_for_secrets`); tests/unit/test_contacts_measure.py:295 `test_format_line_refuses_a_line_with_a_secret_value`, :307 `test_format_line_refuses_the_appapi_header_name`; 36-02-SUMMARY "Geheimnis-Scan 0 Treffer" |
+| T-36-01-02 | Information Disclosure | Konto-Id in URI geteilter Bücher und oc:owner-principal | mitigate | owner_mark nur eigen/fremd | CLOSED | scripts/contacts_measure.py:165, :177; tests/unit/test_contacts_measure.py:264 `test_owner_mark_never_returns_the_id_itself`, :271 `test_uri_form_replaces_the_owner_id_of_a_shared_uri_by_its_mark`; raw/36-02-messung-nc34.txt:47-51 nur `<eigentuemer-fremd>` |
+| T-36-01-03 | Tampering | Messprogramm verändert vorhandene Konten | mitigate | nur Konten mit Stamm mcp36, Teardown, rest=0 | CLOSED | scripts/contacts_measure.py:36-37, :91, :970 `teardown`; tests/unit/test_contacts_measure.py:331; raw/36-02-messung-nc34.txt:76, raw/36-02-messung-nc35.txt:59 `AUFRAEUMEN ... rest=0 grundlinie_gleich=ja` |
+| T-36-01-04 | Tampering | Messcode im Produkt | mitigate | nur scripts/ und tests/unit | CLOSED | `git diff --name-only 133ef319 bc483423 -- src/` nennt nur die vier erlaubten Dateien (Umfeldprüfung unten); `grep -rn contacts_measure src/` 0 Treffer |
+| T-36-01-05 | Denial of Service | Docker und Speicher | mitigate | docker-ps- und RAM-Gate, seriell | CLOSED | raw/36-02-messung-nc34.txt:4-6 (RAM-Gate rot, nichts gestartet), :10-11, :88 `DOCKER ende eigene=0`; raw/36-02-messung-nc35.txt:4-5, :67 |
+| T-36-SC | Tampering | Paketinstallationen | accept | keine neue Abhängigkeit | CLOSED | AR-36-01; heute gemessen: `git diff --quiet 133ef319 bc483423 -- uv.lock pyproject.toml` Exit 0 |
+| T-36-02-01 | Tampering | vorhandene Konten und Bücher | mitigate | Wegwerfkonten, Teardown gegen Grundlinie | CLOSED | raw/36-02-messung-nc34.txt:76, :80; raw/36-02-messung-nc35.txt:59, :63 `rest=0` |
+| T-36-02-02 | Denial of Service | fremde Container und Speicher | mitigate | Gates, seriell, eigene=0 | CLOSED | raw/36-02-messung-nc34.txt:4, :10, :16 `DOCKER laufend=0 fremd=0`, :88; raw/36-02-messung-nc35.txt:4, :67 |
+| T-36-02-03 | Information Disclosure | Geheimnisse und Konto-Ids im Protokoll | mitigate | Scan, Marken eigen/fremd | CLOSED | raw/36-02-messung-nc34.txt:47-51 (Marke statt Id); 36-02-SUMMARY Zeile 39 "Geheimnis-Scan 0 Treffer"; Gegenprobe G4 |
+| T-36-02-04 | Elevation of Privilege | PUT in fremdes oder nur lesendes Buch | mitigate | gemessen, Erfolg wäre Stopp | CLOSED | raw/36-02-messung-nc34.txt:55, :67 `fall=geteilt-lesend status=404 karte_entstanden=nein`; live nach dem Bau raw/36-08-live34-08b.txt:47-57, :71-73 und raw/36-08-live35-08.txt:47-57, :71-73 (System-Buch, nur lesend geteilt, Pfad eines anderen Kontos: 404, keine Karte) |
+| T-36-02-05 | Repudiation | stille Entscheide | mitigate | FREIGABE- und ENTSCHEID-Zeilen | CLOSED | raw/36-freigaben.txt:1-10 (jede Zeile mit Datum, Quelle, Zitat) |
+| T-36-03-01 | Tampering | vCard-Injektion | mitigate | Zeichensperre, vobject maskiert, Gegenparser | CLOSED | carddav.py:299-315 `has_forbidden_char`, :318-360 `build_vcard`; tests/unit/test_carddav_vcard_builder.py:192-223 (eigener Zeilenparser mit Positivkontrolle), :279 `test_a_line_break_in_any_field_is_refused`, :285, :307; Gegenprobe dieses Audits G3 |
+| T-36-03-02 | Tampering | Steuerzeichen, die vobject durchlässt | mitigate | ValueError im Bauer als zweite Sperre | CLOSED | carddav.py:337-345, :363-367; tests/unit/test_carddav_vcard_builder.py:28-36 (NUL, BEL, TAB, VT, DEL, NEL, U+2028, U+2029, Surrogat), :333, :349 |
+| T-36-03-03 | Information Disclosure | geteiltes Buch als eigenes eingestuft | mitigate | own nur ohne fremden owner-principal und ohne Share-Marke; read-only schlägt Rechte | CLOSED | carddav.py:487-489, :521-532; tests/unit/test_carddav_write_discovery.py:236, :267 `test_an_owner_principal_of_the_login_name_is_not_own`, :275 `test_the_share_marker_in_the_uri_is_never_own`, :304 `test_a_read_only_text_beats_the_privileges` |
+| T-36-03-04 | Tampering | Leseverhalten von contacts_search verändert | mitigate | eigener Rumpf, SHA-256-Pin aus Stand B | CLOSED | tests/unit/test_carddav_write_discovery.py:45-50, :424, :429; Gegenprobe dieses Audits G1 (Funktionstext gleich B, Hash unabhängig berechnet und gleich) |
+| T-36-03-05 | Information Disclosure | System- oder App-Buch als Ziel | mitigate | generated aus GENERATED_PREFIXES | CLOSED | carddav.py:68, :491; contacts.py:345-349, :370-375, :390; tests/unit/test_contacts_create.py:397, :508, :578; tests/unit/test_carddav_write_discovery.py:250 |
+| T-36-04-01 | Tampering | Überschreiben einer Karte | mitigate | If-None-Match: *, frische UUID, 412 und UID-Konflikt ohne zweiten Versuch | CLOSED | carddav.py:624-629 (literaler Header), :679-688; contacts.py:202-203 (`uuid.uuid4()` als UID und Objektname); tests/unit/test_carddav_writer.py:204, :215, :228; tests/unit/test_contacts_create.py:897 `test_a_conflict_is_reported_after_exactly_one_put`, :940; live raw/36-08-live34-08b.txt:35-41, raw/36-08-live35-08.txt:35-41 (412 und 409, erste Karte unverändert) |
+| T-36-04-02 | Tampering | zweiter oder bedingungsloser Schreibweg | mitigate | AST-Nadel T-36-01, EXPECTED_PUT_CALLS 8, Pin create_only | CLOSED | tests/unit/test_carddav_client.py:481 `test_the_module_has_exactly_one_create_only_write` mit Gegenproben :543-556; tests/contract/test_no_destructive_calls.py:508 `EXPECTED_PUT_CALLS = 8`, :1062 `test_contact_writes_are_create_only`; Gegenprobe dieses Audits G2: eigener Grep `\.put\(` über src/ findet genau 8 Stellen (exapp/status.py:57, caldav.py:408, carddav.py:624, dav.py:902, :929, :1061, :1205, tasks.py:540), im Kontaktpfad nur carddav.py:624 |
+| T-36-04-03 | Repudiation | Halter T-01-57 still entfernt | mitigate | Ersatz im selben Commit, Begründung in Docstring und Doku | CLOSED | Commit 5512ce96 (Ersatz durch die AST-Nadel); carddav.py:29-35 (Docstring nennt T-01-57 und T-36-01); docs/threat-model.md:121-122 (Commit bc483423) |
+| T-36-04-04 | Information Disclosure | URI geteilter Bücher in Meldungen | mitigate | label statt URI | CLOSED | carddav.py:557-561, :608-635 (`label`, Ergebnis ohne URI), :638-660; tests/unit/test_carddav_writer.py:171, :474 |
+| T-36-04-05 | Elevation of Privilege | Pfad eines anderen Kontos | mitigate | card_url aus creds.account, safe_segment für beide Segmente | CLOSED | carddav.py:115-123, :126-148, :602-605; tests/unit/test_account_id_paths.py:215 `test_the_card_url_uses_the_account_id`; tests/unit/test_carddav_writer.py:158, :403, :415 |
+| T-36-04-06 | Denial of Service | großer Fehlerrumpf | mitigate | höchstens 64 KiB, gehärteter Parser | CLOSED | carddav.py:591, :684, :715-732 (`xml.hardened_parser()`, DTD abgelehnt); tests/unit/test_carddav_writer.py:344, :359, :374 |
+| T-36-05-01 | Information Disclosure | stilles Schreiben in geteiltes oder selbst geteiltes Buch | mitigate | Zielregel nach ENTSCHEID q-36-01 | CLOSED | contacts.py:353-402; tests/unit/test_contacts_create.py:412-525 (Zielregel in vertauschter Reihenfolge, :421), :473, :486, :611; live raw/36-08-live34-08b.txt:59-69 und raw/36-08-live35-08.txt:59-69 (`kein PUT in ein geteiltes buch`, selbst geteilt nur mit Nennung) |
+| T-36-05-02 | Elevation of Privilege | Confused Deputy über addressbook | mitigate | Auflösung nur gegen die eigene Discovery, kein Kontoparameter | CLOSED | contacts.py:198-199, :405-429; reg_contacts.py:36-63 (Parameter `full_name`, `emails`, `phones`, `organization`, `addressbook`, kein Konto); live raw/36-08-live34-08b.txt:71-73, raw/36-08-live35-08.txt:71-73 `zwei-konten` |
+| T-36-05-03 | Tampering | Steuerzeichen, Übergrößen, Dubletten | mitigate | _validated vor jeder Anfrage | CLOSED | contacts.py:194-196, :236-350; tests/unit/test_contacts_create.py:278-397 (je Fall ohne Request); live raw/36-08-live34-08b.txt `eingabe-abgelehnt` |
+| T-36-05-04 | Tampering | doppeltes Anlegen nach scheinbarem Fehler | mitigate | Rücklesefehler -> confirmed false; kein zweiter PUT | CLOSED | contacts.py:216-228, :530-541; carddav.py:616-622; tests/unit/test_contacts_create.py:844, :868, :897 |
+| T-36-05-05 | Information Disclosure | Eigentümer-Id in Antwort oder Meldung | mitigate | Anzeigename statt URI | CLOSED | contacts.py:486-527 (`_shown`, `_quoted`); tests/unit/test_contacts_create.py:561, :598, :698-751; nach dem Befund T-36-F-01 auch ohne Eigentümernamen; live raw/36-08-live34-08b.txt:87 und raw/36-08-live35-08.txt:87 `fremdname antworten=28 mit-konto-id-oder-uri=0` |
+| T-36-05-06 | Information Disclosure | generiertes Buch als Ziel | mitigate | Präfixprüfung vor jeder Anfrage | CLOSED | contacts.py:345-349 (vor `discover_write_targets`, :198); tests/unit/test_contacts_create.py:397; live raw/36-08-live34-08b.txt `system-genannt` |
+| T-36-06-01 | Information Disclosure | Kontaktinhalt im Audit | mitigate | Allowlist nur addressbook, Inhalt in FORBIDDEN_PARAMS | CLOSED | audit/allowlist.py:22-35, :59; tests/contract/test_audit_surface.py:131, :180; live raw/36-08-live34-08b.txt:83-85, raw/36-08-live35-08.txt:83-85 `params=["addressbook"]; kein wert in irgendeiner spalte` |
+| T-36-06-02 | Spoofing | falsche Annotation | mitigate | CREATE_ONLY per Contract-Test | CLOSED | reg_contacts.py:36; server/__init__.py:86-91; tests/contract/test_tool_surface.py:811 `test_contacts_create_is_annotated_as_create_only` |
+| T-36-06-03 | Repudiation | Gates gelockert statt nachgezogen | mitigate | nur Gates aus Abschnitt 7 oder Owner-Entscheid | CLOSED | 36-06-SUMMARY Begründungszeilen; Owner-Entscheide raw/36-freigaben.txt:7-9 (gate-27, gate-27-live, gate-27b); Gates dieses Plans grün (unten) |
+| T-36-06-04 | Denial of Service | Kontextbudget | mitigate | unter 1400 Bytes, BUDGET_BYTES unverändert | CLOSED | scripts/check_tool_budget.py:206-211 (`BUDGET_BYTES = 26_000`, contacts_create 937 Bytes); heute gemessen: 33 Werkzeuge 23876 Bytes, 28 Werkzeuge 19549 Bytes, Exit 0 |
+| T-36-06-05 | Repudiation | Doku verspricht mehr als der Code | mitigate | Zahlen aus der Registry, Zielregel aus 36-05 | CLOSED | README.md:25, :110, :138, :179 gegen die Registry (28/33) und contacts.py:353-402; Detailtexte gegen Livebelege prüft Phase 39 (Übergabe 36-09-SUMMARY) |
+| T-36-07-01 | Tampering | Harness-Schreibwege im Produkt | mitigate | Harness nur unter tests/ | CLOSED | Gegenprobe G2: kein neuer `.put(` in src/ außer carddav.py:624; tests/contract/test_no_destructive_calls.py:508 bleibt 8 |
+| T-36-07-02 | Repudiation | Gegenprobe mit dem Muster der Umsetzung | mitigate | Rohlesen, ETag, Tabellenzeilen | CLOSED | 36-07-SUMMARY Zeile 84 (Harness-Karte von Hand, nie vobject); live Zeilen `etag und sha256(carddata) unveraendert`, `zeilen mit der uid=...` (raw/36-08-live34-08b.txt:35-57) |
+| T-36-07-03 | Tampering | Testdaten bleiben liegen | mitigate | Teardown, BASELINE vorher = nachher | CLOSED | raw/36-08-live34-08b.txt:4-10, :106-113 `AUFRAEUMEN ... rest=0`, `gleich=ja`; raw/36-08-live35-08.txt gleich; Kanarie 5 passed (36-08-SUMMARY) |
+| T-36-07-04 | Information Disclosure | Geheimnisse und Kontaktwerte in Zeilen | mitigate | keine Passwörter, Scan vor Übernahme | CLOSED | 36-08-SUMMARY Zeile 43 "Geheimnis-Scan 0 Treffer"; Zeilenformat ohne Passwort und ohne Kontaktwert (raw/36-08-live34-08b.txt durchgelesen) |
+| T-36-07-05 | Elevation of Privilege | Zwei-Konten-Fall nicht belegt | mitigate | eigener Fall zwei-konten | CLOSED | tests/integration/test_contacts_create_live.py:1076; raw/36-08-live34-08b.txt:71-73, raw/36-08-live35-08.txt:71-73 |
+| T-36-08-01 | Denial of Service | Test-Stapel nach Neuregistrierung kaputt | mitigate | Rückweg-Tag, kein docker rm | CLOSED | 36-08-SUMMARY Zeile 37 (Rückweg-Tag `...:d6c0765a-vor36`), Zeile 58 (`unregister --force`, kein `docker rm`); raw/36-08-ablauf.txt:1-2 |
+| T-36-08-02 | Denial of Service | fremde Container, Speicher | mitigate | Gates, seriell, eigene=0 | CLOSED | raw/36-08-ablauf.txt:3 `DOCKER ende eigene=0`; NC34 und NC35 nacheinander (raw/36-08-ablauf.txt:1-2) |
+| T-36-08-03 | Information Disclosure | Geheimnisse in Protokollen | mitigate | Scan, Env-Dateien nur geladen | CLOSED | 36-08-SUMMARY Zeile 43; eigener Grep dieses Audits über raw/36-08-*.txt nach `AUTHORIZATION-APP-API` und `HP_SHARED_KEY=`: 0 Treffer |
+| T-36-08-04 | Elevation of Privilege | Schreiben in fremdes oder nicht genanntes Buch live | mitigate | Fälle zwei-konten, geteilt-*, system-* | CLOSED | raw/36-08-live34-08b.txt:47-73, raw/36-08-live35-08.txt:47-73, je `ergebnis=ok` für appapi und apppw |
+| T-36-08-05 | Tampering | Testdaten bleiben | mitigate | Teardown, BASELINE, Kanarie | CLOSED | raw/36-08-live34-08b.txt:106-113; 36-08-SUMMARY Ergebnistabelle (AUFRAEUMEN rest=0 auf beiden Fassungen) |
+| T-36-09-01 | Repudiation | Sicherheitsvertrag mit abgeschriebenen Belegen | mitigate | Belege am audited_head geöffnet, Gegenproben unabhängig | CLOSED | dieses Dokument: alle Zeilenangaben an bc483423 geöffnet; Gegenproben G1 bis G4 unten mit eigenem Programm (AST, Hash, Zeilenleser), nicht über die Tests der Umsetzung |
+| T-36-09-02 | Repudiation | offener Threat still übergangen | mitigate | threats_open gezählt, Owner-Frage je offenen Punkt | CLOSED | `threats_open: 1` im Frontmatter (T-36-F-02); Owner-Frage im Checkpoint 36-09 Task 3 gestellt, nicht selbst akzeptiert |
+| T-36-09-03 | Information Disclosure | Doku verspricht mehr als der Code | mitigate | jede neue Aussage mit Datei:Zeile | CLOSED | 36-09-SUMMARY Abschnitt "Belege der neuen Doku-Aussagen" |
+| T-36-09-04 | Tampering | Requirement-Wortlaut still geändert | mitigate | nur Übergabe mit ENTSCHEID-Zeilen | CLOSED | `.planning/REQUIREMENTS.md` in Phase 36 unverändert (`git diff --quiet 133ef319 bc483423 -- .planning/REQUIREMENTS.md` Exit 0); Übergabe CONT-05 und CONT-06 in 36-09-SUMMARY nach raw/36-freigaben.txt:4-5 |
+
+### Einträge aus der Ausführung
+
+| Threat ID | Category | Component | Disposition | Mitigation | Status | Beleg |
+|-----------|----------|-----------|-------------|------------|--------|-------|
+| T-36-F-01 | Information Disclosure (Eigentümer eines geteilten Buchs in Meldungen von contacts_create) | tools/contacts.py `_shown`, `_names`, `_writable_hint`, `_candidate` | mitigate | Befund des ersten Livelaufs 36-08 (raw/36-08-nc34-live34-08.txt, Fall `fremdname`): Nextcloud liefert den Anzeigenamen geteilter Bücher als `<name> (<Eigentümer>)`, Hinweise und Kandidatenlisten trugen ihn weiter. Behoben per TDD: RED 2a6f6598, GREEN c9b67d0f | CLOSED | contacts.py:453-516 (Eigentümergruppe abgeschnitten, nur bei geteilten Büchern; ohne eigenen Namen generisch `a shared address book`); tests/unit/test_contacts_create.py:662-751; Zweitlauf raw/36-08-live34-08b.txt:87 und raw/36-08-live35-08.txt:87 `mit-konto-id-oder-uri=0` |
+| T-36-F-02 | Information Disclosure (Eigentümer eines geteilten Buchs in Antworten von contacts_search) | tools/contacts.py:86-99, :138 (`book.display_name`), carddav.py:268-269 (`display_name or uri`) | offen (Owner-Entscheid) | keine in Phase 36: das Leseverhalten von contacts_search ist per 36-RULES.md Abschnitt 4 gepinnt (Gegenprobe G1: Funktionen gleich wie B) | **OPEN** | Schwere niedrig. Seit dem ersten Release (05361569, milestone-v1.0) meldet contacts_search ein geteiltes Buch unter dem Anzeigenamen, den Nextcloud dem Konto liefert, also `<name> (<Anzeigename des Eigentümers>)`; fehlt ein Anzeigename, fällt der Name auf die URI zurück, die die Konto-Id des Eigentümers trägt (carddav.py:269). Der Fall ohne Anzeigenamen ist live nicht gemessen. contacts_create zeigt seit c9b67d0f keinen Eigentümer mehr, die beiden Werkzeuge sind damit uneinheitlich. Offen beim Owner seit 36-08 (36-08-SUMMARY Zeile 61); schließen nur per Gap-Plan oder als vom Owner akzeptiertes Risiko, nicht durch den Ausführer. Öffentlich und ehrlich beschrieben in docs/threat-model.md (Abschnitt Information disclosure, Commit bc483423) |
+| T-36-F-03 | Tampering (Umfeld: Änderungen außerhalb der vier Dateien, neue Netzaufrufe) | src/ | mitigate | Umfeldprüfung | CLOSED | siehe Abschnitt "Umfeldprüfung", ohne Befund |
+
+---
+
+## Umfeldprüfung
+
+- `git diff --stat 133ef319 bc483423 -- src/`: genau vier Dateien, `audit/allowlist.py` (+8/-1), `nextcloud/clients/carddav.py` (+479/-5), `server/reg_contacts.py` (+39/-5), `tools/contacts.py` (+406/-7). Keine weitere Datei unter src/, `appinfo/` unverändert, `uv.lock` und `pyproject.toml` unverändert.
+- Netzaufrufe der vier Dateien (Gegenprobe G2, AST über jeden Aufruf `client.<methode>(...)`): carddav.py `PROPFIND`@211 (Suche, unverändert seit B), `PROPFIND`@424 (Schreibziele), `put`@624 (die eine Schreibstelle), `get`@650 (Rücklesen), `REPORT`@746 (Suche, unverändert seit B); tools/contacts.py, server/reg_contacts.py und audit/allowlist.py: keine. Damit kein neuer Netzaufruf außer PROPFIND, GET und dem einen PUT in carddav.py.
+- Commits B..HEAD: 39, Autor und Committer alle `street1983nk <k.cherif@outlook.de>`, 0 Trailer, 0 Schließwörter vor `#Nummer`; Branch ohne Upstream (nichts gepusht).
+- Pitfall 1 (Großbuchstaben-Teilstrings `MOVE`, `DELETE`, `COPY`, `PROPPATCH` unter src/): gehalten von tests/contract/test_no_destructive_calls.py:99 ff. und tests/unit/test_carddav_client.py, beide in den Gates grün.
+
+## Gegenproben dieses Audits (R9, eigenes Programm, nicht die Tests der Umsetzung)
+
+Programm im Scratchpad (`p36/gegenprobe.py`, nach dem Plan gelöscht), Aufruf `uv run --no-sync python <datei> 133ef319`:
+
+- G1: Funktionstext von `build_discovery_body`, `build_addressbook_query`, `parse_addressbook_home`, `discover_addressbooks`, `query_contacts` per `git show 133ef319:` gegen HEAD verglichen: alle `gleich_wie_basis=ja`. SHA-256 selbst berechnet: Discovery `7b22f3b1...`, Query `33d2c89c...`, gleich den Pins.
+- G2: Netzaufrufe per AST (Liste oben); zusätzlich `grep -rnE "\.put\(" src/` 8 Treffer, gleich `EXPECTED_PUT_CALLS = 8`.
+- G3: `build_vcard` mit `;`, `,`, `\` in ORG und einem FN, der `END:VCARD BEGIN:VCARD` als Text enthält, mit einem eigenen Zeilenleser (Entfalten, Eigenschaftsname bis `:` oder `;`) gelesen: `BEGIN,VERSION,PRODID,UID,EMAIL,FN,ORG,TEL,END`, also eine Karte ohne eingeschmuggelte Eigenschaft. Ein LF im Namen: `ValueError` (abgelehnt).
+- G4: Eigener Grep über raw/: `_shared_by_` gefolgt von einer Kennung (`_shared_by_[A-Za-z0-9]`) 0 Treffer (nur die Marke `<eigentuemer-fremd>`, der Platzhalter `<konto>` und das Wort selbst in Prosa); `AUTHORIZATION-APP-API` und `HP_SHARED_KEY=` 0 Dateien.
+
+## Gates an bc483423 (36-RULES.md Abschnitt 3, alle Exit 0)
+
+- pytest unit+contract: 8854 passed, 35 skipped
+- check_tool_budget: 33 Werkzeuge 23876 Bytes (Budget 26000), Standard 28 Werkzeuge 19549 Bytes
+- ruff check: All checks passed; ruff format --check: 428 Dateien formatiert
+- pyright: 0 errors, 0 warnings
+- vulture: 0 Funde
+
+---
+
+## Accepted Risks Log
+
+| Risk ID | Threat Ref | Rationale | Accepted By | Date |
+|---------|------------|-----------|-------------|------|
+| AR-36-01 | T-36-SC | keine neue Abhängigkeit; vobject 0.9.9, lxml und httpx waren schon im Lock; uv.lock und pyproject.toml unverändert gemessen (Disposition accept zur Planzeit) | Planung (Owner-Plan 36-01, 36-03) | 2026-11-27 |
+
+T-36-F-02 ist **nicht** akzeptiert. Er wartet auf den Owner-Entscheid (Checkpoint 36-09 Task 3).
+
+---
+
+## Security Audit Trail
+
+| Audit Date | Threats Total | Closed | Open | Run By |
+|------------|---------------|--------|------|--------|
+| 2026-11-27 | 50 | 49 | 1 (T-36-F-02, niedrig, Owner-Entscheid offen) | Ausführer 36-09, Audit an bc483423 |
+
+---
+
+## Sign-Off
+
+- [x] All threats have a disposition (mitigate / accept), außer T-36-F-02 (offen beim Owner)
+- [x] Accepted risks documented in Accepted Risks Log
+- [ ] `threats_open: 0` confirmed
+- [ ] `status: verified` set in frontmatter
+
+**Approval:** offen. Nach dem Owner-Entscheid zu T-36-F-02: bei "akzeptiert" Eintrag AR-36-02 mit Begründung, `threats_open: 0`, `status: verified`; bei "gap" eigener Plan vor 36-10, danach Nachprüfung dieses Vertrags.
