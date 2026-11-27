@@ -12,6 +12,15 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- `contacts_create` (Bundle `contacts`): legt einen neuen Kontakt mit vollem Namen,
+  Mail-Adressen, Telefonnummern und Organisation an. Es schreibt eine neue Karte mit neuer
+  UID und lehnt es ab, eine bestehende zu ersetzen. Ohne `addressbook` schreibt es in das
+  eigene Adressbuch `contacts` des Kontos, sonst in dessen einziges eigenes Adressbuch, wenn
+  es niemand sonst sieht; in ein geteiltes Adressbuch nur, wenn es genannt wird, in ein
+  generiertes nie. 28 Tools im Standard. Gewünscht in #62.
+
 ## [0.9.1] - 2026-11-26
 
 ### Behoben

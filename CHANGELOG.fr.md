@@ -13,6 +13,15 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+### Ajouté
+
+- `contacts_create` (bundle `contacts`) : crée un nouveau contact avec nom complet, adresses
+  e-mail, numéros de téléphone et organisation. Il écrit une nouvelle carte avec un nouvel
+  UID et refuse de remplacer une carte existante. Sans `addressbook`, il écrit dans le
+  carnet d'adresses `contacts` du compte, sinon dans le seul carnet d'adresses propre du
+  compte si personne d'autre ne le voit ; dans un carnet partagé seulement s'il est nommé,
+  jamais dans un carnet généré. 28 outils par défaut. Demandé dans #62.
+
 ## [0.9.1] - 2026-11-26
 
 ### Corrigé

@@ -11,6 +11,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `contacts_create` (bundle `contacts`): create one new contact with full name, mail
+  addresses, phone numbers and organisation. It writes a new card with a new UID and
+  refuses to replace an existing one. Without `addressbook` it writes into the account's
+  own address book `contacts`, else into its only own address book if nobody else sees it;
+  into a shared address book only when it is named, into a generated one never. 28 tools by
+  default. Requested in #62.
+
 ## [0.9.1] - 2026-11-26
 
 ### Fixed
