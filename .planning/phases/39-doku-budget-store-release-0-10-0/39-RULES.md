@@ -76,7 +76,7 @@ Budget (BUDG-01, E-v1.9-03):
 - Kontaktdaten, Formularinhalte und Antworten der Testkonten sind Testdaten, gehen aber nur als Zählung oder als Zufallsmarker ins Protokoll, nie als Klartext.
 - Der Signaturschlüssel `~/.nextcloud/certificates/mcp_connector.key` wird nur als Pfad an `openssl` übergeben, nie gelesen, kopiert oder ausgegeben. Ein Store-Token wird nie in eine Datei, einen Commit oder ein Protokoll geschrieben; die Einreichung nutzt das Secret `APPSTORE_TOKEN` des Workflows (Abschnitt 10).
 
-## 7. Store-Texte und Pin (EXAPP-16, D-39-08)
+## 7. Store-Texte und Pin (EXAPP-16, D-39-07)
 
 - Die sechs Store-Texte (`summary` und `description` in EN/DE/FR, direkte Kinder von `info`) ändern sich nur nach Owner-Freigabe des Entwurfs (39-04). Inhalt: die Zeile "New in 0.9.0" / "Neu in 0.9.0" / "Nouveau en 0.9.0" wird durch eine Zeile "New in 0.10.0" / "Neu in 0.10.0" / "Nouveau en 0.10.0" ERSETZT, mit den Fakten des Umfangs (Kontakt anlegen; Formulare lesen und neu anlegen, falls forms=ja; Ersetzen aus einem ChatGPT-Anhang, falls pr54=ja), jede Rechte- und Schreibaussage gegen den Code geprüft. Profile Fields wandert in die normale Werkzeug- bzw. Fähigkeitenliste, damit nichts verloren geht. Kurze Faktenliste (Hausregel "Store-Texte kurz, Link auf GitHub-Doku"), Findling-Wortlaut und kein-ki-Punkt bleiben wie in 0.9.0, wenn der Owner nichts anderes sagt.
 - Erst nach der Freigabe wird der SHA-256-Pin in `tests/unit/test_store_texts_frozen.py` erneuert (`FROZEN_AT = "release 0.10.0"`, neuer `EXPECTED_SHA256`, neu berechnet mit `_store_texts`, Docstring um einen Satz mit dem Freigabedatum ergänzt). Gegenprobe: vor dem Setzen ist der Pin gegen das geänderte info.xml rot.
@@ -95,7 +95,7 @@ Budget (BUDG-01, E-v1.9-03):
 ## 9. Texte und Sprache
 
 - Planungsdokumente, SUMMARYs und Rohprotokolle deutsch mit echten Umlauten (Schlüsselwörter der Protokollzeilen wie `ERLEDIGT`, `FREIGABE`, `FAKT`, `VOLLTEST`, `TOR` sind ASCII-Marker, keine Prosa).
-- Code, Werkzeugtexte, `appinfo/info.xml` außerhalb der DE/FR-Store-Texte, englische Doku, PR-Text und die GitHub-Release-Notiz englisch und ASCII im Stil des Repos; die Release-Notiz als englische Faktenliste (Hausregel, D-39-08).
+- Code, Werkzeugtexte, `appinfo/info.xml` außerhalb der DE/FR-Store-Texte, englische Doku, PR-Text und die GitHub-Release-Notiz englisch und ASCII im Stil des Repos; die Release-Notiz als englische Faktenliste (Hausregel, D-39-07).
 - Nutzersichtbare deutsche und französische Texte (README.de.md, README.fr.md, CHANGELOG.de.md, CHANGELOG.fr.md, docs/*.de.md, docs/*.fr.md, Store-Texte DE/FR) mit echten Umlauten, ß und Akzenten, sauberem Französisch (Leerzeichen vor `:` `;` `?` `!` wie im vorhandenen Text, einheitliche Apostrophe je Datei). Deutsch: "das ETag"; Nextcloud-Begriff "Administrationseinstellungen".
 - Nirgends U+2013 oder U+2014, keine Emojis. Dash-Prüfung immer mit UTF-8-Locale: `LC_ALL=C.UTF-8 grep -nP '[\x{2013}\x{2014}]' <dateien>; test $? -eq 1`, davor die Positivkontrolle mit gepflanztem Strich: `P=$(mktemp) && printf 'x\342\200\224x\n' > "$P" && LC_ALL=C.UTF-8 grep -qP '[\x{2013}\x{2014}]' "$P" && rm -f "$P"` (muss Exit 0 geben).
 - Umlaut-Audit vor jeder Abnahme: in jeder geänderten DE-Datei jede Fundstelle von `ae`, `oe`, `ue`, `ss` in hinzugefügten Zeilen gelesen und als echt oder Fehler eingestuft; Ergebnis als Zeile `UMLAUT <datei> geprueft=<n> fehler=0`; für FR `FRANZ <datei> geprueft=<n> fehler=0`.

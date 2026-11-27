@@ -104,6 +104,10 @@ Folgerung: drei neue Werkzeuge kosten geschätzt 2900 bis 3750 Bytes (rund 730 b
 3. E-v1.9-05 PR #54 in 0.10.0: ja? Reihenfolge unabhängig, Phase 38 ist abtrennbar.
 4. Wartet 0.10.0 auf den Forms-PR, oder geht 0.10.0 ohne Forms (dann Forms in 0.11.0), falls der PR bis zu einem Stichtag nicht reviewbar ist? Vorschlag: Stichtag beim Owner setzen lassen.
 5. CONT-02: Standard-Adressbuch nach #62 ("first own address book that can be written to") oder strenger nach E4 (nur bei genau einem eigenen, sonst Fehler mit Namen)? Vorschlag der Planung: Nextcloud-Standardbuch `contacts` als Vorgabe, wenn vorhanden und eigen, sonst Regel E4; die Phase misst und legt vor.
+6. Q-37-03 (aus 37-RESEARCH.md): Datei-Antworten von Forms (`fileId`) und die verknüpfte Tabelle gegen das Tag `kein-ki` prüfen? Vorschlag ja, wie bei den Tables-Linkzellen (D-28-14).
+7. Q-37-04 (aus 37-RESEARCH.md): `forms_create` braucht `PATCH` (Titel, Beschreibung, `isRequired`), den ersten im Projekt; dieselben Routen setzen auch `access`, `ownerId`, Tabellendatei und Bestätigungsmail. Vorschlag: Positivliste `title`, `description`, `isRequired`, PATCH nur auf Ids aus demselben Aufruf, Zähl-Pin `EXPECTED_PATCH_CALLS`.
+8. Wortlaut (aus 36-RESEARCH.md, nach Messung in 36-02 zu bestätigen): CONT-06 nennt 403 für ein nur lesend geteiltes Buch; laut Quellcode antwortet Nextcloud dort 404. CONT-05 "Anzahl der Felder" kann das Audit nicht abbilden (es kennt nur Parameternamen). Beides wird in 36-02 dem Owner als Änderung vorgeschlagen, nicht still geändert.
+9. FORM-01 nennt fünf Rollen; die Recherche ergibt sechs (Einreichende ohne Ergebnisrecht sehen die eigene Antwort) plus ein für alle Konten freigegebenes Formular. Die Pläne messen sechs Rollen.
 
 ## Traceability
 

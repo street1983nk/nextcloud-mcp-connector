@@ -7,7 +7,7 @@
 - Deshalb zwei Teile: Teil A (sofort planbar und ausführbar) ist unsere eigene, vom PR unabhängige Referenzmessung der Rechte von Forms (FORM-01) plus eine Review-Checkliste. Teil B (Review, Gegenproben, Aufnahme, Live-Validierung) beginnt erst, wenn der PR offen ist; seine Pläne sind gegen den dann vorliegenden PR zu prüfen und bei Abweichung neu zu planen (`/gsd:plan-phase 37 --research`).
 
 ## Phase Boundary
-Bundle `forms` mit `forms_browse` und `forms_create` aus dem PR von Excauboi. Release, Store-Text und Budget-Neuverankerung in Phase 39.
+Bundle `forms` mit `forms_browse` und `forms_create` aus dem PR von Excauboi. Release und Store-Text in Phase 39. Budget: wird `scripts/check_tool_budget.py` mit dem PR rot, verankert Plan 37-10 das Budget nach Hausregel E1 VOR dem Merge, nur nach Owner-Freigabe `budget-e1` (Grenzänderung gegenüber dem ersten Stand dieses Kontexts, Planung 27.11.2026, Anlass: die CI des PR läuft über den Merge-Ref); Phase 39 (BUDG-01) prüft und verankert dann am Endstand.
 
 ## Implementation Decisions
 
