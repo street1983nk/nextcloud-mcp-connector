@@ -1,0 +1,94 @@
+INFO mcp_connector.entry_stdio: MCP Connector is serving over stdio
+starting nc-mcp.exe over stdio against http://127.0.0.1:8082
+
+tools/list: 28 tools: calendar_create_event, calendar_list_events, contacts_create, contacts_search, deck_browse, deck_create_card, fetch, files_create_folder, files_download, files_list, files_read, files_read_as_markdown, files_search, files_upload, mail_browse, notes_create, notes_read, notes_search, prepare_context, search, tables_browse, tables_create_row, talk_browse, talk_send, tasks_create, tasks_read, tasks_search, unified_search
+
+  OK      files_upload           {"path":"/abnahme5d78c60924-20261127-105506.md","etag":"\"2a3fd1d05f420ff1aed4f20dfe2e8a24
+  OK      files_create_folder    {"path":"/abnahme5d78c60924-20261127-105506-ordner/a/b","created":true,"id":"file:26408","
+  OK      files_create_folder    {"path":"/abnahme5d78c60924-20261127-105506-ordner/a/b","created":false,"id":"file:26408",
+  OK      files_search           {"query":"abnahme5d78c60924","folder":"/","count":2,"items":[{"path":"/abnahme5d78c60924-2
+  OK      files_list             {"path":"/","count":100,"items":[{"path":"/abnahme00b4fffc98-20261120-203217-ordner","name
+  OK      files_read             {"path":"/abnahme5d78c60924-20261127-105506.md","content":"# abnahme5d78c60924\nAbnahmelau
+  OK      files_download         {"path":"/abnahme5d78c60924-20261127-105506.md","size":54,"content_type":"text/markdown","
+  -       files_update           not registered (switch off)
+  OK      files_upload           {"path":"/abnahme5d78c60924-20261127-105506.docx","etag":"\"f76a17fed4ae042f67b7522c15527d
+  OK      files_read_as_markdown {"path":"/abnahme5d78c60924-20261127-105506.docx","content":"Abnahmelauf abnahme5d78c60924
+  OK      calendar_create_event  {"id":"event:personal:86ba4819-0471-447e-9413-2afae79d7af5.ics","uid":"86ba4819-0471-447e-
+  OK      calendar_list_events   {"range":{"start":"2026-11-28T08:55:08+00:00","end":"2026-11-28T11:55:08+00:00","timezone"
+  OK      tasks_create           {"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahme abnahme5
+  OK      tasks_search           {"tasks":[{"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahm
+  OK      tasks_read             {"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahme abnahme5
+  OK      fetch                  { "id": "task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics", "title": "Abnahme abnahm
+  -       tasks_update           not registered (switch off)
+  -       tasks_complete         not registered (switch off)
+  -       tasks_move             not registered (switch off)
+  OK      notes_create           {"id":"note:26412","title":"Abnahme abnahme5d78c60924","category":"","modified":1795773309
+  OK      notes_search           {"count":1,"results":[{"id":"note:26412","title":"Abnahme abnahme5d78c60924","excerpt":"Ab
+  OK      notes_read             {"id":"note:26412","title":"Abnahme abnahme5d78c60924","content":"Abnahmelauf abnahme5d78c
+  OK      deck_browse            {"level":"boards","count":13,"results":[{"id":1,"title":"Welcome to Nextcloud Deck!","can_
+  OK      deck_browse            {"level":"stacks","count":4,"results":[{"id":1,"title":"Custom lists - click to rename!","
+  OK      deck_create_card       {"id":"card:1:1:181","title":"Abnahme abnahme5d78c60924","url":"http://127.0.0.1:8082/inde
+  OK      tables_browse          {"level":"tables","count":3,"results":[{"id":1,"title":"Welcome to Nextcloud Tables!","row
+  OK      tables_browse          {"level":"columns","count":4,"results":[{"id":1,"title":"What","type":"text","mandatory":f
+  OK      tables_create_row      {"id":273,"table_id":"1","url":"http://127.0.0.1:8082/index.php/apps/tables/#/table/1","va
+  OK      talk_browse            {"level":"conversations","count":5,"results":[{"token":"2uqkjpn2","name":"MCP-Talk-offen-G
+  OK      talk_browse            {"level":"messages","token":"2uqkjpn2","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg","
+  OK      talk_send              {"sent":true,"id":643,"token":"2uqkjpn2","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg"
+  OK      mail_browse            {"level":"accounts","count":1,"results":[{"id":1,"email":"alice@example.test"}]}
+  OK      mail_browse            {"level":"mailboxes","count":1,"results":[{"id":1,"name":"INBOX","unread":6,"delimiter":".
+  OK      mail_browse            {"level":"messages","mailbox_id":"1","count":6,"results":[{"id":"mail:1","subject":"Gruess
+  -       profile_fields_browse  not registered (switch off)
+  OK      contacts_create        {"full_name":"Abnahme abnahme5d78c60924-6f5b80 Jürgen Groß","addressbook":"contacts","uid"
+  OK      contacts_search        {"query":"abnahme5d78c60924","count":1,"contacts":[{"full_name":"Abnahme abnahme5d78c60924
+  OK      contacts_search        found: the contact created one second ago, b6545de5-380e-4d89-b704-f9f7e2338450
+  OK      unified_search         {"query":"abnahme5d78c60924","count":7,"results":[{"id":"note:26412","title":"Abnahme abna
+  OK      prepare_context        {"query":"abnahme5d78c60924","window":{"start":"2026-11-27T09:55:12+00:00","end":"2026-12-
+  OK      search                 { "results": [ { "id": "note:26412", "title": "Abnahme abnahme5d78c60924", "url": "http://
+  OK      fetch                  { "id": "file:26405", "title": "abnahme5d78c60924-20261127-105506.md", "text": "# abnahme5
+  OK      fetch                  { "id": "mail:1", "title": "Gruesse aus Hamburg, die Masse stehen unten", "text": "Moin,\n
+  OK      fetch                  { "id": "message:2uqkjpn2:605", "title": "MCP-Talk-offen-Grüße-aus-Hamburg", "text": "From
+  OK      fetch                  { "id": "table:1", "title": "Welcome to Nextcloud Tables!", "text": "Welcome to Nextcloud 
+
+=== acceptance matrix ===
+OK      files_upload           {"path":"/abnahme5d78c60924-20261127-105506.md","etag":"\"2a3fd1d05f420ff1aed4f20dfe2e8a24\"","created":true}
+OK      files_create_folder    {"path":"/abnahme5d78c60924-20261127-105506-ordner/a/b","created":true,"id":"file:26408","created_folders":["/
+OK      files_create_folder    {"path":"/abnahme5d78c60924-20261127-105506-ordner/a/b","created":false,"id":"file:26408","created_folders":[]
+OK      files_search           {"query":"abnahme5d78c60924","folder":"/","count":2,"items":[{"path":"/abnahme5d78c60924-20261127-105506-ordne
+OK      files_list             {"path":"/","count":100,"items":[{"path":"/abnahme00b4fffc98-20261120-203217-ordner","name":"abnahme00b4fffc98
+OK      files_read             {"path":"/abnahme5d78c60924-20261127-105506.md","content":"# abnahme5d78c60924\nAbnahmelauf Phase 1, Straßenba
+OK      files_download         {"path":"/abnahme5d78c60924-20261127-105506.md","size":54,"content_type":"text/markdown","offset":0,"bytes":54
+OK      files_upload           {"path":"/abnahme5d78c60924-20261127-105506.docx","etag":"\"f76a17fed4ae042f67b7522c15527dc5\"","created":true
+OK      files_read_as_markdown {"path":"/abnahme5d78c60924-20261127-105506.docx","content":"Abnahmelauf abnahme5d78c60924\n","content_type":"
+OK      calendar_create_event  {"id":"event:personal:86ba4819-0471-447e-9413-2afae79d7af5.ics","uid":"86ba4819-0471-447e-9413-2afae79d7af5","
+OK      calendar_list_events   {"range":{"start":"2026-11-28T08:55:08+00:00","end":"2026-11-28T11:55:08+00:00","timezone":"UTC"},"count":1,"e
+OK      tasks_create           {"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahme abnahme5d78c60924","list":{"
+OK      tasks_search           {"tasks":[{"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahme abnahme5d78c60924"
+OK      tasks_read             {"id":"task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics","summary":"Abnahme abnahme5d78c60924","status":
+OK      fetch                  { "id": "task:personal:eed12d1d-d741-4fe5-b3be-49c08d7075f1.ics", "title": "Abnahme abnahme5d78c60924", "text"
+OK      notes_create           {"id":"note:26412","title":"Abnahme abnahme5d78c60924","category":"","modified":1795773309,"url":"http://127.0
+OK      notes_search           {"count":1,"results":[{"id":"note:26412","title":"Abnahme abnahme5d78c60924","excerpt":"Abnahmelauf abnahme5d7
+OK      notes_read             {"id":"note:26412","title":"Abnahme abnahme5d78c60924","content":"Abnahmelauf abnahme5d78c60924","category":""
+OK      deck_browse            {"level":"boards","count":13,"results":[{"id":1,"title":"Welcome to Nextcloud Deck!","can_edit":true},{"id":2,
+OK      deck_browse            {"level":"stacks","count":4,"results":[{"id":1,"title":"Custom lists - click to rename!","cards":7},{"id":2,"t
+OK      deck_create_card       {"id":"card:1:1:181","title":"Abnahme abnahme5d78c60924","url":"http://127.0.0.1:8082/index.php/apps/deck/card
+OK      tables_browse          {"level":"tables","count":3,"results":[{"id":1,"title":"Welcome to Nextcloud Tables!","rowsCount":13,"columnsC
+OK      tables_browse          {"level":"columns","count":4,"results":[{"id":1,"title":"What","type":"text","mandatory":false,"subtype":"line
+OK      tables_create_row      {"id":273,"table_id":"1","url":"http://127.0.0.1:8082/index.php/apps/tables/#/table/1","values_written":{"What
+OK      talk_browse            {"level":"conversations","count":5,"results":[{"token":"2uqkjpn2","name":"MCP-Talk-offen-Grüße-aus-Hamburg","t
+OK      talk_browse            {"level":"messages","token":"2uqkjpn2","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg","count":20,"results":
+OK      talk_send              {"sent":true,"id":643,"token":"2uqkjpn2","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg","timestamp":1795773
+OK      mail_browse            {"level":"accounts","count":1,"results":[{"id":1,"email":"alice@example.test"}]}
+OK      mail_browse            {"level":"mailboxes","count":1,"results":[{"id":1,"name":"INBOX","unread":6,"delimiter":".","special_role":"in
+OK      mail_browse            {"level":"messages","mailbox_id":"1","count":6,"results":[{"id":"mail:1","subject":"Gruesse aus Hamburg, die M
+OK      contacts_create        {"full_name":"Abnahme abnahme5d78c60924-6f5b80 Jürgen Groß","addressbook":"contacts","uid":"b6545de5-380e-4d89
+OK      contacts_search        {"query":"abnahme5d78c60924","count":1,"contacts":[{"full_name":"Abnahme abnahme5d78c60924-6f5b80 Jürgen Groß"
+OK      contacts_search        found: the contact created one second ago, b6545de5-380e-4d89-b704-f9f7e2338450
+OK      unified_search         {"query":"abnahme5d78c60924","count":7,"results":[{"id":"note:26412","title":"Abnahme abnahme5d78c60924","subl
+OK      prepare_context        {"query":"abnahme5d78c60924","window":{"start":"2026-11-27T09:55:12+00:00","end":"2026-12-04T09:55:12+00:00"},
+OK      search                 { "results": [ { "id": "note:26412", "title": "Abnahme abnahme5d78c60924", "url": "http://127.0.0.1:8082/apps/
+OK      fetch                  { "id": "file:26405", "title": "abnahme5d78c60924-20261127-105506.md", "text": "# abnahme5d78c60924\nAbnahmela
+OK      fetch                  { "id": "mail:1", "title": "Gruesse aus Hamburg, die Masse stehen unten", "text": "Moin,\n\nGrüße aus Hamburg.
+OK      fetch                  { "id": "message:2uqkjpn2:605", "title": "MCP-Talk-offen-Grüße-aus-Hamburg", "text": "From: alice\nAbnahmelauf
+OK      fetch                  { "id": "table:1", "title": "Welcome to Nextcloud Tables!", "text": "Welcome to Nextcloud Tables!\nRows: 14\nW
+
+OK: all 28 tools of the registry answered over stdio.
