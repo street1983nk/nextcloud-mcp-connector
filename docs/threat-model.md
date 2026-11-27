@@ -177,11 +177,13 @@ decision for the operator, see privacy.md, not a vulnerability).
   appends to it, never under its URI, which carries the owner's account id.
   Held by `tests/unit/test_contacts_create.py` and the live cases of
   `tests/integration/test_contacts_create_live.py`.
-- `contacts_search` reports a shared address book under the display name
-  Nextcloud gives the share, which ends in the owner's display name in
-  parentheses; for a share without a display name it would fall back to the
-  URI with the owner's account id. That is the behaviour of the search since
-  its first release, unchanged by `contacts_create`.
+- `contacts_search` names a shared address book the same way, in its hits,
+  in `degraded` and in the reason of a failed book: the display name without
+  the owner Nextcloud appends to it, and "a shared address book" for a share
+  without a display name, never the URI with the owner's account id. Until
+  0.9.1 the search showed the owner in parentheses. Both tools use one helper,
+  `carddav.public_name`; held by
+  `tests/unit/test_contacts_search_shared_names.py`.
 
 ### Denial of service: can this app be used to exhaust the instance?
 

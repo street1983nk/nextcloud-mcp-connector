@@ -1,13 +1,13 @@
 ---
 phase: 36
 slug: kontakt-anlegen
-status: open
-threats_open: 1
+status: verified
+threats_open: 0
 asvs_level: 1
 block_on: high
 register_authored_at_plan_time: true
 created: 2026-11-27
-audited_head: bc483423
+audited_head: 9f725756
 ---
 
 # Phase 36: Security
@@ -15,7 +15,8 @@ audited_head: bc483423
 > Sicherheitsvertrag je Phase: Bedrohungsregister, akzeptierte Risiken, Prüfspur.
 > Register aus den `<threat_model>`-Blöcken von 36-01 bis 36-09 (47 Einträge, zur Planzeit verfasst; T-36-SC steht in 36-01 und 36-03 und zählt einmal), dazu drei Einträge aus der Ausführung: T-36-F-01 (Befund 36-08, behoben), T-36-F-02 (Befund 36-08, offen beim Owner) und T-36-F-03 (Umfeldprüfung).
 > Audit gegen HEAD bc483423 auf dem lokalen Branch `plan/v1.9-0100` (Basis B = 133ef319 "docs(36): create phase plan", 39 Commits darüber, nichts gepusht, kein Upstream). Jeder Beleg ist am Code dieses Stands geöffnet; die Gegenproben laufen nicht über das Muster der Umsetzung (R9), siehe Abschnitt "Gegenproben dieses Audits".
-> **Ergebnis: 50 Einträge, 49 CLOSED (48 mitigate, 1 accept), 1 OPEN: T-36-F-02 (niedrig), `contacts_search` nennt bei geteilten Adressbüchern den Eigentümer. Er lässt sich nur per Owner-Entscheid schließen (Gap-Plan oder akzeptiertes Risiko); bis dahin trägt der Vertrag `threats_open: 1` und Phase 39 übernimmt nicht (39-RULES.md Abschnitt 1).**
+> **Ergebnis an bc483423: 50 Einträge, 49 CLOSED (48 mitigate, 1 accept), 1 OPEN: T-36-F-02 (niedrig), `contacts_search` nennt bei geteilten Adressbüchern den Eigentümer.**
+> **Nachprüfung an 9f725756 (Owner-Entscheid `ENTSCHEID threat-T-36-F-02 antwort=gap`, Commit b80082d0, mit Ausnahme vom Lese-Pin in 36-RULES.md Abschnitt 4): T-36-F-02 per Gap-Fix geschlossen (RED 06c1aba4, GREEN 9f725756). Stand jetzt: 50 Einträge, 50 CLOSED (49 mitigate, 1 accept), `threats_open: 0`. Der Livebeleg der Änderung an contacts_search mit geteiltem Buch folgt durch die Hauptsitzung.**
 
 ---
 
@@ -91,7 +92,7 @@ audited_head: bc483423
 | Threat ID | Category | Component | Disposition | Mitigation | Status | Beleg |
 |-----------|----------|-----------|-------------|------------|--------|-------|
 | T-36-F-01 | Information Disclosure (Eigentümer eines geteilten Buchs in Meldungen von contacts_create) | tools/contacts.py `_shown`, `_names`, `_writable_hint`, `_candidate` | mitigate | Befund des ersten Livelaufs 36-08 (raw/36-08-nc34-live34-08.txt, Fall `fremdname`): Nextcloud liefert den Anzeigenamen geteilter Bücher als `<name> (<Eigentümer>)`, Hinweise und Kandidatenlisten trugen ihn weiter. Behoben per TDD: RED 2a6f6598, GREEN c9b67d0f | CLOSED | contacts.py:453-516 (Eigentümergruppe abgeschnitten, nur bei geteilten Büchern; ohne eigenen Namen generisch `a shared address book`); tests/unit/test_contacts_create.py:662-751; Zweitlauf raw/36-08-live34-08b.txt:87 und raw/36-08-live35-08.txt:87 `mit-konto-id-oder-uri=0` |
-| T-36-F-02 | Information Disclosure (Eigentümer eines geteilten Buchs in Antworten von contacts_search) | tools/contacts.py:86-99, :138 (`book.display_name`), carddav.py:268-269 (`display_name or uri`) | offen (Owner-Entscheid) | keine in Phase 36: das Leseverhalten von contacts_search ist per 36-RULES.md Abschnitt 4 gepinnt (Gegenprobe G1: Funktionen gleich wie B) | **OPEN** | Schwere niedrig. Seit dem ersten Release (05361569, milestone-v1.0) meldet contacts_search ein geteiltes Buch unter dem Anzeigenamen, den Nextcloud dem Konto liefert, also `<name> (<Anzeigename des Eigentümers>)`; fehlt ein Anzeigename, fällt der Name auf die URI zurück, die die Konto-Id des Eigentümers trägt (carddav.py:269). Der Fall ohne Anzeigenamen ist live nicht gemessen. contacts_create zeigt seit c9b67d0f keinen Eigentümer mehr, die beiden Werkzeuge sind damit uneinheitlich. Offen beim Owner seit 36-08 (36-08-SUMMARY Zeile 61); schließen nur per Gap-Plan oder als vom Owner akzeptiertes Risiko, nicht durch den Ausführer. Öffentlich und ehrlich beschrieben in docs/threat-model.md (Abschnitt Information disclosure, Commit bc483423) |
+| T-36-F-02 | Information Disclosure (Eigentümer eines geteilten Buchs in Antworten von contacts_search) | tools/contacts.py:86-99, :138 (`book.display_name`), carddav.py:268-269 (`display_name or uri`) | mitigate (Owner-Entscheid gap, b80082d0) | gemeinsame Hilfsfunktion `carddav.public_name` (Anzeigename ohne angehängten Eigentümer, neutral "a shared address book" ohne Namen, nie die URI); `AddressBookRef.label` für Treffer und `degraded`; `query_contacts` nennt in Fehlern den Namen statt der URI; Tests tests/unit/test_contacts_search_shared_names.py (11 Fälle); Gegenprobe R9 an einer Kopie mit rohem Anzeigenamen: 4 failed | CLOSED (9f725756) | Nachtrag 2026-11-27: geschlossen per Gap-Fix, Ausnahme vom Lese-Pin vom Owner freigegeben; Livebeleg mit geteiltem Buch folgt durch die Hauptsitzung. Ursprünglicher Befund: Schwere niedrig. Seit dem ersten Release (05361569, milestone-v1.0) meldet contacts_search ein geteiltes Buch unter dem Anzeigenamen, den Nextcloud dem Konto liefert, also `<name> (<Anzeigename des Eigentümers>)`; fehlt ein Anzeigename, fällt der Name auf die URI zurück, die die Konto-Id des Eigentümers trägt (carddav.py:269). Der Fall ohne Anzeigenamen ist live nicht gemessen. contacts_create zeigt seit c9b67d0f keinen Eigentümer mehr, die beiden Werkzeuge sind damit uneinheitlich. Offen beim Owner seit 36-08 (36-08-SUMMARY Zeile 61); schließen nur per Gap-Plan oder als vom Owner akzeptiertes Risiko, nicht durch den Ausführer. Öffentlich und ehrlich beschrieben in docs/threat-model.md (Abschnitt Information disclosure, Commit bc483423) |
 | T-36-F-03 | Tampering (Umfeld: Änderungen außerhalb der vier Dateien, neue Netzaufrufe) | src/ | mitigate | Umfeldprüfung | CLOSED | siehe Abschnitt "Umfeldprüfung", ohne Befund |
 
 ---
@@ -128,7 +129,7 @@ Programm im Scratchpad (`p36/gegenprobe.py`, nach dem Plan gelöscht), Aufruf `u
 |---------|------------|-----------|-------------|------|
 | AR-36-01 | T-36-SC | keine neue Abhängigkeit; vobject 0.9.9, lxml und httpx waren schon im Lock; uv.lock und pyproject.toml unverändert gemessen (Disposition accept zur Planzeit) | Planung (Owner-Plan 36-01, 36-03) | 2026-11-27 |
 
-T-36-F-02 ist **nicht** akzeptiert. Er wartet auf den Owner-Entscheid (Checkpoint 36-09 Task 3).
+T-36-F-02 ist **nicht** akzeptiert, sondern nach dem Owner-Entscheid `gap` behoben (9f725756).
 
 ---
 
@@ -137,14 +138,15 @@ T-36-F-02 ist **nicht** akzeptiert. Er wartet auf den Owner-Entscheid (Checkpoin
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-27 | 50 | 49 | 1 (T-36-F-02, niedrig, Owner-Entscheid offen) | Ausführer 36-09, Audit an bc483423 |
+| 2026-11-27 | 50 | 50 | 0 | Ausführer 36-09, Nachprüfung an 9f725756 nach Gap-Fix T-36-F-02 (Gates: 8865 passed, 35 skipped; Budget 23876/33, 19549/28; ruff, pyright 0, vulture grün) |
 
 ---
 
 ## Sign-Off
 
-- [x] All threats have a disposition (mitigate / accept), außer T-36-F-02 (offen beim Owner)
+- [x] All threats have a disposition (mitigate / accept); T-36-F-02 nach Owner-Entscheid `gap` behoben
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed
-- [ ] `status: verified` set in frontmatter
+- [x] `threats_open: 0` confirmed (Nachprüfung an 9f725756)
+- [x] `status: verified` set in frontmatter
 
-**Approval:** offen. Nach dem Owner-Entscheid zu T-36-F-02: bei "akzeptiert" Eintrag AR-36-02 mit Begründung, `threats_open: 0`, `status: verified`; bei "gap" eigener Plan vor 36-10, danach Nachprüfung dieses Vertrags.
+**Approval:** verified 2026-11-27 für den lokalen Stand 9f725756. `/gsd:secure-phase 36` (State A) läuft durch die Hauptsitzung auf `main` nach 36-10; der Livebeleg von contacts_search mit geteiltem Buch folgt vorher durch die Hauptsitzung.

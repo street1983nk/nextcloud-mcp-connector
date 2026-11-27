@@ -36,7 +36,7 @@ Bedrohungsmodell um `contacts_create` ergänzt und 36-SECURITY.md mit 50 am Code
 |------|----------|--------|
 | 1 docs/threat-model.md | Tampering, Repudiation, Information disclosure, Elevation of privilege und Residual risk 2 nachgezogen; T-36-01 löst T-01-57 ab | bc483423 |
 | 2 36-SECURITY.md | 50 Einträge (47 aus den Registern, 3 aus der Ausführung), 49 CLOSED, 1 OPEN, audited_head bc483423 | 6e990878 |
-| 3 Checkpoint | **erreicht, nicht abgeschlossen**: threats_open 1, Owner-Frage offen; keine ENTSCHEID-Zeile geschrieben | (keiner) |
+| 3 Checkpoint | abgeschlossen nach Owner-Entscheid gap (b80082d0): Gap-Fix RED 06c1aba4, GREEN 9f725756; threats_open 0 (siehe Nachtrag) | 06c1aba4, 9f725756, Vertrag und Doku im Abschlusscommit |
 
 Keine DE- oder FR-Fassung von threat-model.md vorhanden (`ls docs | grep -i threat` nur `threat-model.md`), daher nur EN. Die Datei ist CRLF und bleibt CRLF (`git diff --numstat` 54/5). Testhalter: tests/unit/test_docs_tasks_truth.py liest die Datei, grün.
 
@@ -112,3 +112,14 @@ Antwortformat nach dem Plan: `ENTSCHEID threat-T-36-F-02 antwort=<gap|akzeptiert
 - docs/threat-model.md, 36-SECURITY.md, 36-09-SUMMARY.md vorhanden
 - Commits bc483423 und 6e990878 im Log
 - Plan-Verify Task 1 und Task 2 grün; Task 3 Verify absichtlich noch rot (threats_open 1, keine ENTSCHEID-Zeile abschluss/threat-)
+
+## Nachtrag 2026-11-27: Owner-Entscheid und Gap-Fix T-36-F-02
+
+- Owner "Ja" zu (a): `ENTSCHEID threat-T-36-F-02 antwort=gap` mit Ausnahme vom Lese-Pin in 36-RULES.md Abschnitt 4 (Commit b80082d0, vom Koordinator eingetragen).
+- RED 06c1aba4: tests/unit/test_contacts_search_shared_names.py (11 Fälle), vorher 5 rot aus dem erwarteten Grund (Eigentümer in Treffern, URI ohne Anzeigenamen, Eigentümer in `degraded`, URI in der Meldung bei Ausfall aller Bücher, fehlende gemeinsame Hilfsfunktion).
+- GREEN 9f725756: `carddav.public_name` als gemeinsame Hilfsfunktion (die Logik zog aus tools/contacts.py um, keine Kopie), `AddressBookRef.label` für Treffer und `degraded` in contacts_search, `query_contacts` nennt in Fehlern den Namen statt der URI; contacts_create unverändert im Verhalten.
+- Gates vor GREEN (im Vordergrund, allein): pytest 8865 passed, 35 skipped; Budget 23876 Bytes bei 33 Werkzeugen (26000), Standard 19549 bei 28; ruff check grün, ruff format nach Formatierung der neuen Testdatei grün (429 Dateien); pyright 0; vulture grün; Strichprüfung mit Positivkontrolle 0 Treffer.
+- Gegenprobe R9: Kopie von src mit `label` auf den rohen Anzeigenamen zurückgedreht: 4 failed, 7 passed; Original unverändert.
+- docs/threat-model.md: der Absatz zu contacts_search sagt jetzt das neue Verhalten (CRLF erhalten). 36-SECURITY.md: T-36-F-02 CLOSED, 50 von 50 CLOSED, `threats_open: 0`, `status: verified`, Prüfspur ergänzt.
+- Offen: Livebeleg von contacts_search mit geteiltem Buch durch die Hauptsitzung (Docker); danach 36-10 mit Halt an den Freigaben.
+- Der Abschnitt "Offener Checkpoint (Task 3)" oben ist damit erledigt; die Übergabepunkte (1) bis (5) gelten unverändert.
