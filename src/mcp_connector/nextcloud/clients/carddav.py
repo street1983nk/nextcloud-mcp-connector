@@ -36,7 +36,7 @@ other: ``test_the_module_has_exactly_one_create_only_write`` in
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -48,7 +48,7 @@ from vobject.base import ParseError
 from ... import config
 from ...errors import REASON_PERMISSION_DENIED, REASON_UNKNOWN_ID, ConflictError, ToolError
 from ..credentials import Credentials
-from . import caldav, xml
+from . import caldav, shared_names, xml
 
 #: Everything below the CardDAV root of one user. The ``users/`` segment is not a typo.
 DAV_ADDRESSBOOKS_PREFIX = "/remote.php/dav/addressbooks/users/"
@@ -101,75 +101,49 @@ _READ_ONLY = f"{{{xml.OC}}}read-only"
 _INVITE = f"{{{xml.OC}}}invite"
 _PRIVILEGE_SET = f"{{{xml.DAV}}}current-user-privilege-set"
 _PRINCIPAL_USERS = "principals/users/"
-_SHARED_MARKER = "_shared_by_"
-#: How a book shared into the account is named when it has no name of its own.
-SHARED_LABEL = "a shared address book"
+_SHARED_MARKER = shared_names.SHARED_MARKER
+#: How a book shared into the account is named when its name cannot be cut safely.
+SHARED_LABEL = shared_names.SHARED_ADDRESS_BOOK
 
 
-def public_name(display_name: str, *, shared: bool) -> str:
+def public_name(display_name: str, *, shared: bool, owner_display: str | None = None) -> str:
     """The name of a book for answers and messages, without the owner of a shared book.
 
-    Nextcloud shows a book shared into the account as "<name> (<owner display name>)";
-    the trailing group in parentheses is the owner and is cut off, on shared books only.
-    A book without a display name falls back to its URI in the discovery; on a shared book
-    that would carry the account id of its owner. Both, and a shared name that is empty
-    without the owner, are shown generically instead (T-36-F-01, T-36-F-02). A shared name
-    that is not exactly "<name> (<owner>)" with balanced parentheses on both sides cannot be
-    split safely, so it is shown generically too (T-36-F-05).
+    A thin wrapper around :func:`shared_names.public_name` with the neutral word of the
+    contacts family. Nextcloud shows a book shared into the account as
+    "<name> (<owner display name>)"; exactly " (<owner_display>)" is cut off, where
+    ``owner_display`` is the ``owner-displayname`` of the discovery. Without it, or when the
+    name does not end that way, the book is shown generically (ENTSCHEID t-36-f-07, which
+    replaced the parenthesis rule of T-36-F-05 after T-36-F-07). A book without a display
+    name falls back to its URI in the discovery; on a shared book that carries the account
+    id of its owner, so it is shown generically too (T-36-F-01, T-36-F-02).
     """
-    name = display_name
-    if _SHARED_MARKER in name:
-        return SHARED_LABEL
-    if not shared:
-        return name
-    if not name.endswith(")"):
-        return SHARED_LABEL
-    start = _group_start(name)
-    if start is None or start < 2 or name[start - 1] != " ":
-        return SHARED_LABEL
-    head = name[: start - 1].strip()
-    if not head or not _balanced(head):
-        return SHARED_LABEL
-    return head
-
-
-def _balanced(text: str) -> bool:
-    """Every parenthesis of ``text`` closes in order."""
-    depth = 0
-    for char in text:
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-            if depth < 0:
-                return False
-    return depth == 0
-
-
-def _group_start(name: str) -> int | None:
-    """Where the group in parentheses that ends ``name`` opens, nested groups included."""
-    depth = 0
-    for index in range(len(name) - 1, -1, -1):
-        if name[index] == ")":
-            depth += 1
-        elif name[index] == "(":
-            depth -= 1
-            if depth == 0:
-                return index
-    return None
+    return shared_names.public_name(
+        display_name, shared=shared, neutral=SHARED_LABEL, owner_display=owner_display
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class AddressBookRef:
-    """One address book of the user: its URI on the wire and its name for humans."""
+    """One address book of the user: its URI on the wire and its name for humans.
+
+    ``owner_display`` is the ``owner-displayname`` of the discovery, read only to cut it
+    from the name of a shared book; it stays out of the repr.
+    """
 
     uri: str
     display_name: str
+    owner_display: str = field(default="", repr=False)
 
     @property
     def label(self) -> str:
         """The name to show; a book shared into the account carries the marker in its URI."""
-        return public_name(self.display_name, shared=_SHARED_MARKER in self.uri)
+        return shared_names.public_name(
+            self.display_name,
+            shared=_SHARED_MARKER in self.uri,
+            neutral=SHARED_LABEL,
+            owner_display=self.owner_display,
+        )
 
 
 def addressbooks_home_url(creds: Credentials) -> str:
@@ -211,14 +185,19 @@ def safe_segment(value: str, what: str) -> str:
 
 
 def build_discovery_body() -> bytes:
-    """Build the PROPFIND body of the address book discovery."""
+    """Build the PROPFIND body of the address book discovery.
+
+    ``owner-displayname`` is asked for so a shared book can be named without its owner
+    (ENTSCHEID t-36-f-07, :mod:`shared_names`).
+    """
     root = etree.Element(
         f"{{{xml.DAV}}}propfind",
-        nsmap={"d": xml.DAV, "card": xml.CARD},
+        nsmap={"d": xml.DAV, "card": xml.CARD, "nc": shared_names.NS_NEXTCLOUD_COM},
     )
     prop = etree.SubElement(root, f"{{{xml.DAV}}}prop")
     etree.SubElement(prop, f"{{{xml.DAV}}}displayname")
     etree.SubElement(prop, f"{{{xml.DAV}}}resourcetype")
+    etree.SubElement(prop, shared_names.OWNER_DISPLAY_PROP)
     return etree.tostring(root, xml_declaration=True, encoding="utf-8")
 
 
@@ -328,7 +307,15 @@ def parse_addressbook_home(body: str | bytes, home_path: str = "") -> list[Addre
             continue
         name_element = props.find(f"{{{xml.DAV}}}displayname")
         display_name = (name_element.text or "").strip() if name_element is not None else ""
-        found.append(AddressBookRef(uri=uri, display_name=display_name or uri))
+        found.append(
+            AddressBookRef(
+                uri=uri,
+                display_name=display_name or uri,
+                owner_display=shared_names.owner_display_of(
+                    props.find(shared_names.OWNER_DISPLAY_PROP)
+                ),
+            )
+        )
     return found
 
 
@@ -443,6 +430,8 @@ class WriteTarget:
     that may be shown. ``own`` is a book of this account, ``writable`` allows adding a card,
     ``shared_out`` is an own book this account shares with others, ``generated`` is one of
     the books Nextcloud creates by itself (system directory, recently contacted).
+    ``owner_display`` is the ``owner-displayname`` of the discovery, read only to cut it
+    from the name of a shared book (:mod:`shared_names`); it stays out of the repr.
     """
 
     uri: str
@@ -451,17 +440,19 @@ class WriteTarget:
     writable: bool
     shared_out: bool
     generated: bool
+    owner_display: str = field(default="", repr=False)
 
 
 def build_write_discovery_body() -> bytes:
     """The PROPFIND body of the write target discovery.
 
-    A body of its own: the discovery of contacts_search asks for less and stays as it is
-    (byte pin in ``tests/unit/test_carddav_write_discovery.py``).
+    A body of its own: the discovery of contacts_search asks for less (byte pin in
+    ``tests/unit/test_carddav_write_discovery.py``). Both ask for ``owner-displayname``
+    (ENTSCHEID t-36-f-07, :mod:`shared_names`).
     """
     root = etree.Element(
         f"{{{xml.DAV}}}propfind",
-        nsmap={"d": xml.DAV, "oc": xml.OC, "card": xml.CARD},
+        nsmap={"d": xml.DAV, "oc": xml.OC, "card": xml.CARD, "nc": shared_names.NS_NEXTCLOUD_COM},
     )
     prop = etree.SubElement(root, f"{{{xml.DAV}}}prop")
     etree.SubElement(prop, f"{{{xml.DAV}}}displayname")
@@ -470,6 +461,7 @@ def build_write_discovery_body() -> bytes:
     etree.SubElement(prop, _OWNER_PRINCIPAL)
     etree.SubElement(prop, _READ_ONLY)
     etree.SubElement(prop, _INVITE)
+    etree.SubElement(prop, shared_names.OWNER_DISPLAY_PROP)
     return etree.tostring(root, xml_declaration=True, encoding="utf-8")
 
 
@@ -551,6 +543,9 @@ def parse_write_targets(
                 and bool(WRITE_PRIVILEGES & _granted(props.get(_PRIVILEGE_SET))),
                 shared_out=_invite_entries(props.get(_INVITE)) > 0,
                 generated=uri.startswith(GENERATED_PREFIXES),
+                owner_display=shared_names.owner_display_of(
+                    props.get(shared_names.OWNER_DISPLAY_PROP)
+                ),
             )
         )
     return found

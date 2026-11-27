@@ -485,7 +485,9 @@ def _names(entry: carddav.WriteTarget) -> set[str]:
 
 def _shown(entry: carddav.WriteTarget) -> str:
     """The name of a book for answers and messages, see :func:`carddav.public_name`."""
-    return carddav.public_name(entry.display_name, shared=not entry.own)
+    return carddav.public_name(
+        entry.display_name, shared=not entry.own, owner_display=entry.owner_display
+    )
 
 
 def _quoted_label(entry: carddav.WriteTarget) -> str:

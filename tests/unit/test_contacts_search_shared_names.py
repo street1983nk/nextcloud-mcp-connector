@@ -33,8 +33,11 @@ def clients() -> NcClients:
     )
 
 
-def _book(href: str, name: str | None) -> str:
+def _book(href: str, name: str | None, owner_display: str | None = None) -> str:
     display = f"<d:displayname>{name}</d:displayname>" if name is not None else ""
+    # ENTSCHEID t-36-f-07: the discovery delivers the owner display name of a shared book.
+    if owner_display is not None:
+        display += f"<nx:owner-displayname>{owner_display}</nx:owner-displayname>"
     return (
         f"<d:response><d:href>{href}</d:href><d:propstat><d:prop>"
         "<d:resourcetype><d:collection/><card:addressbook/></d:resourcetype>"
@@ -45,7 +48,7 @@ def _book(href: str, name: str | None) -> str:
 def _home(*books: str) -> httpx.Response:
     body = (
         '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
-        'xmlns:card="urn:ietf:params:xml:ns:carddav">'
+        'xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:nx="http://nextcloud.com/ns">'
         + _book("/remote.php/dav/addressbooks/users/alice/", None)
         + "".join(books)
         + "</d:multistatus>"
@@ -82,6 +85,7 @@ async def test_a_hit_in_a_shared_book_names_the_book_without_its_owner(
                 _book(
                     f"/remote.php/dav/addressbooks/users/alice/team_shared_by_{OWNER}/",
                     f"Team Alpha ({OWNER})",
+                    OWNER,
                 ),
             )
         )
@@ -121,6 +125,7 @@ async def test_a_failing_shared_book_is_degraded_without_its_owner(clients: NcCl
                 _book(
                     f"/remote.php/dav/addressbooks/users/alice/team_shared_by_{OWNER}/",
                     f"Team Alpha ({OWNER})",
+                    OWNER,
                 ),
             )
         )
@@ -142,6 +147,7 @@ async def test_all_books_failing_raise_without_the_owner(clients: NcClients) -> 
                 _book(
                     f"/remote.php/dav/addressbooks/users/alice/team_shared_by_{OWNER}/",
                     f"Team Alpha ({OWNER})",
+                    OWNER,
                 ),
             )
         )
@@ -170,4 +176,9 @@ async def test_all_books_failing_raise_without_the_owner(clients: NcClients) -> 
 def test_the_public_name_is_one_helper_for_both_tools(
     display_name: str, shared: bool, expected: str
 ) -> None:
-    assert carddav.public_name(display_name, shared=shared) == expected
+    # ENTSCHEID t-36-f-07: the owner display name of the discovery decides what is cut.
+    result = carddav.public_name(display_name, shared=shared, owner_display=OWNER)
+    assert result == expected
+    if shared:
+        assert OWNER not in result
+        assert "_shared_by_" not in result

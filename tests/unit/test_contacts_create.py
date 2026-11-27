@@ -75,6 +75,7 @@ def _book(
     owner: str | None = None,
     read_only: str | None = None,
     invites: int = 0,
+    owner_display: str | None = None,
 ) -> str:
     privilege_xml = "".join(f"<d:privilege><d:{p}/></d:privilege>" for p in privileges)
     users = "".join(
@@ -92,6 +93,9 @@ def _book(
         found.append(f"<oc:owner-principal>principals/users/{owner}</oc:owner-principal>")
     if read_only is not None:
         found.append(f"<oc:read-only>{read_only}</oc:read-only>")
+    # ENTSCHEID t-36-f-07: the discovery delivers the owner display name of a shared book.
+    if owner_display is not None:
+        found.append(f"<nx:owner-displayname>{owner_display}</nx:owner-displayname>")
     return (
         f"<d:response><d:href>{HOME_PATH}{uri}/</d:href>"
         f"<d:propstat><d:prop>{''.join(found)}</d:prop>"
@@ -104,11 +108,13 @@ def own(uri: str, name: str, *, shared_out: bool = False) -> str:
 
 
 def shared_writable(uri: str = SHARED_URI, name: str = SHARED_NAME) -> str:
-    return _book(uri, name=name, owner=FOREIGN, read_only="")
+    return _book(uri, name=name, owner=FOREIGN, read_only="", owner_display=OWNER_NAME)
 
 
 def shared_read_only(uri: str = READ_SHARE_URI, name: str = READ_SHARE_NAME) -> str:
-    return _book(uri, name=name, privileges=_READ, owner=FOREIGN, read_only="1")
+    return _book(
+        uri, name=name, privileges=_READ, owner=FOREIGN, read_only="1", owner_display=OWNER_NAME
+    )
 
 
 SYSTEM = _book(
@@ -138,7 +144,7 @@ def multistatus(*responses: str) -> httpx.Response:
     body = (
         '<?xml version="1.0"?>'
         '<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
-        'xmlns:card="urn:ietf:params:xml:ns:carddav">'
+        'xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:nx="http://nextcloud.com/ns">'
         + HOME_ONLY
         + "".join(responses)
         + "</d:multistatus>"
@@ -626,8 +632,12 @@ LIVE_RO_URI = f"{LIVE_RO}_shared_by_{LIVE_OWNER}"
 LIVE_RW_URI = f"{LIVE_RW}_shared_by_{LIVE_OWNER}"
 
 
-def live_shared_rw(name: str = f"{LIVE_RW} ({LIVE_OWNER})", uri: str = LIVE_RW_URI) -> str:
-    return _book(uri, name=name, owner=LIVE_OWNER, read_only="")
+def live_shared_rw(
+    name: str = f"{LIVE_RW} ({LIVE_OWNER})",
+    uri: str = LIVE_RW_URI,
+    owner_display: str = LIVE_OWNER,
+) -> str:
+    return _book(uri, name=name, owner=LIVE_OWNER, read_only="", owner_display=owner_display)
 
 
 def live_shared_ro() -> str:
@@ -637,6 +647,7 @@ def live_shared_ro() -> str:
         privileges=_READ,
         owner=LIVE_OWNER,
         read_only="1",
+        owner_display=LIVE_OWNER,
     )
 
 
@@ -730,10 +741,12 @@ async def test_a_refused_put_into_a_shared_book_names_it_without_its_owner(
 
 @pytest.mark.anyio
 async def test_an_owner_name_with_parentheses_is_removed_as_one_group(clients: NcClients) -> None:
-    books = multistatus(live_shared_rw(name=f"{LIVE_RW} (Bob (IT))"))
+    books = multistatus(live_shared_rw(name=f"{LIVE_RW} (Bob (IT))", owner_display="Bob (IT)"))
     result, store, _ = await create_in(clients, books, full_name="Ada", addressbook=LIVE_RW)
     assert written_book(store) == LIVE_RW_URI
     assert result["addressbook"] == LIVE_RW
+    assert "Bob" not in repr(result)
+    assert_no_live_owner(repr(result))
 
 
 @pytest.mark.anyio

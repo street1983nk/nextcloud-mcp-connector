@@ -42,9 +42,12 @@ SECRET = "app-password-test"
 HOME_PATH = f"/remote.php/dav/addressbooks/users/{ACCOUNT}/"
 HOME = f"{BASE}{HOME_PATH}"
 
-#: sha256 of ``carddav.build_discovery_body()`` taken at 133ef319 (stand B, "docs(36):
-#: create phase plan"), before the first change of phase 36 touched the module.
-DISCOVERY_BODY_SHA256 = "7b22f3b14ed806b07eb7ab46dca8febbd3c0434b823edbc52b8f429e9cc009fc"
+#: sha256 of ``carddav.build_discovery_body()`` since plan 36.1-02: the body of 133ef319
+#: plus the namespace ``nc`` (http://nextcloud.com/ns) and ``nc:owner-displayname`` as the
+#: last property. Old value, taken at 133ef319 (stand B, "docs(36): create phase plan"):
+#: 7b22f3b14ed806b07eb7ab46dca8febbd3c0434b823edbc52b8f429e9cc009fc. Moved for
+#: ENTSCHEID t-36-f-07: owner-displayname requested.
+DISCOVERY_BODY_SHA256 = "2ded02d13978c8bd258b95faa56f80dfa19618e03fa33deac271a04f2b648d0c"
 
 #: sha256 of ``carddav.build_addressbook_query("meier", 25)`` taken at 133ef319 (stand B).
 QUERY_BODY_SHA256 = "33d2c89cb6b21049269343b6cce1fa5e0bcecb7d197b32eb06c5e4cb8cd1bc73"
@@ -343,6 +346,8 @@ def test_the_write_discovery_body_asks_for_rights_owner_read_only_and_invite() -
         f"{{{davxml.OC}}}owner-principal",
         f"{{{davxml.OC}}}read-only",
         f"{{{davxml.OC}}}invite",
+        # ENTSCHEID t-36-f-07: owner-displayname requested.
+        "{http://nextcloud.com/ns}owner-displayname",
     }
 
 
