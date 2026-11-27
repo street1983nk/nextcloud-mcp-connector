@@ -55,8 +55,7 @@ def _home(*books: str) -> httpx.Response:
 
 def _hits(name: str) -> httpx.Response:
     card = (
-        f"BEGIN:VCARD&#13;\nVERSION:3.0&#13;\nUID:u-{name}&#13;\nFN:{name}&#13;\n"
-        "END:VCARD&#13;\n"
+        f"BEGIN:VCARD&#13;\nVERSION:3.0&#13;\nUID:u-{name}&#13;\nFN:{name}&#13;\nEND:VCARD&#13;\n"
     )
     body = (
         '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
@@ -109,9 +108,7 @@ async def test_a_shared_book_without_a_name_is_shown_neutrally(clients: NcClient
 
         result = await contacts_tools.search(clients, "meier")
 
-    assert [contact["addressbook"] for contact in result["contacts"]] == [
-        "a shared address book"
-    ]
+    assert [contact["addressbook"] for contact in result["contacts"]] == ["a shared address book"]
     assert OWNER not in _texts(result)
 
 

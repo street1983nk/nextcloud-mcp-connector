@@ -102,6 +102,41 @@ _INVITE = f"{{{xml.OC}}}invite"
 _PRIVILEGE_SET = f"{{{xml.DAV}}}current-user-privilege-set"
 _PRINCIPAL_USERS = "principals/users/"
 _SHARED_MARKER = "_shared_by_"
+#: How a book shared into the account is named when it has no name of its own.
+SHARED_LABEL = "a shared address book"
+
+
+def public_name(display_name: str, *, shared: bool) -> str:
+    """The name of a book for answers and messages, without the owner of a shared book.
+
+    Nextcloud shows a book shared into the account as "<name> (<owner display name>)";
+    the trailing group in parentheses is the owner and is cut off, on shared books only.
+    A book without a display name falls back to its URI in the discovery; on a shared book
+    that would carry the account id of its owner. Both, and a shared name that is empty
+    without the owner, are shown generically instead (T-36-F-01, T-36-F-02).
+    """
+    name = display_name
+    if _SHARED_MARKER in name:
+        return SHARED_LABEL
+    if not shared or not name.endswith(")"):
+        return name
+    start = _group_start(name)
+    if start is not None and (start == 0 or name[start - 1] == " "):
+        name = name[:start].strip()
+    return name or SHARED_LABEL
+
+
+def _group_start(name: str) -> int | None:
+    """Where the group in parentheses that ends ``name`` opens, nested groups included."""
+    depth = 0
+    for index in range(len(name) - 1, -1, -1):
+        if name[index] == ")":
+            depth += 1
+        elif name[index] == "(":
+            depth -= 1
+            if depth == 0:
+                return index
+    return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +145,11 @@ class AddressBookRef:
 
     uri: str
     display_name: str
+
+    @property
+    def label(self) -> str:
+        """The name to show; a book shared into the account carries the marker in its URI."""
+        return public_name(self.display_name, shared=_SHARED_MARKER in self.uri)
 
 
 def addressbooks_home_url(creds: Credentials) -> str:
@@ -750,8 +790,10 @@ async def query_contacts(
         content=body,
         auth=creds.auth(),
     )
-    _check(response, f"the address book {addressbook_uri}")
-    return parse_contacts(response.content, addressbook=addressbook or addressbook_uri)
+    # The label and not the URI: the URI of a shared book carries its owner (T-36-F-02).
+    label = addressbook or public_name(addressbook_uri, shared=_SHARED_MARKER in addressbook_uri)
+    _check(response, f"the address book {label}")
+    return parse_contacts(response.content, addressbook=label)
 
 
 def parse_contacts(body: str | bytes, *, addressbook: str) -> list[dict[str, Any]]:

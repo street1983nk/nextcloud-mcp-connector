@@ -70,7 +70,7 @@ MAX_ADDRESSBOOK_CHARS = 255
 
 _NO_BOOK_WAY_OUT = carddav._NO_ADDRESSBOOK[1]
 _SHARED_MARKER = carddav._SHARED_MARKER
-_SHARED_LABEL = "a shared address book"
+_SHARED_LABEL = carddav.SHARED_LABEL
 
 
 async def search(clients: NcClients, query: str, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
@@ -94,7 +94,7 @@ async def search(clients: NcClients, query: str, limit: int = DEFAULT_LIMIT) -> 
     degraded: list[dict[str, str]] = []
     for book, outcome in zip(books, results, strict=True):
         if isinstance(outcome, BaseException):
-            degraded.append({"addressbook": book.display_name, "reason": _reason(outcome)})
+            degraded.append({"addressbook": book.label, "reason": _reason(outcome)})
             continue
         contacts.extend(outcome)
 
@@ -135,7 +135,7 @@ async def _query_one(
             book.uri,
             term,
             limit,
-            addressbook=book.display_name,
+            addressbook=book.label,
         )
 
 
@@ -484,36 +484,8 @@ def _names(entry: carddav.WriteTarget) -> set[str]:
 
 
 def _shown(entry: carddav.WriteTarget) -> str:
-    """The name of a book for answers and messages, without the owner of a shared book.
-
-    Nextcloud shows a book shared into the account as "<name> (<owner display name>)";
-    the trailing group in parentheses is the owner and is cut off, on shared books only.
-    A book without a display name falls back to its URI in the discovery; on a shared book
-    that would carry the account id of its owner. Both, and a shared name that is empty
-    without the owner, are shown generically instead.
-    """
-    name = entry.display_name
-    if _SHARED_MARKER in name:
-        return _SHARED_LABEL
-    if entry.own or not name.endswith(")"):
-        return name
-    start = _group_start(name)
-    if start is not None and (start == 0 or name[start - 1] == " "):
-        name = name[:start].strip()
-    return name or _SHARED_LABEL
-
-
-def _group_start(name: str) -> int | None:
-    """Where the group in parentheses that ends ``name`` opens, nested groups included."""
-    depth = 0
-    for index in range(len(name) - 1, -1, -1):
-        if name[index] == ")":
-            depth += 1
-        elif name[index] == "(":
-            depth -= 1
-            if depth == 0:
-                return index
-    return None
+    """The name of a book for answers and messages, see :func:`carddav.public_name`."""
+    return carddav.public_name(entry.display_name, shared=not entry.own)
 
 
 def _quoted_label(entry: carddav.WriteTarget) -> str:
