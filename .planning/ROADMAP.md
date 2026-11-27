@@ -173,15 +173,17 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 34. Doku, Store, Release 0.8.0 | v1.8 | 11/11 | Complete    | 2026-11-14 |
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
 | 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase läuft) | 2026-11-27 |
+| 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 0/? | Planning (Ausführung nach dem grünen Gate-Lauf für T-36-F-04/05/06) | - |
 | 37. Forms aus PR #61 | v1.9 | 0/12 | Planned (Teil A 37-01 bis 37-05 ausführbar, Teil B ab 37-06 wartet auf den PR) | - |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
 
 ## v1.9 Forms und Kontakte anlegen (Phasen 36-39)
 
-Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (21, alle zugeordnet). Reihenfolge: 36 und 38 sind sofort baubar und voneinander unabhängig; 37 beginnt mit der eigenen Referenzmessung (FORM-01) und wartet für den Rest auf den PR von Excauboi; 39 setzt 36, 37 und, falls bestätigt, 38 voraus. Jede Phase ist abtrennbar: fehlt der Forms-PR zum vom Owner gesetzten Stichtag, entscheidet der Owner, ob 0.10.0 ohne Forms geht (offene Frage 4 in REQUIREMENTS.md).
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 bis SHARE-03 seit 27.11.2026 für die eingefügte Phase 36.1). Reihenfolge: 36 und 38 sind sofort baubar und voneinander unabhängig; 37 beginnt mit der eigenen Referenzmessung (FORM-01) und wartet für den Rest auf den PR von Excauboi; 39 setzt 36, 37 und, falls bestätigt, 38 voraus. Jede Phase ist abtrennbar: fehlt der Forms-PR zum vom Owner gesetzten Stichtag, entscheidet der Owner, ob 0.10.0 ohne Forms geht (offene Frage 4 in REQUIREMENTS.md).
 
 - [x] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir), completed 2026-11-27, lokal auf main (ef89aef2), Push mit Phase 39
+- [ ] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026)
 - [ ] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme)
 - [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
 - [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
@@ -208,6 +210,16 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (21, alle zugeordnet). Reihenfo
 - [x] 36-08 Livevalidierung NC34, dann NC35 unter Impersonation und App-Passwort
 - [x] 36-09 Threat Model, 36-SECURITY.md, Übergabe secure-phase
 - [x] 36-10 Weg nach main (Owner wählt Push mit PR oder lokalen Fast-Forward, je Schritt Freigabe)
+
+### Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (INSERTED)
+
+**Goal:** Kein Kalender- oder Aufgabenwerkzeug nennt einen fremd geteilten Kalender oder eine fremd geteilte Aufgabenliste mit Eigentümer, Konto-Id oder `_shared_by_`-URI; dieselbe Regel und Hilfsfunktion wie bei den Kontakten.
+**Requirements:** SHARE-01, SHARE-02, SHARE-03
+**Depends on:** Phase 36 (Fixes T-36-F-04/05/06 grün committet)
+**Success Criteria:**
+1. Unit-Tests mit geteilten Kalendern und Listen (inklusive der Fehl-Beispiele unpaariger Klammern und Backslash-URIs) sind grün; keine Ausgabe enthält Konto-Id oder `_shared_by_`.
+2. Eine gemeinsame Hilfsfunktion trägt die Namensregel für Kontakte, Kalender und Aufgaben.
+3. Livebeleg auf NC34 und NC35 (Hauptsitzung) und unabhängige secure-phase 36.1 mit `threats_open: 0`.
 
 ### Phase 37: Forms aus PR #61
 
@@ -259,7 +271,7 @@ Hinweis: Die Recherche (37-RESEARCH.md) ergab sechs statt fünf Rollen (Einreich
 
 **Goal:** Release 0.10.0 steht im Store, ohne Folge-Release wegen eines Fehlers, mit wahren Texten in drei Sprachen und einem am Endstand verankerten Budget.
 **Requirements:** BUDG-01, DOC-06, EXAPP-16, EXAPP-17, EXAPP-18
-**Depends on:** Phase 36, Phase 37 (oder Owner-Entscheid ohne Forms), Phase 38 (falls bestätigt)
+**Depends on:** Phase 36, Phase 36.1, Phase 37 (oder Owner-Entscheid ohne Forms), Phase 38 (falls bestätigt)
 **Success Criteria:**
 1. Budget-Messzeile und neues Budget im Kopf von `scripts/check_tool_budget.py`; README-Faktencheck EN/DE/FR, CHANGELOG EN/DE/FR im Gleichschritt.
 2. Volltest DE/EN/FR auf Nextcloud 34 und 35 mit Forms; Owner-Abnahme.

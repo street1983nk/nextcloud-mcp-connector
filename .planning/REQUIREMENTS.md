@@ -63,6 +63,12 @@ Folgerung: drei neue Werkzeuge kosten geschätzt 2900 bis 3750 Bytes (rund 730 b
 - [x] **CONT-05**: Rechte und Audit: Schreiben nur mit den Rechten des verbundenen Kontos (AppAPI-Impersonation und App-Passwort), Audit-Eintrag ohne Kontaktinhalt (nur Ziel und Ergebnis, E-v1.9-10); Annotation nicht destruktiv, nicht idempotent; `contacts_search` findet die neue Karte (eine Kontakt-Id über `fetch` gibt es heute nicht und kommt nicht dazu).
 - [x] **CONT-06**: Live belegt gegen echte Nextcloud (34 und 35) unter Impersonation: Anlegen im eigenen Adressbuch, Ablehnung im System-Adressbuch, geteiltes Adressbuch ohne Schreibrecht ergibt 404 (gemessen in 36-02 und 36-08 auf 34.0.3 und 35.0.0; E-v1.9-10), Doppel-UID ergibt Ablehnung ohne Überschreiben; Zwei-Konten-Negativbeweis.
 
+### Geteilte Kalender und Aufgabenlisten ohne Eigentümer (SHARE), Phase 36.1
+
+- [ ] **SHARE-01**: Kalenderwerkzeuge (`calendar_list_events`, `calendar_create_event`, das Terminbein von `prepare_context` und Kalendertreffer in `fetch`/`search`/`unified_search`) nennen einen fremd geteilten Kalender nie mit Eigentümer, Konto-Id oder einer URI mit `_shared_by_`, auch nicht in Hinweisen, Kandidatenlisten und `degraded`; Namen nur in der genauen Form "<name> (<x>)" mit paarigen Klammern gekürzt, sonst neutral (Owner 27.11.2026).
+- [ ] **SHARE-02**: Aufgabenwerkzeuge halten dieselbe Regel auf jedem Ausgabeweg, auch wenn der Abgleich von D-32-14 nicht greift (dann neutral statt Name mit Eigentümer).
+- [ ] **SHARE-03**: Eine gemeinsame Hilfsfunktion für Kontakte, Kalender und Aufgaben; Unit-Tests mit den Fehl-Beispielen der Prüfung von Phase 36, Gegenprobe R9, Livebeleg auf NC34 und NC35 durch die Hauptsitzung, unabhängige secure-phase 36.1 mit `threats_open: 0`.
+
 ### Forms aus dem PR von Excauboi (FORM), Phase 37
 
 - [ ] **FORM-01**: Vor dem Review liegt eine eigene, vom PR unabhängige Referenzmessung der Rechte von Forms (API v3, Forms 5.x) gegen eine echte Nextcloud mit Forms vor: wer welche Formulare listet, wer Fragen sieht, wer Antworten sieht (sechs Rollen laut 37-RESEARCH.md: Eigentümer, Freigabe mit Ergebnisrecht, Freigabe ohne Ergebnisrecht ohne und mit eigener Einreichung, Fremdkonto, Admin ohne Freigabe; dazu ein für alle Konten freigegebenes Formular), welche Routen das prüft, und wie sich Forms ohne installierte App verhält. Die Messung dient als Gegenprobe, nicht als Muster der Umsetzung.
@@ -120,8 +126,9 @@ Stand 27.11.2026: Der Owner hat alle Punkte 1 bis 9 nach den Empfehlungen entsch
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | CONT-01 bis CONT-06 | 36 | Complete (2026-11-27, main ef89aef2; secure-phase 36 läuft) |
+| SHARE-01 bis SHARE-03 | 36.1 | Pending |
 | FORM-01 bis FORM-07 | 37 | Pending (FORM-02 bis FORM-07 warten auf den PR) |
 | FUPD-01 bis FUPD-03 | 38 | Pending (Owner-Bestätigung) |
 | BUDG-01, DOC-06, EXAPP-16 bis EXAPP-18 | 39 | Pending |
 
-Abdeckung: 21 Requirements, alle genau einer Phase zugeordnet.
+Abdeckung: 24 Requirements, alle genau einer Phase zugeordnet.
