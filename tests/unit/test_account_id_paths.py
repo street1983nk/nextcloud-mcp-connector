@@ -212,6 +212,14 @@ def test_the_addressbook_home_uses_the_account_id(creds: Credentials) -> None:
     )
 
 
+def test_the_card_url_uses_the_account_id(creds: Credentials, login: str) -> None:
+    """The one write of the contacts client goes below the id, never below the login (36-04)."""
+    url = carddav.card_url(creds, "contacts", "new.vcf")
+    assert url == f"{BASE}/remote.php/dav/addressbooks/users/{ACCOUNT}/contacts/new.vcf"
+    assert ACCOUNT in url
+    assert login not in url
+
+
 # --- caches keyed by identity ---------------------------------------------------------------
 
 
