@@ -410,11 +410,11 @@ Freigabe für die Harness-Teilung: `share_body` aus `tests/integration/test_task
 
 ## Open Questions
 
-1. **Q-36-01 Standardbuch** (Owner): A, B oder C, plus `shared_out`-Regel. Empfehlung B, mit "eigenes, selbst geteiltes Buch nur bei Nennung" wie D-32-18.
-2. **CONT-05 "Anzahl der Felder"**: das Audit kennt nur Namen gesetzter Parameter, keine Zählung. Empfehlung: kein neues Audit-Feld; Eintrag trägt `addressbook`, falls gesetzt, Werkzeugname und Ergebnis; Requirement-Wortlaut im Plan auf "Namen, keine Werte" präzisieren oder Owner fragen.
-3. **CONT-06 "403"**: nach Messung auf den gemessenen Status (vermutlich 404) richtigstellen; das ist eine Änderung an REQUIREMENTS.md und braucht einen Satz an den Owner.
-4. **Antwortname geteilter Bücher**: `contacts_search` gibt heute den rohen Anzeigenamen samt "(Eigentümer)" aus. Für `contacts_create` gleich halten (Konsistenz: "use the name contacts_search reports") oder wie Aufgaben kürzen? Empfehlung: gleich wie `contacts_search`, die URI eines geteilten Buchs nie; Änderung an `contacts_search` gehört nicht in diese Phase.
-5. **Q-36-02**: weitere Felder nein (Empfehlung bleibt).
+1. **Q-36-01 Standardbuch** (Owner): A, B oder C, plus `shared_out`-Regel. Empfehlung B, mit "eigenes, selbst geteiltes Buch nur bei Nennung" wie D-32-18. ROUTED: 36-02 Task 3 (Owner)
+2. **CONT-05 "Anzahl der Felder"**: das Audit kennt nur Namen gesetzter Parameter, keine Zählung. Empfehlung: kein neues Audit-Feld; Eintrag trägt `addressbook`, falls gesetzt, Werkzeugname und Ergebnis; Requirement-Wortlaut im Plan auf "Namen, keine Werte" präzisieren oder Owner fragen. ROUTED: 36-02 Task 3 (Owner)
+3. **CONT-06 "403"**: nach Messung auf den gemessenen Status (vermutlich 404) richtigstellen; das ist eine Änderung an REQUIREMENTS.md und braucht einen Satz an den Owner. ROUTED: 36-02 Task 3 (Owner)
+4. **Antwortname geteilter Bücher**: `contacts_search` gibt heute den rohen Anzeigenamen samt "(Eigentümer)" aus. Für `contacts_create` gleich halten (Konsistenz: "use the name contacts_search reports") oder wie Aufgaben kürzen? Empfehlung: gleich wie `contacts_search`, die URI eines geteilten Buchs nie; Änderung an `contacts_search` gehört nicht in diese Phase. ROUTED: 36-02 Task 3 (Owner)
+5. **Q-36-02**: weitere Felder nein (Empfehlung bleibt). ROUTED: 36-02 Task 3 (Owner)
 
 ## Sources
 
