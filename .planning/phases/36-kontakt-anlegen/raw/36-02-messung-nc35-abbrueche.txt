@@ -1,0 +1,36 @@
+# Abgebrochene Startversuche NC35 (RAM-Gate), vor dem erfolgreichen Lauf
+# contacts_measure.py up nc35 2026-11-27T06:52:51Z
+
+== up nc35 ==
+DOCKER laufend=0 fremd=0
+RAM frei_kib=3764388 gate=rot
+ABBRUCH RAM gate shut; nothing was started
+# contacts_measure.py live nc35 2026-11-27T06:52:52Z
+
+== live nc35 steps=buecher,eigenschaften,schreiben,lesen, start 2026-11-27T06:52:52Z ==
+GRUNDLINIE konten=0
+BLOCK FAILED | live nc35 | RunFailed: docker exec -i -u www-data nc35-nc exited 1: Error response from daemon: container 8d6cd7d3cbe30e9e0dad4a4c544b620374d0e2c8045e4b649dcc0caf453cd7ff is not running
+AUFRAEUMEN karten=0 freigaben=0 konten=0 rest=0 grundlinie_gleich=ja
+ABBRUCH docker exec -i -u www-data nc35-nc exited 1: Error response from daemon: container 8d6cd7d3cbe30e9e0dad4a4c544b620374d0e2c8045e4b649dcc0caf453cd7ff is not running
+# contacts_measure.py teardown nc35 2026-11-27T06:52:53Z
+
+== teardown nc35 ==
+AUFRAEUMEN karten=0 freigaben=0 konten=0 rest=0
+# contacts_measure.py stop nc35 2026-11-27T06:52:53Z
+
+== stop nc35 ==
+DOCKER ende eigene=0
+# contacts_measure.py up nc35 2026-11-27T06:55:39Z
+
+== up nc35 ==
+DOCKER laufend=0 fremd=0
+RAM frei_kib=3963617 gate=rot
+ABBRUCH RAM gate shut; nothing was started
+# contacts_measure.py teardown nc35 2026-11-27T06:55:40Z
+
+== teardown nc35 ==
+AUFRAEUMEN karten=0 freigaben=0 konten=0 rest=0
+# contacts_measure.py stop nc35 2026-11-27T06:55:41Z
+
+== stop nc35 ==
+DOCKER ende eigene=0
