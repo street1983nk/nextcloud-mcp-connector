@@ -1,34 +1,33 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.8
-milestone_name: Tasks-Bundle und Ordner anlegen (Release 0.8.0)
-status: Awaiting next milestone
-stopped_at: "Phase 35 (Einzelphase, Release 0.9.0 Profile Fields) complete; 0.9.0 im Store"
-last_updated: "2026-11-21T03:30:00.000Z"
-last_activity: 2026-11-21, Phase 35 abgeschlossen; Release 0.9.0 im Store (Tag v0.9.0 auf b70a860f, store-submit Lauf 44854983055 HTTP 201, Katalog 0.9.0), CI auf main 1679c2c5 grün, secure-phase 35 threats_open 0; Antworten auf #53, PR #54, PR #49 gepostet
+milestone: v1.9
+milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
+status: planning
+last_updated: "2026-11-27T05:02:12.963Z"
+last_activity: 2026-11-27, Milestone v1.9 gestartet
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 50
-  completed_plans: 50
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-14)
+See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer.
-**Current focus:** Kein aktiver Milestone. Release 0.9.0 (Phase 35, Einzelphase) steht seit 21.11.2026 im Store. Nächstes Connector-Thema 0.10.0 (PR #54 mit eigenem Schalter); vorher arbeitet der Owner an Findling.
+**Current focus:** Milestone v1.9 (Release 0.10.0): `contacts_create` (#62, wir), `forms_browse` und `forms_create` (#61, PR von Excauboi ausstehend), Kandidat PR #54; Planung 27.11.2026, nichts gebaut.
 
 ## Current Position
 
-Phase: 35 complete (Einzelphase, Release 0.9.0)
+Phase: Not started (defining requirements)
 Plan: keiner
-Status: Awaiting next milestone
-Last activity: 2026-11-21, Phase 35 abgeschlossen, 0.9.0 im Store
+Status: Defining requirements
+Last activity: 2026-11-27, Milestone v1.9 gestartet (Requirements und Roadmap)
 
 ## Performance Metrics
 
