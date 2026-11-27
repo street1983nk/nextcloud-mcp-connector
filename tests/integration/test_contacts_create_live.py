@@ -29,7 +29,8 @@ a write function of the product.
 The cases, by name: ``anlegen-eigen``, ``suche-findet``, ``zweites-put``, ``uid-belegt``,
 ``system-genannt``, ``system-direkt``, ``geteilt-lesend-genannt``, ``geteilt-lesend-direkt``,
 ``geteilt-schreibend-ohne-nennung``, ``geteilt-schreibend-genannt``, ``selbst-geteilt``,
-``zwei-konten``, ``ohne-buch``, ``eingabe-abgelehnt`` and ``audit``.
+``zwei-konten``, ``ohne-buch``, ``eingabe-abgelehnt``, ``audit`` and ``suche-geteilt``
+(contacts_search names the shared books of b without their owner, T-36-F-02).
 
 The accounts of the run (``p36live<stamp><role>``): ``a`` owns ``contacts`` and a second
 private book and sees two books of ``b``, one shared read only and one shared with write
@@ -1232,6 +1233,56 @@ async def test_audit_names_the_tool_the_outcome_and_addressbook_only(
             not any(value in everything for value in secrets_of_call),
             "kein wert in irgendeiner spalte",
         )
+
+
+#: One card per shared book of b, written by the harness of b, for ``suche-geteilt``.
+SEARCH_SHARED = f"{P}-gs"
+
+
+def _seed_shared_cards(run: Run) -> dict[str, str]:
+    """Full name to expected book name; the cards are written once per run by owner b."""
+    expected = {f"{SEARCH_SHARED}-ro": READ_BOOK, f"{SEARCH_SHARED}-rw": WRITE_BOOK}
+    for full_name, uri in expected.items():
+        if any(
+            role == "b" and book == uri and name.startswith(f"{full_name}.")
+            for role, book, name in run.cards
+        ):
+            continue
+        uid = str(uuid.uuid4())
+        name = f"{full_name}.{uid}.vcf"
+        response = run.harness["b"].request(
+            "PUT",
+            run.card_url("b", uri, name),
+            content=harness_card(uid, full_name),
+            headers={"If-None-Match": "*", "Content-Type": VCARD_TYPE},
+        )
+        record(f"SETUP suche-geteilt karte buch={uri} status={response.status_code}")
+        assert response.status_code == 201, f"harness PUT into {uri}: {response.status_code}"
+        run.cards.append(("b", uri, name))
+        run.uids.add(uid)
+    return expected
+
+
+@pytest.mark.parametrize("art", ARTS)
+async def test_suche_geteilt_names_shared_books_without_their_owner(run: Run, art: str) -> None:
+    """contacts_search as a: hits of both shared books of b carry the book name only (T-36-F-02)."""
+    expected = _seed_shared_cards(run)
+    with Case(run, "suche-geteilt", art) as case:
+        async with measured(case) as clients:
+            answer = keep(run, await contacts_tools.search(clients, SEARCH_SHARED))
+        hits = [hit for hit in answer.get("contacts") or [] if isinstance(hit, dict)]
+        found = {str(hit.get("full_name")): str(hit.get("addressbook")) for hit in hits}
+        case.expect(
+            len(hits) == len(expected) and set(found) == set(expected), f"treffer={len(hits)}"
+        )
+        for full_name, book in expected.items():
+            case.expect(found.get(full_name) == book, f"buchname {book[-2:]} ohne eigentuemer")
+        case.expect(
+            not names_b(run, json.dumps(answer, ensure_ascii=False)),
+            "antwort ohne konto-id und ohne _shared_by_",
+        )
+        case.expect("degraded" not in answer, "kein degraded")
+        case.expect(not puts(case.seen), "kein PUT")
 
 
 async def test_no_answer_of_the_run_names_the_owner_of_a_shared_book(run: Run) -> None:
