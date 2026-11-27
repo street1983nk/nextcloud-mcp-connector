@@ -1,0 +1,8 @@
+BASIS E=239788813831d02171468c7e07a5ab9cf70be0b7
+FIXCOMMIT carddav=bea49914 caldav=263180c6
+TOR-A fixdateien=sauber vorfahren=ja raw_r_ausserhalb_kommentar=0
+GEZIELT pytest passed=332 exit=0
+GEZIELT dateien=tests/unit/test_caldav_owner_leaks.py,tests/unit/test_carddav_owner_leaks.py,tests/unit/test_contacts_search_shared_names.py,tests/unit/test_contacts_create.py,tests/unit/test_tasks_client.py,tests/unit/test_calendar_tools.py
+ARBEITSORT main
+VOLLE-GATES ausstehend (36.1-06)
+ENTSCHEIDE gelesen=5
