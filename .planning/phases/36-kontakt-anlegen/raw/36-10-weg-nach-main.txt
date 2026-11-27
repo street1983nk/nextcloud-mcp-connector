@@ -8,3 +8,4 @@ branch_vor_main=42
 threats_open=0
 HAUPTREPO ausgecheckt=main unversioniert=.planning/phases/35-release-0-9-0-profile-fields/.gitkeep (nicht im Branch, kein Konflikt beim Fast-Forward)
 STAND branch=32603e035ad2795acf0660828de2de1234e8c080 main=7bce62c1dad28974a842730d64879e3fea27e465 origin_main=42e6a6cd280122c1dbf2ba02f9964130d77fb2d1 vor=ff-lokal 2026-11-27T11:35:28Z main_ist_vorfahr=ja origin_vor_main=0
+ENDSTAND main=77f2944d9db40fae1857c8f8ce7da47a583940b9 origin_main=42e6a6cd280122c1dbf2ba02f9964130d77fb2d1 code_auf_main=ja security_auf_main=ja (threats_open 0, Nachtrag T-36-10) weg=b ff=ja push=nein lokal_vor_origin=63 (vor dem Abschlusscommit)

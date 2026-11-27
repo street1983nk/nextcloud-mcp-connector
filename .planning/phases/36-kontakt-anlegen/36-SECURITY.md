@@ -133,12 +133,28 @@ T-36-F-02 ist **nicht** akzeptiert, sondern nach dem Owner-Entscheid `gap` behob
 
 ---
 
+## Nachtrag 36-10: Weg nach main (Register T-36-10)
+
+Weg B nach `FREIGABE weg antwort=b` und `FREIGABE ff-lokal antwort=ja` (raw/36-freigaben.txt): lokaler Fast-Forward von `main` 7bce62c1 auf 77f2944d per `git merge --ff-only plan/v1.9-0100` im Hauptrepo, kein Push, `origin/main` unverändert 42e6a6cd. Belege in raw/36-10-weg-nach-main.txt (zwei STAND-Zeilen, ENDSTAND).
+
+| Threat ID | Category | Component | Disposition | Mitigation | Status | Evidence |
+|-----------|----------|-----------|-------------|------------|--------|----------|
+| T-36-10-01 | Spoofing | fremde Autorschaft oder Trailer auf main | mitigate | Prüfung über main..Branch vor dem Fast-Forward | CLOSED | 43 Commits (Stand d8a6d137), Autor und Committer nur street1983nk, 0 Trailer, 0 Schließwörter; ab d8a6d137 nur Planungscommits mit derselben Identität |
+| T-36-10-02 | Repudiation | Schritt nach main ohne Owner-Freigabe | mitigate | FREIGABE weg und ff-lokal vor dem Schritt | CLOSED | beide Zeilen in raw/36-freigaben.txt (cb103dda, 32603e03), vom Koordinator auf Owner-Antwort eingetragen |
+| T-36-10-03 | Tampering | Merge-Commit, Force-Push, Rebase mit Fremdcode | mitigate | nur `--ff-only`, kein Rebase nötig (`main_ist_vorfahr=ja`) | CLOSED | `main` = Branch-Kopf 77f2944d, kein Merge-Commit, kein Push |
+| T-36-10-04 | Tampering | Arbeit anderer Sitzungen im Hauptrepo überschrieben | mitigate | kein Checkout, `--ff-only` | CLOSED | Hauptrepo auf `main`, einzige unversionierte Datei `.planning/phases/35-release-0-9-0-profile-fields/.gitkeep` unberührt |
+| T-36-10-05 | Information Disclosure | PR-Text mit Session-Zeile | mitigate | Weg B ohne PR | CLOSED | kein PR angelegt |
+| T-36-10-06 | Denial of Service | GitHub-API-Last | mitigate | Weg B ohne CI-Beobachtung | CLOSED | keine GitHub-Abfrage außer `git fetch` |
+
+---
+
 ## Security Audit Trail
 
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-11-27 | 50 | 49 | 1 (T-36-F-02, niedrig, Owner-Entscheid offen) | Ausführer 36-09, Audit an bc483423 |
 | 2026-11-27 | 50 | 50 | 0 | Ausführer 36-09, Nachprüfung an 9f725756 nach Gap-Fix T-36-F-02 (Gates: 8865 passed, 35 skipped; Budget 23876/33, 19549/28; ruff, pyright 0, vulture grün) |
+| 2026-11-27 | 56 | 56 | 0 | Ausführer 36-10, Nachtrag Register T-36-10 nach dem lokalen Fast-Forward auf 77f2944d |
 
 ---
 
