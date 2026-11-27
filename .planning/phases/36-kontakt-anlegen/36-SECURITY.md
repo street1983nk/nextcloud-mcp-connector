@@ -2,7 +2,7 @@
 phase: 36
 slug: kontakt-anlegen
 status: open
-threats_open: 2
+threats_open: 3
 asvs_level: 1
 block_on: high
 register_authored_at_plan_time: true
@@ -97,6 +97,7 @@ audited_head: ef89aef2
 | T-36-F-03 | Tampering (Umfeld: Änderungen außerhalb der vier Dateien, neue Netzaufrufe) | src/ | mitigate | Umfeldprüfung | CLOSED | siehe Abschnitt "Umfeldprüfung", ohne Befund |
 | T-36-F-04 | Information Disclosure (URI eines geteilten Buchs samt Konto-Id des Eigentümers in einer Fehlermeldung) | carddav.py:166-188 `safe_segment`, erreicht über :162 `addressbook_url` aus :785 `query_contacts` (contacts_search, auch in `degraded` und im Fehler "None of the address books could be read") und über :645 `card_url` (contacts_create) | mitigate (offen, Owner-Entscheid nötig) | keine: `safe_segment` schreibt den rohen Wert in die Meldung (`f"The {what} name {raw!r} contains a path separator."`, :180). Trägt die URI eines geteilten Buchs einen `\` (oder ein `%2F`, das :304 und :512 per `unquote` zu `/` machen), lautet die Antwort beider Werkzeuge `The address book name 'a\\b_shared_by_<konto-id>' contains a path separator.` | **OPEN** (niedrig) | Befund der unabhängigen Prüfung an ef89aef2, Gegenprobe P2 unten (Fälle `geteilt-backslash-uri` und `geteilt-backslash-uri-genannt`: `konto_id_oder_uri=JA`). Ob Nextcloud ein Adressbuch mit `\` im URI anlegt (MKCOL mit `%5C`), ist nicht gemessen; der Codepfad selbst ist belegt und widerspricht der Zusage "nie die URI" aus T-36-04-04, T-36-05-05 und T-36-F-02. Vorschlag: Meldung von `safe_segment` ohne den Rohwert, mindestens bei `_shared_by_` im Wert; Test mit gepflanzter URI je Werkzeug |
 | T-36-F-05 | Information Disclosure (Anzeigename des Eigentümers bleibt im Buchnamen) | carddav.py:109-139 `public_name`, `_group_start` | mitigate (offen, Owner-Entscheid nötig) | keine für Eigentümernamen mit unpaarigen Klammern: `_group_start` zählt Klammern rückwärts und findet bei `Bob :)`, `Bob)` oder `(Bob` keine abschließende Gruppe beziehungsweise keine mit Leerzeichen davor; dann bleibt der ganze Name `Team (Bob :))` stehen. Bei `Bob ((x)` kommt `Team (Bob` heraus, also ein Teil des Eigentümernamens | **OPEN** (niedrig) | Gegenprobe P1 unten. Betrifft contacts_search (`AddressBookRef.label`, :152) und contacts_create (`_shown`, contacts.py:486-488) gleich. Die Konto-Id selbst ist nicht betroffen, solange Nextcloud-Konto-Ids keine Klammern enthalten (Annahme aus der Nextcloud-Zeichenregel für Benutzernamen, hier nicht gemessen); der Anzeigename des Eigentümers wählt dieser frei. Vorschlag: den Eigentümernamen gezielt als Suffix ` (<name>)` entfernen, wenn die Discovery ihn liefert (vorher messen, ob Nextcloud ihn für Adressbücher ausgibt); geht das nicht eindeutig, generisch `a shared address book` zeigen statt eines Teilnamens; Tests mit den Formen aus P1 |
+| T-36-F-06 | Information Disclosure (URI eines geteilten Kalenders oder einer geteilten Aufgabenliste samt Konto-Id des Eigentümers in einer Fehlermeldung) | caldav.py:107-122 `safe_segment`, erreicht über `calendar_url` aus calendar_list_events, calendar_create_event und den Aufgabenwerkzeugen | mitigate (Owner-Entscheid 2026-11-27: Lücke, mitbeheben) | Meldungen ohne Rohwert, analog T-36-F-04 | OPEN (Fix committet, erneute unabhängige Prüfung ausstehend) | RED a80f73f9 (tests/unit/test_caldav_owner_leaks.py, 6 Fälle, vorher rot: Konto-Id in "… contains a path separator" und in `degraded` von calendar_list_events), GREEN 263180c6; Gegenprobe R9 an einer Kopie mit Rohwert in der Meldung: 4 failed |
 
 ---
 
@@ -197,3 +198,13 @@ Weg B nach `FREIGABE weg antwort=b` und `FREIGABE ff-lokal antwort=ja` (raw/36-f
 - [ ] `status: verified` set in frontmatter: zurückgenommen auf `status: open` bis zum Owner-Entscheid
 
 **Approval:** verified 2026-11-27 für den lokalen Stand 9f725756; durch die unabhängige Prüfung an ef89aef2 aufgehoben, bis T-36-F-04 und T-36-F-05 per Gap-Plan geschlossen oder vom Owner als Risiko akzeptiert sind. `/gsd:secure-phase 36` (State A) läuft durch die Hauptsitzung auf `main` nach 36-10; der Livebeleg von contacts_search mit geteiltem Buch folgt vorher durch die Hauptsitzung.
+
+## Fix-Belege zu T-36-F-04, T-36-F-05 und T-36-F-06 (Ausführer, 2026-11-27, vor der erneuten unabhängigen Prüfung)
+
+- Owner-Entscheide: T-36-F-04 und T-36-F-05 als Lücke (500e8212), T-36-F-06 mitbeheben (in OWNER-ENTSCHEIDE-v1.9.md).
+- T-36-F-04: `carddav.safe_segment` nennt den Wert nicht mehr ("The address book name is a dot path segment.", "… contains a path separator."). RED 3c843216 (tests/unit/test_carddav_owner_leaks.py), GREEN bea49914.
+- T-36-F-05: `carddav.public_name` kürzt einen fremd geteilten Namen nur in der genauen Form "<name> (<x>)" mit paarigen Klammern (Gruppe am Ende schließt paarig, beginnt nach einem Leerzeichen, Name davor vorhanden und selbst paarig), sonst `SHARED_LABEL`. Die Fehl-Beispiele des Prüfers (`Bob :)`, `Bob)`, `(Bob`, `Bob ((x)`) sind Testfälle. RED 3c843216, GREEN bea49914. Der frühere Testfall `("Plain", shared=True) -> "Plain"` erwartet jetzt `SHARED_LABEL` (Folge des Owner-Entscheids).
+- T-36-F-06: siehe Registerzeile; RED a80f73f9, GREEN 263180c6.
+- Gegenproben R9 an Kopien von `src` (nie über die Umsetzung): carddav mit zurückgedrehter Klammerprüfung und Rohwert in der Meldung 5 failed; caldav mit Rohwert 4 failed.
+- Volle Gates vor den GREEN-Commits, allein im Vordergrund nach dem Signal "Speicher frei": pytest unit+contract 8893 passed, 35 skipped; Budget 23876 Bytes bei 33 Werkzeugen (26000), Standard 19549 bei 28; ruff check und format grün (431 Dateien); pyright 0; vulture grün; Strichprüfung mit Positivkontrolle 0 Treffer.
+- `threats_open: 3` (T-36-F-04, -05, -06) bleibt, bis die unabhängige Prüfung die Fixes bestätigt.
