@@ -5,3 +5,6 @@ ENTSCHEID wortlaut-cont-06 antwort=vorschlag status=404 datum=2026-11-27 quelle=
 ENTSCHEID wortlaut-cont-05 antwort=vorschlag datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
 ENTSCHEID name-geteilt antwort=wie-contacts-search datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
 ENTSCHEID gate-27 antwort=freigabe zahlen=27->28,28->29 testnamen=28 datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID gate-27-live antwort=bestaetigt datei=tests/integration/test_profile_fields_live.py zahlen=27->28 datum=2026-11-27 quelle=owner zitat="Ok go mit den Empfehlungen"
+ENTSCHEID gate-27b antwort=freigabe dateien=tests/unit/test_live_requirement.py,.github/workflows/ci.yml zeile="PROFILE-FIELDS tools without switch=28 with switch=29" datum=2026-11-27 quelle=owner zitat="Ok go mit den Empfehlungen"
+FREIGABE live antwort=ja plan=36-08 instanzen=nc34,nc35 seriell ausfuehrung=hauptsitzung datum=2026-11-27 quelle=owner zitat="Ok go mit den Empfehlungen"
