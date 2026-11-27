@@ -412,3 +412,10 @@ background
 # --- Tool logic ahead of its registration, plan 33-08 --------------------------------------
 # Empty again: move_task sat here between task 1 and task 2 and left with tasks_move, which
 # calls it.
+
+# --- Contacts create path ahead of its writer and tool, plan 36-03 ---------------------
+# build_vcard and discover_write_targets stay here until 36-04/36-05 use them; generated
+# is the WriteTarget field the target choice of 36-05 reads.
+build_vcard
+discover_write_targets
+generated

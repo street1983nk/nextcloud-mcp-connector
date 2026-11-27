@@ -24,6 +24,7 @@ This module only reads. It sends PROPFIND and REPORT and nothing else, which the
 tests assert by grep: contacts have no write path in this phase (threat T-01-57).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -69,6 +70,27 @@ _NO_ADDRESSBOOK = (
 )
 
 _TERM_HINT = "Give at least one word, for example a last name or a part of a mail address."
+
+#: The vCard version of a new card (plan 36-03, measured in 36-02: sabre stores it as sent
+#: and repairs nothing when VERSION, UID and one FN are present).
+VCARD_VERSION = "4.0"
+
+#: Privileges that allow adding a card to a book, at least one of them. Measured in 36-02
+#: on Nextcloud 34.0.3 and 35: own books and writable shares carry ``bind`` and ``write``,
+#: read only shares and the system directory carry neither, the interaction book carries
+#: ``unbind`` only. ``write-properties`` does not count, it stands on read only shares too.
+WRITE_PRIVILEGES = frozenset({"bind", "write", "all"})
+
+#: ``oc:read-only`` texts that do not make a book read only. Measured in 36-02: the
+#: property is missing on own books and empty on a writable share; ``1`` on read only ones.
+_NOT_READ_ONLY = ("", "0", "false")
+
+_OWNER_PRINCIPAL = f"{{{xml.OC}}}owner-principal"
+_READ_ONLY = f"{{{xml.OC}}}read-only"
+_INVITE = f"{{{xml.OC}}}invite"
+_PRIVILEGE_SET = f"{{{xml.DAV}}}current-user-privilege-set"
+_PRINCIPAL_USERS = "principals/users/"
+_SHARED_MARKER = "_shared_by_"
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,6 +278,265 @@ def _is_addressbook(props: etree._Element) -> bool:
         return False
     types = {str(child.tag) for child in resourcetype if isinstance(child.tag, str)}
     return f"{{{xml.CARD}}}addressbook" in types
+
+
+# --------------------------------------------------------------------------------------
+# Building a new card (CONT-04)
+# --------------------------------------------------------------------------------------
+
+
+def has_forbidden_char(value: str) -> bool:
+    """Whether a text value carries a character a card value may not hold.
+
+    True for every character below U+0020 (TAB, CR and LF included), U+007F, the C1
+    controls U+0080 to U+009F, the Unicode line and paragraph separators U+2028 and U+2029,
+    and for a value that cannot be encoded as UTF-8 (a lone surrogate). The tool layer and
+    :func:`build_vcard` both call this one function, so the two checks cannot drift apart.
+    """
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    for char in value:
+        code = ord(char)
+        if code < 0x20 or 0x7F <= code <= 0x9F or code in (0x2028, 0x2029):
+            return True
+    return False
+
+
+def build_vcard(
+    *,
+    uid: str,
+    full_name: str,
+    emails: Sequence[str],
+    phones: Sequence[str],
+    organization: str | None,
+    prodid: str,
+) -> bytes:
+    """Build the card the create path sends, as UTF-8 bytes with CRLF line ends.
+
+    One ``VERSION:4.0``, one ``PRODID``, one ``UID``, one ``FN``, one ``EMAIL`` line per
+    address, one ``TEL`` line per number and at most one ``ORG`` with a single component.
+    No parameter (``TYPE=`` and the like) comes from an input. vobject escapes ``;``, ``,``,
+    ``\\`` and line breaks and folds at 75 bytes without splitting a character; the
+    character check in front of it refuses what vobject would let through unchanged (NUL,
+    BEL, TAB, VT, DEL, see pitfall 4 of 36-RESEARCH.md). A refusal raises ``ValueError``
+    before anything is built; nothing is quietly removed (D-31-08).
+    """
+    _require_text(uid, "uid")
+    _require_text(prodid, "prodid")
+    _require_text(full_name, "full_name")
+    for address in emails:
+        _require_text(address, "emails")
+    for number in phones:
+        _require_text(number, "phones")
+    if organization:
+        _require_text(organization, "organization")
+
+    card = vobject.vCard()
+    card.add("version").value = VCARD_VERSION
+    card.add("prodid").value = prodid
+    card.add("uid").value = uid
+    card.add("fn").value = full_name
+    for address in emails:
+        card.add("email").value = address
+    for number in phones:
+        card.add("tel").value = number
+    if organization:
+        # A list with one element: ORG is structured, and the separator inside the name
+        # is escaped instead of starting a second component.
+        card.add("org").value = [organization]
+    return card.serialize().encode("utf-8")
+
+
+def _require_text(value: str, field: str) -> None:
+    if not value.strip():
+        raise ValueError(f"An empty value is not allowed in {field}.")
+    if has_forbidden_char(value):
+        raise ValueError(f"A control or line separator character is not allowed in {field}.")
+
+
+# --------------------------------------------------------------------------------------
+# Where a new card may go (CONT-02)
+# --------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class WriteTarget:
+    """One address book of the home, with what the create path needs to know about it.
+
+    ``uri`` is for request URLs only: on a shared book it carries the account id of its
+    owner, so it stays out of every answer, message and hint; ``display_name`` is the name
+    that may be shown. ``own`` is a book of this account, ``writable`` allows adding a card,
+    ``shared_out`` is an own book this account shares with others, ``generated`` is one of
+    the books Nextcloud creates by itself (system directory, recently contacted).
+    """
+
+    uri: str
+    display_name: str
+    own: bool
+    writable: bool
+    shared_out: bool
+    generated: bool
+
+
+def build_write_discovery_body() -> bytes:
+    """The PROPFIND body of the write target discovery.
+
+    A body of its own: the discovery of contacts_search asks for less and stays as it is
+    (byte pin in ``tests/unit/test_carddav_write_discovery.py``).
+    """
+    root = etree.Element(
+        f"{{{xml.DAV}}}propfind",
+        nsmap={"d": xml.DAV, "oc": xml.OC, "card": xml.CARD},
+    )
+    prop = etree.SubElement(root, f"{{{xml.DAV}}}prop")
+    etree.SubElement(prop, f"{{{xml.DAV}}}displayname")
+    etree.SubElement(prop, f"{{{xml.DAV}}}resourcetype")
+    etree.SubElement(prop, _PRIVILEGE_SET)
+    etree.SubElement(prop, _OWNER_PRINCIPAL)
+    etree.SubElement(prop, _READ_ONLY)
+    etree.SubElement(prop, _INVITE)
+    return etree.tostring(root, xml_declaration=True, encoding="utf-8")
+
+
+async def discover_write_targets(
+    client: httpx.AsyncClient, creds: Credentials
+) -> list[WriteTarget]:
+    """List every address book of the account with its rights, one request.
+
+    Generated books stay in the list, marked, so the caller can tell "only generated books"
+    apart from "nothing at all". A home without a single address book is the same error
+    with a way out as in :func:`discover_addressbooks` (pitfall 8 of 36-RESEARCH.md).
+    """
+    home = addressbooks_home_url(creds)
+    response = await client.request(
+        "PROPFIND",
+        home,
+        headers={"Depth": "1", "Content-Type": "application/xml"},
+        content=build_write_discovery_body(),
+        auth=creds.auth(),
+    )
+    _check(response, "the address book list")
+
+    targets = parse_write_targets(
+        response.content, home_path=urlsplit(home).path, own_account=creds.account
+    )
+    if not targets:
+        message, hint = _NO_ADDRESSBOOK
+        raise ToolError(message=message, hint=hint)
+    return targets
+
+
+def parse_write_targets(
+    body: str | bytes, *, home_path: str, own_account: str
+) -> list[WriteTarget]:
+    """Read the write discovery Multi-Status into :class:`WriteTarget` entries.
+
+    The rules, each tied to a measured line of 36-02:
+
+    * ``own``: ``oc:owner-principal`` is missing or names ``own_account``, and the URI does
+      not carry the share marker. Own books had no owner principal, shares a foreign one.
+    * ``writable``: one of :data:`WRITE_PRIVILEGES` and an ``oc:read-only`` text in
+      :data:`_NOT_READ_ONLY` (or none). Any other read-only text wins over the privileges.
+    * ``shared_out``: ``oc:invite`` holds at least one ``oc:user`` entry.
+    * ``generated``: the URI starts with one of :data:`GENERATED_PREFIXES`.
+
+    The home collection itself and every collection that is no address book are dropped.
+    """
+    root = xml.parse_root(body)
+    if root.tag != f"{{{xml.DAV}}}multistatus":
+        raise ToolError(
+            message="Expected a DAV Multi-Status response for the address book list.",
+            hint="Check that the base URL points at Nextcloud itself and not at a login page.",
+        )
+
+    home = (home_path or "").rstrip("/")
+    found: list[WriteTarget] = []
+    for response in root.findall(f"{{{xml.DAV}}}response"):
+        href = (response.findtext(f"{{{xml.DAV}}}href") or "").strip()
+        path = urlsplit(href).path.rstrip("/")
+        if not path or (home and path == home):
+            continue
+        uri = unquote(path.rsplit("/", 1)[-1])
+        if not uri:
+            continue
+        props = _all_ok_props(response)
+        if not _is_addressbook_props(props):
+            continue
+
+        name_element = props.get(f"{{{xml.DAV}}}displayname")
+        display_name = (name_element.text or "").strip() if name_element is not None else ""
+        read_only = props.get(_READ_ONLY)
+        read_only_text = (read_only.text or "").strip().lower() if read_only is not None else ""
+        found.append(
+            WriteTarget(
+                uri=uri,
+                display_name=display_name or uri,
+                own=_is_own(props.get(_OWNER_PRINCIPAL), own_account) and _SHARED_MARKER not in uri,
+                writable=read_only_text in _NOT_READ_ONLY
+                and bool(WRITE_PRIVILEGES & _granted(props.get(_PRIVILEGE_SET))),
+                shared_out=_invite_entries(props.get(_INVITE)) > 0,
+                generated=uri.startswith(GENERATED_PREFIXES),
+            )
+        )
+    return found
+
+
+def _all_ok_props(response: etree._Element) -> dict[str, etree._Element]:
+    """Every property of every 2xx propstat of one response, by its tag."""
+    props: dict[str, etree._Element] = {}
+    for propstat in response.findall(f"{{{xml.DAV}}}propstat"):
+        status = propstat.find(f"{{{xml.DAV}}}status")
+        text = (status.text or "") if status is not None else ""
+        if text and " 2" not in text:
+            continue
+        prop = propstat.find(f"{{{xml.DAV}}}prop")
+        if prop is None:
+            continue
+        for child in prop:
+            if isinstance(child.tag, str):
+                props[child.tag] = child
+    return props
+
+
+def _is_addressbook_props(props: dict[str, etree._Element]) -> bool:
+    resourcetype = props.get(f"{{{xml.DAV}}}resourcetype")
+    if resourcetype is None:
+        return False
+    return any(child.tag == f"{{{xml.CARD}}}addressbook" for child in resourcetype)
+
+
+def _is_own(principal: etree._Element | None, own_account: str) -> bool:
+    """No owner principal, or the principal of this very account id."""
+    if principal is None:
+        return True
+    href = principal.find(f"{{{xml.DAV}}}href")
+    text = ((href.text if href is not None else principal.text) or "").strip().strip("/")
+    if not text:
+        return True
+    if _PRINCIPAL_USERS not in text:
+        return False
+    account = unquote(text.split(_PRINCIPAL_USERS, 1)[1].split("/", 1)[0])
+    return bool(own_account) and account == own_account
+
+
+def _granted(privilege_set: etree._Element | None) -> set[str]:
+    """Local names of the DAV privileges in ``current-user-privilege-set``."""
+    names: set[str] = set()
+    if privilege_set is None:
+        return names
+    for privilege in privilege_set.findall(f"{{{xml.DAV}}}privilege"):
+        for child in privilege:
+            if isinstance(child.tag, str) and child.tag.startswith(f"{{{xml.DAV}}}"):
+                names.add(etree.QName(child).localname)
+    return names
+
+
+def _invite_entries(invite: etree._Element | None) -> int:
+    if invite is None:
+        return 0
+    return sum(1 for child in invite if child.tag == f"{{{xml.OC}}}user")
 
 
 async def query_contacts(
