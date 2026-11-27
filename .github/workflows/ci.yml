@@ -389,7 +389,7 @@ jobs:
       - name: Profile Fields live through a real MCP client (opt-in tool, PR 49)
         # Definitions for an administrator, the own value for each account, no foreign value
         # for an account without administrator rights (with the administrator as positive
-        # control), and exactly 27 tools without the switch. The switches stand here and not
+        # control), and exactly 28 tools without the switch. The switches stand here and not
         # on the job, so the suite above keeps skipping the file.
         # NC_MCP_EXPECT_PROFILE_FIELDS is the demand of this file: with it a missing
         # prerequisite fails instead of skipping. The shared conftest still skips a run
@@ -411,7 +411,7 @@ jobs:
             exit 1
           fi
           cat profile-fields-live.txt
-          grep -E 'PROFILE-FIELDS tools without switch=27 with switch=28' profile-fields-live.txt
+          grep -E 'PROFILE-FIELDS tools without switch=28 with switch=29' profile-fields-live.txt
           # The switch steers the tool only: the search provider of the app answers with the
           # switch off, and the line says to whom. An administrator finds the private value,
           # the account without administrator rights does not, and it does find the shared one.

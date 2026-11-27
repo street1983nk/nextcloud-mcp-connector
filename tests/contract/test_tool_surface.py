@@ -1206,7 +1206,7 @@ def _account_parameter_findings(
 
 
 def test_no_input_schema_of_the_switched_on_surface_names_an_account_unexplained() -> None:
-    """T-01-95 over all 32 schemas and over every spelling, with the exceptions by name."""
+    """T-01-95 over all 33 schemas and over every spelling, with the exceptions by name."""
     surface = switched_on_surface()
 
     assert surface_findings(surface, EXPECTED_TOOLS) == []
