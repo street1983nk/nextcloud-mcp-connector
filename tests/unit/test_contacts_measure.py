@@ -286,10 +286,10 @@ def test_format_line_is_one_measurement_line() -> None:
 
 
 def test_format_line_quotes_values_with_white_space_and_stays_one_line() -> None:
-    line = measure.format_line("nc34", "apppw", "gleichheit", 200, {"name": "Jörg A\r\nB"})
+    line = measure.format_line("nc34", "apppw", "gleichheit", 200, {"name": "J\u00f6rg A\r\nB"})
     assert "\n" not in line
     assert "\r" not in line
-    assert line.endswith('name="Jörg A\\r\\nB"')
+    assert line.endswith('name="J\u00f6rg A\\r\\nB"')
 
 
 def test_format_line_refuses_a_line_with_a_secret_value() -> None:
@@ -334,3 +334,26 @@ def test_run_accounts_are_only_the_names_of_this_program() -> None:
     assert measure.is_run_account(f"{stamm}b")
     for name in ("admin", "alice", "mcp36", f"{stamm}c", f"x{stamm}a", "mcp36ZZZZZZZZa"):
         assert not measure.is_run_account(name)
+
+
+# --- the card of the measurement ----------------------------------------------------------------
+
+
+def _unfolded_names(card: bytes) -> list[str]:
+    """Own small parser (R9): unfold per RFC 6350 3.2, name is the part before ``:``/``;``."""
+    text = card.decode("utf-8").replace("\r\n ", "").replace("\r\n\t", "")
+    return [line.split(":", 1)[0].split(";", 1)[0].upper() for line in text.split("\r\n") if line]
+
+
+def test_the_measurement_card_is_one_vcard_4_with_the_expected_properties_only() -> None:
+    card = measure.build_card(measure.card_values("mcp36wort"))
+    names = _unfolded_names(card)
+    assert names.count("BEGIN") == 1
+    assert names.count("END") == 1
+    assert set(names) == {"BEGIN", "VERSION", "PRODID", "UID", "FN", "EMAIL", "TEL", "ORG", "END"}
+    assert measure.card_version(card.decode("utf-8")) == "4.0"
+
+
+def test_card_version_reads_a_folded_card_and_a_card_without_version() -> None:
+    assert measure.card_version("BEGIN:VCARD\r\nVERSION:3.\r\n 0\r\nEND:VCARD\r\n") == "3.0"
+    assert measure.card_version("BEGIN:VCARD\r\nEND:VCARD\r\n") == "fehlt"
