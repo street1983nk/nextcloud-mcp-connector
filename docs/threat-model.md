@@ -104,11 +104,31 @@ decision for the operator, see privacy.md, not a vulnerability).
   commentary.
 - Held by: `tests/contract/test_audit_surface.py` and the audit tests, plus
   `occ mcp_connector:audit:verify` at run time.
+- Contacts: `contacts_create` adds one new card and has no path to change or
+  remove one. The contacts client has exactly one write, the PUT of
+  `put_new_card`, sent with `If-None-Match: *` to a name made from a fresh
+  UUID that is also the card's UID, so a card that already has the name
+  answers 412 instead of being replaced. A 412 and a taken UID are reported
+  as a conflict, and the write is not repeated. Before the card is built,
+  every value with a control character (TAB, CR and LF included), U+007F, a
+  C1 control, U+2028, U+2029 or a lone surrogate is refused, not cleaned,
+  and vobject escapes and folds the rest, so a value cannot start a second
+  property or a second card. The tests read the built card with a line
+  reader of their own, not with vobject. Held by:
+  `test_the_module_has_exactly_one_create_only_write` in
+  `tests/unit/test_carddav_client.py` and `test_contact_writes_are_create_only`
+  with `EXPECTED_PUT_CALLS` in `tests/contract/test_no_destructive_calls.py`
+  (threat T-36-01, which in phase 36 replaced T-01-57, the earlier pin that
+  the contacts client wrote nothing at all), and
+  `tests/unit/test_carddav_vcard_builder.py`.
 
 ### Repudiation: can anyone deny what happened?
 
 - With the audit log on, every tool call is recorded with account, tool,
   time, calling client and outcome, never a parameter value or result.
+  For `contacts_create` that is the parameter name `addressbook` at most;
+  the name, mail addresses, phone numbers and organization of the person
+  are on the block list of `src/mcp_connector/audit/allowlist.py`.
   `occ mcp_connector:purge` deliberately does **not** empty the record,
   because the first command a cover-up reaches for must not be the one
   that works.
@@ -143,6 +163,25 @@ decision for the operator, see privacy.md, not a vulnerability).
   there. `tests/integration/test_profile_fields_live.py` measures both
   against a running Nextcloud 34, in CI only; hardening.md section 10 has
   the operator's side.
+- Contacts: a new card does not land unasked in an address book other
+  people see. Without `addressbook`, `contacts_create` writes to the own
+  book `contacts` when it allows writing, is not generated and is not
+  shared by the account; otherwise to the one own writable book when there
+  is exactly one and nobody else sees it; otherwise it refuses and lists the
+  writable books. A book shared into the account, and an own book the
+  account shares with others, are written to only when they are named. The
+  books Nextcloud generates (the directory of all accounts and the recently
+  contacted collection) and a named book that does not allow writing are
+  refused before any write. In answers and messages of `contacts_create` a
+  shared book appears under its display name without the owner Nextcloud
+  appends to it, never under its URI, which carries the owner's account id.
+  Held by `tests/unit/test_contacts_create.py` and the live cases of
+  `tests/integration/test_contacts_create_live.py`.
+- `contacts_search` reports a shared address book under the display name
+  Nextcloud gives the share, which ends in the owner's display name in
+  parentheses; for a share without a display name it would fall back to the
+  URI with the owner's account id. That is the behaviour of the search since
+  its first release, unchanged by `contacts_create`.
 
 ### Denial of service: can this app be used to exhaust the instance?
 
@@ -163,7 +202,8 @@ decision for the operator, see privacy.md, not a vulnerability).
   deliberately not offered. No tool renames, re-shares or changes
   permissions, and nothing moves except `tasks_move`, which relocates one
   task with its subtasks into another own or writable shared list.
-  `files_upload` remains create-only.
+  `files_upload` remains create-only, and so does `contacts_create`, which
+  only adds new cards.
 - Every tool that changes something existing sits behind a switch that
   ships off and needs the ETag read just before. With
   `NC_MCP_FILES_UPDATE` on, `files_update` can replace an existing UTF-8
@@ -176,6 +216,13 @@ decision for the operator, see privacy.md, not a vulnerability).
   classified.
 - Mail is strictly read only, asserted the same way: the family that adds
   the widest untrusted input adds no capability in return.
+- `contacts_create` takes no account parameter. The card URL is built from
+  the account id of the connection, each path segment is checked as one
+  segment, and a named book is looked up only in the address book list of
+  that account. Nextcloud's permission check stays the last word: measured
+  on Nextcloud 34.0.3 and 35.0.0, a PUT into a book shared read only, into
+  the directory of all accounts and onto the path of another account
+  answers 404 and creates no card.
 
 ### Prompt injection, the one that spans all of the above
 
@@ -216,10 +263,12 @@ the three tools are in
    `NC_MCP_TASKS_UPDATE` is enabled, it can complete, reopen, edit or move
    one task at a time, with its subtasks, in every list the user can write
    to. It cannot delete anything.
-2. **Writes into shared containers can expose content.** Created files and
-   tasks, conditionally replaced file content and changed tasks may be
-   visible to other people with access. Review which folders, boards,
-   tables and task lists the connected accounts share, and leave
+2. **Writes into shared containers can expose content.** Created files,
+   tasks and contacts, conditionally replaced file content and changed
+   tasks may be visible to other people with access. A new contact reaches
+   a shared address book only when the call names it. Review which folders,
+   boards, tables, task lists and address books the connected accounts
+   share, and leave
    `NC_MCP_FILES_UPDATE` and `NC_MCP_TASKS_UPDATE` off when the assistant
    does not need them.
 3. **A tag above a share root does not protect the recipient's view.**
