@@ -113,17 +113,37 @@ def public_name(display_name: str, *, shared: bool) -> str:
     the trailing group in parentheses is the owner and is cut off, on shared books only.
     A book without a display name falls back to its URI in the discovery; on a shared book
     that would carry the account id of its owner. Both, and a shared name that is empty
-    without the owner, are shown generically instead (T-36-F-01, T-36-F-02).
+    without the owner, are shown generically instead (T-36-F-01, T-36-F-02). A shared name
+    that is not exactly "<name> (<owner>)" with balanced parentheses on both sides cannot be
+    split safely, so it is shown generically too (T-36-F-05).
     """
     name = display_name
     if _SHARED_MARKER in name:
         return SHARED_LABEL
-    if not shared or not name.endswith(")"):
+    if not shared:
         return name
+    if not name.endswith(")"):
+        return SHARED_LABEL
     start = _group_start(name)
-    if start is not None and (start == 0 or name[start - 1] == " "):
-        name = name[:start].strip()
-    return name or SHARED_LABEL
+    if start is None or start < 2 or name[start - 1] != " ":
+        return SHARED_LABEL
+    head = name[: start - 1].strip()
+    if not head or not _balanced(head):
+        return SHARED_LABEL
+    return head
+
+
+def _balanced(text: str) -> bool:
+    """Every parenthesis of ``text`` closes in order."""
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
 
 
 def _group_start(name: str) -> int | None:
@@ -173,11 +193,13 @@ def safe_segment(value: str, what: str) -> str:
     raw = (value or "").strip()
     if not raw:
         raise ToolError(message=f"No {what} was given.", hint=_URI_HINT)
+    # The value itself stays out of every message: a discovered URI of a shared book carries
+    # the account id of its owner (T-36-F-04).
     if raw in (".", ".."):
-        raise ToolError(message=f"{raw!r} is not an {what} name.", hint=_URI_HINT)
+        raise ToolError(message=f"The {what} name is a dot path segment.", hint=_URI_HINT)
     if "/" in raw or "\\" in raw:
         raise ToolError(
-            message=f"The {what} name {raw!r} contains a path separator.",
+            message=f"The {what} name contains a path separator.",
             hint=_URI_HINT,
         )
     if any(ord(char) < 32 or ord(char) == 127 for char in raw):
