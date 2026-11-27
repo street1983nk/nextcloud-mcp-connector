@@ -220,7 +220,16 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 1. Unit-Tests mit geteilten Kalendern und Listen (inklusive der Fehl-Beispiele unpaariger Klammern und Backslash-URIs) sind grün; keine Ausgabe enthält Konto-Id oder `_shared_by_`.
 2. Eine gemeinsame Hilfsfunktion trägt die Namensregel für Kontakte, Kalender und Aufgaben.
 3. Livebeleg auf NC34 und NC35 (Hauptsitzung) und unabhängige secure-phase 36.1 mit `threats_open: 0`.
-**Plans:** 8 plans, 7 Wellen (36.1-RULES.md; Plan-Checker passed, d23e7675)- [ ] 36.1-01 Eingangstor, Inventur aller Ausgabewege, Owner-Fragen q-361-01..03, zustand-361- [ ] 36.1-02 TDD gemeinsame Hilfsfunktion `nextcloud/clients/shared_names.py`, Kontakte delegieren- [ ] 36.1-03 TDD Kalenderwerkzeuge (caldav, calendar, ids)- [ ] 36.1-04 TDD Aufgaben über die Hilfsfunktion, D-32-14 bleibt- [ ] 36.1-05 TDD fetch, search, unified_search, prepare_context; drei Familien, eine Regel- [ ] 36.1-06 Livetestcode Kalender und Aufgaben, volle Gates- [ ] 36.1-07 Livelauf NC34, dann NC35 durch die Hauptsitzung, Auswertung- [ ] 36.1-08 CHANGELOG EN/DE/FR, threat-model.md, 36.1-SECURITY.md, Übergabe an die unabhängige secure-phase
+
+**Plans:** 8 plans, 7 Wellen (36.1-RULES.md; Plan-Checker passed, d23e7675)
+- [ ] 36.1-01 Eingangstor, Inventur aller Ausgabewege, Owner-Fragen q-361-01..03, zustand-361
+- [ ] 36.1-02 TDD gemeinsame Hilfsfunktion `nextcloud/clients/shared_names.py`, Kontakte delegieren
+- [ ] 36.1-03 TDD Kalenderwerkzeuge (caldav, calendar, ids)
+- [ ] 36.1-04 TDD Aufgaben über die Hilfsfunktion, D-32-14 bleibt
+- [ ] 36.1-05 TDD fetch, search, unified_search, prepare_context; drei Familien, eine Regel
+- [ ] 36.1-06 Livetestcode Kalender und Aufgaben, volle Gates
+- [ ] 36.1-07 Livelauf NC34, dann NC35 durch die Hauptsitzung, Auswertung
+- [ ] 36.1-08 CHANGELOG EN/DE/FR, threat-model.md, 36.1-SECURITY.md, Übergabe an die unabhängige secure-phase
 
 ### Phase 37: Forms aus PR #61
 
