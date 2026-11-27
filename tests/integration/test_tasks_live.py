@@ -64,6 +64,13 @@ object, list or account name, so the evidence can quote it as it stands.
 The env files are only ever loaded with ``set -a``, never read or quoted. Without that
 environment the module skips; with ``NC_MCP_REQUIRE_LIVE=1`` it fails instead (W3 of phase
 31), which is how the CI steps run it.
+
+Plan 36.1-06 adds two cases at the end: ``geteilt-unpaarig-361`` measures with a bracketed
+``NC_MCP_TASKS_BOB_DISPLAY`` (for the live run ``Bärbel) (Probe :)``) whether the discovery
+delivers ``owner-displayname`` and whether it fits the suffix of the list name (line
+``OWNERDISPLAY familie=aufgabenliste``), and ``fremdname-361`` scans every kept answer with a
+scanner of its own that also decodes percent and base64 (36.1-RULES.md section 9a). Neither
+changes a case above them.
 """
 
 import asyncio
@@ -2786,3 +2793,178 @@ async def test_no_answer_of_the_run_names_the_owner_of_a_shared_list(run: Run) -
         case.expect(len(run.answers) >= 15, f"answers kept: {len(run.answers)}")
         case.expect(not found, f"found {len(found)} of 2 names")
         case.expect("_shared_by_" not in text, "no _shared_by_ in any answer")
+
+
+# --- plan 36.1-06: owner-displayname and the scanner of section 9a ------------------------
+
+#: The neutral word of a shared task list (D-36.1-01); a list name never equals it here.
+NEUTRAL_LIST = "a shared task list"
+_SPLIT_361 = re.compile(r"[()\s]+")
+_TOKEN_361 = re.compile(r"[A-Za-z0-9+/=_%.\-]{8,}")
+_COLLECTIONS_361 = " ".join(name for _, _, name in LISTS.values()) + f" {NEUTRAL_LIST} {P}"
+_HOME_PROPFIND_361 = (
+    b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.com/ns">'
+    b"<d:prop><d:displayname/><d:resourcetype/><nc:owner-displayname/></d:prop></d:propfind>"
+)
+
+
+def _unquoted_361(text: str) -> list[str]:
+    views = [text]
+    for _ in range(3):
+        views.append(unquote(views[-1]))
+    return views
+
+
+def _decoded_361(token: str) -> list[str]:
+    """Every run of ``/``-separated pieces of ``token`` that decodes as base64 or base64url."""
+    pieces = token.split("/")[:64]
+    found: list[str] = []
+    for start in range(len(pieces)):
+        for stop in range(start + 1, len(pieces) + 1):
+            candidate = "/".join(pieces[start:stop]).rstrip("=")
+            if len(candidate) < 8 or len(candidate) > 4096:
+                continue
+            padded = candidate + "=" * (-len(candidate) % 4)
+            for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                try:
+                    found.append(decoder(padded).decode("utf-8", errors="ignore"))
+                except ValueError:
+                    continue
+    return found
+
+
+def marks_361(run: Run) -> set[str]:
+    """The account id of bob, his display name in full and in parts, and the share marker."""
+    found = {"_shared_by_", run.bob}
+    display = run.bob_display.strip()
+    if display:
+        found.add(display)
+        for part in _SPLIT_361.split(display):
+            if len(part) >= 3 and part.casefold() not in _COLLECTIONS_361.casefold():
+                found.add(part)
+    return found
+
+
+def leaks_361(text: str, marks: set[str]) -> list[str]:
+    """The marks found in ``text``: raw, percent decoded or inside a base64 piece (36.1 9a)."""
+    views = _unquoted_361(text)
+    for view in list(views):
+        for token in _TOKEN_361.findall(view):
+            for decoded in _decoded_361(token):
+                views.extend(_unquoted_361(decoded))
+    found: list[str] = []
+    for view in views:
+        folded = view.casefold()
+        for mark in marks:
+            if mark and mark.casefold() in folded and mark not in found:
+                found.append(mark)
+    return found
+
+
+def scanner_control_361(run: Run) -> bool:
+    """The scanner finds a planted mark raw and in a base64 link, and nothing in clean text."""
+    marks = marks_361(run)
+    path = f"/remote.php/dav/calendars/x/{LISTS['rw'][1]}_shared_by_{run.bob}/o.ics"
+    link = "https://cloud.invalid/apps/tasks/#/calendars/" + base64.b64encode(
+        path.encode("utf-8")
+    ).decode("ascii")
+    clean = f"{LISTS['rw'][2]}, {NEUTRAL_LIST}, https://cloud.invalid/apps/tasks/"
+    return (
+        bool(leaks_361(f"{LISTS['rw'][2]} ({run.bob_display or run.bob})", marks))
+        and bool(leaks_361(link, marks))
+        and "_shared_by_" not in link
+        and not leaks_361(clean, marks)
+    )
+
+
+def _ok_text_361(entry: Any, tag: str) -> str:
+    for propstat in entry.iter("{DAV:}propstat"):
+        if " 200 " not in (propstat.findtext("{DAV:}status") or ""):
+            continue
+        value = propstat.findtext(f".//{tag}")
+        if value is not None:
+            return value.strip()
+    return ""
+
+
+def shared_lists_361(run: Run) -> dict[str, tuple[str, str] | None]:
+    """``role -> (display name, owner-displayname)`` of the lists bob shared with alice.
+
+    Read with the app password of alice and parsed here; the values never reach a line.
+    """
+    response = run.harness.request(
+        "PROPFIND",
+        run.harness.calendar_home(),
+        headers={"Depth": "1", "Content-Type": "application/xml"},
+        content=_HOME_PROPFIND_361,
+    )
+    assert response.status_code == 207, f"PROPFIND calendar home: {response.status_code}"
+    seen: dict[str, tuple[str, str]] = {}
+    for entry in etree.fromstring(response.content).iter("{DAV:}response"):
+        uri = unquote(entry.findtext("{DAV:}href") or "").rstrip("/").rsplit("/", 1)[-1]
+        seen[uri] = (
+            _ok_text_361(entry, "{DAV:}displayname"),
+            _ok_text_361(entry, "{http://nextcloud.com/ns}owner-displayname"),
+        )
+    found: dict[str, tuple[str, str] | None] = {}
+    for role in ("rw", "ro"):
+        head = f"{LISTS[role][1]}_shared_by_"
+        matches = [value for uri, value in seen.items() if uri.startswith(head)]
+        found[role] = matches[0] if len(matches) == 1 else None
+    return found
+
+
+async def test_geteilt_unpaarig_361_a_display_name_with_brackets_names_nobody(run: Run) -> None:
+    """ENTSCHEID t-36-f-07: the shared lists of bob lose exactly his display name, or the name."""
+    wanted = (os.environ.get(ENV_BOB_DISPLAY) or "").strip()
+    bracketed = bool(wanted) and any(char in wanted for char in "()")
+    if not bracketed or run.bob_display != wanted:
+        reason = "nicht-gesetzt" if bracketed else "kein-klammer-anzeigename"
+        record(
+            f"AUFGABE geteilt-unpaarig-361 nc={run.version} nutzer={run.alice} status=keine "
+            f"ergebnis=entfaellt grund={reason}"
+        )
+        return
+    marks = marks_361(run)
+    with Case(run, "geteilt-unpaarig-361") as case:
+        for role, value in shared_lists_361(run).items():
+            name, owner = value or ("", "")
+            delivered = bool(owner)
+            fits = delivered and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
+            record(
+                f"OWNERDISPLAY familie=aufgabenliste nc={run.version} "
+                f"geliefert={yes_361(delivered)} passt={yes_361(fits)} | eigentuemer=fremd "
+                f"liste={role}"
+            )
+            case.expect(delivered, f"{role} owner-displayname geliefert")
+            case.expect(fits, f"{role} passt zum zusatz")
+        answer = await search(case, query=P, status="all")
+        names = {
+            str(hit.get("id")): str((hit.get("list") or {}).get("name"))
+            for hit in answer.get("tasks") or []
+            if isinstance(hit, dict) and isinstance(hit.get("list"), dict)
+        }
+        for role in ("fremdrw", "fremdro"):
+            shown = names.get(task_id(run, role))
+            case.expect(shown == LISTS[TASKS[role][0]][2], f"{role} listenname ohne eigentuemer")
+        found = leaks_361(json.dumps(answer, ensure_ascii=False), marks)
+        case.expect(not found, f"scanner funde={len(found)}")
+
+
+def yes_361(value: bool) -> str:
+    return "ja" if value else "nein"
+
+
+async def test_fremdname_361_no_answer_of_the_run_names_bob(run: Run) -> None:
+    """Every kept answer and refusal through the scanner of section 9a (runs last)."""
+    control = scanner_control_361(run)
+    marks = marks_361(run)
+    found = [text for text in run.answers if leaks_361(text, marks)]
+    record(
+        f"AUFGABE fremdname-361 nc={run.version} nutzer={run.alice} status=keine "
+        f"ergebnis={'ok' if control and not found else 'befund'} | antworten={len(run.answers)} "
+        f"mit-konto-id-oder-uri={len(found)} positivkontrolle={yes_361(control)}"
+    )
+    assert control, "the scanner of section 9a does not find a planted mark"
+    assert run.answers, "the run kept no answer"
+    assert not found, f"{len(found)} answers name bob"

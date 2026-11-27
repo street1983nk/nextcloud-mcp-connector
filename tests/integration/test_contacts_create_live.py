@@ -62,8 +62,16 @@ and against Nextcloud 35 (``compose.nc35.yml``, containers started, never bootst
 The env files are only ever loaded with ``set -a``, never read or quoted. Without that
 environment the module skips; with ``NC_MCP_REQUIRE_LIVE=1`` it fails instead, which is how
 the CI steps run it.
+
+Plan 36.1-06 adds the measuring case ``eigentuemer-anzeigename`` before the last scan: it
+reads ``owner-displayname`` of both shared books of b in the home of a (line ``OWNERDISPLAY
+familie=adressbuch``) and puts ``contacts_search`` and the candidate list of
+``contacts_create`` through a scanner that also decodes percent and base64. With
+``NC_MCP_CONTACTS_OWNER_DISPLAY`` (for the live run ``Bärbel) (Probe :)``) b carries that
+display name during the case and gets the old one back afterwards (line ``ANZEIGENAME``).
 """
 
+import base64
 import json
 import os
 import re
@@ -1283,6 +1291,204 @@ async def test_suche_geteilt_names_shared_books_without_their_owner(run: Run, ar
         )
         case.expect("degraded" not in answer, "kein degraded")
         case.expect(not puts(case.seen), "kein PUT")
+
+
+# --- plan 36.1-06: owner-displayname of shared books and the scanner of section 9a ---------
+
+ENV_OWNER_DISPLAY_361 = "NC_MCP_CONTACTS_OWNER_DISPLAY"
+NEUTRAL_BOOK = "a shared address book"
+_SPLIT_361 = re.compile(r"[()\s]+")
+_TOKEN_361 = re.compile(r"[A-Za-z0-9+/=_%.\-]{8,}")
+_COLLECTIONS_361 = f"{READ_BOOK} {WRITE_BOOK} {PRIVATE_BOOK} {NEUTRAL_BOOK} {P}"
+_HOME_PROPFIND_361 = (
+    b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.com/ns">'
+    b"<d:prop><d:displayname/><d:resourcetype/><nc:owner-displayname/></d:prop></d:propfind>"
+)
+
+
+def _unquoted_361(text: str) -> list[str]:
+    views = [text]
+    for _ in range(3):
+        views.append(unquote(views[-1]))
+    return views
+
+
+def _decoded_361(token: str) -> list[str]:
+    """Every run of ``/``-separated pieces of ``token`` that decodes as base64 or base64url."""
+    pieces = token.split("/")[:64]
+    found: list[str] = []
+    for start in range(len(pieces)):
+        for stop in range(start + 1, len(pieces) + 1):
+            candidate = "/".join(pieces[start:stop]).rstrip("=")
+            if len(candidate) < 8 or len(candidate) > 4096:
+                continue
+            padded = candidate + "=" * (-len(candidate) % 4)
+            for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                try:
+                    found.append(decoder(padded).decode("utf-8", errors="ignore"))
+                except ValueError:
+                    continue
+    return found
+
+
+def marks_361(account: str, display: str) -> set[str]:
+    """The account id of the owner, the display name in full and in parts, the share marker."""
+    found = {"_shared_by_", account}
+    if display.strip():
+        found.add(display.strip())
+        for part in _SPLIT_361.split(display):
+            if len(part) >= 3 and part.casefold() not in _COLLECTIONS_361.casefold():
+                found.add(part)
+    return found
+
+
+def leaks_361(text: str, marks: set[str]) -> list[str]:
+    """The marks found in ``text``: raw, percent decoded or inside a base64 piece (36.1 9a)."""
+    views = _unquoted_361(text)
+    for view in list(views):
+        for token in _TOKEN_361.findall(view):
+            for decoded in _decoded_361(token):
+                views.extend(_unquoted_361(decoded))
+    found: list[str] = []
+    for view in views:
+        folded = view.casefold()
+        for mark in marks:
+            if mark and mark.casefold() in folded and mark not in found:
+                found.append(mark)
+    return found
+
+
+def scanner_control_361(account: str, display: str) -> bool:
+    """The scanner finds a planted mark raw and in a base64 link, and nothing in clean text."""
+    marks = marks_361(account, display)
+    path = f"/remote.php/dav/addressbooks/users/x/{WRITE_BOOK}_shared_by_{account}/c.vcf"
+    link = "https://cloud.invalid/apps/contacts/" + base64.b64encode(path.encode()).decode()
+    clean = f"{WRITE_BOOK}, {NEUTRAL_BOOK}, https://cloud.invalid/apps/contacts/"
+    return (
+        bool(leaks_361(f"{WRITE_BOOK} ({display or account})", marks))
+        and bool(leaks_361(link, marks))
+        and "_shared_by_" not in link
+        and not leaks_361(clean, marks)
+    )
+
+
+def _ok_text_361(entry: Any, tag: str) -> str:
+    for propstat in entry.iter("{DAV:}propstat"):
+        if " 200 " not in (propstat.findtext("{DAV:}status") or ""):
+            continue
+        value = propstat.findtext(f".//{tag}")
+        if value is not None:
+            return value.strip()
+    return ""
+
+
+def shared_books_361(run: Run) -> dict[str, tuple[str, str] | None]:
+    """``book -> (display name, owner-displayname)`` of the shares of b in the home of a.
+
+    Read with the app password of a and parsed here; the values never reach a line.
+    """
+    response = run.harness["a"].request(
+        "PROPFIND",
+        run.home("a"),
+        headers={"Depth": "1", "Content-Type": "application/xml"},
+        content=_HOME_PROPFIND_361,
+    )
+    assert response.status_code == 207, f"PROPFIND home of a: {response.status_code}"
+    seen: dict[str, tuple[str, str]] = {}
+    for entry in etree.fromstring(response.content).iter("{DAV:}response"):
+        uri = unquote(entry.findtext("{DAV:}href") or "").rstrip("/").rsplit("/", 1)[-1]
+        seen[uri] = (
+            _ok_text_361(entry, "{DAV:}displayname"),
+            _ok_text_361(entry, "{http://nextcloud.com/ns}owner-displayname"),
+        )
+    found: dict[str, tuple[str, str] | None] = {}
+    for book in (READ_BOOK, WRITE_BOOK):
+        matches = [value for uri, value in seen.items() if uri.startswith(f"{book}_shared_by_")]
+        found[book] = matches[0] if len(matches) == 1 else None
+    return found
+
+
+def display_name_361(account: str) -> str:
+    info = json.loads(cw.occ("user:info", account, "--output=json"))
+    return str(info.get("display_name") or info.get("displayname") or "")
+
+
+def set_display_361(run: Run, value: str) -> str:
+    """The display name of b set to ``value``: first with occ, then through OCS as b."""
+    account = run.account("b")
+    cw.occ("user:setting", account, "settings", "display_name", value, check_status=False)
+    if display_name_361(account) == value:
+        return "occ"
+    run.harness["b"].request(
+        "PUT",
+        f"{run.env['base_url']}/ocs/v2.php/cloud/users/{quote(account, safe='')}",
+        headers={"OCS-APIRequest": "true", "Accept": "application/json"},
+        data={"key": "displayname", "value": value},
+    )
+    if display_name_361(account) == value:
+        return "ocs"
+    return ""
+
+
+@pytest.mark.parametrize("art", ARTS)
+async def test_eigentuemer_anzeigename_shared_books_lose_exactly_the_owner(
+    run: Run, art: str
+) -> None:
+    """ENTSCHEID t-36-f-07: owner-displayname measured, search and candidates name nobody."""
+    expected = _seed_shared_cards(run)
+    account = run.account("b")
+    wanted = (os.environ.get(ENV_OWNER_DISPLAY_361) or "").strip()
+    before = display_name_361(account)
+    way = set_display_361(run, wanted) if wanted else ""
+    try:
+        display = wanted if way else before
+        marks = marks_361(account, display)
+        assert scanner_control_361(account, display), "the scanner misses a planted mark"
+        with Case(run, "eigentuemer-anzeigename", art) as case:
+            case.note(f"anzeigename gesetzt={yes(bool(way))}")
+            fits_by_book: dict[str, bool] = {}
+            for book, value in shared_books_361(run).items():
+                name, owner = value or ("", "")
+                delivered = bool(owner)
+                fits = delivered and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
+                fits_by_book[book] = fits
+                record(
+                    f"OWNERDISPLAY familie=adressbuch nc={run.version} geliefert={yes(delivered)} "
+                    f"passt={yes(fits)} | eigentuemer=fremd buch={book[-2:]} art={art}"
+                )
+                case.expect(delivered, f"{book[-2:]} owner-displayname geliefert")
+                case.expect(fits, f"{book[-2:]} passt zum zusatz")
+            async with measured(case) as clients:
+                answer = keep(run, await contacts_tools.search(clients, SEARCH_SHARED))
+            hits = [hit for hit in answer.get("contacts") or [] if isinstance(hit, dict)]
+            found = {str(hit.get("full_name")): str(hit.get("addressbook")) for hit in hits}
+            for full_name, book in expected.items():
+                wanted_name = book if fits_by_book.get(book) else NEUTRAL_BOOK
+                case.expect(found.get(full_name) == wanted_name, f"buchname {book[-2:]}")
+            leaked = leaks_361(json.dumps(answer, ensure_ascii=False), marks)
+            case.expect(not leaked, f"contacts_search scanner funde={len(leaked)}")
+            async with measured(case) as clients:
+                exc = await refusal(
+                    run,
+                    contacts_tools.create(
+                        clients, full_name=f"{P}-kandidaten", addressbook=f"{P}-unbekannt"
+                    ),
+                )
+            leaked = leaks_361(f"{exc.message} {exc.hint}", marks)
+            case.expect("no address book called" in exc.message, f"kandidaten: {told(exc)}")
+            case.expect(not leaked, f"kandidatenliste scanner funde={len(leaked)}")
+            case.expect(not puts(case.seen), "kein PUT")
+    finally:
+        if way:
+            back = set_display_361(run, before)
+            record(
+                f"ANZEIGENAME eigentuemer gesetzt=ja zurueck={yes(bool(back))} "
+                f"gleich_vorher={yes(display_name_361(account) == before)} weg={way}"
+            )
+        else:
+            record(f"ANZEIGENAME eigentuemer gesetzt=nein zurueck=entfaellt art={art}")
+    if way:
+        assert display_name_361(account) == before, "the display name of b is not back"
 
 
 async def test_no_answer_of_the_run_names_the_owner_of_a_shared_book(run: Run) -> None:
