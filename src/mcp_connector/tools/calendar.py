@@ -98,7 +98,7 @@ async def list_events(
     degraded: list[dict[str, str]] = []
     for entry, outcome in zip(selected, results, strict=True):
         if isinstance(outcome, BaseException):
-            degraded.append({"calendar": entry.display_name, "reason": _reason(outcome)})
+            degraded.append({"calendar": entry.label, "reason": _reason(outcome)})
             continue
         events.extend(outcome)
 
@@ -162,8 +162,10 @@ def _select(calendars: list[caldav.CalendarRef], wanted: str | None) -> list[cal
     """Resolve the calendar parameter against the discovery, or fail with the real names.
 
     The parameter never reaches a URL unchecked; it selects from a list the server sent
-    (threat T-01-51). Both the URI and the display name are accepted, because a model that
-    has read one answer knows the display name.
+    (threat T-01-51). Accepted are the URI, the display name as the discovery reports it,
+    the public name of the answers and the key of an event id (q-361-02), because a model
+    that has read one answer knows the public name or the key. The hint lists public names
+    only: a calendar shared into the account is named without its owner (D-36.1-01).
     """
     if wanted is None or not wanted.strip():
         return calendars
@@ -172,12 +174,18 @@ def _select(calendars: list[caldav.CalendarRef], wanted: str | None) -> list[cal
     matches = [
         entry
         for entry in calendars
-        if entry.uri.casefold() == needle or entry.display_name.casefold() == needle
+        if needle
+        in (
+            entry.uri.casefold(),
+            entry.display_name.casefold(),
+            entry.label.casefold(),
+            entry.key.casefold(),
+        )
     ]
     if matches:
         return matches
 
-    available = ", ".join(sorted({entry.display_name for entry in calendars}))
+    available = ", ".join(sorted({entry.label for entry in calendars}))
     raise ToolError(
         message=f"This account has no calendar called {wanted!r}.",
         hint=f"Available calendars: {available}.",
@@ -192,17 +200,17 @@ def _pick_target(calendars: list[caldav.CalendarRef], wanted: str | None) -> cal
     and this server can never delete the event again. Instead: a named parameter must
     match exactly one calendar, and without a parameter the target is the default
     calendar ``personal``; when that does not exist and exactly one calendar does, that
-    one; otherwise the caller has to choose from the real names.
+    one; otherwise the caller has to choose from the real names. A candidate is an own
+    calendar as "<name> (<uri>)" and a shared one as "<public name> (key <key>)" (q-361-02),
+    because the URI of a shared calendar names its owner (D-36.1-03).
     """
     if wanted is not None and wanted.strip():
         matches = _select(calendars, wanted)
         if len(matches) > 1:
-            candidates = ", ".join(
-                sorted(f"{entry.display_name} ({entry.uri})" for entry in matches)
-            )
+            candidates = ", ".join(sorted(_candidate(entry) for entry in matches))
             raise ToolError(
                 message=f"{wanted!r} matches more than one calendar.",
-                hint=f"Pick one by its uri. Matching calendars: {candidates}.",
+                hint=f"Pick one by its uri or key. Matching calendars: {candidates}.",
             )
         return matches[0]
 
@@ -212,13 +220,20 @@ def _pick_target(calendars: list[caldav.CalendarRef], wanted: str | None) -> cal
     if len(calendars) == 1:
         return calendars[0]
 
-    available = ", ".join(sorted(f"{entry.display_name} ({entry.uri})" for entry in calendars))
+    available = ", ".join(sorted(_candidate(entry) for entry in calendars))
     raise ToolError(
         message=(
             f"This account has no '{DEFAULT_CALENDAR_URI}' calendar, so the target has to be named."
         ),
         hint=f"Pass the calendar parameter. Available calendars: {available}.",
     )
+
+
+def _candidate(entry: caldav.CalendarRef) -> str:
+    """One calendar in a list of candidates, without the owner of a shared one."""
+    if entry.shared:
+        return f"{entry.label} (key {entry.key})"
+    return f"{entry.display_name} ({entry.uri})"
 
 
 async def _query_one(
@@ -234,7 +249,7 @@ async def _query_one(
             entry.uri,
             start,
             end,
-            calendar=entry.display_name,
+            calendar=entry.label,
         )
 
 
@@ -299,18 +314,25 @@ async def create_event(
         tzid=timezone if not all_day and timezone else None,
     )
 
-    await caldav.put_event(clients.client, clients.creds, target.uri, object_name, ics)
+    await caldav.put_event(
+        clients.client,
+        clients.creds,
+        target.uri,
+        object_name,
+        ics,
+        label=target.label if target.shared else None,
+    )
 
     confirmed = await _read_back(clients, target, object_name)
     event = confirmed or {
-        "id": ids.encode_event(target.uri, object_name),
+        "id": ids.encode_event(target.key, object_name),
         "uid": uid,
         "summary": title,
         "start": begin,
         "end": finish,
         "all_day": all_day,
         "location": location or "",
-        "calendar": target.display_name,
+        "calendar": target.label,
     }
 
     result = _as_output(event, zone)
@@ -333,7 +355,7 @@ async def _read_back(
             clients.creds,
             target.uri,
             object_name,
-            calendar=target.display_name,
+            calendar=target.label,
         )
     except ToolError:
         return None

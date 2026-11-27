@@ -27,7 +27,7 @@ expanded instances of one series share one object name, because they are one obj
 server; the instances differ in their times, not in their address.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -44,7 +44,7 @@ from ...errors import (
     ToolError,
 )
 from ..credentials import Credentials
-from . import xml
+from . import shared_names, xml
 
 #: Everything below the CalDAV root of one user.
 DAV_CALENDARS_PREFIX = "/remote.php/dav/calendars/"
@@ -70,10 +70,39 @@ _COMPONENT_EVENT = "VEVENT"
 
 @dataclass(frozen=True, slots=True)
 class CalendarRef:
-    """One writable calendar of the user: its URI on the wire and its name for humans."""
+    """One event calendar of the account: its URI on the wire and its name for humans.
+
+    ``display_name`` is the name as the discovery reports it. For a calendar another account
+    shared into this one that name ends with " (<owner display name>)" and the URI carries
+    ``_shared_by_<account id>``; neither goes into an answer (D-36.1-01, D-36.1-03).
+    ``label`` is the name for answers, messages and hints, ``key`` the calendar part of an
+    event id (q-361-01). ``owner_display`` is the ``owner-displayname`` of the discovery
+    (t-36-f-07) and stays out of the repr.
+    """
 
     uri: str
     display_name: str
+    owner_display: str = field(default="", repr=False)
+
+    @property
+    def shared(self) -> bool:
+        """Whether another account shared this calendar into this one."""
+        return shared_names.SHARED_MARKER in self.uri
+
+    @property
+    def label(self) -> str:
+        """The public name: own names as they are, shared ones without their owner."""
+        return shared_names.public_name(
+            self.display_name,
+            shared=self.shared,
+            neutral=shared_names.SHARED_CALENDAR,
+            owner_display=self.owner_display,
+        )
+
+    @property
+    def key(self) -> str:
+        """The URI of an own calendar, the neutral key of a shared one (q-361-01)."""
+        return ids.calendar_key(self.uri)
 
 
 def to_caldav_utc(value: datetime) -> str:
@@ -158,16 +187,21 @@ def build_calendar_query(start: datetime, end: datetime) -> bytes:
 
 
 def build_discovery_body() -> bytes:
-    """Build the PROPFIND body of the calendar discovery."""
+    """Build the PROPFIND body of the calendar discovery.
+
+    ``owner-displayname`` is asked for so a shared calendar can lose exactly the owner
+    Nextcloud appends to its name (ENTSCHEID t-36-f-07); the rest of the body is unchanged.
+    """
     root = etree.Element(
         f"{{{xml.DAV}}}propfind",
-        nsmap={"d": xml.DAV, "c": xml.CAL, "cs": xml.CS},
+        nsmap={"d": xml.DAV, "c": xml.CAL, "cs": xml.CS, "nc": shared_names.NS_NEXTCLOUD_COM},
     )
     prop = etree.SubElement(root, f"{{{xml.DAV}}}prop")
     etree.SubElement(prop, f"{{{xml.DAV}}}displayname")
     etree.SubElement(prop, f"{{{xml.DAV}}}resourcetype")
     etree.SubElement(prop, f"{{{xml.CS}}}getctag")
     etree.SubElement(prop, f"{{{xml.CAL}}}supported-calendar-component-set")
+    etree.SubElement(prop, shared_names.OWNER_DISPLAY_PROP)
     return etree.tostring(root, xml_declaration=True, encoding="utf-8")
 
 
@@ -196,11 +230,13 @@ async def discover_calendars(client: httpx.AsyncClient, creds: Credentials) -> l
 
 
 def parse_calendar_home(body: str | bytes, home_path: str = "") -> list[CalendarRef]:
-    """Read a discovery Multi-Status and keep only the user's own event calendars.
+    """Read a discovery Multi-Status and keep the event calendars of the account.
 
-    Dropped: the home collection itself, the scheduling inbox and outbox, subscriptions
-    (a subscription is a foreign feed, and writing to one is not a thing this server does)
-    and every collection whose component set has no ``VEVENT``.
+    Kept: the user's own event calendars and the event calendars other accounts shared into
+    this one (their URI carries ``_shared_by_``; see :class:`CalendarRef` for how they are
+    named). Dropped: the home collection itself, the scheduling inbox and outbox,
+    subscriptions (a subscription is a foreign feed, and writing to one is not a thing this
+    server does) and every collection whose component set has no ``VEVENT``.
     """
     root = xml.parse_root(body)
     if root.tag != f"{{{xml.DAV}}}multistatus":
@@ -229,8 +265,45 @@ def parse_calendar_home(body: str | bytes, home_path: str = "") -> list[Calendar
             continue
         name_element = props.find(f"{{{xml.DAV}}}displayname")
         display_name = (name_element.text or "").strip() if name_element is not None else ""
-        found.append(CalendarRef(uri=uri, display_name=display_name or uri))
+        found.append(
+            CalendarRef(
+                uri=uri,
+                display_name=display_name or uri,
+                owner_display=_owner_display(response),
+            )
+        )
     return found
+
+
+def _owner_display(response: etree._Element) -> str:
+    """The ``owner-displayname`` of a response, from any 2xx propstat.
+
+    Not only from the first one: a server may answer the property in a propstat of its own.
+    """
+    for propstat in response.findall(f"{{{xml.DAV}}}propstat"):
+        status = propstat.find(f"{{{xml.DAV}}}status")
+        text = (status.text or "") if status is not None else ""
+        if text and " 2" not in text:
+            continue
+        prop = propstat.find(f"{{{xml.DAV}}}prop")
+        if prop is None:
+            continue
+        value = shared_names.owner_display_of(prop.find(shared_names.OWNER_DISPLAY_PROP))
+        if value:
+            return value
+    return ""
+
+
+def _label_of(calendar_uri: str, calendar: str | None) -> str:
+    """The name of a calendar in a message or an event when the caller gave none.
+
+    The URI of an own calendar, the neutral word for a shared one (D-36.1-03).
+    """
+    if calendar:
+        return calendar
+    if shared_names.SHARED_MARKER in calendar_uri:
+        return shared_names.SHARED_CALENDAR
+    return calendar_uri
 
 
 def _ok_props(response: etree._Element) -> etree._Element | None:
@@ -294,7 +367,7 @@ async def query_events(
         content=body,
         auth=creds.auth(),
     )
-    _check(response, f"the calendar {calendar_uri}")
+    _check(response, f"the calendar {_label_of(calendar_uri, calendar)}")
 
     events: list[dict[str, Any]] = []
     for href, props in xml.parse_multistatus(response.content):
@@ -365,7 +438,8 @@ class WriteWording:
 
 
 #: The sentences of the calendar bundle, word for word as they were before the writer
-#: became generic. The label of an event calendar is its URI.
+#: became generic. The label of an own event calendar is its URI, the label of a shared one
+#: its public name (D-36.1-03).
 EVENT_WORDING = WriteWording(
     replaced=(
         "Nextcloud reports that the write replaced an existing event {name} (status {status})."
@@ -427,10 +501,22 @@ async def put_event(
     calendar_uri: str,
     object_name: str,
     ics_bytes: bytes,
+    label: str | None = None,
 ) -> dict[str, Any]:
-    """Create one calendar object that must not exist yet, with the event wording."""
+    """Create one calendar object that must not exist yet, with the event wording.
+
+    ``label`` names the calendar in a refusal; without it an own calendar is named by its
+    URI and a shared one by the neutral word. The ``calendar`` field of the result is the
+    URI and stays inside this server.
+    """
     result = await put_new_object(
-        client, creds, calendar_uri, object_name, ics_bytes, EVENT_WORDING, calendar_uri
+        client,
+        creds,
+        calendar_uri,
+        object_name,
+        ics_bytes,
+        EVENT_WORDING,
+        label or _label_of(calendar_uri, None),
     )
     return {
         "calendar": calendar_uri,
@@ -451,7 +537,9 @@ def parse_ics(
 
     Several events come back for an expanded series, because the server returns one
     instance per occurrence inside the requested window. They share the object name, and
-    therefore the id, since they share the object.
+    therefore the id, since they share the object. The id carries the key of the calendar
+    (q-361-01) and ``calendar`` its public name, so a shared calendar shows neither its URI
+    nor its owner.
     """
     try:
         parsed = IcsCalendar.from_ical(text)
@@ -473,14 +561,14 @@ def parse_ics(
 
         events.append(
             {
-                "id": ids.encode_event(calendar_uri, object_name),
+                "id": ids.encode_event(ids.calendar_key(calendar_uri), object_name),
                 "uid": _text_of(component, "UID"),
                 "summary": _text_of(component, "SUMMARY"),
                 "start": start_value,
                 "end": end_value,
                 "all_day": all_day,
                 "location": _text_of(component, "LOCATION"),
-                "calendar": calendar or calendar_uri,
+                "calendar": _label_of(calendar_uri, calendar),
             }
         )
     return events

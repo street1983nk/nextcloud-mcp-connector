@@ -9,7 +9,9 @@ Formats::
     file:<fileid>
     note:<id>
     card:<boardId>:<stackId>:<cardId>      (short form card:<cardId> is accepted)
-    event:<calendarUri>:<objectName>
+    event:<calendar>:<objectName>          (the key of the calendar, see calendar_key: the
+                                            URI of an own calendar, a neutral key for a
+                                            shared one; older ids with the URI parse too)
     mail:<databaseId>                      (the databaseId of the message, and no other
                                             number: one message carries uid, remoteId,
                                             messageId and, in the full answer, id as well,
@@ -146,6 +148,18 @@ def task_list_key(uri: str) -> str:
     return "s" + digest[:_SHARED_KEY_HEX]
 
 
+def calendar_key(uri: str) -> str:
+    """The key that stands for a calendar in an event id (owner decision q-361-01).
+
+    An own calendar keeps its URI, so ``event:personal:<object>`` reads as before. A calendar
+    shared into the account has the URI ``<uri>_shared_by_<account id>``; its event ids carry
+    ``s`` plus sixteen hex characters instead, the same algorithm and the same properties as
+    :func:`task_list_key`. Event ids built from the URI before this rule are still accepted
+    by :func:`parse`; the caller resolves either form against the discovery.
+    """
+    return task_list_key(uri)
+
+
 def encode_task(list_key: str, object_name: str) -> str:
     """One task: the key of its list (see :func:`task_list_key`) and its object name."""
     return _join("task", list_key, object_name)
@@ -163,11 +177,12 @@ def encode_url(url: str) -> str:
 
 def parse(raw: str) -> tuple[str, tuple[str, ...]]:
     """Return ``(kind, parts)`` or raise :class:`ToolError` with a hint."""
+    shown = _shown(raw)
     value = (raw or "").strip()
     kind, separator, rest = value.partition(SEPARATOR)
     if not separator or not kind or not rest:
         raise ToolError(
-            message=f"{raw!r} is not a valid resource id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+            message=f"{shown} is not a valid resource id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
         )
 
     if kind == "url":
@@ -183,7 +198,7 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         # than the encode side and would only turn the asymmetry around.
         if not rest.strip() or rest != rest.strip():
             raise ToolError(
-                message=f"{raw!r} is not a valid resource id.",
+                message=f"{shown} is not a valid resource id.",
                 hint=_HINT,
                 reason=REASON_GUARD_TRIPPED,
             )
@@ -195,7 +210,7 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         # (the same yardstick the ``url`` branch above wrote down, review finding WR-03).
         if SEPARATOR in rest:
             raise ToolError(
-                message=f"{raw!r} is not a valid resource id.",
+                message=f"{shown} is not a valid resource id.",
                 hint=_HINT,
                 reason=REASON_GUARD_TRIPPED,
             )
@@ -210,13 +225,13 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         # routing error that would stop a wrong value on the way out (pitfall 11).
         if not _DIGITS.fullmatch(rest):
             raise ToolError(
-                message=f"{raw!r} is not a valid mail id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+                message=f"{shown} is not a valid mail id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
             )
     elif kind == "message":
         parts = tuple(rest.split(SEPARATOR, 1))
         if len(parts) != 2:
             raise ToolError(
-                message=f"{raw!r} is not a valid Talk message id.",
+                message=f"{shown} is not a valid Talk message id.",
                 hint=_HINT,
                 reason=REASON_GUARD_TRIPPED,
             )
@@ -228,7 +243,7 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         # id to 0 and answers with the oldest messages instead of refusing it).
         if not _TOKEN.fullmatch(parts[0]) or not _DIGITS.fullmatch(parts[1]):
             raise ToolError(
-                message=f"{raw!r} is not a valid Talk message id.",
+                message=f"{shown} is not a valid Talk message id.",
                 hint=_HINT,
                 reason=REASON_GUARD_TRIPPED,
             )
@@ -238,13 +253,13 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         # casts it to 0 and answers 404 instead of refusing it.
         if not _DIGITS.fullmatch(rest):
             raise ToolError(
-                message=f"{raw!r} is not a valid table id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+                message=f"{shown} is not a valid table id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
             )
     elif kind == "card":
         parts = tuple(rest.split(SEPARATOR))
         if len(parts) not in (1, 3):
             raise ToolError(
-                message=f"{raw!r} is not a valid card id.",
+                message=f"{shown} is not a valid card id.",
                 hint=_HINT,
                 reason=REASON_GUARD_TRIPPED,
             )
@@ -256,7 +271,7 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         parts = tuple(rest.split(SEPARATOR))
         if len(parts) != 2:
             raise ToolError(
-                message=f"{raw!r} is not a valid event id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+                message=f"{shown} is not a valid event id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
             )
     elif kind == "task":
         # The same full split as ``event``, for the same reason: ``_join`` refuses the
@@ -265,7 +280,7 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
         parts = tuple(rest.split(SEPARATOR))
         if len(parts) != 2:
             raise ToolError(
-                message=f"{raw!r} is not a valid task id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+                message=f"{shown} is not a valid task id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
             )
     else:
         raise ToolError(
@@ -274,9 +289,21 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
 
     if any(not part.strip() for part in parts):
         raise ToolError(
-            message=f"{raw!r} has an empty segment.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+            message=f"{shown} has an empty segment.", hint=_HINT, reason=REASON_GUARD_TRIPPED
         )
     return kind, parts
+
+
+def _shown(value: str) -> str:
+    """How a refusal quotes a value: as it is, unless it names the owner of a share.
+
+    An event id built before q-361-01 carries the URI of a shared calendar, and with it the
+    account id of the person who shared it (inventory 36.1-01, ids.py, ``raw!r``). Such a
+    value is not repeated in a message; every other value is quoted as before.
+    """
+    if SHARED_BY_MARKER in (value or ""):
+        return "The given id"
+    return repr(value)
 
 
 def _join(kind: str, *parts: str) -> str:
@@ -289,7 +316,7 @@ def _join(kind: str, *parts: str) -> str:
             )
         if SEPARATOR in part:
             raise ToolError(
-                message=f"A {kind} id segment must not contain {SEPARATOR!r} (got {part!r}).",
+                message=f"A {kind} id segment must not contain {SEPARATOR!r} (got {_shown(part)}).",
                 hint="Report this as a bug: ids are built from Nextcloud values, not user input.",
                 reason=REASON_GUARD_TRIPPED,
             )
