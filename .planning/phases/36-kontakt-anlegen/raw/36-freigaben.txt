@@ -1,1 +1,6 @@
 FREIGABE zustand antwort=option-b datum=2026-11-27 quelle=owner zitat="Go" (Antwort auf die Empfehlung b, Claude-Code-Chat, 06:49 UTC)
+ENTSCHEID q-36-01 antwort=b selbst_geteilt=nur-nennung datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
+ENTSCHEID q-36-02 antwort=nein datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
+ENTSCHEID wortlaut-cont-06 antwort=vorschlag status=404 datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
+ENTSCHEID wortlaut-cont-05 antwort=vorschlag datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
+ENTSCHEID name-geteilt antwort=wie-contacts-search datum=2026-11-27 quelle=owner zitat="Wie empfohlen"
