@@ -11,6 +11,7 @@
 - **v1.6 F13 Token Exchange Identity Mapper**: Phasen 20-24 (shipped 2026-09-26; ein zweiter, ab Werk ausgeschalteter Prüfpfad nimmt ein nach RFC 8693 getauschtes Keycloak-Token an und handelt unter dem gemappten Nextcloud-Konto; die vier F13-Entscheidungen bleiben extern getaktet)
 - **v1.7 Ausschluss-Tag kein-ki**: Phasen 25-29 (shipped 2026-10-01; eine Datei oder ein Ordner mit dem System-Tag `kein-ki` erscheint in keiner Tool-Antwort mehr, fail-closed, ein REPORT je Antwort; noch nicht released, reist mit 0.4.0)
 - **v1.8 Tasks-Bundle und Ordner anlegen**: Phasen 30-34 (shipped 2026-11-14, Release 0.8.0 live im Store; Ordner anlegen nach Issue #44, Aufgaben suchen, lesen, anlegen, abhaken, ändern und verschieben nach Issue #32, kein Löschen; nebenläufig 0.7.0 bis 0.7.3)
+- **v1.9 Forms und Kontakte anlegen**: Phasen 36-39 (gestartet 2026-11-27, Ziel Release 0.10.0; Kontakt anlegen nach Issue #62, Forms lesen und anlegen nach Issue #61 aus dem PR von Excauboi, Kandidat PR #54; dazwischen Einzelphase 35 mit 0.9.0 und Quick-Release 0.9.1)
 
 ## Phases
 
@@ -171,10 +172,66 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 33. Aufgaben ändern | v1.8 | 13/13 | Complete    | 2026-11-14 |
 | 34. Doku, Store, Release 0.8.0 | v1.8 | 11/11 | Complete    | 2026-11-14 |
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
+| 36. Kontakt anlegen | v1.9 | 0/? | Not started | - |
+| 37. Forms aus PR #61 | v1.9 | 0/? | Blocked (PR ausstehend), Referenzmessung planbar | - |
+| 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/? | Not started (Owner-Bestätigung) | - |
+| 39. Doku, Store, Release 0.10.0 | v1.9 | 0/? | Not started | - |
+
+## v1.9 Forms und Kontakte anlegen (Phasen 36-39)
+
+Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (21, alle zugeordnet). Reihenfolge: 36 und 38 sind sofort baubar und voneinander unabhängig; 37 beginnt mit der eigenen Referenzmessung (FORM-01) und wartet für den Rest auf den PR von Excauboi; 39 setzt 36, 37 und, falls bestätigt, 38 voraus. Jede Phase ist abtrennbar: fehlt der Forms-PR zum vom Owner gesetzten Stichtag, entscheidet der Owner, ob 0.10.0 ohne Forms geht (offene Frage 4 in REQUIREMENTS.md).
+
+- [ ] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir)
+- [ ] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme)
+- [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
+- [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
+
+### Phase 36: Kontakt anlegen
+
+**Goal:** Ein Assistent legt mit `contacts_create` einen neuen Kontakt an, ohne je eine vorhandene Karte zu überschreiben, ohne still in ein geteiltes oder generiertes Adressbuch zu schreiben und ohne dass Eingaben die vCard aufbrechen.
+**Requirements:** CONT-01, CONT-02, CONT-03, CONT-04, CONT-05, CONT-06
+**Depends on:** Phase 35 (Stand 0.9.1, Konto-Id in DAV-Pfaden)
+**Success Criteria:**
+1. `contacts_create` legt live auf Nextcloud 34 und 35 unter Impersonation eine neue Karte an, die `contacts_search` danach findet; das Werkzeug misst unter 1400 Bytes.
+2. Ein zweiter `PUT` auf dieselbe Adresse wird mit 412 abgelehnt, ohne Überschreiben; System-Adressbuch und geteiltes Buch ohne Schreibrecht werden abgelehnt (live belegt).
+3. Eingeschleuste Zeilenumbrüche, Trenner und Steuerzeichen erzeugen keine zusätzliche vCard-Eigenschaft (Negativtests mit unabhängigem Parser als Gegenprobe).
+4. Destruktiv-Gate auf 8 `PUT`-Aufrufstellen umgestellt, Grep-Halter T-01-57 bewusst ersetzt, Audit ohne Kontaktinhalt; alle Gates grün.
+
+### Phase 37: Forms aus PR #61
+
+**Goal:** `forms_browse` und `forms_create` aus dem PR von Excauboi sind aufgenommen, nachdem eine eigene Referenzmessung belegt, dass Antworten genau mit den Rechten der Ergebnisseite von Forms sichtbar sind und kein Aufruf eine Freigabe oder einen öffentlichen Link erzeugt.
+**Requirements:** FORM-01, FORM-02, FORM-03, FORM-04, FORM-05, FORM-06, FORM-07
+**Depends on:** Phase 35; für FORM-02 bis FORM-07 der PR von Excauboi (Stand 27.11.2026: nicht eröffnet, angekündigt "on top of 0.9.1 ... against 0.10.0")
+**Success Criteria:**
+1. Referenzmessung FORM-01 liegt vor dem Review als Rohprotokoll vor (Rechtematrix fünf Rollen, Routen, Verhalten ohne Forms-App).
+2. Live-Vergleich: jedes Konto sieht über `forms_browse` genau die Antworten, die ihm die Ergebnisseite von Forms zeigt, auch in den Negativfällen.
+3. Nadel mit Gegenprobe: kein Aufruf der Share-Route, kein Veröffentlichungsfeld, kein ändernder oder löschender Aufruf auf bestehende Formulare.
+4. Review-Befunde als Entwurf beim Owner; Merge nur nach Antwort des Beitragenden und Owner-Freigabe; Integrationstests mit Forms grün.
+
+### Phase 38: Anhang-Ersatz aus PR #54
+
+**Goal:** `files_update` kann hinter dem eigenen Schalter `NC_MCP_FILES_UPDATE_ATTACHMENT` eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen; mit dem Schalter aus bleibt alles byte-gleich zu 0.9.x.
+**Requirements:** FUPD-01, FUPD-02, FUPD-03
+**Depends on:** Phase 35; Owner-Bestätigung, dass PR #54 in 0.10.0 reist
+**Success Criteria:**
+1. Schema von `files_update` mit Schalter aus byte-gleich zu 0.9.1 (Test), mit Schalter an unter 1400 Bytes.
+2. Eigene bösartige Dateien (ZIP-Bombe, ZIP64, DTD/Entity, falscher Typ hinter richtiger Endung) werden abgelehnt, unabhängig von den Tests des PR.
+3. Live-Rundlauf gegen Nextcloud grün; Review-Entwurf beim Owner, Merge nur mit Freigabe.
+
+### Phase 39: Doku, Budget, Store, Release 0.10.0
+
+**Goal:** Release 0.10.0 steht im Store, ohne Folge-Release wegen eines Fehlers, mit wahren Texten in drei Sprachen und einem am Endstand verankerten Budget.
+**Requirements:** BUDG-01, DOC-06, EXAPP-16, EXAPP-17, EXAPP-18
+**Depends on:** Phase 36, Phase 37 (oder Owner-Entscheid ohne Forms), Phase 38 (falls bestätigt)
+**Success Criteria:**
+1. Budget-Messzeile und neues Budget im Kopf von `scripts/check_tool_budget.py`; README-Faktencheck EN/DE/FR, CHANGELOG EN/DE/FR im Gleichschritt.
+2. Volltest DE/EN/FR auf Nextcloud 34 und 35 mit Forms; Owner-Abnahme.
+3. secure-phase mit `threats_open: 0` vor dem Tag; CI grün einschließlich `canary-nc35`.
+4. Tag v0.10.0, Signatur über das heruntergeladene Asset, Store-Einreichung über `store-submit.yml` im Findling-Repo (direct mode), Katalog zeigt 0.10.0; jeder Schritt mit eigener Owner-Freigabe.
 
 ## Next
 
-Kein aktiver Milestone. v1.8 ist abgeschlossen, Release 0.8.0 steht seit 2026-11-14 im Store. Am 2026-11-19 als Einzelphase ohne Milestone (wie die Releases 0.7.0 bis 0.7.3) dazugekommen: Phase 35, Release 0.9.0 mit dem Profile-Fields-Tool aus PR #49 (main 66ffa30d); abgeschlossen 2026-11-21, 0.9.0 im Store (Tag v0.9.0 auf b70a860f, store-submit HTTP 201, Katalog 0.9.0), dazu Fix für Issue #53. Vorgemerkt für 0.10.0: PR #54 mit eigenem Schalter; danach `files_move` (Issue #52). Der nächste Zyklus startet mit `/gsd:new-milestone`, sobald das Owner-Thema feststeht. Vorgemerkt: Tag-Alias `no-ai` neben `kein-ki` als eigene kleine Phase (Schreibweise beim Owner erfragen), Audit-Grund "unspecified" bei veraltetem ETag. files_update-Weiterentwicklung und die F13-Spur bleiben außerhalb (milestones/v1.6-REQUIREMENTS.md).
+Aktiv: Milestone v1.9 (Phasen 36-39, oben). Vorher, Stand vor v1.9: v1.8 ist abgeschlossen, Release 0.8.0 steht seit 2026-11-14 im Store. Am 2026-11-19 als Einzelphase ohne Milestone (wie die Releases 0.7.0 bis 0.7.3) dazugekommen: Phase 35, Release 0.9.0 mit dem Profile-Fields-Tool aus PR #49 (main 66ffa30d); abgeschlossen 2026-11-21, 0.9.0 im Store (Tag v0.9.0 auf b70a860f, store-submit HTTP 201, Katalog 0.9.0), dazu Fix für Issue #53. Vorgemerkt für 0.10.0: PR #54 mit eigenem Schalter; danach `files_move` (Issue #52). Der nächste Zyklus startet mit `/gsd:new-milestone`, sobald das Owner-Thema feststeht. Vorgemerkt: Tag-Alias `no-ai` neben `kein-ki` als eigene kleine Phase (Schreibweise beim Owner erfragen), Audit-Grund "unspecified" bei veraltetem ETag. files_update-Weiterentwicklung und die F13-Spur bleiben außerhalb (milestones/v1.6-REQUIREMENTS.md).
 
 ### Phase 35: Release 0.9.0 Profile Fields
 
