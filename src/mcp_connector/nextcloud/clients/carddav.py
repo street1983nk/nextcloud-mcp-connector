@@ -1,4 +1,4 @@
-"""CardDAV client: address book discovery and a server side filtered ``addressbook-query``.
+"""CardDAV client: address book discovery, a filtered ``addressbook-query`` and one new card.
 
 Three decisions carry this module.
 
@@ -20,8 +20,19 @@ term that contains ``&`` or ``<`` cannot close a tag this way (threat T-01-53), 
 them (D-17, threat T-01-55). There is no XML literal and no regular expression in this
 file.
 
-This module only reads. It sends PROPFIND and REPORT and nothing else, which the unit
-tests assert by grep: contacts have no write path in this phase (threat T-01-57).
+What this module sends: PROPFIND for the address book list and the write target list,
+REPORT for the search, GET for the read back of a new card, and exactly one write, the PUT
+of :func:`put_new_card`. That PUT carries ``If-None-Match: *``, so a card that already has
+the name answers 412 instead of being replaced, and a taken UID answers 409 (CONT-03). No
+request of this module removes, renames, duplicates or changes the properties of anything.
+
+Until phase 36 this module only read, held by a grep over the whole file (threat T-01-57).
+T-01-57 was replaced in phase 36 by T-36-01, see docs/threat-model.md: exactly one
+create-only write in the contacts client. Two tests hold it, written independently of each
+other: ``test_the_module_has_exactly_one_create_only_write`` in
+``tests/unit/test_carddav_client.py`` reads the syntax tree without docstrings, and
+``test_contact_writes_are_create_only`` with ``EXPECTED_PUT_CALLS`` in
+``tests/contract/test_no_destructive_calls.py`` pins the same call from the code base gate.
 """
 
 from collections.abc import Sequence
@@ -35,9 +46,9 @@ from lxml import etree
 from vobject.base import ParseError
 
 from ... import config
-from ...errors import REASON_PERMISSION_DENIED, REASON_UNKNOWN_ID, ToolError
+from ...errors import REASON_PERMISSION_DENIED, REASON_UNKNOWN_ID, ConflictError, ToolError
 from ..credentials import Credentials
-from . import xml
+from . import caldav, xml
 
 #: Everything below the CardDAV root of one user. The ``users/`` segment is not a typo.
 DAV_ADDRESSBOOKS_PREFIX = "/remote.php/dav/addressbooks/users/"
@@ -537,6 +548,188 @@ def _invite_entries(invite: etree._Element | None) -> int:
     if invite is None:
         return 0
     return sum(1 for child in invite if child.tag == f"{{{xml.OC}}}user")
+
+
+# --------------------------------------------------------------------------------------
+# Writing a new card and reading it back (CONT-01, CONT-03)
+# --------------------------------------------------------------------------------------
+
+#: The sentences of the contacts family for the answers to a create-only PUT. ``{label}``
+#: is the display name of the book, never its URI: the URI of a shared book carries the
+#: account id of its owner. The 404 sentence does not claim the book is gone, because a
+#: read only share, the system directory and a path of another account all answer 404
+#: (measured in 36-02). The taken UID has its own sentence in :func:`_check_new_card`.
+CARD_WORDING = caldav.WriteWording(
+    replaced=(
+        "Nextcloud reports that the write replaced an existing contact {name} (status {status})."
+    ),
+    replaced_hint=(
+        "This server sends If-None-Match: * and expects a refusal instead. Report "
+        "this instance: it does not honour the precondition."
+    ),
+    exists="A contact named {name} already exists in {label}.",
+    exists_hint="Create the contact again; it gets a new name.",
+    forbidden="No permission to write to the address book {label}.",
+    forbidden_hint=(
+        "Name one of your own address books, or ask the owner of this one for write permission."
+    ),
+    missing="The address book {label} was not found or does not allow writing.",
+    missing_hint=(
+        "Name an address book of this account that allows writing; an address book shared "
+        "read only answers like a missing one."
+    ),
+    unsupported="Nextcloud rejected the contact card as an unsupported media type.",
+    unsupported_hint=("This is a bug in this connector; please report it with the contact data."),
+    what="the address book {label}",
+    unexpected="Nextcloud answered the new contact with an unexpected status {status}.",
+    unexpected_hint=(
+        "Check the Nextcloud log for that request; the contact was probably not created."
+    ),
+)
+
+#: How much of an error body the status check reads, at most (T-36-04-06).
+_ERROR_BODY_LIMIT = 64 * 1024
+
+#: The sentence of Nextcloud 34.0.0 for a taken UID, a 400 from ``CardDavBackend``
+#: (36-RESEARCH.md). 34.0.3 and 35 answer 409 with :data:`_NO_UID_CONFLICT` instead
+#: (measured in 36-02).
+_UID_TAKEN_400 = "VCard object with uid already exists"
+
+#: The precondition element of RFC 6352 section 6.3.2.1 below ``d:error``.
+_NO_UID_CONFLICT = f"{{{xml.CARD}}}no-uid-conflict"
+
+
+def card_url(creds: Credentials, addressbook_uri: str, object_name: str) -> str:
+    """The URL of one card: both segments checked and quoted, below the account id."""
+    segment = safe_segment(object_name, "object")
+    return f"{addressbook_url(creds, addressbook_uri)}{quote(segment, safe='')}"
+
+
+async def put_new_card(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    addressbook_uri: str,
+    object_name: str,
+    vcard: bytes,
+    label: str,
+) -> dict[str, Any]:
+    """Create one card that must not exist yet, in one request.
+
+    ``If-None-Match: *`` is the whole overwrite protection and sabre evaluates it inside the
+    same request, so there is no probe before it and no race after it. A refusal is not
+    repeated and the request has no timeout of its own: a write that timed out may still
+    have happened, and a second attempt would be a second card. ``label`` is the only name
+    of the book a sentence carries; the result does not carry the URI either.
+    """
+    response = await client.put(
+        card_url(creds, addressbook_uri, object_name),
+        content=vcard,
+        headers={"If-None-Match": "*", "Content-Type": "text/vcard; charset=utf-8"},
+        auth=creds.auth(),
+    )
+    _check_new_card(response, label, object_name)
+    return {
+        "object_name": object_name,
+        "etag": response.headers.get("etag", ""),
+        "created": True,
+    }
+
+
+async def get_card(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    addressbook_uri: str,
+    object_name: str,
+) -> str:
+    """Read one card back as text, without a version in ``Accept``.
+
+    sabre then answers vCard 3.0, the same form the search reads (36-02), so the read back
+    goes through :func:`parse_vcard` exactly like a search hit. The sentences name the card,
+    not the book, because the URI of a shared book carries the account id of its owner.
+    """
+    response = await client.get(card_url(creds, addressbook_uri, object_name), auth=creds.auth())
+    _check(response, "the new contact card")
+    if response.status_code != 200:
+        raise ToolError(
+            message=(
+                "Nextcloud answered the read of the new contact card with an unexpected "
+                f"status {response.status_code}."
+            ),
+            hint="Search for the contact with contacts_search to see whether it exists.",
+        )
+    return response.text
+
+
+def _check_new_card(response: httpx.Response, label: str, object_name: str) -> None:
+    """Translate the answer to the create-only PUT; 412 and a taken UID are conflicts.
+
+    Not :func:`caldav._check_new_object`: that one reads every 409 as a missing collection,
+    and here a 409 can also be a taken UID, which is a conflict and not a missing book.
+    """
+    status = response.status_code
+    wording = CARD_WORDING
+    fields = {"label": label, "name": object_name, "status": status}
+    if status == 201:
+        return
+    if status in (200, 204):
+        raise ToolError(
+            message=wording.replaced.format(**fields),
+            hint=wording.replaced_hint,
+        )
+    if status == 412:
+        raise ConflictError(
+            message=wording.exists.format(**fields),
+            hint=wording.exists_hint,
+        )
+    if status in (400, 409) and _is_uid_conflict(status, response.content[:_ERROR_BODY_LIMIT]):
+        raise ConflictError(
+            message=f"A contact with this UID already exists in {label}; nothing was written.",
+            hint="Create the contact again; it gets a new UID.",
+        )
+    if status == 403:
+        raise ToolError(
+            message=wording.forbidden.format(**fields),
+            hint=wording.forbidden_hint,
+            # Why the identifier sits at the status branches only: see the docstring of
+            # ``_status_error`` in ``ocs.py`` (D-17).
+            reason=REASON_PERMISSION_DENIED,
+        )
+    if status in (404, 409):
+        raise ToolError(
+            message=wording.missing.format(**fields),
+            hint=wording.missing_hint,
+            reason=REASON_UNKNOWN_ID,
+        )
+    if status == 415:
+        raise ToolError(
+            message=wording.unsupported.format(**fields),
+            hint=wording.unsupported_hint,
+        )
+    _check(response, wording.what.format(**fields))
+    raise ToolError(
+        message=wording.unexpected.format(**fields),
+        hint=wording.unexpected_hint,
+    )
+
+
+def _is_uid_conflict(status: int, head: bytes) -> bool:
+    """Whether the first bytes of an error body say that the UID is taken.
+
+    A 409 counts only with ``card:no-uid-conflict`` as a child element of ``d:error``, read
+    with the hardened parser; a body that does not parse, carries a DTD or merely mentions
+    the name in a text is sabre's other 409, a missing parent collection. A 400 counts only
+    with the sentence of 34.0.0. ``head`` is already cut to :data:`_ERROR_BODY_LIMIT`.
+    """
+    if status == 400:
+        return _UID_TAKEN_400 in head.decode("utf-8", errors="replace")
+    try:
+        root = etree.fromstring(head, parser=xml.hardened_parser())
+    except (etree.XMLSyntaxError, ValueError):
+        return False
+    docinfo = root.getroottree().docinfo
+    if docinfo.internalDTD is not None or docinfo.externalDTD is not None:
+        return False
+    return root.tag == f"{{{xml.DAV}}}error" and root.find(_NO_UID_CONFLICT) is not None
 
 
 async def query_contacts(

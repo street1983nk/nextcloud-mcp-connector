@@ -29,6 +29,7 @@ could act as a session store (D-20), and no tool that stops to ask the user mid 
 
 import ast
 import io
+import shutil
 import tokenize
 from collections.abc import Iterable
 from pathlib import Path
@@ -269,7 +270,9 @@ ALLOWED_MAIL_ROUTES = (
 #: The two modules of the Mail family, and the call forms that must not appear in either of
 #: them. This is the check no needle list can replace: a needle knows one path, and this one
 #: says that there is no write **call** at all, whatever path it would address (T-10-39). The
-#: pattern is the one ``contacts.py`` has been held to since phase 1 (D-07).
+#: pattern is the one ``tools/contacts.py`` has been held to since phase 1 (D-07), and it still
+#: holds there: since phase 36 the one contact write lives in the client
+#: (``clients/carddav.put_new_card``, pinned below), and the tool module calls no ``.put(``.
 MAIL_MODULES = ("nextcloud/clients/mail.py", "tools/mail.py")
 WRITING_CALLS = ("ocs_post", ".post(", ".put(", ".patch(", ".delete(", "client.request")
 
@@ -497,7 +500,12 @@ UNCONDITIONAL_PUTS = {
 #: the one overwriting PUT of ``clients/tasks.put_existing_todo`` (TMOD-01, D-33-03), which
 #: always carries ``If-Match`` on a normalized strong ETag and is pinned below against the
 #: create-only writer of ``caldav.py``. It has no entry in ``UNCONDITIONAL_PUTS``.
-EXPECTED_PUT_CALLS = 7
+#: Eight since plan 36-04: the one create-only PUT of ``clients/carddav.put_new_card``
+#: (CONT-03, D-36-01), which writes a new card with a literal ``If-None-Match: *`` and is
+#: pinned by ``test_contact_writes_are_create_only``. It has no entry in
+#: ``UNCONDITIONAL_PUTS`` either, because it carries a usable precondition and the general
+#: check above holds it like every other PUT.
+EXPECTED_PUT_CALLS = 8
 
 
 def _usable_precondition(call: ast.Call) -> bool:
@@ -576,16 +584,28 @@ def _unconditional_puts(relative: str, tree: ast.AST) -> tuple[list[str], int]:
     return findings, seen
 
 
-def test_every_put_carries_a_usable_precondition() -> None:
-    """No PUT anywhere in the production code may overwrite unconditionally."""
+def _put_gate(root: Path) -> tuple[list[str], int]:
+    """The findings and the PUT count of every module below ``root``.
+
+    The gate runs it on :data:`SRC`; the counter proof of plan 36-04 runs the same function
+    on a copy of that tree with one more PUT in it.
+    """
+    files = sorted(root.rglob("*.py"))
+    assert files, f"no production sources found under {root}"
     findings: list[str] = []
     total = 0
-    for path in _source_files():
-        relative = path.relative_to(SRC).as_posix()
+    for path in files:
+        relative = path.relative_to(root).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         found, seen = _unconditional_puts(relative, tree)
         findings.extend(found)
         total += seen
+    return findings, total
+
+
+def test_every_put_carries_a_usable_precondition() -> None:
+    """No PUT anywhere in the production code may overwrite unconditionally."""
+    findings, total = _put_gate(SRC)
 
     assert findings == [], "unconditional PUT found:\n" + "\n".join(findings)
     assert total == EXPECTED_PUT_CALLS, (
@@ -1039,6 +1059,83 @@ def test_task_writes_keep_create_and_compare_and_swap_puts_distinct() -> None:
     assert change == [], change
 
 
+def test_contact_writes_are_create_only() -> None:
+    """CONT-03, D-36-01: the one contact write is a create-only PUT in the CardDAV client."""
+    findings = _put_pin_findings(
+        _parsed("nextcloud/clients/carddav.py"), "put_new_card", create_only=True
+    )
+    assert findings == [], findings
+
+
+#: Planted forms of the contact writer, each the whole of ``clients/carddav.py``.
+_CARD_FN = "async def put_new_card(client, url, data, etag):\n"
+_PLANTED_CARD_PUTS = {
+    "If-Match beside If-None-Match": _CARD_FN
+    + '    await client.put(url, headers={"If-None-Match": "*", "If-Match": etag})\n',
+    "If-Match instead of If-None-Match": _CARD_FN
+    + '    await client.put(url, headers={"If-Match": etag})\n',
+    "no precondition": _CARD_FN + '    await client.put(url, headers={"Content-Type": "x"})\n',
+    "headers in a variable": _CARD_FN + '    h = {"If-None-Match": "*"}\n'
+    "    await client.put(url, headers=h)\n",
+    "two PUTs": _CARD_FN + '    await client.put(url, headers={"If-None-Match": "*"})\n'
+    '    await client.put(url, headers={"If-None-Match": "*"})\n',
+}
+_HONEST_CARD_PUT = _CARD_FN + '    await client.put(url, headers={"If-None-Match": "*"})\n'
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_CARD_PUTS))
+def test_the_contact_put_pin_reports_each_planted_form(case: str) -> None:
+    """Counter proof of the pin above through the same function, never through its pattern."""
+    tree = ast.parse(_PLANTED_CARD_PUTS[case])
+    assert _put_pin_findings(tree, "put_new_card", create_only=True), case
+
+
+def test_the_contact_put_pin_leaves_the_honest_form_alone() -> None:
+    assert _put_pin_findings(ast.parse(_HONEST_CARD_PUT), "put_new_card", create_only=True) == []
+
+
+def _copy_of_src(target: Path) -> Path:
+    copy = target / "mcp_connector"
+    shutil.copytree(SRC, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    return copy
+
+
+def test_a_ninth_put_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
+    """Counter proof of EXPECTED_PUT_CALLS = 8 on a real copy of the code base (36-04).
+
+    The same function as the gate, ``_put_gate``, counts a copy of ``SRC`` with one more
+    create-only PUT appended to the CardDAV client: nine, and nine is not the pin.
+    """
+    copy = _copy_of_src(tmp_path)
+    assert _put_gate(copy) == ([], EXPECTED_PUT_CALLS), "the untouched copy must count eight"
+
+    module = copy / "nextcloud" / "clients" / "carddav.py"
+    module.write_text(
+        module.read_text(encoding="utf-8")
+        + "\n\nasync def put_again(client, url):\n"
+        + '    await client.put(url, headers={"If-None-Match": "*"})\n',
+        encoding="utf-8",
+    )
+    findings, total = _put_gate(copy)
+    assert total == 9
+    assert total != EXPECTED_PUT_CALLS
+    assert findings == [], "an honest ninth PUT is caught by the count, not by the check"
+
+
+def test_a_put_without_a_precondition_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
+    copy = _copy_of_src(tmp_path)
+    module = copy / "nextcloud" / "clients" / "carddav.py"
+    module.write_text(
+        module.read_text(encoding="utf-8")
+        + "\n\nasync def put_blind(client, url):\n"
+        + '    await client.put(url, content=b"")\n',
+        encoding="utf-8",
+    )
+    findings, total = _put_gate(copy)
+    assert total == EXPECTED_PUT_CALLS + 1
+    assert any("nextcloud/clients/carddav.py" in finding for finding in findings), findings
+
+
 #: Planted relocations, each the whole content of :data:`TASK_MOVE` beside the real dav.py.
 _MOVE_FN = "async def move_todo(client, url, dest, etag):\n"
 _PLANTED_TASK_MOVES = {
@@ -1188,8 +1285,8 @@ def test_the_put_count_gate_also_reports_an_overwriting_put_with_star() -> None:
     assert findings
 
 
-def test_a_planted_eighth_put_changes_the_count() -> None:
-    """EXPECTED_PUT_CALLS is a review event: one more honest PUT is seven plus one."""
+def test_a_planted_ninth_put_changes_the_count() -> None:
+    """EXPECTED_PUT_CALLS is a review event: one more honest PUT is eight plus one."""
     total = 0
     for relative, tree in _with(tools__planted_py=_HONEST_TASK_PUT):
         total += _unconditional_puts(relative, tree)[1]
