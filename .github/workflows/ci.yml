@@ -118,6 +118,18 @@ jobs:
         run: |
           set -a && . ./.env.exapp && set +a
           uv run pytest tests/integration/test_tasks_live.py -m integration -s
+      - name: contacts_create live on Nextcloud 34 (CONT-06, plan 36-07)
+        # Every case of CONT-06, each under impersonation and with an app password, in five
+        # accounts the test makes and deletes itself (p36live<stamp>); the baseline of every
+        # account is read before and after and has to be equal. "Nothing was written" is read
+        # from the cards table and the raw card, never from contacts_search alone. The switch
+        # stands at the step, as everywhere.
+        env:
+          PYTHONUTF8: "1"
+          NC_MCP_REQUIRE_LIVE: "1"
+        run: |
+          set -a && . ./.env.exapp && set +a
+          uv run pytest tests/integration/test_contacts_create_live.py -m integration -s
       - name: Permission fidelity over the full chain (AUTH-05, D-28)
         # The permission promise proven through HaRP, the ExApp and impersonation: bob finds
         # nothing of alice's, alice finds her own content in the same run.
@@ -275,6 +287,16 @@ jobs:
         run: |
           set -a && . ./.env.exapp && set +a
           uv run pytest tests/integration/test_tasks_live.py -m integration -s
+      - name: contacts_create live on Nextcloud 35 (CONT-06, plan 36-07)
+        # The same test as in the exapp job, on 35.0.1: impersonation and app password, five
+        # accounts of its own, baseline before and after. It runs after the canary, which
+        # creates and removes one contact of alice per mode.
+        env:
+          PYTHONUTF8: "1"
+          NC_MCP_REQUIRE_LIVE: "1"
+        run: |
+          set -a && . ./.env.exapp && set +a
+          uv run pytest tests/integration/test_contacts_create_live.py -m integration -s
       - name: exclusion:check live (OPS-01)
         # occ mcp_connector:exclusion:check against a real instance (plan 29-06): every case
         # of the command, and around every invocation a dump of systemtag,
