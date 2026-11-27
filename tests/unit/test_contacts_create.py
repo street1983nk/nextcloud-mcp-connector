@@ -302,7 +302,7 @@ async def test_the_limits_themselves_are_accepted(clients: NcClients) -> None:
         multistatus(own("contacts", "Contacts")),
         full_name="x" * 120,
         organization=chr(0x20AC) * 84 + "ab",
-        emails=[f"user{n}@example.org" for n in range(10)],
+        emails=[f"user{n}@example.org" for n in range(9)] + ["x" * 250 + "@b.c"],
         phones=[str(n) for n in range(10)],
     )
     assert result["created"] is True
@@ -321,7 +321,7 @@ async def test_the_limits_themselves_are_accepted(clients: NcClients) -> None:
         ["a@@b"],
         ["@b.c"],
         ["a@"],
-        ["a@b.c", "x" * 250 + "@b.c"],
+        ["a@b.c", "x" * 251 + "@b.c"],
         ["A@b.c", "a@B.c"],
     ],
     ids=[

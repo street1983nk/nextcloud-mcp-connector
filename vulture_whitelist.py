@@ -414,14 +414,13 @@ background
 # calls it.
 
 # --- Contacts create path ahead of its writer and tool, plan 36-03 ---------------------
-# build_vcard and discover_write_targets stay here until 36-04/36-05 use them; generated
-# is the WriteTarget field the target choice of 36-05 reads.
-build_vcard
-discover_write_targets
-generated
+# Empty again: build_vcard, discover_write_targets and generated left with plan 36-05,
+# whose create builds the card, discovers the targets and skips generated books.
 
 # --- Contacts writer ahead of its tool, plan 36-04 -------------------------------------
-# put_new_card and get_card are the one create-only write of the contacts client and its
-# read back; they stay here until 36-05 calls them from tools/contacts.py.
-put_new_card
-get_card
+# Empty again: put_new_card and get_card left with plan 36-05, whose create calls them.
+
+# --- Tool logic ahead of its registration, plan 36-05 ----------------------------------
+# create is the tool function of contacts_create; it stays here until 36-06 registers
+# contacts_create.
+create
