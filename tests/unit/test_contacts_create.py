@@ -47,6 +47,11 @@ SHARED_URI = f"team_shared_by_{FOREIGN}"
 SHARED_NAME = "Team (Bob)"
 READ_SHARE_URI = f"board_shared_by_{FOREIGN}"
 READ_SHARE_NAME = "Board (Bob)"
+#: Nextcloud names a shared book "<name> (<owner display name>)"; the answers show the
+#: name without the owner (36-08, first live run on nc34).
+OWNER_NAME = "Bob"
+SHARED_PUBLIC = "Team"
+READ_SHARE_PUBLIC = "Board"
 
 SABRE_PRODID = "PRODID:-//Sabre//Sabre VObject 4.5.6//EN"
 
@@ -256,6 +261,7 @@ def assert_no_foreign_id(error: ToolError) -> None:
     text = f"{error.message} {error.hint}"
     assert "_shared_by_" not in text
     assert FOREIGN not in text
+    assert OWNER_NAME not in text
 
 
 # --- input checks: refused before any request ---------------------------------------------
@@ -458,8 +464,8 @@ async def test_target_only_shared_writable_books_is_an_error_with_their_names(
         INTERACTION,
     )
     error = await failed_without_put(clients, books[order], full_name="Ada")
-    assert SHARED_NAME in error.hint
-    assert "Crew (Bob)" in error.hint
+    assert f"{SHARED_PUBLIC} (shared)" in error.hint
+    assert "Crew (shared)" in error.hint
     assert "addressbook=" in error.hint
 
 
@@ -545,8 +551,9 @@ async def test_named_shared_writable_book_is_the_target_and_answers_with_its_nam
     books = multistatus(own("contacts", "Contacts"), shared_writable())
     result, store, _ = await create_in(clients, books, full_name="Ada", addressbook=SHARED_NAME)
     assert written_book(store) == SHARED_URI
-    assert result["addressbook"] == SHARED_NAME
+    assert result["addressbook"] == SHARED_PUBLIC
     assert FOREIGN not in repr(result)
+    assert OWNER_NAME not in repr(result)
     assert "_shared_by_" not in repr(result)
 
 
@@ -555,7 +562,7 @@ async def test_named_shared_book_does_not_resolve_by_its_uri(clients: NcClients)
     """The URI carries the account id of the owner; only the name selects a shared book."""
     books = multistatus(own("contacts", "Contacts"), shared_writable())
     error = await failed_without_put(clients, books, full_name="Ada", addressbook=SHARED_URI)
-    assert SHARED_NAME in error.hint
+    assert SHARED_PUBLIC in error.hint
 
 
 @pytest.mark.anyio
@@ -564,7 +571,7 @@ async def test_named_shared_read_only_book_is_refused_before_the_put(clients: Nc
     error = await failed_without_put(clients, books, full_name="Ada", addressbook=READ_SHARE_NAME)
     assert error.reason == REASON_GUARD_TRIPPED
     assert "does not allow writing" in error.message
-    assert READ_SHARE_NAME in error.message
+    assert READ_SHARE_PUBLIC in error.message
 
 
 @pytest.mark.anyio
@@ -582,8 +589,8 @@ async def test_named_unknown_book_is_an_error_with_the_writable_names(clients: N
     books = multistatus(own("contacts", "Contacts"), shared_writable(), shared_read_only(), SYSTEM)
     error = await failed_without_put(clients, books, full_name="Ada", addressbook="Holiday")
     assert "Contacts" in error.hint
-    assert SHARED_NAME in error.hint
-    assert READ_SHARE_NAME not in error.hint
+    assert SHARED_PUBLIC in error.hint
+    assert READ_SHARE_PUBLIC not in error.hint
     assert "Accounts" not in error.hint
 
 
@@ -606,6 +613,149 @@ async def test_named_own_book_shared_by_this_account_is_allowed(clients: NcClien
     result, store, _ = await create_in(clients, books, full_name="Ada", addressbook="contacts")
     assert written_book(store) == "contacts"
     assert result["created"] is True
+
+
+# --- shared books under the name their owner gave them (36-08, first live run on nc34) -----
+
+#: As measured on nc34: a test account has its account id as display name, and Nextcloud
+#: shows a book shared into the account as "<name> (<owner display name>)".
+LIVE_OWNER = "owneracct"
+LIVE_RO = "p36live-x-ro"
+LIVE_RW = "p36live-x-rw"
+LIVE_RO_URI = f"{LIVE_RO}_shared_by_{LIVE_OWNER}"
+LIVE_RW_URI = f"{LIVE_RW}_shared_by_{LIVE_OWNER}"
+
+
+def live_shared_rw(name: str = f"{LIVE_RW} ({LIVE_OWNER})", uri: str = LIVE_RW_URI) -> str:
+    return _book(uri, name=name, owner=LIVE_OWNER, read_only="")
+
+
+def live_shared_ro() -> str:
+    return _book(
+        LIVE_RO_URI,
+        name=f"{LIVE_RO} ({LIVE_OWNER})",
+        privileges=_READ,
+        owner=LIVE_OWNER,
+        read_only="1",
+    )
+
+
+def live_home() -> httpx.Response:
+    return multistatus(own("contacts", "Contacts"), live_shared_ro(), live_shared_rw(), SYSTEM)
+
+
+def assert_no_live_owner(text: str) -> None:
+    assert LIVE_OWNER not in text.casefold()
+    assert "_shared_by_" not in text
+
+
+async def live_refusal(clients: NcClients, books: httpx.Response, **kwargs: Any) -> ToolError:
+    error = await failed_without_put(clients, books, **kwargs)
+    assert_no_live_owner(f"{error.message} {error.hint}")
+    return error
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "name", [LIVE_RW, LIVE_RW.upper(), f" {LIVE_RW} ", f"{LIVE_RW} ({LIVE_OWNER})"]
+)
+async def test_a_shared_book_resolves_by_the_name_its_owner_gave_it_or_as_search_shows_it(
+    clients: NcClients, name: str
+) -> None:
+    """Case geteilt-schreibend-genannt: the plain name and the contacts_search name both work."""
+    result, store, _ = await create_in(clients, live_home(), full_name="Ada", addressbook=name)
+    assert written_book(store) == LIVE_RW_URI
+    assert result["addressbook"] == LIVE_RW
+    assert result["confirmed"] is True
+    assert_no_live_owner(repr(result))
+
+
+@pytest.mark.anyio
+async def test_a_named_read_only_shared_book_is_refused_by_the_check_with_a_way_out(
+    clients: NcClients,
+) -> None:
+    """Case geteilt-lesend-genannt: refused by this server before the PUT, not "not found"."""
+    error = await live_refusal(clients, live_home(), full_name="Ada", addressbook=LIVE_RO)
+    assert error.reason == REASON_GUARD_TRIPPED
+    assert repr(LIVE_RO) in error.message
+    assert "read only" in error.hint
+    assert "owner" in error.hint
+    assert f"{LIVE_RW} (shared)" in error.hint
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {},
+        {"addressbook": "Holiday"},
+        {"addressbook": LIVE_RO},
+        {"addressbook": f"{LIVE_RO} ({LIVE_OWNER})"},
+        {"addressbook": LIVE_RW_URI},
+    ],
+    ids=["no-name", "unknown", "read-only", "read-only-as-search-shows-it", "shared-uri"],
+)
+async def test_no_message_or_hint_names_the_owner_of_a_shared_book(
+    clients: NcClients, kwargs: dict[str, Any]
+) -> None:
+    """Case fremdname: the owner, its account id and the shared URI stay out of every text."""
+    books = multistatus(live_shared_ro(), live_shared_rw(), SYSTEM, INTERACTION)
+    error = await live_refusal(clients, books, full_name="Ada", **kwargs)
+    assert LIVE_RW in error.hint
+
+
+@pytest.mark.anyio
+async def test_a_shared_book_and_an_own_book_of_the_same_name_list_no_owner(
+    clients: NcClients,
+) -> None:
+    books = multistatus(own("contacts", LIVE_RW), live_shared_rw())
+    error = await live_refusal(clients, books, full_name="Ada", addressbook=LIVE_RW)
+    assert "more than one" in error.message
+    assert f"{LIVE_RW} (shared)" in error.hint
+    assert f"{LIVE_RW} (uri contacts)" in error.hint
+
+
+@pytest.mark.anyio
+async def test_a_refused_put_into_a_shared_book_names_it_without_its_owner(
+    clients: NcClients,
+) -> None:
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route(method="PROPFIND", url=HOME).mock(return_value=live_home())
+        mock.route(method="PUT", url__startswith=HOME).mock(return_value=httpx.Response(403))
+        with pytest.raises(ToolError) as caught:
+            await contacts_tools.create(clients, full_name="Ada", addressbook=LIVE_RW)
+    assert f"address book {LIVE_RW}." in caught.value.message
+    assert_no_live_owner(f"{caught.value.message} {caught.value.hint}")
+
+
+@pytest.mark.anyio
+async def test_an_owner_name_with_parentheses_is_removed_as_one_group(clients: NcClients) -> None:
+    books = multistatus(live_shared_rw(name=f"{LIVE_RW} (Bob (IT))"))
+    result, store, _ = await create_in(clients, books, full_name="Ada", addressbook=LIVE_RW)
+    assert written_book(store) == LIVE_RW_URI
+    assert result["addressbook"] == LIVE_RW
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("name", [f"({LIVE_OWNER})", LIVE_RW_URI], ids=["only-owner", "uri"])
+async def test_a_shared_book_without_a_name_of_its_own_is_shown_generically(
+    clients: NcClients, name: str
+) -> None:
+    """A display name that is only the owner, or the URI fallback, leaves the neutral text."""
+    books = multistatus(own("contacts", "Contacts"), live_shared_rw(name=name))
+    error = await live_refusal(clients, books, full_name="Ada", addressbook="Holiday")
+    assert "a shared address book (shared)" in error.hint
+
+
+@pytest.mark.anyio
+async def test_an_own_book_keeps_its_parentheses(clients: NcClients) -> None:
+    """Only shared books lose the trailing group; an own book is shown as it is named."""
+    books = multistatus(own("contacts", "Family (old)"))
+    result, store, _ = await create_in(clients, books, full_name="Ada", addressbook="Family (old)")
+    assert written_book(store) == "contacts"
+    assert result["addressbook"] == "Family (old)"
+    error = await failed_without_put(clients, books, full_name="Ada", addressbook="Family")
+    assert "Family (old)" in error.hint
 
 
 # --- writing, reading back, the answer ----------------------------------------------------
@@ -782,7 +932,7 @@ async def test_a_server_refusal_of_the_put_names_the_book_and_not_its_uri(
     assert put.call_count == 1
     assert caught.value.reason == reason
     assert words in caught.value.message
-    assert SHARED_NAME in caught.value.message
+    assert f"address book {SHARED_PUBLIC} " in caught.value.message
     assert_no_foreign_id(caught.value)
 
 
