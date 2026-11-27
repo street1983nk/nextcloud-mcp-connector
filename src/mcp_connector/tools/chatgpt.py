@@ -69,7 +69,7 @@ from urllib.parse import quote
 import httpx
 
 from .. import ids, provider_map
-from ..errors import ToolError
+from ..errors import REASON_UNKNOWN_ID, ToolError
 from ..nextcloud import NcClients, capabilities
 from ..nextcloud.clients import caldav
 from ..nextcloud.clients import dav as dav_client
@@ -166,7 +166,8 @@ _NO_TASK_SUMMARY = "(task without a summary)"
 
 #: The key of a shared task list: ``s`` plus sixteen hex characters (``ids.task_list_key``). Such
 #: a key is a hash and not a URI, so no deep link can be built from it, and the task gets the
-#: start page of the Tasks app like every task of a shared list.
+#: start page of the Tasks app like every task of a shared list. A shared calendar carries a key
+#: of the same form in its event ids (``ids.calendar_key``, q-361-01).
 _HASHED_LIST_KEY = re.compile(r"s[0-9a-f]{16}")
 
 #: The fields of a task that become a line of the fetched text, in this order, with their label.
@@ -280,9 +281,11 @@ async def fetch(
         case "task":
             return await _fetch_task(clients, resource_id)
         case _:
+            # An old url id may still carry the link of a shared calendar (q-361-03).
+            link = provider_map.public_link(clients.creds.base_url, parts[0])
             raise ToolError(
                 message=_UNFETCHABLE,
-                hint=f"Open the url in a browser to read it: {parts[0]}",
+                hint=f"Open the url in a browser to read it: {link}",
             )
 
 
@@ -502,9 +505,22 @@ async def _resolve_card(clients: NcClients, card_id: str) -> tuple[str, str, dic
     )
 
 
-async def _fetch_event(clients: NcClients, calendar_uri: str, object_name: str) -> dict[str, Any]:
-    """Read one calendar object and render it as the few lines that describe an event."""
-    events = await caldav.get_event(clients.client, clients.creds, calendar_uri, object_name)
+async def _fetch_event(clients: NcClients, segment: str, object_name: str) -> dict[str, Any]:
+    """Read one calendar object and render it as the few lines that describe an event.
+
+    ``segment`` is the calendar part of the id. An own calendar is its URI and goes straight
+    to the object, as it always did. The key of a shared calendar (``s`` plus sixteen hex
+    characters) and the old form with ``_shared_by_`` in the URI are resolved through the
+    discovery of this account (owner decision q-361-01): the answer names the calendar by its
+    public name and carries the key in id and metadata instead of the URI (D-36.1-03).
+    """
+    calendar_uri, key, label = segment, segment, None
+    if ids.SHARED_BY_MARKER in segment or _HASHED_LIST_KEY.fullmatch(segment):
+        entry = await _shared_calendar(clients, segment)
+        calendar_uri, key, label = entry.uri, entry.key, entry.label
+    events = await caldav.get_event(
+        clients.client, clients.creds, calendar_uri, object_name, calendar=label
+    )
     if not events:
         raise ToolError(
             message=f"The calendar object {object_name} holds no event.",
@@ -522,7 +538,7 @@ async def _fetch_event(clients: NcClients, calendar_uri: str, object_name: str) 
         f"All day: {'yes' if event['all_day'] else 'no'}",
         f"Calendar: {event['calendar']}",
     ]
-    metadata = {"kind": "event", "calendar": calendar_uri, "start": start, "end": end}
+    metadata = {"kind": "event", "calendar": key, "start": start, "end": end}
     if event.get("location"):
         lines.append(f"Location: {event['location']}")
         metadata["location"] = str(event["location"])
@@ -533,12 +549,36 @@ async def _fetch_event(clients: NcClients, calendar_uri: str, object_name: str) 
         metadata["instances"] = str(len(events))
 
     return {
-        "id": ids.encode_event(calendar_uri, object_name),
+        "id": ids.encode_event(key, object_name),
         "title": str(event["summary"]),
         "text": marks.without_marks("\n".join(lines)),
         "url": f"{clients.creds.base_url}{CALENDAR_WEB_PREFIX}/{start[:10]}",
         "metadata": metadata,
     }
+
+
+async def _shared_calendar(clients: NcClients, segment: str) -> caldav.CalendarRef:
+    """The one calendar of this account whose key or URI is ``segment`` (q-361-01).
+
+    Only the discovery of the signed in account is asked, so a key resolves to calendars this
+    account can see and to no other (T-36.1-05-03). The refusals repeat neither the segment
+    nor a URI: the segment may be the old form with the account id of the owner.
+    """
+    calendars = await caldav.discover_calendars(clients.client, clients.creds)
+    matches = [entry for entry in calendars if segment in (entry.key, entry.uri)]
+    if not matches:
+        raise ToolError(
+            message="No calendar of this account matches this event id.",
+            hint="Call calendar_list_events for the window you are interested in.",
+            reason=REASON_UNKNOWN_ID,
+        )
+    if len(matches) > 1:
+        names = ", ".join(sorted(entry.label for entry in matches))
+        raise ToolError(
+            message=f"More than one calendar of this account matches this event id: {names}.",
+            hint="Call calendar_list_events for the window you are interested in.",
+        )
+    return matches[0]
 
 
 async def _fetch_task(clients: NcClients, task_id: str) -> dict[str, Any]:
