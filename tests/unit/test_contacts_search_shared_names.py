@@ -161,7 +161,7 @@ async def test_all_books_failing_raise_without_the_owner(clients: NcClients) -> 
         ("Team Alpha (owneracct)", True, "Team Alpha"),
         ("Team (Berlin) (owneracct)", True, "Team (Berlin)"),
         ("Team (Berlin)", False, "Team (Berlin)"),
-        ("Plain", True, "Plain"),
+        ("Plain", True, "a shared address book"),
         ("(owneracct)", True, "a shared address book"),
         ("team_shared_by_owneracct", True, "a shared address book"),
         ("contacts", False, "contacts"),
