@@ -9,3 +9,4 @@ ENTSCHEID gate-27-live antwort=bestaetigt datei=tests/integration/test_profile_f
 ENTSCHEID gate-27b antwort=freigabe dateien=tests/unit/test_live_requirement.py,.github/workflows/ci.yml zeile="PROFILE-FIELDS tools without switch=28 with switch=29" datum=2026-11-27 quelle=owner zitat="Ok go mit den Empfehlungen"
 FREIGABE live antwort=ja plan=36-08 instanzen=nc34,nc35 seriell ausfuehrung=hauptsitzung datum=2026-11-27 quelle=owner zitat="Ok go mit den Empfehlungen"
 ENTSCHEID threat-T-36-F-02 antwort=gap massnahme=contacts_search-zeigt-geteilte-buecher-ohne-eigentuemer-wie-contacts_create ausnahme=36-RULES-4-lese-pin datum=2026-11-27 quelle=owner zitat="Ja"
+FREIGABE weg antwort=b datum=2026-11-27 quelle=owner zitat="Ja" (Owner-Entscheide v1.9, 36-10 Weg B, 2026-11-27 06:16 UTC, .planning/OWNER-ENTSCHEIDE-v1.9.md)
