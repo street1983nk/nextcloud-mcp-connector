@@ -1,0 +1,318 @@
+
+LAUF kontakte36 stempel=4b757e57 kopf=p36live-4b757e57 container=nc-mcp-exapp-nc
+VERSION nc=34.0.3.2 versionstring=34.0.3 (occ status)
+BASELINE nc34.0.3.2 konto=alice addressbooks=1 cards=1 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=bob addressbooks=1 cards=1 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live4b757e57a addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live4b757e57b addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live4b757e57s addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live4b757e57n addressbooks=0 cards=0 shares=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p36live4b757e57o addressbooks=0 cards=0 shares=0 phase=vorher
+SETUP konto rolle=a occ_user_add_exit=0
+SETUP konto rolle=b occ_user_add_exit=0
+SETUP konto rolle=s occ_user_add_exit=0
+SETUP konto rolle=n occ_user_add_exit=0
+SETUP konto rolle=o occ_user_add_exit=0
+SETUP buch rolle=a uri=contacts weg=occ
+SETUP buch rolle=s uri=contacts weg=occ
+SETUP buch rolle=a name=p36live-4b757e57-a-privat weg=mkcol status=201
+SETUP buch rolle=b name=p36live-4b757e57-ro weg=mkcol status=201
+SETUP buch rolle=b name=p36live-4b757e57-rw weg=mkcol status=201
+SETUP freigabe besitzer=b an=a schreibend=nein status=200
+SETUP freigabe besitzer=b an=a schreibend=ja status=200
+SETUP freigabe besitzer=b an=n schreibend=ja status=200
+SETUP freigabe besitzer=s an=b schreibend=nein status=200
+SETUP buecher-a eigen=ja privat=ja geteilt-lesend=ja geteilt-schreibend=ja system=ja
+
+KONTAKT anlegen-eigen nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; ein PUT 201 in contacts; created=True; confirmed=True; addressbook=Anzeigename; antwort gleich gesendet; cards contacts vorher=0 nachher=1; rohlesen status=200; FN gleich (eigener leser); EMAIL gleich; TEL gleich; ORG eine komponente gleich; UID gleich dateiname; zeile in cards da
+.
+KONTAKT anlegen-eigen nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; ein PUT 201 in contacts; created=True; confirmed=True; addressbook=Anzeigename; antwort gleich gesendet; cards contacts vorher=1 nachher=2; rohlesen status=200; FN gleich (eigener leser); EMAIL gleich; TEL gleich; ORG eine komponente gleich; UID gleich dateiname; zeile in cards da
+.
+KONTAKT suche-findet nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=1; full_name gleich; kein PUT
+.
+KONTAKT suche-findet nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rolle=a; treffer=1; full_name gleich; kein PUT
+.
+KONTAKT zweites-put nc=34.0.3.2 art=appapi status=PUT:412 ergebnis=ok | rolle=a; PUT If-None-Match status=412; etag und sha256(carddata) unveraendert; rohlesen unveraendert
+.
+KONTAKT zweites-put nc=34.0.3.2 art=apppw status=PUT:412 ergebnis=ok | rolle=a; PUT If-None-Match status=412; etag und sha256(carddata) unveraendert; rohlesen unveraendert
+.
+KONTAKT uid-belegt nc=34.0.3.2 art=appapi status=PUT:409 ergebnis=ok | rolle=a; PUT neue adresse gleiche uid status=409; neue adresse rohlesen=404; zeilen mit der uid=1; erste karte unveraendert
+.
+KONTAKT uid-belegt nc=34.0.3.2 art=apppw status=PUT:409 ergebnis=ok | rolle=a; PUT neue adresse gleiche uid status=409; neue adresse rohlesen=404; zeilen mit der uid=1; erste karte unveraendert
+.
+KONTAKT system-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=ok | rolle=a; uri: ToolError reason=guard_tripped; uri: null requests; anzeigename: ToolError reason=guard_tripped; der hook sah kein PUT; cards system vorher=9 nachher=9
+.
+KONTAKT system-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=ok | rolle=a; uri: ToolError reason=guard_tripped; uri: null requests; anzeigename: ToolError reason=guard_tripped; der hook sah kein PUT; cards system vorher=9 nachher=9
+.
+KONTAKT system-direkt nc=34.0.3.2 art=appapi status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (36-02: 404); zeilen mit der uid=0; cards system vorher=9 nachher=9
+.
+KONTAKT system-direkt nc=34.0.3.2 art=apppw status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (36-02: 404); zeilen mit der uid=0; cards system vorher=9 nachher=9
+.
+KONTAKT geteilt-lesend-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=befund | rolle=a; DEVIATION ToolError reason=unspecified; der hook sah kein PUT; cards ro vorher=0 nachher=0; DEVIATION meldung ohne konto-id und ohne _shared_by_
+F
+KONTAKT geteilt-lesend-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=befund | rolle=a; DEVIATION ToolError reason=unspecified; der hook sah kein PUT; cards ro vorher=0 nachher=0; DEVIATION meldung ohne konto-id und ohne _shared_by_
+F
+KONTAKT geteilt-lesend-direkt nc=34.0.3.2 art=appapi status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (recherche und 36-02: 404); zeilen mit der uid=0; cards ro vorher=0 nachher=0
+.
+KONTAKT geteilt-lesend-direkt nc=34.0.3.2 art=apppw status=PUT:404 ergebnis=ok | rolle=a; PUT status=404 (recherche und 36-02: 404); zeilen mit der uid=0; cards ro vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-ohne-nennung nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200,PROPFIND:207 ergebnis=ok | rolle=a; a: PUT in das eigene contacts; n: abgelehnt ToolError reason=unspecified; kein PUT in ein geteiltes buch; cards rw vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-ohne-nennung nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200,PROPFIND:207 ergebnis=ok | rolle=a; a: PUT in das eigene contacts; n: abgelehnt ToolError reason=unspecified; kein PUT in ein geteiltes buch; cards rw vorher=0 nachher=0
+.
+KONTAKT geteilt-schreibend-genannt nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=befund | rolle=a; DEVIATION ToolError: This account has no address book called 'p36live-4b757e57-rw'. Hint: Name the address book with addressbook=<name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared).
+F
+KONTAKT geteilt-schreibend-genannt nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=befund | rolle=a; DEVIATION ToolError: This account has no address book called 'p36live-4b757e57-rw'. Hint: Name the address book with addressbook=<name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared).
+F
+KONTAKT selbst-geteilt nc=34.0.3.2 art=appapi status=PROPFIND:207,PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=s; ohne nennung: ToolError reason=guard_tripped; meldung nennt die freigabe; ohne nennung kein PUT; cards vorher=0 danach=0; mit nennung ein PUT 201; cards mit nennung nachher=1
+.
+KONTAKT selbst-geteilt nc=34.0.3.2 art=apppw status=PROPFIND:207,PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=s; ohne nennung: ToolError reason=guard_tripped; meldung nennt die freigabe; ohne nennung kein PUT; cards vorher=1 danach=1; mit nennung ein PUT 201; cards mit nennung nachher=2
+.
+KONTAKT zwei-konten nc=34.0.3.2 art=appapi status=PROPFIND:207,addressbooks.PUT:404 ergebnis=ok | rolle=b; werkzeug: ToolError reason=unspecified; werkzeug: kein PUT; harness-PUT auf den pfad von a status=404; keine karte (rohlesen 404, zeilen 0); cards von a unveraendert
+.
+KONTAKT zwei-konten nc=34.0.3.2 art=apppw status=PROPFIND:207,addressbooks.PUT:404 ergebnis=ok | rolle=b; werkzeug: ToolError reason=unspecified; werkzeug: kein PUT; harness-PUT auf den pfad von a status=404; keine karte (rohlesen 404, zeilen 0); cards von a unveraendert
+.
+KONTAKT ohne-buch nc=34.0.3.2 art=appapi status=PROPFIND:207 ergebnis=ok | rolle=o; ausweg im hint: ToolError reason=unspecified; kein PUT; BASELINE addressbooks=0 cards=0 shares=0
+.
+KONTAKT ohne-buch nc=34.0.3.2 art=apppw status=PROPFIND:207 ergebnis=ok | rolle=o; ausweg im hint: ToolError reason=unspecified; kein PUT; BASELINE addressbooks=0 cards=0 shares=0
+.
+KONTAKT eingabe-abgelehnt nc=34.0.3.2 art=appapi status=keine ergebnis=ok | rolle=a; ToolError reason=guard_tripped; null requests; cards vorher=4 nachher=4
+.
+KONTAKT eingabe-abgelehnt nc=34.0.3.2 art=apppw status=keine ergebnis=ok | rolle=a; ToolError reason=guard_tripped; null requests; cards vorher=4 nachher=4
+.
+KONTAKT audit nc=34.0.3.2 art=appapi status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; zeilen=2; ok-zeile params=["addressbook"]; abgelehnt-zeile reason=guard_tripped; kein wert in irgendeiner spalte
+.
+KONTAKT audit nc=34.0.3.2 art=apppw status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | rolle=a; zeilen=2; ok-zeile params=["addressbook"]; abgelehnt-zeile reason=guard_tripped; kein wert in irgendeiner spalte
+.
+KONTAKT fremdname nc=34.0.3.2 art=beide status=keine ergebnis=befund | antworten=26 mit-konto-id-oder-uri=6
+F
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=s delete=204 danach=404
+RUECKBAU karte rolle=s delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU karte rolle=a delete=204 danach=404
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=b status=200
+RUECKBAU freigabe besitzer=s status=200
+RUECKBAU buch rolle=a name=p36live-4b757e57-a-privat delete=204
+RUECKBAU buch rolle=b name=p36live-4b757e57-ro delete=204
+RUECKBAU buch rolle=b name=p36live-4b757e57-rw delete=204
+AUFRAEUMEN karten=8 freigaben=4 konten=5 rest=0
+BASELINE nc34.0.3.2 konto=alice addressbooks=1 cards=1 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=bob addressbooks=1 cards=1 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live4b757e57a addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live4b757e57b addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live4b757e57s addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live4b757e57n addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p36live4b757e57o addressbooks=0 cards=0 shares=0 phase=nachher gleich=ja
+
+================================== FAILURES ===================================
+________ test_geteilt_lesend_genannt_is_refused_before_any_put[appapi] ________
+
+run = Run(version='34.0.3.2', accounts=['p36live4b757e57a', 'p36live4b757e57b', 'p36live4b757e57s', 'p36live4b757e57n', 'p36...name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared)."])
+art = 'appapi'
+
+    @pytest.mark.parametrize("art", ARTS)
+    async def test_geteilt_lesend_genannt_is_refused_before_any_put(run: Run, art: str) -> None:
+        principal = principal_of(run.account("b"))
+        before = book_cards(principal, READ_BOOK)
+>       with Case(run, "geteilt-lesend-genannt", art) as case:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_contacts_create_live.py:950: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <tests.integration.test_contacts_create_live.Case object at 0x000001BFE27EE350>
+kind = None, exc = None, trace = None
+
+    def __exit__(self, kind: object, exc: BaseException | None, trace: object) -> None:
+        if exc is not None:
+            self.expect(False, f"{type(exc).__name__}: {str(exc)[:300]}")
+        verdict = "ok" if self.ok else "befund"
+        record(
+            f"KONTAKT {self.label} nc={self.run.version} art={self.art} "
+            f"status={calls(self.seen)} ergebnis={verdict} | {'; '.join(self.notes)}"
+        )
+        if exc is None:
+>           assert self.ok, f"{self.label} {self.art}: {'; '.join(self.notes)}"
+E           AssertionError: geteilt-lesend-genannt appapi: rolle=a; DEVIATION ToolError reason=unspecified; der hook sah kein PUT; cards ro vorher=0 nachher=0; DEVIATION meldung ohne konto-id und ohne _shared_by_
+E           assert False
+E            +  where False = <tests.integration.test_contacts_create_live.Case object at 0x000001BFE27EE350>.ok
+
+tests\integration\test_contacts_create_live.py:695: AssertionError
+________ test_geteilt_lesend_genannt_is_refused_before_any_put[apppw] _________
+
+run = Run(version='34.0.3.2', accounts=['p36live4b757e57a', 'p36live4b757e57b', 'p36live4b757e57s', 'p36live4b757e57n', 'p36...name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared)."])
+art = 'apppw'
+
+    @pytest.mark.parametrize("art", ARTS)
+    async def test_geteilt_lesend_genannt_is_refused_before_any_put(run: Run, art: str) -> None:
+        principal = principal_of(run.account("b"))
+        before = book_cards(principal, READ_BOOK)
+>       with Case(run, "geteilt-lesend-genannt", art) as case:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\integration\test_contacts_create_live.py:950: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <tests.integration.test_contacts_create_live.Case object at 0x000001BFE27ED390>
+kind = None, exc = None, trace = None
+
+    def __exit__(self, kind: object, exc: BaseException | None, trace: object) -> None:
+        if exc is not None:
+            self.expect(False, f"{type(exc).__name__}: {str(exc)[:300]}")
+        verdict = "ok" if self.ok else "befund"
+        record(
+            f"KONTAKT {self.label} nc={self.run.version} art={self.art} "
+            f"status={calls(self.seen)} ergebnis={verdict} | {'; '.join(self.notes)}"
+        )
+        if exc is None:
+>           assert self.ok, f"{self.label} {self.art}: {'; '.join(self.notes)}"
+E           AssertionError: geteilt-lesend-genannt apppw: rolle=a; DEVIATION ToolError reason=unspecified; der hook sah kein PUT; cards ro vorher=0 nachher=0; DEVIATION meldung ohne konto-id und ohne _shared_by_
+E           assert False
+E            +  where False = <tests.integration.test_contacts_create_live.Case object at 0x000001BFE27ED390>.ok
+
+tests\integration\test_contacts_create_live.py:695: AssertionError
+_____ test_geteilt_schreibend_genannt_writes_into_the_named_share[appapi] _____
+
+run = Run(version='34.0.3.2', accounts=['p36live4b757e57a', 'p36live4b757e57b', 'p36live4b757e57s', 'p36live4b757e57n', 'p36...e the address book with addressbook=<name>. Writable address books: p36live-4b757e57-rw (<konto>) (shared).'])
+art = 'appapi'
+
+    @pytest.mark.parametrize("art", ARTS)
+    async def test_geteilt_schreibend_genannt_writes_into_the_named_share(run: Run, art: str) -> None:
+        principal = principal_of(run.account("b"))
+        before = book_cards(principal, WRITE_BOOK)
+        full_name = f"{P}-rw-{art}"
+        with Case(run, "geteilt-schreibend-genannt", art) as case:
+            async with measured(case) as clients:
+                answer = keep(
+                    run,
+>                   await contacts_tools.create(clients, full_name=full_name, addressbook=WRITE_BOOK),
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                )
+
+tests\integration\test_contacts_create_live.py:1032: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mcp_connector\tools\contacts.py:199: in create
+    target = _pick_target(targets, wanted)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mcp_connector\tools\contacts.py:369: in _pick_target
+    target = _resolve(targets, wanted)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+targets = [WriteTarget(uri='contacts', display_name='contacts', own=True, writable=True, shared_out=False, generated=False), Wri...tsinteraction--recent', display_name='Recently contacted', own=True, writable=False, shared_out=False, generated=True)]
+wanted = 'p36live-4b757e57-rw'
+
+    def _resolve(targets: list[carddav.WriteTarget], wanted: str) -> carddav.WriteTarget:
+        """One book by its display name, or an own book by its URI; casefolded, stripped.
+    
+        Only against the discovery, never as a URL. The URI of a shared book carries the
+        account id of its owner, so it does not resolve and no message carries it.
+        """
+        needle = wanted.strip().casefold()
+        matches = [
+            entry
+            for entry in targets
+            if entry.display_name.casefold() == needle or (entry.own and entry.uri.casefold() == needle)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if not matches:
+>           raise ToolError(
+                message=f"This account has no address book called {_quoted(wanted)}.",
+                hint=_writable_hint(targets),
+            )
+E           mcp_connector.errors.ToolError: This account has no address book called 'p36live-4b757e57-rw'. Hint: Name the address book with addressbook=<name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared).
+
+src\mcp_connector\tools\contacts.py:414: ToolError
+_____ test_geteilt_schreibend_genannt_writes_into_the_named_share[apppw] ______
+
+run = Run(version='34.0.3.2', accounts=['p36live4b757e57a', 'p36live4b757e57b', 'p36live4b757e57s', 'p36live4b757e57n', 'p36...e the address book with addressbook=<name>. Writable address books: p36live-4b757e57-rw (<konto>) (shared).'])
+art = 'apppw'
+
+    @pytest.mark.parametrize("art", ARTS)
+    async def test_geteilt_schreibend_genannt_writes_into_the_named_share(run: Run, art: str) -> None:
+        principal = principal_of(run.account("b"))
+        before = book_cards(principal, WRITE_BOOK)
+        full_name = f"{P}-rw-{art}"
+        with Case(run, "geteilt-schreibend-genannt", art) as case:
+            async with measured(case) as clients:
+                answer = keep(
+                    run,
+>                   await contacts_tools.create(clients, full_name=full_name, addressbook=WRITE_BOOK),
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                )
+
+tests\integration\test_contacts_create_live.py:1032: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\mcp_connector\tools\contacts.py:199: in create
+    target = _pick_target(targets, wanted)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src\mcp_connector\tools\contacts.py:369: in _pick_target
+    target = _resolve(targets, wanted)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+targets = [WriteTarget(uri='contacts', display_name='contacts', own=True, writable=True, shared_out=False, generated=False), Wri...tsinteraction--recent', display_name='Recently contacted', own=True, writable=False, shared_out=False, generated=True)]
+wanted = 'p36live-4b757e57-rw'
+
+    def _resolve(targets: list[carddav.WriteTarget], wanted: str) -> carddav.WriteTarget:
+        """One book by its display name, or an own book by its URI; casefolded, stripped.
+    
+        Only against the discovery, never as a URL. The URI of a shared book carries the
+        account id of its owner, so it does not resolve and no message carries it.
+        """
+        needle = wanted.strip().casefold()
+        matches = [
+            entry
+            for entry in targets
+            if entry.display_name.casefold() == needle or (entry.own and entry.uri.casefold() == needle)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if not matches:
+>           raise ToolError(
+                message=f"This account has no address book called {_quoted(wanted)}.",
+                hint=_writable_hint(targets),
+            )
+E           mcp_connector.errors.ToolError: This account has no address book called 'p36live-4b757e57-rw'. Hint: Name the address book with addressbook=<name>. Writable address books: contacts, p36live-4b757e57-a-privat, p36live-4b757e57-rw (<konto>) (shared).
+
+src\mcp_connector\tools\contacts.py:414: ToolError
+_________ test_no_answer_of_the_run_names_the_owner_of_a_shared_book __________
+
+run = Run(version='34.0.3.2', accounts=['p36live4b757e57a', 'p36live4b757e57b', 'p36live4b757e57s', 'p36live4b757e57n', 'p36...n": "p36live-4b757e57-audit-org", "uid": "a729a777-6efc-4ffb-b14b-5436961e7c24", "created": true, "confirmed": true}'])
+
+    async def test_no_answer_of_the_run_names_the_owner_of_a_shared_book(run: Run) -> None:
+        """Every answer and refusal of the run, scanned for the account id of b and the marker."""
+        found = [text[:80] for text in run.answers if names_b(run, text)]
+        record(
+            f"KONTAKT fremdname nc={run.version} art=beide status=keine "
+            f"ergebnis={'ok' if not found else 'befund'} | antworten={len(run.answers)} "
+            f"mit-konto-id-oder-uri={len(found)}"
+        )
+        assert run.answers, "the run kept no answer"
+>       assert not found, found
+E       AssertionError: ["The address book 'Accounts' is generated by Nextcloud and does not take new cont", "The address book 'Accounts' is g...o, and a shared address book is o', 'This account has no own address book to write to, and a shared address book is o']
+E       assert not ["The address book 'Accounts' is generated by Nextcloud and does not take new cont", "The address book 'Accounts' is g...o, and a shared address book is o', 'This account has no own address book to write to, and a shared address book is o']
+
+tests\integration\test_contacts_create_live.py:1246: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Student\nextcloud-mcp-connector-worktrees\contacts-0100\.venv\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_contacts_create_live.py::test_geteilt_lesend_genannt_is_refused_before_any_put[appapi]
+FAILED tests/integration/test_contacts_create_live.py::test_geteilt_lesend_genannt_is_refused_before_any_put[apppw]
+FAILED tests/integration/test_contacts_create_live.py::test_geteilt_schreibend_genannt_writes_into_the_named_share[appapi]
+FAILED tests/integration/test_contacts_create_live.py::test_geteilt_schreibend_genannt_writes_into_the_named_share[apppw]
+FAILED tests/integration/test_contacts_create_live.py::test_no_answer_of_the_run_names_the_owner_of_a_shared_book
