@@ -202,6 +202,12 @@ print(json.dumps(asyncio.run(main())))
 #               32 tools; standard state 18611 bytes, 27 tools. The files_download
 #               description gained its article ("a file of any size"), 612 to 617 bytes.
 #   Budget      unchanged at 26000, because the measurement fits below it.
+#
+#   Measurement 2026-11-27, contacts_create of phase 36: 23876 bytes with every switch on,
+#               33 tools; standard state 19549 bytes, 28 tools; contacts_create 937 bytes,
+#               below the per tool ceiling, which stays where it is.
+#   Budget      unchanged at 26000, because the measurement fits below it; re-anchoring is
+#               phase 39 (E-v1.9-03).
 BUDGET_BYTES = 26_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom

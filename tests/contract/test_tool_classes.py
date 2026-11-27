@@ -18,13 +18,15 @@ from mcp_connector.server import mcp
 # D-28-14: tables_browse became a reader, which gives 12 / 3 / 7. files_read_as_markdown
 # made it 13 / 3 / 7, and files_create_folder of FOLD-01 is the fourth writer: 13 / 4 / 7.
 # The tasks bundle of TASK-07 adds three tools that name no file: 13 / 4 / 10.
-TOTAL = 27
+# contacts_create of phase 36 names no file either: 13 / 4 / 11.
+TOTAL = 28
 
 # The same registry with every switch on: the default plus every optional tool. 28 in plan
 # 33-02 (files_update), 29 since plan 33-06 (tasks_complete), 30 since plan 33-07
 # (tasks_update), 31 since plan 33-08 (tasks_move), all three behind NC_MCP_TASKS_UPDATE.
-# 32 since 0.9.0 (profile_fields_browse behind NC_MCP_PROFILE_FIELDS_READ).
-TOTAL_SWITCHED_ON = 32
+# 32 since 0.9.0 (profile_fields_browse behind NC_MCP_PROFILE_FIELDS_READ). 33 since
+# phase 36, because contacts_create joins the default and therefore every switched state.
+TOTAL_SWITCHED_ON = 33
 
 # The optional tools that carry a class entry: tasks_complete since plan 33-06, tasks_update
 # since plan 33-07, tasks_move since plan 33-08 and profile_fields_browse since 0.9.0 (all
@@ -47,8 +49,8 @@ async def test_every_registered_tool_has_exactly_one_class_and_a_reason() -> Non
     findings = tool_classes.freeze_findings(names, switched_on=sorted(switched_on_surface()))
     assert findings == [], "\n".join(findings)
     assert len(names) == TOTAL, (
-        f"{len(names)} tools; the split 13/4/10 is D-28-14 plus files_read_as_markdown "
-        "plus files_create_folder plus the three tools of the tasks bundle"
+        f"{len(names)} tools; the split 13/4/11 is D-28-14 plus files_read_as_markdown "
+        "plus files_create_folder plus the three tools of the tasks bundle plus contacts_create"
     )
 
 
@@ -148,7 +150,7 @@ async def test_readers_are_read_only_and_writers_are_not() -> None:
 
 
 def test_the_three_classes_add_up_to_the_frozen_surface() -> None:
-    """The frozen number is named once; a twenty-eighth tool must pass this door on purpose."""
+    """The frozen number is named once; a twenty-ninth tool must pass this door on purpose."""
     total = (
         len(tool_classes.FILE_READERS)
         + len(tool_classes.FILE_WRITERS)
@@ -159,4 +161,4 @@ def test_the_three_classes_add_up_to_the_frozen_surface() -> None:
         len(tool_classes.FILE_READERS),
         len(tool_classes.FILE_WRITERS),
         len(tool_classes.UNAFFECTED),
-    ) == (13, 4, 10 + len(CLASSIFIED_OPTIONAL))
+    ) == (13, 4, 11 + len(CLASSIFIED_OPTIONAL))

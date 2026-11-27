@@ -37,6 +37,7 @@ talk_browse
 talk_send
 mail_browse
 contacts_search
+contacts_create
 tasks_search
 tasks_read
 tasks_create
@@ -421,6 +422,4 @@ background
 # Empty again: put_new_card and get_card left with plan 36-05, whose create calls them.
 
 # --- Tool logic ahead of its registration, plan 36-05 ----------------------------------
-# create is the tool function of contacts_create; it stays here until 36-06 registers
-# contacts_create.
-create
+# Empty again: create left with plan 36-06, which registers contacts_create.

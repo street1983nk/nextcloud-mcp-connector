@@ -29,7 +29,7 @@ from mcp_connector.server import bundle_names
 BUNDLE_TOOLS: dict[str, frozenset[str]] = {
     "calendar": frozenset({"calendar_list_events", "calendar_create_event"}),
     "chatgpt": frozenset({"search", "fetch"}),
-    "contacts": frozenset({"contacts_search"}),
+    "contacts": frozenset({"contacts_search", "contacts_create"}),
     "context": frozenset({"prepare_context"}),
     "deck": frozenset({"deck_browse", "deck_create_card"}),
     "files": frozenset(

@@ -25,8 +25,8 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
 
 ## Ce qu'il sait faire
 
-- 27 outils répartis sur dix familles d'applications : fichiers, agenda, tâches (Tasks),
-  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 31 lorsque
+- 28 outils répartis sur dix familles d'applications : fichiers, agenda, tâches (Tasks),
+  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 32 lorsque
   l'administrateur active les outils d'écriture optionnels (`files_update`, `tasks_complete`,
   `tasks_update`, `tasks_move`)
 - OAuth 2.1 conforme à la spécification d'autorisation MCP : enregistrement dynamique des
@@ -125,6 +125,7 @@ qu'un nom ou un niveau diverge.
 | `talk_send` | create-only | Un message dans une conversation ; jamais modifié ni supprimé, désactivable pour toute l'instance |
 | `mail_browse` | read | Les comptes Mail, leurs boîtes aux lettres et les en-têtes de messages ; strictement en lecture seule |
 | `contacts_search` | read | Des contacts dans les carnets d'adresses |
+| `contacts_create` | create-only | Un nouveau contact ; les contacts existants ne sont jamais modifiés |
 | `profile_fields_browse` | read | Les champs de l'application Profile Fields : les valeurs du compte connecté et, pour les administrateurs, les définitions, les valeurs d'un compte et une recherche exacte ; disponible seulement si l'admin active `NC_MCP_PROFILE_FIELDS_READ` |
 | `unified_search` | read | La recherche unifiée de Nextcloud à travers les fournisseurs, en respectant les permissions |
 | `prepare_context` | read | Fichiers, notes, cartes, la semaine d'événements à venir, les conversations Talk en attente et les courriels non lus en un appel |
@@ -154,7 +155,7 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
 ### Intégration Profile Fields facultative
 
 - `profile_fields_browse` : un outil en lecture seule pour l'application Nextcloud Profile
-  Fields, désactivé par défaut (opt-in). 27 outils par défaut, 28 avec le commutateur activé.
+  Fields, désactivé par défaut (opt-in). 28 outils par défaut, 29 avec le commutateur activé.
 - Prérequis : l'application Profile Fields est installée et activée.
 - Commutateur : « Allow reading Profile Fields » (`NC_MCP_PROFILE_FIELDS_READ`), lu au
   démarrage. Une valeur absente, désactivée ou inconnue laisse l'outil désactivé.
@@ -203,7 +204,7 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
 - Bundles et leurs outils :
   - `calendar` : `calendar_list_events`, `calendar_create_event`
   - `chatgpt` : `search`, `fetch`
-  - `contacts` : `contacts_search`
+  - `contacts` : `contacts_search`, `contacts_create`
   - `context` : `prepare_context`
   - `deck` : `deck_browse`, `deck_create_card`
   - `files` : `files_search`, `files_list`, `files_read`, `files_download`,

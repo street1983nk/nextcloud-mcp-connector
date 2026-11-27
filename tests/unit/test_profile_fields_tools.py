@@ -177,7 +177,7 @@ def test_opt_in_switch_fails_closed(raw: str | None, expected: bool) -> None:
     ("raw", "enabled"),
     [(None, False), ("off", False), ("typo", False), ("on", True)],
 )
-def test_opt_in_is_the_only_way_to_extend_the_27_tool_registry(
+def test_opt_in_is_the_only_way_to_extend_the_28_tool_registry(
     raw: str | None, enabled: bool
 ) -> None:
     script = (
@@ -201,7 +201,7 @@ def test_opt_in_is_the_only_way_to_extend_the_27_tool_registry(
     )
     assert proc.returncode == 0, proc.stderr
     names = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert len(names) == (28 if enabled else 27)
+    assert len(names) == (29 if enabled else 28)
     assert ("profile_fields_browse" in names) is enabled
     assert not any(
         name.startswith("profile_fields_") and name != "profile_fields_browse" for name in names

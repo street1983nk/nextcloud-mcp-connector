@@ -53,6 +53,8 @@ GATE-ZUSATZ datei=tests/contract/test_no_destructive_calls.py zeile=1192 heute="
 GATE-ZUSATZ datei=tests/contract/test_no_destructive_calls.py zeile=11 heute="Modul-Docstring zählt die PUT-Stellen auf" neu="+ carddav.put_new_card" plan=36-04
 GATE-ZUSATZ datei=tests/contract/test_tool_surface.py zeile=301 heute="Meldung contacts_search only reads" neu="unverändert, bleibt wahr" plan=36-06
 GATE-ZUSATZ datei=tests/integration/test_canary_world.py zeile=243 heute="prüft cw.WRITE_KINDS" neu="folgt WRITE_KINDS um contact" plan=36-07
+GATE-ZUSATZ datei=tests/unit/test_exapp_profile_fields_read_switch.py zeile=27 heute="DEFAULT_TOOL_COUNT = 27, Test Z. 107 test_the_shipped_state_serves_the_27_default_tools" neu="28, Testname _28_default_tools, Prüflogik gleich" plan=36-06 quelle="ENTSCHEID gate-27" (nachgemeldet in 36-06)
+GATE-ZUSATZ datei=tests/unit/test_profile_fields_tools.py zeile=204 heute="len(names) == (28 if enabled else 27), Test Z. 180 _27_tool_registry" neu="(29 if enabled else 28), Testname _28_tool_registry, Prüflogik gleich" plan=36-06 quelle="ENTSCHEID gate-27" (nachgemeldet in 36-06)
 GATE-ZUSATZ datei=tests/integration/test_contacts_search.py zeile=1 heute="Docstring opt-in, read only" neu="unverändert, gilt nur für contacts_search und bleibt wahr" plan=36-07
 # Fakten
 FAKT write_kind_card=deck
