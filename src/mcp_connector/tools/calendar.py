@@ -186,8 +186,13 @@ def _select(calendars: list[caldav.CalendarRef], wanted: str | None) -> list[cal
         return matches
 
     available = ", ".join(sorted({entry.label for entry in calendars}))
+    shown = ids.shown_value(wanted)
     raise ToolError(
-        message=f"This account has no calendar called {wanted!r}.",
+        message=(
+            "This account has no calendar with the given name."
+            if shown is None
+            else f"This account has no calendar called {shown}."
+        ),
         hint=f"Available calendars: {available}.",
     )
 
@@ -208,8 +213,13 @@ def _pick_target(calendars: list[caldav.CalendarRef], wanted: str | None) -> cal
         matches = _select(calendars, wanted)
         if len(matches) > 1:
             candidates = ", ".join(sorted(_candidate(entry) for entry in matches))
+            shown = ids.shown_value(wanted)
             raise ToolError(
-                message=f"{wanted!r} matches more than one calendar.",
+                message=(
+                    "The given name matches more than one calendar."
+                    if shown is None
+                    else f"{shown} matches more than one calendar."
+                ),
                 hint=f"Pick one by its uri or key. Matching calendars: {candidates}.",
             )
         return matches[0]

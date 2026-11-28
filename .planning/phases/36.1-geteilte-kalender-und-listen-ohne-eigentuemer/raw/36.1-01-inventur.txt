@@ -142,3 +142,5 @@ QUELLE nextcloud=stable35 owner_displayname=adressbuch:ja kalender:ja datei=apps
 # Erlaubnis nach 36.1-RULES.md Abschnitt 4: tools/search.py und tools/context.py haben Zeilen
 # mit befund=ja (36.1-05); tools/tasks.py hat keine Zeile mit befund=ja und bleibt unverändert.
 SUMME ausgaben=73 befund=46 d32_14_gedeckt=19 plan_02=13 plan_03=20 plan_04=2 plan_05=15 fehlt=0
+AUSGABE werkzeug=calendar_list_events,calendar_create_event ort=src/mcp_connector/tools/calendar.py:190 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:212 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2

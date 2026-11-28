@@ -294,16 +294,22 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
     return kind, parts
 
 
-def _shown(value: str) -> str:
-    """How a refusal quotes a value: as it is, unless it names the owner of a share.
+def shown_value(value: str | None) -> str | None:
+    """How a refusal quotes a value: as it is, or ``None`` when it names the owner of a share.
 
     An event id built before q-361-01 carries the URI of a shared calendar, and with it the
-    account id of the person who shared it (inventory 36.1-01, ids.py, ``raw!r``). Such a
-    value is not repeated in a message; every other value is quoted as before.
+    account id of the person who shared it (inventory 36.1-01, ids.py, ``raw!r``); the same
+    URI can reach the calendar parameter (36.1-09). Such a value is not repeated in a
+    message, the caller words the refusal without it; every other value is quoted as before.
     """
     if SHARED_BY_MARKER in (value or ""):
-        return "The given id"
+        return None
     return repr(value)
+
+
+def _shown(value: str) -> str:
+    shown = shown_value(value)
+    return "The given id" if shown is None else shown
 
 
 def _join(kind: str, *parts: str) -> str:
