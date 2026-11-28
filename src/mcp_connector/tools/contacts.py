@@ -35,6 +35,7 @@ from typing import Any
 
 import httpx
 
+from .. import ids
 from ..errors import REASON_GUARD_TRIPPED, ToolError
 from ..nextcloud import NcClients
 from ..nextcloud.clients import carddav
@@ -495,10 +496,12 @@ def _quoted_label(entry: carddav.WriteTarget) -> str:
 
 
 def _quoted(value: str) -> str:
-    """Echo a name the caller sent, unless it carries the account id of a book owner."""
-    if _SHARED_MARKER in value:
-        return "that name"
-    return repr(value.strip())
+    """Echo a name the caller sent, unless it carries the account id of a book owner.
+
+    The rule is :func:`ids.shown_value`, the one place that decides (T-36.1-F-04).
+    """
+    shown = ids.shown_value(value.strip())
+    return "that name" if shown is None else shown
 
 
 async def _read_back(

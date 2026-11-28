@@ -402,10 +402,12 @@ def _candidate(entry: tasks_client.TaskList) -> str:
 
 
 def _quoted(value: str) -> str:
-    """Echo a value the caller sent, unless it carries the account id of a list owner."""
-    if tasks_client.SHARED_MARKER in value:
-        return "that name"
-    return repr(value.strip())
+    """Echo a value the caller sent, unless it carries the account id of a list owner.
+
+    The rule is :func:`ids.shown_value`, the one place that decides (T-36.1-F-04).
+    """
+    shown = ids.shown_value(value.strip())
+    return "that name" if shown is None else shown
 
 
 async def _search_one(

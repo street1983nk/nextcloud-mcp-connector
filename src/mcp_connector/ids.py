@@ -31,8 +31,11 @@ Formats::
     url:<absolute-url>                     (honest rest category, see pitfall 10)
 """
 
+import base64
+import binascii
 import hashlib
 import re
+from urllib.parse import unquote
 
 from .errors import REASON_GUARD_TRIPPED, ToolError
 
@@ -294,17 +297,111 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
     return kind, parts
 
 
+#: Longest value :func:`shown_value` reads; a longer one is not quoted at all, so the work
+#: of the rule stays bounded (T-36.1-10-03).
+_SHOWN_MAX_CHARS = 4096
+
+#: Rounds of percent decoding after which a value has to have settled; one that still
+#: changes is not quoted.
+_SHOWN_UNQUOTE_ROUNDS = 8
+
+#: Layers of base64 or base64url the rule reads through: a token, and a token inside it.
+_SHOWN_BASE64_LAYERS = 2
+
+#: Characters of all views of one value together; past this, the value is not quoted.
+_SHOWN_WORK_CHARS = 1 << 18
+
+#: A run of base64 or base64url characters long enough to carry the marker.
+_BASE64_RUN = re.compile(r"[A-Za-z0-9+/_-]{12,}")
+_URLSAFE_TO_STANDARD = str.maketrans("-_", "+/")
+_FOLDED_MARKER = SHARED_BY_MARKER.casefold()
+
+
 def shown_value(value: str | None) -> str | None:
     """How a refusal quotes a value: as it is, or ``None`` when it names the owner of a share.
 
-    An event id built before q-361-01 carries the URI of a shared calendar, and with it the
-    account id of the person who shared it (inventory 36.1-01, ids.py, ``raw!r``); the same
-    URI can reach the calendar parameter (36.1-09). Such a value is not repeated in a
-    message, the caller words the refusal without it; every other value is quoted as before.
+    The one echo rule of this server (T-36.1-F-04): the ids codec and the calendar, task and
+    contact tools quote a value the caller sent through here and word the refusal without it
+    when this returns ``None``. An event id built before q-361-01 carries the URI of a shared
+    calendar, and with it the account id of the person who shared it (inventory 36.1-01,
+    ids.py, ``raw!r``); the same URI can reach the calendar, list and addressbook parameters.
+    The marker counts also percent encoded and inside a base64 or base64url token
+    (T-36.1-F-05), see :func:`_names_a_share`. Every other value is quoted as before.
     """
-    if SHARED_BY_MARKER in (value or ""):
+    if value is not None and _names_a_share(value):
         return None
     return repr(value)
+
+
+def _names_a_share(value: str) -> bool:
+    """Whether ``value`` carries the marker raw, percent encoded or inside a base64 token.
+
+    Nextcloud writes the marker in lower case only (CalDavBackend and CardDavBackend append
+    the literal ``_shared_by_``, inventory 36.1-01), so the comparison is casefolded and
+    finds every form the server writes plus any change of case by the caller. Each view is
+    percent decoded to a fixed point, then every run of base64 characters is decoded from
+    each of the four alignments with both alphabets, up to :data:`_SHOWN_BASE64_LAYERS`
+    deep; a run that does not decode adds nothing. A value over :data:`_SHOWN_MAX_CHARS`,
+    one that does not settle within :data:`_SHOWN_UNQUOTE_ROUNDS` and one whose views pass
+    :data:`_SHOWN_WORK_CHARS` count as carrying it: what is not checked is not quoted.
+    """
+    if len(value) > _SHOWN_MAX_CHARS:
+        return True
+    layer = [value]
+    work = 0
+    for depth in range(_SHOWN_BASE64_LAYERS + 1):
+        views: list[str] = []
+        for text in layer:
+            unquoted = _unquoted_views(text)
+            if unquoted is None:
+                return True
+            views.extend(unquoted)
+        work += sum(len(view) for view in views)
+        if work > _SHOWN_WORK_CHARS:
+            return True
+        if any(_FOLDED_MARKER in view.casefold() for view in views):
+            return True
+        if depth == _SHOWN_BASE64_LAYERS:
+            break
+        layer = [decoded for view in views for decoded in _base64_views(view)]
+        if not layer:
+            break
+    return False
+
+
+def _unquoted_views(text: str) -> list[str] | None:
+    """``text`` and each percent decoding of it up to its fixed point, ``None`` if none."""
+    views = [text]
+    for _ in range(_SHOWN_UNQUOTE_ROUNDS):
+        unquoted = unquote(views[-1])
+        if unquoted == views[-1]:
+            return views
+        views.append(unquoted)
+    return None
+
+
+def _base64_views(text: str) -> list[str]:
+    """Each run of base64 characters in ``text``, decoded from all four alignments.
+
+    Four alignments, because a token may follow other base64 characters without a break
+    (``edit/<token>`` or a glued prefix). The bytes are read as Latin-1, so a garbled
+    neighbour does not hide an ASCII marker.
+    """
+    decoded: list[str] = []
+    for run in _BASE64_RUN.findall(text):
+        standard = run.translate(_URLSAFE_TO_STANDARD)
+        for start in range(4):
+            chunk = standard[start:]
+            rest = len(chunk) % 4
+            if rest == 1:
+                chunk = chunk[:-1]
+            elif rest:
+                chunk += "=" * (4 - rest)
+            try:
+                decoded.append(base64.b64decode(chunk, validate=True).decode("latin-1"))
+            except (binascii.Error, ValueError):
+                continue
+    return decoded
 
 
 def _shown(value: str) -> str:
