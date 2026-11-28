@@ -46,10 +46,10 @@ The cases, by name: ``eigentuemer-anzeigename``, ``geteilt-liste``, ``geteilt-ge
 The accounts of the run: ``p361<stamp>o`` (the owner) and ``p361<stamp>e`` (the receiving
 account), both made with ``occ user:add`` (password through ``OC_PASS`` only) and removed
 with ``occ user:delete``. The display name of the owner is set right after the accounts,
-before any calendar or share exists, first through OCS (the way a user changes it, which
-clears the display name cache of the server) and only then with occ; set after the shares,
-NC 34 still listed a read-only share with the account id of the owner in its name (gap
-probe 36.1, 28.11.2026). The owner makes four event calendars with MKCALENDAR,
+before any calendar or share exists (first through OCS, then with occ; in the live runs of
+28.11.2026 occ carried every time). The order is what matters: set after the shares, NC 34
+still listed a read-only share with the account id of the owner in its name (gap probe
+36.1, 28.11.2026). The owner makes four event calendars with MKCALENDAR,
 ``p361live-<stamp>-ro`` ("Projekt Ro"), ``-rw`` ("Projekt Rw"), ``-gleich1`` and ``-gleich2``
 (both "Gleich"), puts one event ``p361live-<stamp> Termin <n>`` into each, shares ``-ro`` read
 only and the others with write access. The teardown withdraws the shares, deletes the
@@ -486,9 +486,8 @@ def display_name_of(uid: str) -> str:
 def set_display(run: "Run", value: str) -> str:
     """The display name of the owner set to ``value``: first through OCS, then with occ.
 
-    OCS goes through the user manager of the server, which clears its display name cache;
-    ``occ user:setting`` writes the preference only and is the fallback.
-    Returns the way that carried (``ocs`` or ``occ``), empty when neither did.
+    ``occ user:setting`` is the fallback; in the live runs of 28.11.2026 OCS did not carry
+    and occ did. Returns the way that carried (``ocs`` or ``occ``), empty when neither did.
     """
     owner = run.account(OWNER)
     run.harness[OWNER].request(
