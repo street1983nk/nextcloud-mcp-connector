@@ -1,0 +1,80 @@
+
+LAUF ordner31 stempel=d97cc294 wurzel=/ordner31-d97cc294 container=nc35-nc
+VERSION nc=35.0.0.10 versionstring=35.0.0 (occ status)
+DATENPFAD ls -d exit=0 ausgabe=/var/www/html/data/alice/files
+
+KONTROLLE 1 nc=35.0.0.10 nutzer=alice ergebnis=ok | mode=appapi NC_MCP_APP_PASSWORD or NC_MCP_STATIC_BEARER set in the process=no; the credential is APP_SECRET and no app password
+.
+KONTROLLE 2 nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:401,MKCOL:401 ergebnis=ok | tool: ToolError reason=guard_tripped message='The exclusion check (tag kein-ki) could not be answered, so entries that may carry file content are withheld.'; dav.make_folder: ToolError reason=unspecified message='Nextcloud rejected the app password.'; file system has /ordner31-d97cc294/kontrolle-falsch=no
+.
+ORDNER frei nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,MKCOL:201 ergebnis=ok | {"created": true, "id": "file:27407", "path": "/ordner31-d97cc294/frei"}; oc:fileid by app password PROPFIND=27407; one MKCOL 201; id from oc-fileid, no read; file system test -d /ordner31-d97cc294/frei
+.
+ORDNER vorhanden nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,MKCOL:405,PROPFIND:207 ergebnis=ok | {"created": false, "id": "file:27407", "path": "/ordner31-d97cc294/frei"}; oc:fileid by app password PROPFIND=27407; MKCOL 405; PROPFIND 207
+.
+ORDNER datei nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,MKCOL:405,PROPFIND:207,systemtags.PROPFIND:207,PROPFIND:404,PROPFIND:404,PROPFIND:207 ergebnis=ok | ConflictError reason=unspecified message='A file, not a folder, already exists at /ordner31-d97cc294/datei.txt.'; sentence of a file at the path; chain below the file: ConflictError reason=unspecified message='A file, not a folder, already exists at /ordner31-d97cc294/datei.txt.'; A5 PROPFIND below the file: PROPFIND /datei.txt/x/y:404, PROPFIND /datei.txt/x:404, PROPFIND /datei.txt:207; no MKCOL below the file; file unchanged (GET with app password); file system test -f /ordner31-d97cc294/datei.txt
+.
+ORDNER eltern-fehlt nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,MKCOL:409 ergebnis=ok | ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/fehlt of /ordner31-d97cc294/fehlt/kind does not exist.'; one MKCOL 409; file system without /ordner31-d97cc294/fehlt
+.
+ORDNER kette nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:207,MKCOL:201,MKCOL:201,MKCOL:201,MKCOL:201 ergebnis=ok | {"created": true, "created_folders": ["/ordner31-d97cc294/k", "/ordner31-d97cc294/k/a", "/ordner31-d97cc294/k/a/b", "/ordner31-d97cc294/k/a/b/c"], "id": "file:27412", "path": "/ordner31-d97cc294/k/a/b/c"}; created_folders top down; oc:fileid by app password PROPFIND=27412; four MKCOL 201; file system: all four folders
+.
+ORDNER deckel nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:207 ergebnis=ok | ToolError reason=unspecified message='Creating /ordner31-d97cc294/d/1/2/3/4/5/6/7/8/9/10 needs 11 new folders; one call creates at most 10.'; names the cap of 10; no MKCOL; twelve PROPFIND of the count; file system without /ordner31-d97cc294/d
+.
+ORDNER teilabbruch-wettlauf nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,PROPFIND:404,PROPFIND:404,PROPFIND:404,PROPFIND:207,MKCOL:201,MKCOL:405,PROPFIND:207 ergebnis=ok | ConflictError reason=unspecified message='A file, not a folder, already exists at /ordner31-d97cc294/w/x. Already created in this call and left in place: /ordner31-d97cc294/w.'; the addition names what was created; file system test -d /ordner31-d97cc294/w; file system test -f /ordner31-d97cc294/w/x; file system without /ordner31-d97cc294/w/x/y
+.
+ORDNER geteilt-nur-lesen nc=35.0.0.10 nutzer=bob status=systemtags.PROPFIND:207,MKCOL:403,systemtags.PROPFIND:207,PROPFIND:404,PROPFIND:404,PROPFIND:207,MKCOL:403,systemtags.PROPFIND:207,MKCOL:201 ergebnis=ok | ToolError reason=permission_denied message='No permission to create a folder at /mcp-share-a6cd5d25e3/neu-d97cc294.'; reason permission_denied; without the addition Already created; ToolError reason=permission_denied message='No permission to create a folder at /mcp-share-a6cd5d25e3/k-d97cc294.'; reason permission_denied; without the addition Already created; two MKCOL 403; oc:permissions of /mcp-share-a6cd5d25e3 by app password PROPFIND: bob=SGDN alice=RGDNVCK; positive control in the own home: {"created": true, "id": "file:27415", "path": "/eigen-d97cc294"}; file system of alice without neu-d97cc294 and k-d97cc294
+.
+ORDNER kein-ki nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,systemtags.PROPFIND:207,REPORT:207,systemtags.PROPFIND:207,REPORT:207,MKCOL:409,systemtags.PROPFIND:207,REPORT:207,MKCOL:201 ergebnis=ok | tagged: ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/gesperrt of /ordner31-d97cc294/gesperrt/neu does not exist.'; invented: ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/erfunden of /ordner31-d97cc294/erfunden/neu does not exist.'; equal once the folder is renamed; tagged chain: ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/gesperrt/a of /ordner31-d97cc294/gesperrt/a/b does not exist.'; tagged calls without MKCOL and PROPFIND on files (systemtags.PROPFIND:207,REPORT:207,systemtags.PROPFIND:207,REPORT:207); file system without gesperrt/neu, gesperrt/a and erfunden; positive control offen/neu: {"created": true, "id": "file:27418", "path": "/ordner31-d97cc294/offen/neu"}; padded name, tagged: ToolError reason=unspecified message="The folder name 'leer ' in '/ordner31-d97cc294/gesperrt/leer ' starts or ends with whitespace."; invented: ToolError reason=unspecified message="The folder name 'leer ' in '/ordner31-d97cc294/erfunden/leer ' starts or ends with whitespace."; equal once the folder is renamed, no request on either side; file system without gesperrt/leer, with and without the space, and erfunden
+.
+ORDNER sandbox nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201,systemtags.PROPFIND:207,REPORT:207,PROPFIND:404,PROPFIND:404 ergebnis=ok | ToolError reason=unspecified message='The folder path is the root folder, which always exists.'; root refusal without a single request; /a is on the file system at /ordner31-d97cc294/root/a: {"created": true, "id": "file:27420", "path": "/ordner31-d97cc294/root/a"}; missing root: ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/root-fehlt of /ordner31-d97cc294/root-fehlt/a does not exist.'; no MKCOL with a missing root; file system without /ordner31-d97cc294/root-fehlt; file system without /a above the root
+.
+ORDNER teilabbruch-name nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,PROPFIND:404,PROPFIND:500 ergebnis=ok | ToolError reason=unspecified message='Nextcloud does not accept the folder name in /ordner31-d97cc294/n/ok/.htaccess/x.'; the sentence of a refused folder name, for the target or for the refused link; file system holds nothing of the chain, and the sentence says so; no .htaccess on disk
+.
+NAME '.htaccess' nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:400 ergebnis=ok | ToolError reason=unspecified message='Nextcloud does not accept the folder name in /ordner31-d97cc294/namen/.htaccess.'; file system has it=no
+NAME 'x.part' nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:405,PROPFIND:207 ergebnis=ok | ConflictError reason=unspecified message='/ordner31-d97cc294/namen/x.part cannot be created as a folder: Nextcloud reports an entry there that is not a folder.'; file system has it=no; the sentence claims no file
+NAME 'x.filepart' nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:400 ergebnis=ok | ToolError reason=unspecified message='Nextcloud does not accept the folder name in /ordner31-d97cc294/namen/x.filepart.'; file system has it=no
+NAME 'con' nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201 ergebnis=ok | {"created": true, "id": "file:27422", "path": "/ordner31-d97cc294/namen/con"}; file system test -d of the answered path
+NAME 'ende-leer ' nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | ToolError reason=unspecified message="The folder name 'ende-leer ' in '/ordner31-d97cc294/namen/ende-leer ' starts or ends with whitespace."; file system has it=no; refused before any request=yes; file system has the trimmed name=no
+NAME ' anfang-leer' nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | ToolError reason=unspecified message="The folder name ' anfang-leer' in '/ordner31-d97cc294/namen/ anfang-leer' starts or ends with whitespace."; file system has it=no; refused before any request=yes; file system has the trimmed name=no
+NAME 'ende-punkt.' nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201 ergebnis=ok | {"created": true, "id": "file:27423", "path": "/ordner31-d97cc294/namen/ende-punkt."}; file system test -d of the answered path
+ORDNER namen nc=35.0.0.10 nutzer=alice status=MKCOL:400,MKCOL:405,MKCOL:400,MKCOL:201,MKCOL:201 ergebnis=ok | '.htaccess': named refusal or real folder; 'x.part': named refusal or real folder; 'x.filepart': named refusal or real folder; 'con': named refusal or real folder; 'ende-leer ': named refusal or real folder; ' anfang-leer': named refusal or real folder; 'ende-punkt.': named refusal or real folder; file system ls -1A /ordner31-d97cc294/namen: ['con', 'ende-punkt.']
+.
+ZUSATZ name-mit-leerzeichen-in-kette nc=35.0.0.10 nutzer=alice status=keine befund=nein | parents=true: ToolError reason=unspecified message="The folder name 'mitte-leer ' in '/ordner31-d97cc294/zusatz/mitte-leer /kind' starts or ends with whitespace."; parents=false: ToolError reason=unspecified message="The folder name 'mitte-leer ' in '/ordner31-d97cc294/zusatz/mitte-leer /kind' starts or ends with whitespace."; requests sent: 0; file system ls -1A /ordner31-d97cc294/zusatz before: [] after: []
+.
+SPERRE versuch=bob-via-share nc=35.0.0.10 LOCK status=200 token=yes UNLOCK status=204 tool status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201 | LOCK answer: <?xml version="1.0"?> <d:prop xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"> <d:lockdiscovery> <d:activelock> <d:lockscope> <d...; tool: {"created": true, "id": "file:27428", "path": "/ordner31-d97cc294/lock-d97cc294-a/kind"}
+SPERRE versuch=alice-own-token nc=35.0.0.10 LOCK status=200 token=yes UNLOCK status=204 tool status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201 | LOCK answer: <?xml version="1.0"?> <d:prop xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"> <d:lockdiscovery> <d:activelock> <d:lockscope> <d...; tool: {"created": true, "id": "file:27429", "path": "/ordner31-d97cc294/lock-d97cc294-b/kind"}
+SPERRE versuch=alice-x-user-lock nc=35.0.0.10 LOCK status=200 token=no UNLOCK status=200 tool status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201 | LOCK answer: <?xml version="1.0"?> <d:prop xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"> <d:getetag>6b0abb0d34a14</d:getetag> <nc:lock>1</...; tool: {"created": true, "id": "file:27430", "path": "/ordner31-d97cc294/lock-d97cc294-c/kind"}
+UNGEMESSEN sperre-423 grund=no LOCK on this instance made the MKCOL answer 423 (three attempts, raw output in the SPERRE lines); the 423 branch is covered by unit tests only
+ORDNER sperre-423 nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201,systemtags.PROPFIND:207,REPORT:207,MKCOL:201,systemtags.PROPFIND:207,REPORT:207,MKCOL:201 ergebnis=ok | bob-via-share: LOCK 200, MKCOL [201]; alice-own-token: LOCK 200, MKCOL [201]; alice-x-user-lock: LOCK 200, MKCOL [201]; 423 not reproducible on this instance
+.
+QUELLE mkcol-404 nc=35.0.0.10 CorePlugin.php httpMkcol exit=0 lines with NotFound, Conflict or createCollection: 560: $result = $this->server->createCollection($path, $mkcol);
+UNGEMESSEN mkcol-404 grund=the MKCOL below a parent that was just deleted answers [409], not 404; httpMkcol in CorePlugin.php: 560: $result = $this->server->createCollection($path, $mkcol);; the 404 branch is covered by unit tests only
+ORDNER mkcol-404 nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,PROPFIND:404,PROPFIND:207,MKCOL:409 ergebnis=ok | ToolError reason=unknown_id message='The parent folder /ordner31-d97cc294/geloescht-d97cc294 of /ordner31-d97cc294/geloescht-d97cc294/kind does not exist.'; MKCOL after the parent was deleted: [409]; file system without /ordner31-d97cc294/geloescht-d97cc294; 404 not reproducible on this instance
+.
+KONTINGENT used_quelle=filecache-files used=65182771 filecache_files=65182771 oc_size=65182771 quota_used_bytes=65182771 extern=0
+ORDNER kontingent-knapp nc=35.0.0.10 nutzer=alice status=systemtags.PROPFIND:207,REPORT:207,MKCOL:201,systemtags.PROPFIND:207,REPORT:207,MKCOL:507,systemtags.PROPFIND:207,REPORT:207,MKCOL:507 ergebnis=ok | used 65182771 B (filecache-files), quota before: The setting does not exist for user "alice".; quota used plus 8192 B: {"created": true, "id": "file:27433", "path": "/ordner31-d97cc294/q-d97cc294/knapp"}; on disk; quota used plus 1024 B: MKCOL [507] ToolError reason=unspecified message='Not enough space in Nextcloud to create /ordner31-d97cc294/q-d97cc294/eng.'; nothing on disk; quota 1 B: MKCOL [507] ToolError reason=unspecified message='Not enough space in Nextcloud to create /ordner31-d97cc294/q-d97cc294/voll.'; nothing on disk; quota back to: The setting does not exist for user "alice".
+.
+CLEANUP PROPFIND /ordner31-d97cc294: 404
+BASELINE dateien_alice vorher=57 nachher=57 gleich=ja
+BASELINE papierkorb_alice vorher=1 nachher=1 gleich=ja
+BASELINE kontingent_alice vorher=The setting does not exist for user "alice". nachher=The setting does not exist for user "alice". gleich=ja
+BASELINE tag_zuordnungen vorher=tags=keine zuordnungen=0 nachher=tags=keine zuordnungen=0 gleich=ja
+BASELINE freigaben_alice vorher=4 nachher=4 gleich=ja
+.........RUECKBAU modul=files_roundtrip pfade=9 geloescht=8 papierkorb=8 rest=0
+.....RUECKBAU modul=files_browse pfade=6 geloescht=6 papierkorb=6 rest=0
+.RUECKBAU modul=files_read_as_markdown pfade=1 geloescht=1 papierkorb=1 rest=0
+....RUECKBAU modul=notes_roundtrip notizen=3 geloescht=3 papierkorb=3 kategorie_ordner=fehlt rest=0
+sRUECKBAU modul=content_hit_fidelity pfade=1 geloescht=0 papierkorb=0 rest=0
+[connect] POST /register -> 201 | cache_control=no-store | client_id=0b37bc99-02b...
+.[connect] POST /register -> 201 | cache_control=no-store | client_id=7acd0b07-abb...
+.[connect] POST /register -> 201 | cache_control=no-store | client_id=6bc11479-146...
+[connect] POST /register -> 201 | cache_control=no-store | client_id=996f3170-c70...
+.[connect] POST /register -> 201 | cache_control=no-store | client_id=5ba07c2e-1be...
+[connect] POST /register -> 201 | cache_control=no-store | client_id=c99bf0c5-069...
+.[connect] POST /register -> 201 | cache_control=no-store | client_id=78b309fc-999...
+..RUECKBAU modul=oauth_flow_exapp pfade=3 geloescht=3 papierkorb=3 rest=0
+.......RUECKBAU modul=calendar_roundtrip objekte=6 geloescht=6 papierkorb=6 rest=0
+.....RUECKBAU modul=deck_roundtrip objekte=3 geloescht=3 papierkorb=0 rest=0
+
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_content_hit_fidelity.py:243: the findling provider is not usable on this instance: This Nextcloud has no search provider with that id.
+55 passed, 1 skipped in 86.08s (0:01:26)

@@ -1,0 +1,10 @@
+ALTLAST nc34 modus=gezaehlt dateien=26 papierkorb_rest=-1 notizen=3 deck_boards=1 termine=0
+ALTLAST nc34 modus=entfernt dateien=26 papierkorb_rest=0 notizen=3 deck_boards=1 termine=0
+ALTLAST nc34 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+ALTLAST nc34 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+ALTLAST nc34 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+ALTLAST nc35 modus=gezaehlt dateien=136 papierkorb_rest=-1 notizen=18 deck_boards=1 termine=30
+ALTLAST nc35 modus=entfernt dateien=136 papierkorb_rest=0 notizen=18 deck_boards=1 termine=30
+ALTLAST nc35 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+ALTLAST nc35 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+ALTLAST nc35 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0

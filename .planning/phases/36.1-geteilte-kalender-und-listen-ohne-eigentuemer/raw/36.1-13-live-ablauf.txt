@@ -1,0 +1,18 @@
+LAUF 36.1-13 (Harness fc2c7a8e + d1f51783)
+START 2026-11-28T11:15:27Z repo_head=d1f51783
+DOCKER-GATE nc34 laufend=0 RAM frei_kib=7115104 gate=ok
+ALTLAST nc34 modus=gezaehlt dateien=26 papierkorb_rest=-1 notizen=3 deck_boards=1 termine=0
+ALTLAST nc34 modus=entfernt dateien=26 papierkorb_rest=0 notizen=3 deck_boards=1 termine=0
+ALTLAST nc34 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+APP-PASSWORT nc34 geloescht=ja
+BEFUND nc34 36.1-13 lauf1/2: pytest-Fehlerausgabe von test_oauth_flow_exapp.py zeigt flow_env mit dem Login-Passwort des Testnutzers (Scan 48 Funde); Rohdateien sofort gelöscht, nie nach raw/; Ursache der Fehler: ExApp seit NC35-Bootstrap nicht auf NC34 registriert (503)
+NEUREGISTRIERUNG nc34 image_sha=59e87e61 (HEAD dd903f23, src unveraendert seit 0f447b81)
+APP-PASSWORT nc34 geloescht=ja
+NC34 lauf1=55 passed 1 skipped (content_hit_fidelity: Findling-Provider fehlt), lauf2 gleich; RUECKBAU alle rest=0; ALTLAST nach beiden Laeufen 0; KONTINGENT used_quelle=filecache-files
+NC34 gestoppt; DOCKER-GATE nc35 laufend=0 RAM frei_kib=5917020
+ALTLAST nc35 modus=gezaehlt dateien=136 papierkorb_rest=-1 notizen=18 deck_boards=1 termine=30
+ALTLAST nc35 modus=entfernt dateien=136 papierkorb_rest=0 notizen=18 deck_boards=1 termine=30
+ALTLAST nc35 modus=gezaehlt dateien=0 papierkorb_rest=-1 notizen=0 deck_boards=0 termine=0
+APP-PASSWORT nc35 geloescht=ja
+NC35 lauf1=55 passed 1 skipped, lauf2 gleich; RUECKBAU alle rest=0; ALTLAST nach beiden Laeufen 0
+DOCKER ende eigene=0 2026-11-28T11:32:06Z
