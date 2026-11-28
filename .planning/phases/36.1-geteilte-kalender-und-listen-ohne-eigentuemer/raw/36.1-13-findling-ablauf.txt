@@ -1,0 +1,6 @@
+LAUF 36.1-13 Findling (FREIGABE findling-361)
+START 2026-11-28T11:35:24Z repo_head=c7796bbd
+DOCKER-GATE nc34 laufend=0 RAM frei_kib=6253976 gate=ok
+FINDLING nc34 version=1.7.1 php=enabled backend=registriert
+BEFUND nc34 content_hit: Findling indiziert in 300s nicht; findling:index 'No background job of this app has run yet', backgroundjobs_mode=ajax (Standard, 1 Job je cron.php), Warteschlange >=2000 Jobs, Findling-Jobs nicht per --class gefunden; Produkt nicht beteiligt; RUECKBAU rest=0
+DOCKER ende eigene=0 2026-11-28T11:44:59Z

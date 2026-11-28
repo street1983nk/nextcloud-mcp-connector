@@ -1,0 +1,187 @@
+FTask exception was never retrieved
+future: <Task finished name='Task-2' coro=<TestRunner._run_tests_and_fixtures() done, defined at C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py:2319> exception=BaseExceptionGroup('unhandled errors in a TaskGroup', [BaseExceptionGroup('unhandled errors in a TaskGroup', [alice's content hit did not arrive within 300s; last answer: {'query': 'inhaltsmarkerfdd9120bec', 'count': 0, 'results': [], 'note': 'matched on names, metadata and file contents; findling searched inside documents'}])])>
+  + Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\runner.py", line 361, in from_call
+  |     result: TResult | None = func()
+  |                              ~~~~^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\runner.py", line 250, in <lambda>
+  |     lambda: runtest_hook(item=item, **kwds),
+  |             ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_hooks.py", line 512, in __call__
+  |     return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_manager.py", line 120, in _hookexec
+  |     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 167, in _multicall
+  |     raise exception
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 139, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\logging.py", line 878, in pytest_runtest_call
+  |     yield
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 139, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\capture.py", line 906, in pytest_runtest_call
+  |     return (yield)
+  |             ^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 139, in _multicall
+  |     teardown.throw(exception)
+  |     ~~~~~~~~~~~~~~^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\skipping.py", line 268, in pytest_runtest_call
+  |     return (yield)
+  |             ^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 121, in _multicall
+  |     res = hook_impl.function(*args)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\runner.py", line 184, in pytest_runtest_call
+  |     item.runtest()
+  |     ~~~~~~~~~~~~^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\python.py", line 1798, in runtest
+  |     self.ihook.pytest_pyfunc_call(pyfuncitem=self)
+  |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_hooks.py", line 512, in __call__
+  |     return self._hookexec(self.name, self._hookimpls.copy(), kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_manager.py", line 120, in _hookexec
+  |     return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  |            ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 167, in _multicall
+  |     raise exception
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\pluggy\_callers.py", line 121, in _multicall
+  |     res = hook_impl.function(*args)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\pytest_plugin.py", line 263, in pytest_pyfunc_call
+  |     runner.run_test(pyfuncitem.obj, testargs)
+  |     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2406, in run_test
+  |     self.get_loop().run_until_complete(
+  |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+  |         self._call_in_runner_task(test_func, **kwargs)
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |     )
+  |     ^
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\asyncio\base_events.py", line 725, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2364, in _call_in_runner_task
+  |     return await future
+  |            ^^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 2330, in _run_tests_and_fixtures
+  |     retval = await coro
+  |              ^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 245, in test_a_content_hit_reaches_alice_and_never_bob
+  |     async with _mcp_session(base, chain_env["alice"], chain_env["alice_pw"]) as alice:
+  |                ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 143, in _mcp_session
+  |     async with Client(transport) as client:
+  |                ~~~~~~^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\client.py", line 480, in __aexit__
+  |     await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 768, in __aexit__
+  |     raise exc
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 751, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 815, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | BaseExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 788, in streamable_http_client
+    |     yield read_stream, write_stream
+    |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 751, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 815, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | BaseExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 144, in _mcp_session
+      |     yield client
+      |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 274, in test_a_content_hit_reaches_alice_and_never_bob
+      |     pytest.fail(
+      |     ~~~~~~~~~~~^
+      |         f"alice's content hit did not arrive within {INDEX_DEADLINE_SECONDS:g}s; "
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |         f"last answer: {answer!r}"
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     )
+      |     ^
+      |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\_pytest\outcomes.py", line 162, in __call__
+      |     raise Failed(msg=reason, pytrace=pytrace)
+      | Failed: alice's content hit did not arrive within 300s; last answer: {'query': 'inhaltsmarkerfdd9120bec', 'count': 0, 'results': [], 'note': 'matched on names, metadata and file contents; findling searched inside documents'}
+      +------------------------------------
+RUECKBAU modul=content_hit_fidelity pfade=1 geloescht=1 papierkorb=1 rest=0
+
+================================== FAILURES ===================================
+_______________ test_a_content_hit_reaches_alice_and_never_bob ________________
+  + Exception Group Traceback (most recent call last):
+  |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 245, in test_a_content_hit_reaches_alice_and_never_bob
+  |     async with _mcp_session(base, chain_env["alice"], chain_env["alice_pw"]) as alice:
+  |                ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 143, in _mcp_session
+  |     async with Client(transport) as client:
+  |                ~~~~~~^^^^^^^^^^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\client.py", line 480, in __aexit__
+  |     await self._exit_stack.__aexit__(exc_type, exc_val, exc_tb)
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 768, in __aexit__
+  |     raise exc
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 751, in __aexit__
+  |     cb_suppress = await cb(*exc_details)
+  |                   ^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 815, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | BaseExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 788, in streamable_http_client
+    |     yield read_stream, write_stream
+    |   File "C:\Users\Student\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\contextlib.py", line 751, in __aexit__
+    |     cb_suppress = await cb(*exc_details)
+    |                   ^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\mcp\client\session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\Student\nextcloud-mcp-connector\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 815, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | BaseExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "C:\Users\Student\nextcloud-mcp-connector\tests\integration\test_content_hit_fidelity.py", line 274, in test_a_content_hit_reaches_alice_and_never_bob
+      |     pytest.fail(
+      |     ~~~~~~~~~~~^
+      |         f"alice's content hit did not arrive within {INDEX_DEADLINE_SECONDS:g}s; "
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |         f"last answer: {answer!r}"
+      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |     )
+      |     ^
+      | Failed: alice's content hit did not arrive within 300s; last answer: {'query': 'inhaltsmarkerfdd9120bec', 'count': 0, 'results': [], 'note': 'matched on names, metadata and file contents; findling searched inside documents'}
+      +------------------------------------
+1 failed in 306.49s (0:05:06)
