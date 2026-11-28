@@ -18,7 +18,7 @@ SECRET = "planted-Secret/with+signs=and-length-40"
 USER = "alice-redaction"
 CONFTEST = Path(__file__).resolve().parents[1] / "conftest.py"
 
-SUITE = '''
+SUITE = """
 import os
 
 import pytest
@@ -45,7 +45,7 @@ def test_assertion(flow_env):
 def test_printed(flow_env):
     print("captured", flow_env)
     raise AssertionError("fails after a print")
-'''
+"""
 
 
 def _forms() -> list[str]:
@@ -82,8 +82,8 @@ def test_positive_control_the_same_suite_leaks_without_the_hook(
     assert SECRET in output
 
 
-def test_every_form_is_known_to_the_redaction(monkeypatch: pytest.MonkeyPatch) -> None:
-    import conftest  # noqa: PLC0415 - the module under test, loaded by pytest from tests/
+def test_every_form_is_known_to_the_redaction() -> None:
+    import conftest  # the module under test, loaded by pytest from tests/
 
     env = {"NC_MCP_TEST_PASSWORD": SECRET, "NC_MCP_TEST_USER": USER, "NC_MCP_PORT": "8081"}
     forms = conftest.secret_values(env)
