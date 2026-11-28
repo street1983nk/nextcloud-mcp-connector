@@ -12,3 +12,4 @@ ENTSCHEID gap-361-harness-kontakte antwort=ja massnahme=anzeigename-b-vor-freiga
 SIGNAL speicher-frei datum=2026-11-28 zeit=07:40 quelle=hauptsitzung (Docker eigene=0, kein Livelauf, frei_kib=6193928)
 ENTSCHEID befund-361-08-echo antwort=a massnahme=gap-plan-36.1-09-calendar-select-und-pick-target-wie-ids-shown-mit-red-test datum=2026-11-28 zeit=08:01 quelle=owner zitat="Ja"
 FREIGABE tasks-app-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell befehl=occ-app-install-tasks danach=aufgabentest-beide-instanzen datum=2026-11-28 zeit=08:01 quelle=owner zitat="Ja"
+ENTSCHEID befund-361-08-f04-f05 antwort=gap-plan massnahme=gap-plan-36.1-10-eine-echo-regel-auch-prozent-base64-waechtertest-inventurzeilen-tasks-contacts datum=2026-11-28 zeit=08:37 quelle=owner zitat="Qualität geht vor"
