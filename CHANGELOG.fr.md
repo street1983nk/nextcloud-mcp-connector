@@ -22,6 +22,32 @@ dans [CHANGELOG.md](CHANGELOG.md).
   compte si personne d'autre ne le voit ; dans un carnet partagé seulement s'il est nommé,
   jamais dans un carnet généré. 28 outils par défaut. Demandé dans #62.
 
+### Modifié
+
+- Les carnets d'adresses, agendas et listes de tâches qu'un autre compte a partagés avec
+  celui-ci apparaissent sans leur propriétaire et sans son identifiant utilisateur : dans
+  les réponses, les erreurs, les indications, les listes de candidats et `degraded` de
+  `contacts_search`, `contacts_create`, `calendar_list_events`, `calendar_create_event`,
+  `fetch`, `search`, `unified_search` et `prepare_context`. Nextcloud ajoute le nom
+  d'affichage du propriétaire au nom d'une telle collection et, mesuré sur Nextcloud 34 et
+  35, fournit aussi ce nom à part ; le nom n'est raccourci que s'il se termine exactement
+  par « (<ce nom d'affichage>) ». Sinon, un carnet d'adresses s'appelle
+  « a shared address book » et un agenda « a shared calendar ». Les listes de tâches
+  apparaissent sans leur propriétaire depuis 0.8.0 et suivent désormais la même règle.
+- L'id d'un événement d'un agenda partagé porte une clé neutre (`s` et 16 caractères
+  hexadécimaux) au lieu de l'URI de l'agenda, qui contient l'identifiant utilisateur du
+  propriétaire. `fetch` accepte aussi les id d'événement de l'ancienne forme. Le paramètre
+  `calendar` de `calendar_list_events` et `calendar_create_event` accepte la clé, et
+  lorsqu'il faut choisir un agenda, un agenda partagé figure dans la liste sous la forme
+  « <nom> (key <clé>) ».
+- Un résultat de recherche dont le lien désigne un agenda ou une liste de tâches partagés,
+  en clair, encodé en pourcentage ou dans un segment base64, renvoie à la place vers la
+  page d'accueil de l'application Agenda (une tâche, comme avant, vers celle de
+  l'application Tâches), tout autre lien de ce type vers la page d'accueil de l'instance.
+  Ces résultats perdent leur sous-titre, qui répétait le nom de l'agenda avec son
+  propriétaire ; les résultats de tâches retrouvent le leur sans le propriétaire, comme
+  avant.
+
 ## [0.9.1] - 2026-11-26
 
 ### Corrigé

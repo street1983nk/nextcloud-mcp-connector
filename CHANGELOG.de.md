@@ -21,6 +21,30 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   es niemand sonst sieht; in ein geteiltes Adressbuch nur, wenn es genannt wird, in ein
   generiertes nie. 28 Tools im Standard. Gewünscht in #62.
 
+### Geändert
+
+- Adressbücher, Kalender und Aufgabenlisten, die ein anderes Konto mit diesem geteilt hat,
+  erscheinen ohne ihren Eigentümer und ohne dessen User-ID: in Antworten, Fehlern,
+  Hinweisen, Kandidatenlisten und `degraded` von `contacts_search`, `contacts_create`,
+  `calendar_list_events`, `calendar_create_event`, `fetch`, `search`, `unified_search` und
+  `prepare_context`. Nextcloud hängt den Anzeigenamen des Eigentümers an den Namen einer
+  solchen Sammlung an und liefert ihn, gemessen auf Nextcloud 34 und 35, auch einzeln mit;
+  gekürzt wird der Name nur, wenn er genau auf " (<dieser Anzeigename>)" endet. Sonst heißt
+  ein Adressbuch "a shared address book" und ein Kalender "a shared calendar".
+  Aufgabenlisten erscheinen seit 0.8.0 ohne Eigentümer und nutzen jetzt dieselbe Regel.
+- Die ID eines Termins in einem geteilten Kalender trägt einen neutralen Schlüssel (`s` und
+  16 Hex-Zeichen) statt der URI des Kalenders, die die User-ID des Eigentümers enthält.
+  `fetch` nimmt auch Termin-IDs der alten Form an. Der Parameter `calendar` von
+  `calendar_list_events` und `calendar_create_event` nimmt den Schlüssel an, und wenn ein
+  Kalender gewählt werden muss, steht ein geteilter als "<Name> (key <Schlüssel>)" in der
+  Liste.
+- Ein Suchtreffer, dessen Link einen geteilten Kalender oder eine geteilte Aufgabenliste
+  nennt, im Klartext, prozentkodiert oder in einem base64-Segment, verlinkt stattdessen die
+  Startseite der Kalender-App (eine Aufgabe wie bisher die Startseite der Aufgaben-App),
+  jeder andere Link dieser Art die Startseite der Instanz. Solche Treffer verlieren ihre
+  Unterzeile, die den Kalendernamen samt Eigentümer wiederholte; Aufgabentreffer bekommen
+  ihre wie bisher ohne Eigentümer zurück.
+
 ## [0.9.1] - 2026-11-26
 
 ### Behoben

@@ -179,11 +179,37 @@ decision for the operator, see privacy.md, not a vulnerability).
   `tests/integration/test_contacts_create_live.py`.
 - `contacts_search` names a shared address book the same way, in its hits,
   in `degraded` and in the reason of a failed book: the display name without
-  the owner Nextcloud appends to it, and "a shared address book" for a share
-  without a display name, never the URI with the owner's account id. Until
-  0.9.1 the search showed the owner in parentheses. Both tools use one helper,
-  `carddav.public_name`; held by
-  `tests/unit/test_contacts_search_shared_names.py`.
+  the owner Nextcloud appends to it, and "a shared address book" when that
+  cannot be cut safely (see the next entry), never the URI with the owner's
+  account id. Until 0.9.1 the search showed the owner in parentheses. Held by
+  `tests/unit/test_contacts_search_shared_names.py` and
+  `tests/unit/test_contacts_owner_display.py`.
+- Owner of shared calendars and task lists: address books, calendars and
+  task lists shared into the account are named by one helper,
+  `public_name` in `src/mcp_connector/nextcloud/clients/shared_names.py`.
+  The name Nextcloud reports loses exactly " (<owner display name>)" at its
+  end, where the owner display name is the `owner-displayname` that the
+  discovery of each family asks for. Without it, with a different one, or
+  with nothing left in front of it, an address book is "a shared address
+  book" and a calendar "a shared calendar"; a task list falls back to the
+  part of its URI in front of `_shared_by_`, or to its key, as it did before.
+  A rule over parentheses cannot do this: an owner named `x) (y` makes a book
+  "Team" look exactly like a book "Team (x)" of an owner `y` (threat
+  T-36-F-07). The URI of a shared calendar, which carries the owner's account
+  id after `_shared_by_`, reaches no answer: event ids carry a key (`s` and 16
+  hex characters) instead, `fetch` resolves the key and the old form against
+  the calendar list of the signed-in account only, messages and candidate
+  lists name the calendar by its public name and key, and a search hit whose
+  link carries the marker, raw, percent encoded or inside a base64 segment,
+  links the start page of the Calendar app (a task, the start page of the
+  Tasks app) and keeps no subline with the owner. Held by
+  `tests/unit/test_shared_names.py`, `tests/unit/test_calendar_shared_names.py`,
+  `tests/unit/test_tasks_shared_names.py`,
+  `tests/unit/test_shared_calendar_hits.py` and
+  `tests/unit/test_shared_names_users.py`, and on Nextcloud 34 and 35 by
+  `tests/integration/test_calendar_shared_live.py` and the cases added to
+  `tests/integration/test_tasks_live.py` and
+  `tests/integration/test_contacts_create_live.py`.
 
 ### Denial of service: can this app be used to exhaust the instance?
 
