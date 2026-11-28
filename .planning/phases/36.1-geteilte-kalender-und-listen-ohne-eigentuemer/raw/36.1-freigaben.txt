@@ -8,3 +8,4 @@ ENTSCHEID befund-361-07 antwort=1 massnahme=gap-plan-ro-name-und-link-untersuche
 ENTSCHEID gap-361-harness antwort=ja massnahme=anzeigename-vor-freigaben-zuerst-ocs-test-bleibt-streng-kein-connector-code datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
 FREIGABE kalender-app-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell befehl=occ-app-install-calendar datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
 FREIGABE livelauf-361-07-neu antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell umfang=komplett datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
+ENTSCHEID gap-361-harness-kontakte antwort=ja massnahme=anzeigename-b-vor-freigaben-test-bleibt-streng-dann-lauf3-komplett-nc34-nc35-kalender-app-auch-nc35 datum=2026-11-28 zeit=07:25 quelle=owner zitat="Ja bitte"

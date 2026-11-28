@@ -68,7 +68,10 @@ reads ``owner-displayname`` of both shared books of b in the home of a (line ``O
 familie=adressbuch``) and puts ``contacts_search`` and the candidate list of
 ``contacts_create`` through a scanner that also decodes percent and base64. With
 ``NC_MCP_CONTACTS_OWNER_DISPLAY`` (for the live run ``Bärbel) (Probe :)``) b carries that
-display name during the case and gets the old one back afterwards (line ``ANZEIGENAME``).
+display name for the whole module and gets the old one back in the teardown (line
+``ANZEIGENAME``). It is set right after the accounts, before any book or share exists: set
+after the shares, NC 34 still listed the read-only share with the account id of b in its
+name (gap of 36.1-07, 28.11.2026).
 """
 
 import base64
@@ -467,6 +470,9 @@ class Run:
     uids: set[str] = field(default_factory=set)
     written: dict[str, Written] = field(default_factory=dict)
     answers: list[str] = field(default_factory=list)
+    #: The display name of b before the run, and the way that set the wanted one (or "").
+    display_before: str = ""
+    display_way: str = ""
 
     def account(self, role: str) -> str:
         return f"{ACCOUNT_HEAD}{role}"
@@ -546,8 +552,8 @@ def shared_uri(run: Run, role: str, book: str) -> str:
     return matches[0]
 
 
-def _build(run: Run) -> None:
-    """Accounts, app passwords, books and shares, all through occ and the harness."""
+def _accounts(run: Run) -> None:
+    """The accounts of the run and their app passwords, through occ and the harness."""
     for role in ROLES:
         account = run.account(role)
         password = f"{secrets.token_urlsafe(18)}Aa1!"
@@ -559,6 +565,24 @@ def _build(run: Run) -> None:
         run.harness[role] = cw.Harness(
             cw.LiveEnv(run.env["base_url"], account, run.app_passwords[role])
         )
+
+
+def _owner_display(run: Run) -> None:
+    """b gets the wanted display name before any book or share exists (plan 36.1-07)."""
+    wanted = (os.environ.get(ENV_OWNER_DISPLAY_361) or "").strip()
+    if not wanted:
+        return
+    run.display_before = display_name_361(run.account("b"))
+    run.display_way = set_display_361(run, wanted)
+    record(
+        f"ANZEIGENAME eigentuemer gesetzt={yes(bool(run.display_way))} "
+        f"weg={run.display_way or '-'} vor_freigaben=ja"
+    )
+    assert run.display_way, "the display name of b could not be set"
+
+
+def _build(run: Run) -> None:
+    """Books and shares, all through occ and the harness, after the display name of b."""
     for role in ("a", "s"):
         cw.occ("dav:create-addressbook", run.account(role), OWN_DEFAULT)
         record(f"SETUP buch rolle={role} uri={OWN_DEFAULT} weg=occ")
@@ -651,15 +675,27 @@ def run() -> Iterator[Run]:
     for account, value in before.items():
         record(f"BASELINE nc{state.version} konto={account} {value} phase=vorher")
     lines: list[str] = []
+    back = True
     try:
+        _accounts(state)
+        _owner_display(state)
         _build(state)
         yield state
     finally:
         try:
+            if state.display_way:
+                back = bool(set_display_361(state, state.display_before))
+                same = display_name_361(state.account("b")) == state.display_before
+                back = back and same
+                record(
+                    f"ANZEIGENAME eigentuemer gesetzt=ja zurueck={yes(back)} "
+                    f"gleich_vorher={yes(same)} weg={state.display_way}"
+                )
             lines = _teardown(state)
         finally:
             for line in lines:
                 record(line)
+    assert back, "the display name of b is not back"
     after = {account: baseline_of(account) for account in watched}
     for account, value in after.items():
         same = yes(before[account] == value)
@@ -1437,58 +1473,44 @@ async def test_eigentuemer_anzeigename_shared_books_lose_exactly_the_owner(
     """ENTSCHEID t-36-f-07: owner-displayname measured, search and candidates name nobody."""
     expected = _seed_shared_cards(run)
     account = run.account("b")
-    wanted = (os.environ.get(ENV_OWNER_DISPLAY_361) or "").strip()
-    before = display_name_361(account)
-    way = set_display_361(run, wanted) if wanted else ""
-    try:
-        display = wanted if way else before
-        marks = marks_361(account, display)
-        assert scanner_control_361(account, display), "the scanner misses a planted mark"
-        with Case(run, "eigentuemer-anzeigename", art) as case:
-            case.note(f"anzeigename gesetzt={yes(bool(way))}")
-            fits_by_book: dict[str, bool] = {}
-            for book, value in shared_books_361(run).items():
-                name, owner = value or ("", "")
-                delivered = bool(owner)
-                fits = delivered and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
-                fits_by_book[book] = fits
-                record(
-                    f"OWNERDISPLAY familie=adressbuch nc={run.version} geliefert={yes(delivered)} "
-                    f"passt={yes(fits)} | eigentuemer=fremd buch={book[-2:]} art={art}"
-                )
-                case.expect(delivered, f"{book[-2:]} owner-displayname geliefert")
-                case.expect(fits, f"{book[-2:]} passt zum zusatz")
-            async with measured(case) as clients:
-                answer = keep(run, await contacts_tools.search(clients, SEARCH_SHARED))
-            hits = [hit for hit in answer.get("contacts") or [] if isinstance(hit, dict)]
-            found = {str(hit.get("full_name")): str(hit.get("addressbook")) for hit in hits}
-            for full_name, book in expected.items():
-                wanted_name = book if fits_by_book.get(book) else NEUTRAL_BOOK
-                case.expect(found.get(full_name) == wanted_name, f"buchname {book[-2:]}")
-            leaked = leaks_361(json.dumps(answer, ensure_ascii=False), marks)
-            case.expect(not leaked, f"contacts_search scanner funde={len(leaked)}")
-            async with measured(case) as clients:
-                exc = await refusal(
-                    run,
-                    contacts_tools.create(
-                        clients, full_name=f"{P}-kandidaten", addressbook=f"{P}-unbekannt"
-                    ),
-                )
-            leaked = leaks_361(f"{exc.message} {exc.hint}", marks)
-            case.expect("no address book called" in exc.message, f"kandidaten: {told(exc)}")
-            case.expect(not leaked, f"kandidatenliste scanner funde={len(leaked)}")
-            case.expect(not puts(case.seen), "kein PUT")
-    finally:
-        if way:
-            back = set_display_361(run, before)
+    way = run.display_way
+    display = display_name_361(account)
+    marks = marks_361(account, display)
+    assert scanner_control_361(account, display), "the scanner misses a planted mark"
+    with Case(run, "eigentuemer-anzeigename", art) as case:
+        case.note(f"anzeigename gesetzt={yes(bool(way))} vor_freigaben={yes(bool(way))}")
+        fits_by_book: dict[str, bool] = {}
+        for book, value in shared_books_361(run).items():
+            name, owner = value or ("", "")
+            delivered = bool(owner)
+            fits = delivered and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
+            fits_by_book[book] = fits
             record(
-                f"ANZEIGENAME eigentuemer gesetzt=ja zurueck={yes(bool(back))} "
-                f"gleich_vorher={yes(display_name_361(account) == before)} weg={way}"
+                f"OWNERDISPLAY familie=adressbuch nc={run.version} geliefert={yes(delivered)} "
+                f"passt={yes(fits)} | eigentuemer=fremd buch={book[-2:]} art={art}"
             )
-        else:
-            record(f"ANZEIGENAME eigentuemer gesetzt=nein zurueck=entfaellt art={art}")
-    if way:
-        assert display_name_361(account) == before, "the display name of b is not back"
+            case.expect(delivered, f"{book[-2:]} owner-displayname geliefert")
+            case.expect(fits, f"{book[-2:]} passt zum zusatz")
+        async with measured(case) as clients:
+            answer = keep(run, await contacts_tools.search(clients, SEARCH_SHARED))
+        hits = [hit for hit in answer.get("contacts") or [] if isinstance(hit, dict)]
+        found = {str(hit.get("full_name")): str(hit.get("addressbook")) for hit in hits}
+        for full_name, book in expected.items():
+            wanted_name = book if fits_by_book.get(book) else NEUTRAL_BOOK
+            case.expect(found.get(full_name) == wanted_name, f"buchname {book[-2:]}")
+        leaked = leaks_361(json.dumps(answer, ensure_ascii=False), marks)
+        case.expect(not leaked, f"contacts_search scanner funde={len(leaked)}")
+        async with measured(case) as clients:
+            exc = await refusal(
+                run,
+                contacts_tools.create(
+                    clients, full_name=f"{P}-kandidaten", addressbook=f"{P}-unbekannt"
+                ),
+            )
+        leaked = leaks_361(f"{exc.message} {exc.hint}", marks)
+        case.expect("no address book called" in exc.message, f"kandidaten: {told(exc)}")
+        case.expect(not leaked, f"kandidatenliste scanner funde={len(leaked)}")
+        case.expect(not puts(case.seen), "kein PUT")
 
 
 async def test_no_answer_of_the_run_names_the_owner_of_a_shared_book(run: Run) -> None:
