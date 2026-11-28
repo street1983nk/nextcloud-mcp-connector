@@ -1,8 +1,18 @@
-START 2026-11-28T01:42:27Z repo_head=d0fa6027
+LAUF 3 nach Gap (Harness 803f25ec + 4abde326); Lauf 1 und 2 siehe git-Historie
+START 2026-11-28T06:27:13Z repo_head=4abde326
 DOCKER-GATE nc34 laufend=0 gate=ok
-RAM frei_kib=7434052 gate=ok
-EXAPP-CONTAINER netz=nc-mcp-nc35-net image=127.0.0.1:5000/mcp_connector:0.9.1
-RUECKWEG getaggt=127.0.0.1:5000/mcp_connector:0.9.1-vor361
-BEFUND nc34 fall=eigentuemer-anzeigename art=appapi,apppw ro passt=nein (owner-displayname geliefert=ja, Name endet nicht auf " (<Anzeigename>)", Connector neutral); fremdname mit-konto-id-oder-uri=0; LINK nicht-messbar (provider-ohne-treffer)
-ABBRUCH nach Plan: NC35 nicht gestartet, Aufgaben/Kanarie/Kontakte auf NC34 nicht gelaufen
-DOCKER ende eigene=0 2026-11-28T01:52:12Z
+RAM frei_kib=7149520 gate=ok
+EXAPP-CONTAINER netz=nc-mcp-exapp-net image=127.0.0.1:5000/mcp_connector:0.9.1 sha=5561991e registriert_enabled=1 (src seit d0fa6027 unveraendert)
+RUECKWEG getaggt=127.0.0.1:5000/mcp_connector:0.9.1-vor361 (aus Lauf 1)
+KALENDER-APP nc34 "calendar":"6.7.0"
+TASKS-APP nc34 eintrag=0
+NC34 kalender=19 passed aufgaben=60 passed kanarie=5 passed kontakte=35 passed; fremdname 22/104/34 Antworten mit-konto-id-oder-uri=0; ANZEIGENAME vor_freigaben=ja weg=occ
+NC34 gestoppt laufend=0
+DOCKER-GATE nc35 laufend=0 gate=ok RAM frei_kib=6045968
+REGISTRY nc-mcp-exapp-registry gestartet (Bootstrap NC35 pusht in die Registry der 34-Topologie, compose.nc35.yml Zeile 23)
+NEUREGISTRIERUNG nc35 bootstrap rc=0 enabled=ja image_sha=ec484b0f netz=nc-mcp-nc35-net 
+KALENDER-APP nc35 "calendar":"6.7.0" (FREIGABE kalender-app-361)
+TASKS-APP nc35 eintrag=0
+VERSION nc35 "versionstring":"35.0.0"
+NC35 kalender=19 passed aufgaben=60 passed kanarie=5 passed kontakte=35 passed; fremdname 22/104/34 Antworten mit-konto-id-oder-uri=0; OWNERDISPLAY alle passt=ja
+DOCKER ende eigene=0 2026-11-28T06:38:22Z

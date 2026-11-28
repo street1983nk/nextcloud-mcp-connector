@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.13, pytest-9.2.0, pluggy-1.6.0
+rootdir: C:\Users\Student\nextcloud-mcp-connector
+configfile: pyproject.toml
+plugins: anyio-4.14.2, cov-7.1.0, respx-0.23.1
+collected 5 items
+
+tests\integration\test_canary.py KANARIE normal geprüft 31 von 31
+.KANARIE ausfall-500 geprüft 31 von 31
+.KANARIE ausfall-412 geprüft 31 von 31
+.KANARIE ausfall-timeout geprüft 31 von 31
+.
+tests\integration\test_canary_world.py .
+
+======================== 5 passed in 87.35s (0:01:27) =========================

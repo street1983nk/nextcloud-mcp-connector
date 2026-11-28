@@ -1,13 +1,14 @@
 
-LAUF kalender361 stempel=561e5cbe kopf=p361live-561e5cbe container=nc-mcp-exapp-nc
+LAUF kalender361 stempel=536fae69 kopf=p361live-536fae69 container=nc-mcp-exapp-nc
 VERSION nc=34.0.3.2 versionstring=34.0.3 (occ status)
 SCANNER positivkontrolle=ja
 BASELINE nc34.0.3.2 konto=alice calendars=3 objekte=6 geloescht=0 shares=0 abos=0 phase=vorher
 BASELINE nc34.0.3.2 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=vorher
-BASELINE nc34.0.3.2 konto=p361561e5cbeo calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
-BASELINE nc34.0.3.2 konto=p361561e5cbee calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p361536fae69o calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc34.0.3.2 konto=p361536fae69e calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
 SETUP konto rolle=o occ_user_add_exit=0
 SETUP konto rolle=e occ_user_add_exit=0
+ANZEIGENAME eigentuemer gesetzt=ja weg=occ vor_freigaben=ja
 SETUP kalender rolle=ro weg=mkcalendar status=201
 SETUP termin rolle=ro status=201
 SETUP kalender rolle=rw weg=mkcalendar status=201
@@ -22,14 +23,14 @@ SETUP freigabe kalender=gleich1 schreibend=ja status=200
 SETUP freigabe kalender=gleich2 schreibend=ja status=200
 SETUP sichtbar-e ro=ja rw=ja gleich1=ja gleich2=ja
 
-OWNERDISPLAY familie=kalender nc=34.0.3.2 geliefert=ja passt=nein | eigentuemer=fremd kalender=ro sichtbar=ja
+OWNERDISPLAY familie=kalender nc=34.0.3.2 geliefert=ja passt=ja | eigentuemer=fremd kalender=ro sichtbar=ja
 OWNERDISPLAY familie=kalender nc=34.0.3.2 geliefert=ja passt=ja | eigentuemer=fremd kalender=rw sichtbar=ja
 OWNERDISPLAY familie=kalender nc=34.0.3.2 geliefert=ja passt=ja | eigentuemer=fremd kalender=gleich1 sichtbar=ja
 OWNERDISPLAY familie=kalender nc=34.0.3.2 geliefert=ja passt=ja | eigentuemer=fremd kalender=gleich2 sichtbar=ja
-KALENDER eigentuemer-anzeigename nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=befund grund=- | ro geliefert=ja; DEVIATION ro passt=nein; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=neutral; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
-F
-KALENDER eigentuemer-anzeigename nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=befund grund=- | ro geliefert=ja; DEVIATION ro passt=nein; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=neutral; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
-F
+KALENDER eigentuemer-anzeigename nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok grund=- | ro geliefert=ja; ro passt=ja; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=oeffentlich; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
+.
+KALENDER eigentuemer-anzeigename nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok grund=- | ro geliefert=ja; ro passt=ja; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=oeffentlich; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
+.
 KALENDER geteilt-liste nc=34.0.3.2 art=appapi status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok grund=- | termine=4 von 4; ro kalendername wie erwartet; rw kalendername wie erwartet; gleich1 kalendername wie erwartet; gleich2 kalendername wie erwartet; kein degraded; antwort ohne eigentuemer, konto-id, marke (funde=0)
 .
 KALENDER geteilt-liste nc=34.0.3.2 art=apppw status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok grund=- | termine=4 von 4; ro kalendername wie erwartet; rw kalendername wie erwartet; gleich1 kalendername wie erwartet; gleich2 kalendername wie erwartet; kein degraded; antwort ohne eigentuemer, konto-id, marke (funde=0)
@@ -54,13 +55,23 @@ KALENDER fetch-geteilt nc=34.0.3.2 art=appapi status=PROPFIND:207,GET:200,PROPFI
 .
 KALENDER fetch-geteilt nc=34.0.3.2 art=apppw status=PROPFIND:207,GET:200,PROPFIND:207,GET:200 ergebnis=ok grund=- | fetch schluessel-id: id gleich; fetch schluessel-id: termin; antwort schluessel-id ohne eigentuemer, konto-id, marke (funde=0); fetch alte id: antwort mit schluessel-id; schluessel s+16; antwort alte id ohne eigentuemer, konto-id, marke (funde=0)
 .
-KALENDER suche-geteilt nc=34.0.3.2 art=appapi status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200 ergebnis=nicht-messbar grund=provider-ohne-treffer | roh=0 unified-kalender=0 chatgpt=0; unified_search ohne eigentuemer, konto-id, marke (funde=0); search ohne eigentuemer, konto-id, marke (funde=0)
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+KALENDER suche-geteilt nc=34.0.3.2 art=appapi status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200 ergebnis=ok grund=- | roh=5 unified-kalender=6 chatgpt=6; unified_search zeigt kalendertreffer; unified_search ohne eigentuemer, konto-id, marke (funde=0); search ohne eigentuemer, konto-id, marke (funde=0)
 .
-KALENDER suche-geteilt nc=34.0.3.2 art=apppw status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207 ergebnis=nicht-messbar grund=provider-ohne-treffer | roh=0 unified-kalender=0 chatgpt=0; unified_search ohne eigentuemer, konto-id, marke (funde=0); search ohne eigentuemer, konto-id, marke (funde=0)
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+LINK roh_marke=ja form=/apps/calendar/edit/<wert> wert_mit_schraegstrich=nein neutralisiert=ja
+KALENDER suche-geteilt nc=34.0.3.2 art=apppw status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200 ergebnis=ok grund=- | roh=5 unified-kalender=6 chatgpt=6; unified_search zeigt kalendertreffer; unified_search ohne eigentuemer, konto-id, marke (funde=0); search ohne eigentuemer, konto-id, marke (funde=0)
 .
-KALENDER kontext-geteilt nc=34.0.3.2 art=appapi status=ocs.GET:200,systemtags.PROPFIND:207,PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,REPORT:207,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200 ergebnis=ok grund=- | terminbein termine=4; ro name; rw name; gleich1 name; gleich2 name; suchbein treffer=4; terminbein ohne eigentuemer, konto-id, marke (funde=0); suchbein ohne eigentuemer, konto-id, marke (funde=0); antwort ohne eigentuemer, konto-id, marke (funde=0)
+KALENDER kontext-geteilt nc=34.0.3.2 art=appapi status=ocs.GET:200,systemtags.PROPFIND:207,PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:500,REPORT:207,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200 ergebnis=ok grund=- | terminbein termine=4; ro name; rw name; gleich1 name; gleich2 name; suchbein treffer=4; terminbein ohne eigentuemer, konto-id, marke (funde=0); suchbein ohne eigentuemer, konto-id, marke (funde=0); antwort ohne eigentuemer, konto-id, marke (funde=0)
 .
-KALENDER kontext-geteilt nc=34.0.3.2 art=apppw status=ocs.GET:200,ocs.GET:200,PROPFIND:207,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,files.REPORT:207,ocs.GET:200,ocs.GET:200 ergebnis=ok grund=- | terminbein termine=4; ro name; rw name; gleich1 name; gleich2 name; suchbein treffer=4; terminbein ohne eigentuemer, konto-id, marke (funde=0); suchbein ohne eigentuemer, konto-id, marke (funde=0); antwort ohne eigentuemer, konto-id, marke (funde=0)
+KALENDER kontext-geteilt nc=34.0.3.2 art=apppw status=ocs.GET:200,ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,files.REPORT:207,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,REPORT:207 ergebnis=ok grund=- | terminbein termine=4; ro name; rw name; gleich1 name; gleich2 name; suchbein treffer=4; terminbein ohne eigentuemer, konto-id, marke (funde=0); suchbein ohne eigentuemer, konto-id, marke (funde=0); antwort ohne eigentuemer, konto-id, marke (funde=0)
 .
 KALENDER fremdname nc=34.0.3.2 art=beide status=keine ergebnis=ok | antworten=22 mit-konto-id-oder-uri=0
 .
@@ -78,81 +89,7 @@ ANZEIGENAME eigentuemer gesetzt=ja zurueck=ja weg=occ
 AUFRAEUMEN kalender=4 freigaben=4 konten=2 rest=0
 BASELINE nc34.0.3.2 konto=alice calendars=3 objekte=6 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
 BASELINE nc34.0.3.2 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
-BASELINE nc34.0.3.2 konto=p361561e5cbeo calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
-BASELINE nc34.0.3.2 konto=p361561e5cbee calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p361536fae69o calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc34.0.3.2 konto=p361536fae69e calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
 
-================================== FAILURES ===================================
-_________ test_eigentuemer_anzeigename_is_delivered_and_fits[appapi] __________
-
-run = Run(version='34.0.3.2', display='Bärbel) (Probe :)', accounts=['p361561e5cbeo', 'p361561e5cbee'], calendars=['p361live... "start": "2026-11-30T13:00:00+00:00", "end": "2026-11-30T14:00:00+00:00", "all_day": false, "calendar": "Gleich"}]}'])
-art = 'appapi'
-
-    @pytest.mark.parametrize("art", ARTS)
-    async def test_eigentuemer_anzeigename_is_delivered_and_fits(run: Run, art: str) -> None:
-        measured_values = measure_owner_display(run)
->       with Case(run, "eigentuemer-anzeigename", art) as case:
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-tests\integration\test_calendar_shared_live.py:986: 
-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-
-self = <test_calendar_shared_live.Case object at 0x00000172938E5A90>
-kind = None, exc = None, trace = None
-
-    def __exit__(self, kind: object, exc: BaseException | None, trace: object) -> None:
-        if exc is not None:
-            text = str(exc)[:300]
-            shown = "<text mit marke>" if leaks(text, self.run.marks) else text
-            self.expect(False, f"{type(exc).__name__}: {shown}")
-        verdict = "befund" if not self.ok else ("nicht-messbar" if self.reason else "ok")
-        record(
-            f"KALENDER {self.label} nc={self.run.version} art={self.art} "
-            f"status={calls(self.seen)} ergebnis={verdict} grund={self.reason or '-'} | "
-            f"{'; '.join(self.notes)}"
-        )
-        if exc is None:
->           assert self.ok, f"{self.label} {self.art}: {'; '.join(self.notes)}"
-E           AssertionError: eigentuemer-anzeigename appapi: ro geliefert=ja; DEVIATION ro passt=nein; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=neutral; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
-E           assert False
-E            +  where False = <test_calendar_shared_live.Case object at 0x00000172938E5A90>.ok
-
-tests\integration\test_calendar_shared_live.py:870: AssertionError
-__________ test_eigentuemer_anzeigename_is_delivered_and_fits[apppw] __________
-
-run = Run(version='34.0.3.2', display='Bärbel) (Probe :)', accounts=['p361561e5cbeo', 'p361561e5cbee'], calendars=['p361live... "start": "2026-11-30T13:00:00+00:00", "end": "2026-11-30T14:00:00+00:00", "all_day": false, "calendar": "Gleich"}]}'])
-art = 'apppw'
-
-    @pytest.mark.parametrize("art", ARTS)
-    async def test_eigentuemer_anzeigename_is_delivered_and_fits(run: Run, art: str) -> None:
-        measured_values = measure_owner_display(run)
->       with Case(run, "eigentuemer-anzeigename", art) as case:
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-tests\integration\test_calendar_shared_live.py:986: 
-_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-
-self = <test_calendar_shared_live.Case object at 0x00000172938E2710>
-kind = None, exc = None, trace = None
-
-    def __exit__(self, kind: object, exc: BaseException | None, trace: object) -> None:
-        if exc is not None:
-            text = str(exc)[:300]
-            shown = "<text mit marke>" if leaks(text, self.run.marks) else text
-            self.expect(False, f"{type(exc).__name__}: {shown}")
-        verdict = "befund" if not self.ok else ("nicht-messbar" if self.reason else "ok")
-        record(
-            f"KALENDER {self.label} nc={self.run.version} art={self.art} "
-            f"status={calls(self.seen)} ergebnis={verdict} grund={self.reason or '-'} | "
-            f"{'; '.join(self.notes)}"
-        )
-        if exc is None:
->           assert self.ok, f"{self.label} {self.art}: {'; '.join(self.notes)}"
-E           AssertionError: eigentuemer-anzeigename apppw: ro geliefert=ja; DEVIATION ro passt=nein; rw geliefert=ja; rw passt=ja; gleich1 geliefert=ja; gleich1 passt=ja; gleich2 geliefert=ja; gleich2 passt=ja; ro name=neutral; rw name=oeffentlich; gleich1 name=oeffentlich; gleich2 name=oeffentlich; antwort ohne eigentuemer, konto-id, marke (funde=0)
-E           assert False
-E            +  where False = <test_calendar_shared_live.Case object at 0x00000172938E2710>.ok
-
-tests\integration\test_calendar_shared_live.py:870: AssertionError
-=========================== short test summary info ===========================
-FAILED tests/integration/test_calendar_shared_live.py::test_eigentuemer_anzeigename_is_delivered_and_fits[appapi]
-FAILED tests/integration/test_calendar_shared_live.py::test_eigentuemer_anzeigename_is_delivered_and_fits[apppw]
-2 failed, 17 passed in 22.50s
+19 passed in 21.66s
