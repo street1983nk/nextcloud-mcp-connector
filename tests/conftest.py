@@ -5,9 +5,68 @@ are red until the server layer exists, and a package import here would break
 collection for the whole suite instead of only the red test file.
 """
 
+import base64
 import os
+import re
+from collections.abc import Iterator
+from urllib.parse import quote
 
 import pytest
+
+#: Environment names whose values are secrets (the rule of ``scripts/tasks_spike.py``).
+_SECRET_NAME = re.compile(r"(SECRET|PASSWORD|TOKEN|_KEY)")
+#: The account names a secret may be paired with in a Basic header.
+_USER_NAMES = ("NC_MCP_USER", "NC_MCP_TEST_USER", "NC_MCP_TEST_USER2")
+REDACTED = "<redacted>"
+
+
+def secret_values(environ: dict[str, str] | None = None) -> list[str]:
+    """Every form a secret of the environment can take in a report, longest first.
+
+    The raw value, its percent encoded form and the base64 of ``<user>:<value>`` for each
+    account name of the environment. Values shorter than six characters are no secrets
+    here (flags, ports).
+    """
+    env = os.environ if environ is None else environ
+    users = [env.get(name, "") for name in _USER_NAMES if env.get(name)]
+    forms: set[str] = set()
+    for name, value in env.items():
+        value = value.strip()
+        if len(value) < 6 or not _SECRET_NAME.search(name):
+            continue
+        forms.update({value, quote(value, safe="")})
+        for user in users:
+            forms.add(base64.b64encode(f"{user}:{value}".encode()).decode())
+    return sorted(forms, key=len, reverse=True)
+
+
+def redact(text: str, secrets: list[str]) -> str:
+    """``text`` with every secret replaced by :data:`REDACTED`."""
+    for secret in secrets:
+        text = text.replace(secret, REDACTED)
+    return text
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+    """No report of a failing test shows a secret of the environment (plan 36.1-13).
+
+    A failing setup prints the arguments of the test, and a fixture that is a dict of
+    connection values then shows its passwords in the terminal and in every CI log (found
+    live with ``test_oauth_flow_exapp.py``, 28.11.2026). The hook rewrites the long report
+    and the captured sections of every report before anything prints them.
+    """
+    outcome = yield
+    report = outcome.get_result()  # type: ignore[attr-defined]
+    secrets = secret_values()
+    if not secrets:
+        return
+    if report.longrepr is not None:
+        text = str(report.longrepr)
+        cleaned = redact(text, secrets)
+        if cleaned != text:
+            report.longrepr = cleaned
+    report.sections = [(key, redact(value, secrets)) for key, value in report.sections]
 
 
 @pytest.fixture
