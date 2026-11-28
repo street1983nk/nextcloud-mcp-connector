@@ -286,8 +286,15 @@ def parse(raw: str) -> tuple[str, tuple[str, ...]]:
                 message=f"{shown} is not a valid task id.", hint=_HINT, reason=REASON_GUARD_TRIPPED
             )
     else:
+        shown_kind = shown_value(kind)
         raise ToolError(
-            message=f"Unknown id type {kind!r}.", hint=_HINT, reason=REASON_GUARD_TRIPPED
+            message=(
+                f"Unknown id type {shown_kind}."
+                if shown_kind is not None
+                else "The given id has an unknown type."
+            ),
+            hint=_HINT,
+            reason=REASON_GUARD_TRIPPED,
         )
 
     if any(not part.strip() for part in parts):
@@ -317,7 +324,7 @@ _URLSAFE_TO_STANDARD = str.maketrans("-_", "+/")
 _FOLDED_MARKER = SHARED_BY_MARKER.casefold()
 
 
-def shown_value(value: str | None) -> str | None:
+def shown_value(value: object) -> str | None:
     """How a refusal quotes a value: as it is, or ``None`` when it names the owner of a share.
 
     The one echo rule of this server (T-36.1-F-04): the ids codec and the calendar, task and
@@ -326,11 +333,22 @@ def shown_value(value: str | None) -> str | None:
     calendar, and with it the account id of the person who shared it (inventory 36.1-01,
     ids.py, ``raw!r``); the same URI can reach the calendar, list and addressbook parameters.
     The marker counts also percent encoded and inside a base64 or base64url token
-    (T-36.1-F-05), see :func:`_names_a_share`. Every other value is quoted as before.
+    (T-36.1-F-05), see :func:`_names_a_share`. Every other value is quoted as before; a
+    value that is not a string (a number, ``None``) cannot carry the marker and is quoted
+    with ``repr`` as well (36.1-11).
     """
-    if value is not None and _names_a_share(value):
+    if isinstance(value, str) and _names_a_share(value):
         return None
     return repr(value)
+
+
+def shown_plain(value: str) -> str | None:
+    """``value`` itself for a message that names it unquoted, or ``None`` like :func:`shown_value`.
+
+    Not a second rule: :func:`shown_value` decides, this only hands back the value without
+    the quotes, for the messages that have always named it bare ("the event x.ics").
+    """
+    return value if shown_value(value) is not None else None
 
 
 def _names_a_share(value: str) -> bool:
@@ -418,8 +436,13 @@ def _join(kind: str, *parts: str) -> str:
                 reason=REASON_GUARD_TRIPPED,
             )
         if SEPARATOR in part:
+            shown_part = shown_value(part)
             raise ToolError(
-                message=f"A {kind} id segment must not contain {SEPARATOR!r} (got {_shown(part)}).",
+                message=(
+                    f"A {kind} id segment must not contain {SEPARATOR!r} (got {shown_part})."
+                    if shown_part is not None
+                    else f"A {kind} id segment must not contain {SEPARATOR!r}."
+                ),
                 hint="Report this as a bug: ids are built from Nextcloud values, not user input.",
                 reason=REASON_GUARD_TRIPPED,
             )

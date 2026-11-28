@@ -401,7 +401,8 @@ async def get_event(
         headers={"Accept": "text/calendar"},
         auth=creds.auth(),
     )
-    _check(response, f"the event {object_name}")
+    plain = ids.shown_plain(object_name)
+    _check(response, f"the event {plain}" if plain is not None else "the given event")
     return parse_ics(
         response.text,
         calendar_uri=calendar_uri,

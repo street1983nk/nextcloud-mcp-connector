@@ -416,13 +416,23 @@ def _resolve(targets: list[carddav.WriteTarget], wanted: str) -> carddav.WriteTa
     if len(matches) == 1:
         return matches[0]
     if not matches:
+        shown = _quoted(wanted)
         raise ToolError(
-            message=f"This account has no address book called {_quoted(wanted)}.",
+            message=(
+                f"This account has no address book called {shown}."
+                if shown is not None
+                else "This account has no address book with the given name."
+            ),
             hint=_writable_hint(targets),
         )
     candidates = ", ".join(sorted(_candidate(entry) for entry in matches))
+    shown = _quoted(wanted)
     raise ToolError(
-        message=f"{_quoted(wanted)} matches more than one address book.",
+        message=(
+            f"{shown} matches more than one address book."
+            if shown is not None
+            else "The given name matches more than one address book."
+        ),
         hint=(
             f"Matching address books: {candidates}. Name an own one by its uri, or rename "
             "one of them in the Contacts app."
@@ -495,13 +505,13 @@ def _quoted_label(entry: carddav.WriteTarget) -> str:
     return repr(_shown(entry))
 
 
-def _quoted(value: str) -> str:
-    """Echo a name the caller sent, unless it carries the account id of a book owner.
+def _quoted(value: str) -> str | None:
+    """A name the caller sent, quoted, or ``None`` when it carries the account id of an owner.
 
-    The rule is :func:`ids.shown_value`, the one place that decides (T-36.1-F-04).
+    The rule is :func:`ids.shown_value`, the one place that decides (T-36.1-F-04); a message
+    then says the whole sentence without the name (36.1-11).
     """
-    shown = ids.shown_value(value.strip())
-    return "that name" if shown is None else shown
+    return ids.shown_value(value.strip())
 
 
 async def _read_back(

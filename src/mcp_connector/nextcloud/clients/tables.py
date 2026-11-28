@@ -46,6 +46,7 @@ from typing import Any
 
 import httpx
 
+from ... import ids
 from ...errors import ToolError
 from ..credentials import Credentials
 from . import ocs
@@ -211,8 +212,13 @@ def _path_id(value: str | int, what: str) -> str:
     """Ids are numeric in Tables; anything else is a bug or an attempt (threat T-08-06)."""
     text = str(value).strip()
     if not text.isdigit():
+        shown = ids.shown_value(value)
         raise ToolError(
-            message=f"{value!r} is not a numeric {what}.",
+            message=(
+                f"{shown} is not a numeric {what}."
+                if shown is not None
+                else f"The given {what} is not numeric."
+            ),
             hint="Use an id from tables_browse; Tables addresses tables and columns by number.",
         )
     return text

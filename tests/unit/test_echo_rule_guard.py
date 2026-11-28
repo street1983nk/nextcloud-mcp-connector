@@ -882,9 +882,12 @@ async def test_tasks_update_does_not_repeat_a_parent_with_the_marker(
 
     store = task_store.TaskStore(OWN)
     store.add("root.ics", vtodo("root"))
+    # The key of the parent has to be the one of the list (another list is refused first), so
+    # the marker can only stand in the name of an object of that list.
     store.add("k.ics", vtodo("k", "RELATED-TO:root"))
+    store.add(f"{RAW}.ics", vtodo("m", "RELATED-TO:root"))
     root = tid(OWN, "root.ics")
-    marked = f"task:{RAW}:k.ics"
+    marked = tid(OWN, f"{RAW}.ics")
     plain_parent = tid(OWN, "k.ics")
     with respx.mock(assert_all_called=False) as mock:
         mount(mock, store)
@@ -1106,7 +1109,52 @@ TAINTED = frozenset(
 
 #: Sites the guard sees that quote such a name on purpose, each with its reason; a stale
 #: entry fails the test as well, so the list cannot grow quietly.
-SANCTIONED: dict[tuple[str, str, str], str] = {}
+SANCTIONED: dict[tuple[str, str, str], str] = {
+    # The settings pages of the ExApp: no tool parameter, no collection.
+    ("exapp/ui/layout.py", "callout", "kind"): "kind of a callout, set by the page code",
+    ("exapp/ui/layout.py", "_refresh_tag", "target"): "an anchor of the settings page",
+    ("exapp/ui/layout.py", "_local", "target"): "a link of the settings page",
+    # Values that are checked or come from the code before the message quotes them.
+    ("ids.py", "_join", "kind"): "the id kind, a literal of the code (file, note, event, ...)",
+    ("nextcloud/clients/dav.py", "build_fileids_body", "fileid"): "caller checks _FILEID first",
+    ("nextcloud/clients/dav.py", "find_by_fileid", "fileid"): "build_fileid_body: digits only",
+    ("nextcloud/clients/dav.py", "paths_of_fileids", "fileid"): "caller checks _FILEID first",
+    ("nextcloud/clients/dav.py", "entries_of_fileids", "fileid"): "caller checks _FILEID first",
+    ("nextcloud/clients/deck.py", "get_board", "board"): "the result of _path_id: digits",
+    ("nextcloud/clients/deck.py", "get_stacks", "board"): "the result of _path_id: digits",
+    ("nextcloud/clients/deck.py", "get_card", "board"): "the result of _path_id: digits",
+    ("nextcloud/clients/deck.py", "create_card", "board"): "the result of _path_id: digits",
+    ("nextcloud/clients/systemtags.py", "tagged_nodes", "fileid"): "a file id of the server",
+    ("tools/chatgpt.py", "_no_file", "fileid"): "digits, build_fileid_body refused others",
+    ("tools/chatgpt.py", "_fetch_message", "token"): "ids.parse allows [a-z0-9] only",
+    ("tools/deck.py", "_cards", "board"): "get_stacks ran _path_id on it before: digits",
+    ("tools/notes.py", "_plain_note_id", "kind"): "ids.parse lets known kinds through only",
+    ("tools/talk.py", "_refusal", "token"): "the token of a conversation the server listed",
+    # File paths of WebDAV: no calendar, task list or address book carries them.
+    ("nextcloud/clients/dav.py", "parent_missing", "parent"): "a folder path",
+    ("nextcloud/clients/dav.py", "safe_path", "raw"): "a file path",
+    ("nextcloud/clients/dav.py", "stat", "target"): "a file path",
+    ("nextcloud/clients/dav.py", "probe_folder", "target"): "a folder path",
+    ("nextcloud/clients/dav.py", "propfind_children", "target"): "a folder path",
+    ("tools/files.py", "list_dir", "target"): "a folder path",
+    ("tools/files.py", "read", "target"): "a file path",
+    ("tools/files.py", "_source_too_large", "target"): "a file path",
+    ("tools/files.py", "read_as_markdown", "target"): "a file path",
+    ("tools/files.py", "download", "target"): "a file path",
+    ("tools/files.py", "create_folder", "target"): "a folder path",
+    ("tools/files.py", "_update_conflict", "target"): "a file path",
+    ("tools/files.py", "update", "target"): "a file path",
+    # Parameters that take no id, URI, collection name or url.
+    ("oauth/store.py", "_checked_state", "value"): "the OAuth state of a client",
+    ("tools/calendar.py", "parse_instant", "value"): "a date and time",
+    ("tools/calendar.py", "_parse_day", "value"): "a date",
+    ("tools/mail.py", "_checked_filter", "token"): "a word of the mail filter syntax",
+    ("tools/mail.py", "_checked_filter", "kind"): "a key of the mail filter syntax",
+    ("tools/mail.py", "_checked_filter", "value"): "a value of the mail filter syntax",
+    ("tools/notes.py", "create", "wanted"): "a category of a new note",
+    ("tools/tasks.py", "_parse_task_time", "raw"): "a date and time",
+    ("tools/tasks.py", "_check_merged_times", "kind"): "a literal of the code",
+}
 
 #: The functions that are the rule itself.
 RULE_FUNCTIONS = {("ids.py", "shown_value"), ("ids.py", "shown_plain")}
@@ -1276,7 +1324,7 @@ def test_the_widened_guard_walks_the_real_tree() -> None:
     # Positive control on the real code: the message helpers of the clients are found.
     trees = [ast.parse(text) for text in _sources().values()]
     helpers = message_helpers(trees)
-    assert {"_check", "_refused", "_path_id", "_path_token", "safe_segment"} <= helpers
+    assert {"_check", "_refused", "safe_segment", "_check_write_tail", "parse_app_json"} <= helpers
 
 
 def test_no_tool_answers_with_the_ersatz_that_name() -> None:

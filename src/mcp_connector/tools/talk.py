@@ -42,7 +42,7 @@ from typing import Any
 
 import httpx
 
-from .. import config, paging
+from .. import config, ids, paging
 from ..errors import REASON_GUARD_TRIPPED, ToolError
 from ..exapp.ui import strings
 from ..nextcloud import NcClients, capabilities
@@ -877,8 +877,13 @@ async def one_room(clients: NcClients, token: str, *, include_last_message: bool
 
 def _unknown_token(token: str) -> ToolError:
     """The one refusal of a token this account cannot address, known or not."""
+    shown = ids.shown_value(token)
     return ToolError(
-        message=f"The token {token!r} is not in the conversation list of this account.",
+        message=(
+            f"The token {shown} is not in the conversation list of this account."
+            if shown is not None
+            else "The given token is not in the conversation list of this account."
+        ),
         hint=_CONVERSATION_HINT,
     )
 

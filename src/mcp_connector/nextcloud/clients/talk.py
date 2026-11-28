@@ -48,6 +48,7 @@ from typing import Any
 
 import httpx
 
+from ... import ids
 from ...errors import ToolError
 from ..credentials import Credentials
 from . import ocs
@@ -292,8 +293,13 @@ def _path_token(value: str) -> str:
     """
     text = str(value).strip()
     if not _TOKEN.fullmatch(text):
+        shown = ids.shown_value(value)
         raise ToolError(
-            message=f"{value!r} is not a Talk conversation token.",
+            message=(
+                f"{shown} is not a Talk conversation token."
+                if shown is not None
+                else "The given value is not a Talk conversation token."
+            ),
             hint=(
                 "Use a token exactly as talk_browse reports it; a Talk token is 4 to 30 "
                 "lower case letters and digits."
@@ -312,8 +318,13 @@ def _path_message_id(value: str | int) -> str:
     """
     text = str(value).strip()
     if not _MESSAGE_ID.fullmatch(text):
+        shown = ids.shown_value(value)
         raise ToolError(
-            message=f"{value!r} is not a Talk message id.",
+            message=(
+                f"{shown} is not a Talk message id."
+                if shown is not None
+                else "The given value is not a Talk message id."
+            ),
             hint=(
                 "Use an id exactly as a search tool reports it, for example "
                 "message:abcd1234:4711; a Talk message id is a positive number."

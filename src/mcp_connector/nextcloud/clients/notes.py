@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from ... import ids
 from ...errors import ToolError
 from ..credentials import Credentials
 from . import ocs
@@ -129,8 +130,13 @@ def _path_id(value: str | int, what: str = "note id") -> str:
     """
     text = str(value).strip()
     if not text.isdigit():
+        shown = ids.shown_value(value)
         raise ToolError(
-            message=f"{value!r} is not a numeric {what}.",
+            message=(
+                f"{shown} is not a numeric {what}."
+                if shown is not None
+                else f"The given {what} is not numeric."
+            ),
             hint="Use an id from notes_search; Notes addresses notes by number.",
         )
     return text

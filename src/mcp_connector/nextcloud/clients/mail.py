@@ -61,6 +61,7 @@ from typing import Any
 
 import httpx
 
+from ... import ids
 from ...errors import ToolError
 from ..credentials import Credentials
 from . import ocs
@@ -227,8 +228,13 @@ def _path_id(value: str | int, what: str) -> str:
     """
     text = str(value).strip()
     if not _DIGITS.fullmatch(text):
+        shown = ids.shown_value(value)
         raise ToolError(
-            message=f"{value!r} is not a numeric {what}.",
+            message=(
+                f"{shown} is not a numeric {what}."
+                if shown is not None
+                else f"The given {what} is not numeric."
+            ),
             hint="Use an id exactly as mail_browse reports it; Mail addresses by number.",
         )
     return text

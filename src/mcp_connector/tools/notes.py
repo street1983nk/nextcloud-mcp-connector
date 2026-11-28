@@ -384,14 +384,26 @@ def _plain_note_id(raw: str) -> str:
         return value
 
     kind, parts = ids.parse(value)
+    shown = ids.shown_value(raw)
     if kind != "note":
         raise ToolError(
-            message=f"{raw!r} is not a note id (it is a {kind} id).",
+            message=(
+                f"{shown} is not a note id (it is a {kind} id)."
+                if shown is not None
+                else f"The given id is not a note id (it is a {kind} id)."
+            ),
             hint=_ID_HINT,
         )
     note_id = parts[0]
     if not note_id.isdigit():
-        raise ToolError(message=f"{raw!r} has no numeric note id.", hint=_ID_HINT)
+        raise ToolError(
+            message=(
+                f"{shown} has no numeric note id."
+                if shown is not None
+                else "The given id has no numeric note id."
+            ),
+            hint=_ID_HINT,
+        )
     return note_id
 
 

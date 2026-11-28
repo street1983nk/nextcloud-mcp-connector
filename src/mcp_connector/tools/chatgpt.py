@@ -496,8 +496,13 @@ async def _resolve_card(clients: NcClients, card_id: str) -> tuple[str, str, dic
                     owning = str(card.get("stackId") or stack.get("id") or "")
                     return board_id, owning, card
 
+    shown_card = ids.shown_plain(card_id)
     raise ToolError(
-        message=f"No card with the id {card_id} is on any board of this account.",
+        message=(
+            f"No card with the id {shown_card} is on any board of this account."
+            if shown_card is not None
+            else "No card with the given id is on any board of this account."
+        ),
         hint=(
             "Call deck_browse with level=cards to get a full card id of the form "
             "card:<board>:<stack>:<card>."
@@ -522,8 +527,13 @@ async def _fetch_event(clients: NcClients, segment: str, object_name: str) -> di
         clients.client, clients.creds, calendar_uri, object_name, calendar=label
     )
     if not events:
+        plain = ids.shown_plain(object_name)
         raise ToolError(
-            message=f"The calendar object {object_name} holds no event.",
+            message=(
+                f"The calendar object {plain} holds no event."
+                if plain is not None
+                else "The given calendar object holds no event."
+            ),
             hint="Call calendar_list_events for the window you are interested in.",
         )
 

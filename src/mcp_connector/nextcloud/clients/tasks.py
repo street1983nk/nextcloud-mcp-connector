@@ -502,7 +502,7 @@ async def get_todo(
         headers={"Accept": "text/calendar"},
         auth=creds.auth(),
     )
-    _check(response, f"the task {object_name} in the list {task_list.name}")
+    _check(response, _task_label(object_name, f"in the list {task_list.name}"))
     return TodoObject(
         object_name=object_name,
         ics=response.content,
@@ -535,7 +535,7 @@ async def put_existing_todo(
     instead of guessing.
     """
     etag = dav.normalize_etag(etag)
-    label = f"the task {object_name} in the list {task_list.name}"
+    label = _task_label(object_name, f"in the list {task_list.name}")
     try:
         response = await client.put(
             caldav.object_url(creds, task_list.uri, object_name),
@@ -569,7 +569,7 @@ async def move_todo(
     attempt.
     """
     etag = dav.normalize_etag(etag)
-    label = f"the task {object_name} from the list {source.name} to the list {target.name}"
+    label = _task_label(object_name, f"from the list {source.name} to the list {target.name}")
     try:
         response = await client.request(
             "MOVE",
@@ -689,6 +689,12 @@ def _check_relocation(response: httpx.Response, label: str) -> None:
             reason=REASON_PERMISSION_DENIED,
         )
     _check_write_tail(response, label)
+
+
+def _task_label(object_name: str, where: str) -> str:
+    """``the task <object> <where>``, or ``the given task <where>`` (rule: ids.shown_plain)."""
+    plain = ids.shown_plain(object_name)
+    return f"the task {plain} {where}" if plain is not None else f"the given task {where}"
 
 
 def _check(response: httpx.Response, what: str) -> None:

@@ -160,8 +160,13 @@ def _cards(
     if stack_filter:
         known = [str(stack.get("id")) for stack in stacks]
         if stack_filter not in known:
+            stack = ids.shown_plain(stack_filter)
             raise ToolError(
-                message=f"Board {board} has no stack {stack_filter}.",
+                message=(
+                    f"Board {board} has no stack {stack}."
+                    if stack is not None
+                    else f"Board {board} has no stack with the given id."
+                ),
                 hint=f"Stacks of this board: {', '.join(known) or 'none'}.",
             )
         stacks = [stack for stack in stacks if str(stack.get("id")) == stack_filter]
@@ -205,13 +210,22 @@ async def _require_write_permission(clients: NcClients, board: str) -> None:
         return
 
     known = "This Nextcloud does not allow this account to create boards"
+    shown_board = ids.shown_plain(board)
     if match is None:
         raise ToolError(
-            message=f"Board {board} is not among the boards this account may use.",
+            message=(
+                f"Board {shown_board} is not among the boards this account may use."
+                if shown_board is not None
+                else "The given board is not among the boards this account may use."
+            ),
             hint=f"{known}. Call deck_browse with level=boards to see the available boards.",
         )
     raise ToolError(
-        message=f"No permission to add a card to board {board} ({match.get('title')}).",
+        message=(
+            f"No permission to add a card to board {shown_board} ({match.get('title')})."
+            if shown_board is not None
+            else f"No permission to add a card to the given board ({match.get('title')})."
+        ),
         hint=(
             f"{known} and this board is read-only for it. Ask its owner in Nextcloud for "
             "an edit permission, or pick a board that deck_browse reports with can_edit."
