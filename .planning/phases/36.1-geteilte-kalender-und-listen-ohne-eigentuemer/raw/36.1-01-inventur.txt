@@ -144,3 +144,5 @@ QUELLE nextcloud=stable35 owner_displayname=adressbuch:ja kalender:ja datei=apps
 SUMME ausgaben=73 befund=46 d32_14_gedeckt=19 plan_02=13 plan_03=20 plan_04=2 plan_05=15 fehlt=0
 AUSGABE werkzeug=calendar_list_events,calendar_create_event ort=src/mcp_connector/tools/calendar.py:190 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2
 AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:212 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch ort=src/mcp_connector/tools/tasks.py:404 art=meldung traegt=eingabe-kodiert d32_14=nein befund=ja plan=36.1-10 | Nachtrag aus 36.1-08 T-36.1-F-04/F-05, ENTSCHEID befund-361-08-f04-f05
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:497 art=meldung traegt=eingabe-kodiert d32_14=nein befund=ja plan=36.1-10 | Nachtrag aus 36.1-08 T-36.1-F-04/F-05, ENTSCHEID befund-361-08-f04-f05
