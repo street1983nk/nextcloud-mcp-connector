@@ -1,0 +1,8 @@
+START 2026-11-28T01:42:27Z repo_head=d0fa6027
+DOCKER-GATE nc34 laufend=0 gate=ok
+RAM frei_kib=7434052 gate=ok
+EXAPP-CONTAINER netz=nc-mcp-nc35-net image=127.0.0.1:5000/mcp_connector:0.9.1
+RUECKWEG getaggt=127.0.0.1:5000/mcp_connector:0.9.1-vor361
+BEFUND nc34 fall=eigentuemer-anzeigename art=appapi,apppw ro passt=nein (owner-displayname geliefert=ja, Name endet nicht auf " (<Anzeigename>)", Connector neutral); fremdname mit-konto-id-oder-uri=0; LINK nicht-messbar (provider-ohne-treffer)
+ABBRUCH nach Plan: NC35 nicht gestartet, Aufgaben/Kanarie/Kontakte auf NC34 nicht gelaufen
+DOCKER ende eigene=0 2026-11-28T01:52:12Z

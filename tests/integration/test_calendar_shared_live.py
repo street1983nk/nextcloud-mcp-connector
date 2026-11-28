@@ -45,7 +45,11 @@ The cases, by name: ``eigentuemer-anzeigename``, ``geteilt-liste``, ``geteilt-ge
 
 The accounts of the run: ``p361<stamp>o`` (the owner) and ``p361<stamp>e`` (the receiving
 account), both made with ``occ user:add`` (password through ``OC_PASS`` only) and removed
-with ``occ user:delete``. The owner makes four event calendars with MKCALENDAR,
+with ``occ user:delete``. The display name of the owner is set right after the accounts,
+before any calendar or share exists, first through OCS (the way a user changes it, which
+clears the display name cache of the server) and only then with occ; set after the shares,
+NC 34 still listed a read-only share with the account id of the owner in its name (gap
+probe 36.1, 28.11.2026). The owner makes four event calendars with MKCALENDAR,
 ``p361live-<stamp>-ro`` ("Projekt Ro"), ``-rw`` ("Projekt Rw"), ``-gleich1`` and ``-gleich2``
 (both "Gleich"), puts one event ``p361live-<stamp> Termin <n>`` into each, shares ``-ro`` read
 only and the others with write access. The teardown withdraws the shares, deletes the
@@ -480,14 +484,13 @@ def display_name_of(uid: str) -> str:
 
 
 def set_display(run: "Run", value: str) -> str:
-    """The display name of the owner set to ``value``: first with occ, then through OCS.
+    """The display name of the owner set to ``value``: first through OCS, then with occ.
 
-    Returns the way that carried (``occ`` or ``ocs``), empty when neither did.
+    OCS goes through the user manager of the server, which clears its display name cache;
+    ``occ user:setting`` writes the preference only and is the fallback.
+    Returns the way that carried (``ocs`` or ``occ``), empty when neither did.
     """
     owner = run.account(OWNER)
-    cw.occ("user:setting", owner, "settings", "display_name", value, check_status=False)
-    if display_name_of(owner) == value:
-        return "occ"
     run.harness[OWNER].request(
         "PUT",
         f"{run.env['base_url']}/ocs/v2.php/cloud/users/{quote(owner, safe='')}",
@@ -496,6 +499,9 @@ def set_display(run: "Run", value: str) -> str:
     )
     if display_name_of(owner) == value:
         return "ocs"
+    cw.occ("user:setting", owner, "settings", "display_name", value, check_status=False)
+    if display_name_of(owner) == value:
+        return "occ"
     return ""
 
 
@@ -655,8 +661,8 @@ def expected_label(run: Run, role: str) -> str:
     return CALENDARS[role].name if fits else NEUTRAL
 
 
-def _build(run: Run) -> None:
-    """Accounts, app passwords, calendars, events and shares, all through occ and the harness."""
+def _accounts(run: Run) -> None:
+    """The accounts of the run and their app passwords, through occ and the harness."""
     for role in ROLES:
         account = run.account(role)
         password = f"{secrets.token_urlsafe(18)}Aa1!"
@@ -668,6 +674,10 @@ def _build(run: Run) -> None:
         run.harness[role] = cw.Harness(
             cw.LiveEnv(run.env["base_url"], account, run.app_passwords[role])
         )
+
+
+def _build(run: Run) -> None:
+    """Calendars, events and shares of the owner, after its display name is set."""
     owner = run.harness[OWNER]
     for offset, (role, cal) in enumerate(CALENDARS.items()):
         status = owner.mkcalendar(cal.uri, cal.name)
@@ -801,12 +811,14 @@ def run() -> Iterator[Run]:
     display_before = ""
     display_way = ""
     try:
-        _build(state)
+        _accounts(state)
         display_before = display_name_of(state.account(OWNER))
         display_way = set_display(state, wanted)
         if not display_way:
             record("ANZEIGENAME eigentuemer gesetzt=nein grund=kein-weg-traegt")
         assert display_way, "the display name of the owner could not be set"
+        record(f"ANZEIGENAME eigentuemer gesetzt=ja weg={display_way} vor_freigaben=ja")
+        _build(state)
         yield state
     finally:
         try:
