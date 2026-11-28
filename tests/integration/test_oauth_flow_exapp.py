@@ -48,15 +48,65 @@ import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+import canary_world as cw
 import httpx
 import pytest
 from topology import EXAPP_CONTAINER
 
+from mcp_connector.config import normalize_base_url
+
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+#: Every path this module writes into the home of the account (plan 36.1-13): the module
+#: removes exactly these at its end, never anything a run before it left behind.
+_MADE: list[str] = []
+
+
+def _made(path: str) -> str:
+    _MADE.append(path)
+    return path
+
+
+def _remove_files(harness: cw.Harness, paths: list[str]) -> int:
+    """Delete the files of this module, then their trash bin entries; the rest that is left."""
+    deleted = purged = rest = 0
+    for path in paths:
+        if harness.stat(path)[0] == 207:
+            deleted += 1 if harness.delete(path) in (200, 204) else 0
+        name = path.rsplit("/", 1)[-1]
+        purged += len(harness.trash_entries(name))
+        harness.purge_trash(name)
+        rest += (1 if harness.stat(path)[0] == 207 else 0) + len(harness.trash_entries(name))
+    print(
+        f"RUECKBAU modul=oauth_flow_exapp pfade={len(paths)} geloescht={deleted} "
+        f"papierkorb={purged} rest={rest}"
+    )
+    return rest
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _remove_what_this_module_made() -> Iterator[None]:
+    """Through the harness with the app password of the account, never through a tool."""
+    yield
+    url, user, password = (
+        (os.environ.get(name) or "").strip()
+        for name in ("NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    )
+    if not (url and user and password and _MADE):
+        return
+    harness = cw.Harness(cw.LiveEnv(normalize_base_url(url), user, password))
+    try:
+        rest = _remove_files(harness, list(dict.fromkeys(_MADE)))
+    finally:
+        harness.close()
+    assert rest == 0, f"{rest} files of this module are still in the account or its trash bin"
+
 
 #: The app id is frozen (docs/app-id-freeze.md), so the HaRP route is a constant here.
 EXAPP_MCP_PATH = "/exapps/mcp_connector/mcp"
@@ -248,6 +298,7 @@ async def test_a_token_from_the_flow_serves_a_tool_call_over_the_whole_chain(
     assert len(names) >= 14
 
     marker = f"oauthchain{uuid.uuid4().hex[:10]}"
+    _made(f"/{marker}.md")
     written = payload(
         await flow_check.tool_call(
             flow_env["base"],
@@ -280,6 +331,7 @@ async def test_the_same_token_still_works_after_the_container_restarted(
     assert after == before, "the tool surface changed across the restart"
 
     marker = f"afterrestart{uuid.uuid4().hex[:8]}"
+    _made(f"/{marker}.md")
     written = payload(
         await flow_check.tool_call(
             flow_env["base"],
@@ -308,6 +360,7 @@ async def test_two_tokens_stay_two_accounts_over_the_whole_chain(
     assert bob.access_token != alice_connection.access_token
 
     marker = f"nurfueralice{uuid.uuid4().hex[:10]}"
+    _made(f"/{marker}.md")
     await flow_check.tool_call(
         flow_env["base"],
         alice_connection.access_token,

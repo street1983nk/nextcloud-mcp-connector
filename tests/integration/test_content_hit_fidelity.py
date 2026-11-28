@@ -49,17 +49,66 @@ import json
 import os
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import anyio
+import canary_world as cw
 import httpx2
 import pytest
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
+from mcp_connector.config import normalize_base_url
+
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+#: Every path this module writes into the home of the account (plan 36.1-13): the module
+#: removes exactly these at its end, never anything a run before it left behind.
+_MADE: list[str] = []
+
+
+def _made(path: str) -> str:
+    _MADE.append(path)
+    return path
+
+
+def _remove_files(harness: cw.Harness, paths: list[str]) -> int:
+    """Delete the files of this module, then their trash bin entries; the rest that is left."""
+    deleted = purged = rest = 0
+    for path in paths:
+        if harness.stat(path)[0] == 207:
+            deleted += 1 if harness.delete(path) in (200, 204) else 0
+        name = path.rsplit("/", 1)[-1]
+        purged += len(harness.trash_entries(name))
+        harness.purge_trash(name)
+        rest += (1 if harness.stat(path)[0] == 207 else 0) + len(harness.trash_entries(name))
+    print(
+        f"RUECKBAU modul=content_hit_fidelity pfade={len(paths)} geloescht={deleted} "
+        f"papierkorb={purged} rest={rest}"
+    )
+    return rest
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _remove_what_this_module_made() -> Iterator[None]:
+    """Through the harness with the app password of the account, never through a tool."""
+    yield
+    url, user, password = (
+        (os.environ.get(name) or "").strip()
+        for name in ("NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    )
+    if not (url and user and password and _MADE):
+        return
+    harness = cw.Harness(cw.LiveEnv(normalize_base_url(url), user, password))
+    try:
+        rest = _remove_files(harness, list(dict.fromkeys(_MADE)))
+    finally:
+        harness.close()
+    assert rest == 0, f"{rest} files of this module are still in the account or its trash bin"
+
 
 # The app id is frozen (docs/app-id-freeze.md); the HaRP route never changes.
 EXAPP_MCP_PATH = "/exapps/mcp_connector/mcp"
@@ -178,7 +227,7 @@ async def test_a_content_hit_reaches_alice_and_never_bob(chain_env: dict[str, st
     )
 
     marker = f"inhaltsmarker{uuid.uuid4().hex[:10]}"
-    file_path = f"/besprechungsnotiz-{uuid.uuid4().hex[:8]}.md"
+    file_path = _made(f"/besprechungsnotiz-{uuid.uuid4().hex[:8]}.md")
     # 2. The marker lives only in the content. Asserted, not assumed: a marker that leaked
     #    into the name would turn every hit below into a name hit and prove nothing.
     assert marker not in file_path, "the file name must not carry the content marker"
