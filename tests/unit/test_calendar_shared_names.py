@@ -716,3 +716,122 @@ def test_a_broken_old_event_id_is_refused_without_echoing_it(raw: str) -> None:
     with pytest.raises(ToolError) as caught:
         ids.parse(raw)
     assert leaks(error_text(caught.value)) == []
+
+
+# --------------------------------------------------------------------------------------
+# The calendar parameter is not repeated when it carries the marker (36.1-09)
+# --------------------------------------------------------------------------------------
+
+#: An account id planted into a calendar parameter; no refusal may repeat it.
+PLANTED = "zoePLANTED7"
+
+
+def echoes(error: ToolError) -> list[str]:
+    """The planted id or the marker in message or hint, raw, percent-decoded or base64."""
+    found = leaks(error_text(error))
+    for view in _decoded_views(error_text(error)):
+        folded = view.casefold()
+        for needle in (PLANTED, "_shared_by_"):
+            if needle.casefold() in folded and needle not in found:
+                found.append(needle)
+    return found
+
+
+def test_the_echo_scanner_finds_the_planted_id_raw_and_in_a_base64_link() -> None:
+    raw = ToolError(message=f"no calendar called 'weg_shared_by_{PLANTED}'.", hint="")
+    assert PLANTED in echoes(raw)
+    link = base64.urlsafe_b64encode(f"{HOME_PATH}x{PLANTED}/".encode()).decode()
+    encoded = ToolError(message="refused", hint=f"http://nc.test/x/{link}")
+    assert PLANTED in echoes(encoded)
+    assert echoes(ToolError(message="This account has no calendar called 'Arbeit'.", hint="")) == []
+
+
+_UNKNOWN_SHARED = [
+    f"weg_shared_by_{PLANTED}",
+    f"  personal_shared_by_{PLANTED}  ",
+    f"{HOME_PATH}weg_shared_by_{PLANTED}/",
+]
+
+
+@pytest.mark.parametrize("wanted", _UNKNOWN_SHARED)
+@pytest.mark.anyio
+async def test_list_events_does_not_repeat_an_unknown_shared_uri(
+    clients: NcClients, wanted: str
+) -> None:
+    # ort=src/mcp_connector/tools/calendar.py:190 (_select quotes the calendar parameter)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_discovery(mock)
+        with pytest.raises(ToolError) as caught:
+            await calendar_tools.list_events(
+                clients, start=WINDOW[0], end=WINDOW[1], calendar=wanted
+            )
+    assert caught.value.message == "This account has no calendar with the given name."
+    assert caught.value.hint.startswith("Available calendars: ")
+    assert echoes(caught.value) == []
+
+
+@pytest.mark.parametrize("wanted", _UNKNOWN_SHARED)
+@pytest.mark.anyio
+async def test_create_event_does_not_repeat_an_unknown_shared_uri(
+    clients: NcClients, wanted: str
+) -> None:
+    # ort=src/mcp_connector/tools/calendar.py:190 (_select, reached through _pick_target)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_discovery(mock)
+        put = mock.route(method="PUT").mock(return_value=httpx.Response(201))
+        with pytest.raises(ToolError) as caught:
+            await create(clients, wanted)
+    assert put.call_count == 0
+    assert caught.value.message == "This account has no calendar with the given name."
+    assert echoes(caught.value) == []
+
+
+_ECHO_NAME = f"Echo_shared_by_{PLANTED}"
+ECHO_ONE = Cal(_shared("echo1"), _ECHO_NAME, "Bob", NEUTRAL)
+ECHO_TWO = Cal(_shared("echo2"), _ECHO_NAME, "Carl", NEUTRAL)
+
+
+@pytest.mark.anyio
+async def test_an_ambiguous_name_with_the_marker_is_not_repeated(clients: NcClients) -> None:
+    # ort=src/mcp_connector/tools/calendar.py:212 (_pick_target quotes the calendar parameter)
+    # Two shared calendars whose raw display name carries the marker: both match the value.
+    with respx.mock(assert_all_called=False) as mock:
+        mock_discovery(mock, [PERSONAL, ECHO_ONE, ECHO_TWO])
+        put = mock.route(method="PUT").mock(return_value=httpx.Response(201))
+        with pytest.raises(ToolError) as caught:
+            await create(clients, _ECHO_NAME)
+    assert put.call_count == 0
+    assert caught.value.message == "The given name matches more than one calendar."
+    assert f"{NEUTRAL} (key {ECHO_ONE.key})" in caught.value.hint
+    assert f"{NEUTRAL} (key {ECHO_TWO.key})" in caught.value.hint
+    assert echoes(caught.value) == []
+
+
+def test_pick_target_does_not_repeat_a_shared_uri_that_matches_twice() -> None:
+    # ort=src/mcp_connector/tools/calendar.py:212, called directly with two refs of one uri.
+    uri = f"doppelt_shared_by_{PLANTED}"
+    refs = [
+        caldav.CalendarRef(uri=uri, display_name="Doppelt (Bob :))", owner_display="Bob :)"),
+        caldav.CalendarRef(uri=uri, display_name="Doppelt (Carl)", owner_display="Carl"),
+    ]
+    with pytest.raises(ToolError) as caught:
+        calendar_tools._pick_target(refs, uri)
+    assert caught.value.message == "The given name matches more than one calendar."
+    assert "Doppelt (key s" in caught.value.hint
+    assert echoes(caught.value) == []
+
+
+@pytest.mark.anyio
+async def test_a_value_without_the_marker_is_still_quoted(clients: NcClients) -> None:
+    # Control: every other value keeps its message byte for byte.
+    with respx.mock(assert_all_called=False) as mock:
+        mock_discovery(mock)
+        with pytest.raises(ToolError) as listed:
+            await calendar_tools.list_events(
+                clients, start=WINDOW[0], end=WINDOW[1], calendar="Arbeit"
+            )
+        with pytest.raises(ToolError) as created:
+            await create(clients, " Arbeit ")
+    assert listed.value.message == "This account has no calendar called 'Arbeit'."
+    assert created.value.message == "This account has no calendar called ' Arbeit '."
+    assert echoes(listed.value) == []
