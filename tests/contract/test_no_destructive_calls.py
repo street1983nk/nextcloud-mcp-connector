@@ -91,6 +91,17 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "mcp_connector"
 # :data:`ALLOWED_MAIL_ROUTES` is the other half of the proof, and it matters more here than
 # for Talk: PUT and POST are allowed verbs in this project, so a needle can never say which
 # path forms are meant to exist. That list says it out loud, with the four the client builds.
+#
+# The two Forms entries at the end (issue 61) are the same kind of needle for the family that
+# creates, and their shape is decided by the routes the app keeps beside them: a submission
+# of a form is never addressed one by one (reading one, changing one, deleting one and
+# uploading a file to one all live below the segment ``/submissions/``), and one option of a
+# question is never changed or deleted (``/options/``). The collections beside them carry no
+# trailing slash and stay allowed: reading the submissions window and adding options are what
+# this family exists for, and :data:`ALLOWED_FORMS_ROUTES` says so out loud. ``/share`` once
+# more needs no entry of its own: the share routes of the Forms app are plural
+# (``.../shares``), and the Tables needle covers that spelling as well, which is what the
+# ``/share`` counter proof in :data:`FORMS_ROUTES` shows.
 FORBIDDEN: dict[str, str] = {
     "DELETE": "no tool may delete anything",
     "MOVE": "no tool may rename anything, and a MOVE lives only in its two named places",
@@ -142,6 +153,12 @@ FORBIDDEN: dict[str, str] = {
     "harness only",
     "/apps/files/api/v1/files": "no tool may change the legacy file tags or the favourite "
     "mark via POST",
+    # The two entries below are the Forms family (issue 61): a submission of a form is never
+    # addressed one by one, and one option of a question is never changed or deleted. The
+    # collections beside them carry no trailing slash and stay allowed.
+    "/submissions/": "no tool may address a single submission of a form: reading one, "
+    "changing one, deleting one and uploading a file to one all live on that route",
+    "/options/": "no tool may change or delete a single option of a question",
 }
 
 # The two MOVEs in production, each exempt by file and exact line text only. The first is
@@ -199,6 +216,20 @@ MAIL_ROUTES: dict[str, str] = {
     "/api/thread": '    await ocs.ocs_post(client, creds, f"/apps/mail/api/thread/{t}/move", b)',
     "/api/tags": '    await ocs.ocs_post(client, creds, f"/apps/mail/api/tags/{tag}", body)',
     "/api/trustedsenders": '    url = ocs.ocs_url(creds, f"/apps/mail/api/trustedsenders/{s}")',
+}
+
+#: The two needles above that name a Forms route, and the share route of the family beside
+#: them, each with a line that would carry it into the code. Same job as :data:`TABLES_ROUTES`,
+#: :data:`TALK_ROUTES` and :data:`MAIL_ROUTES` three families earlier: a needle nobody ever hit
+#: is indistinguishable from no needle at all, so every one of them gets the line it has to
+#: report, written in the f-string spelling this project uses for a path. The ``/share`` entry
+#: carries the plural ``/shares`` on purpose: that is the spelling the Forms app offers, and it
+#: proves that the needle written for the Tables share catches it too (issue 61).
+FORMS_ROUTES: dict[str, str] = {
+    "/submissions/": "    url = ocs.ocs_url(creds, "
+    'f"{FORMS_PREFIX}/{form}/submissions/{submission}")',
+    "/options/": '    url = ocs.ocs_url(creds, f"{question_path}/options/{option}")',
+    "/share": '    await ocs.ocs_post(client, creds, f"{FORMS_PREFIX}/{form}/shares", body)',
 }
 
 #: The three needles above that name a tag write path (EXCL-07), in a fixed order so the
@@ -273,6 +304,16 @@ ALLOWED_MAIL_ROUTES = (
 MAIL_MODULES = ("nextcloud/clients/mail.py", "tools/mail.py")
 WRITING_CALLS = ("ocs_post", ".post(", ".put(", ".patch(", ".delete(", "client.request")
 
+#: The two modules of the Forms family, and the call forms that must not appear in either of
+#: them (issue 61). POST and PATCH are this family's declared writes: the create and the one
+#: patch of an object the same call just made. What is forbidden is everything that deletes
+#: and everything that overwrites, in every spelling this project writes an HTTP call in: the
+#: httpx form, the OCS helper form and the raw ``client.request`` that would carry any verb
+#: past the four. A needle knows one path; this test knows none and says that these two files
+#: hold no such call at all, whatever path it would address (T-10-39, one family later).
+FORMS_MODULES = ("nextcloud/clients/forms.py", "tools/forms.py")
+DELETE_AND_PUT_CALLS = (".delete(", ".put(", "ocs_delete", "ocs_put", "client.request")
+
 #: The three forms :mod:`mcp_connector.nextcloud.clients.talk` really builds: the conversation
 #: list, one window of history, and the one send. This tuple is the half of the proof the
 #: needles cannot deliver, because PUT is not a forbidden verb here (see the block above
@@ -290,6 +331,30 @@ ALLOWED_TABLES_ROUTES = (
     '    api_url(creds, f"/tables/{table}/rows/simple"),',
     '    ocs.ocs_url(creds, f"{V2_PREFIX}/columns/{NODE_TYPE_TABLE}/{table}"),',
     '    ocs.ocs_url(creds, f"{V2_PREFIX}/{NODE_COLLECTION_TABLES}/{table}/rows"),',
+)
+
+#: The nine requests :mod:`mcp_connector.nextcloud.clients.forms` really builds, as the exact
+#: literals that carry their routes, in the order the lines stand in the module. This tuple is
+#: the half of the proof the needles cannot deliver: the list, the one form read, the
+#: submissions window, the create, its two patches, the question create, the options add and
+#: the read back. Two of them sit one segment away from a needle on purpose:
+#: ``f"{FORMS_PREFIX}/{form}/submissions"`` and ``f"{question_path}/options"`` name the
+#: collections and carry no trailing slash, while the needles name only the routes below them.
+#: Saying it out loud is what makes the prohibition checkable instead of merely stated (issue
+#: 61).
+ALLOWED_FORMS_ROUTES = (
+    "    response = await ocs.ocs_get(client, creds, FORMS_PREFIX, params=params)",
+    '    response = await ocs.ocs_get(client, creds, f"{FORMS_PREFIX}/{form}")',
+    '        f"{FORMS_PREFIX}/{form}/submissions",',
+    "        response = await ocs.ocs_post(client, creds, FORMS_PREFIX, {})",
+    "        await _patch_created(client, creds, form_path, pairs)",
+    (
+        '                client, creds, f"{form_path}/questions", '
+        '{"type": spec.type, "text": spec.text},'
+    ),
+    "                await _patch_created(client, creds, question_path, updates)",
+    "        response = await ocs.ocs_get(client, creds, form_path)",
+    '        f"{question_path}/options",',
 )
 
 # The two reads that live below a segment a needle names, and the file they live in. Both are
@@ -1828,3 +1893,214 @@ def test_no_tool_stops_to_ask_the_user_or_resolves_a_reference() -> None:
     assert findings == [], (
         "elicitation and reference resolution keep state across a call:\n" + "\n".join(findings)
     )
+
+
+# --- Issue 61: the Forms family and the one PATCH of the code base ------------------------
+#
+# The route needles of the Forms family and their counter proofs stand beside the Tables,
+# Talk and Mail ones above and follow their pattern word for word. What no needle can do is
+# pin the one PATCH of this code base: PATCH is not a forbidden verb (it is how
+# ``_patch_created`` writes the title into the form this very call created), so the promise
+# "the only PATCH writes into what this call just made" is a shape claim and needs a syntax
+# tree gate, exactly like the two MOVEs of plan 33-03. The behavioural half of the same
+# promise is
+# ``tests/unit/test_forms_client.py::test_every_patch_targets_an_id_this_call_created``.
+
+
+@pytest.mark.parametrize(("needle", "line"), sorted(FORMS_ROUTES.items()))
+def test_each_forms_needle_trips_on_its_route_and_leaves_the_real_module_alone(
+    needle: str, line: str
+) -> None:
+    """Counter proof per Forms needle: it hits the route, and it misses today's code.
+
+    A submission of a form is never addressed one by one and one option of a question is
+    never changed or deleted (issue 61): the reads of this family are the window and the
+    collections, and the writes create what did not exist before. The ``/share`` line is the
+    counter proof of the coverage claim of the block above :data:`FORBIDDEN`: the share
+    routes of the Forms app are plural, and the needle written for the Tables share catches
+    them too. Both directions are asserted here as three families earlier: the real source of
+    the Forms client stays clean, and the same check reports the route as soon as one line
+    carries it (T-08-20, one family later).
+    """
+    relative = "nextcloud/clients/forms.py"
+    real = _code_lines(SRC / relative)
+    assert _violations(relative, real) == [], (
+        f"{relative} must be clean before a needle can prove anything"
+    )
+
+    findings = _violations(relative, [*real, (len(real) + 1, line)])
+    assert any(repr(needle) in finding for finding in findings), (
+        f"the gate must report {needle!r} for: {line.strip()}"
+    )
+
+
+def test_every_forms_needle_of_this_phase_has_a_counter_proof() -> None:
+    """A needle without a counter proof is a claim, and this file does not make claims."""
+    assert len(FORMS_ROUTES) == 3, (
+        "two Forms segments are named in FORBIDDEN and the share route of the family beside "
+        "them; each of the three needs its own line here"
+    )
+    unbacked = sorted(needle for needle in FORMS_ROUTES if needle not in FORBIDDEN)
+    assert unbacked == [], f"a counter proof for a needle nobody armed: {unbacked}"
+
+
+def test_the_routes_the_forms_client_really_builds_stay_allowed() -> None:
+    """The other half of the same proof: the four reads and the five writes must pass.
+
+    Listing the forms, reading one, paging its submissions and reading the finished form
+    back, and creating the form, its questions and their options with the one patch of the
+    new objects, are what this family exists for. A needle broad enough to catch them would
+    force the choice between a green gate and a working tool, and that choice always ends
+    with the gate losing. There is no tenth request and no destructive form: the family
+    creates and reads, and the two modules below say the rest.
+    """
+    for line in ALLOWED_FORMS_ROUTES:
+        assert _violations("nextcloud/clients/forms.py", [(1, line)]) == [], (
+            f"the gate must not report the allowed route: {line.strip()}"
+        )
+
+
+@pytest.mark.parametrize("relative", FORMS_MODULES)
+def test_forms_modules_expose_no_delete_and_no_put(relative: str) -> None:
+    """The family that writes by design, and still holds no delete and no put.
+
+    A needle knows one path. This test knows none and says something a needle cannot: there
+    is no deleting and no overwriting **call** in these two files, whatever path it would
+    address, so a route nobody thought of when the needles were written is covered as well
+    (T-10-39, one family later). The raw source is read on purpose and not the filtered code
+    lines, the way the Mail family is held to its promise: the call forms below are call
+    syntax, which prose never carries, so the docstrings of these modules can name what is
+    absent without tripping the check that says it is absent (issue 61).
+    """
+    text = (SRC / relative).read_text(encoding="utf-8")
+    findings = [call for call in DELETE_AND_PUT_CALLS if call in text]
+    assert findings == [], f"{relative} exposes a delete or a put call: {findings}"
+
+
+#: The one PATCH of this code base and the only function it may sit in (issue 61). The
+#: helper writes only into objects that the POSTs of the same call created a moment ago, so
+#: no path it is handed can reach anything older than the call.
+PATCH_HOME = ("nextcloud/clients/forms.py", "_patch_created")
+
+#: The only function that may call the one PATCH helper. A caller anywhere else could patch
+#: an object an earlier call left behind.
+PATCH_CALLER = ("nextcloud/clients/forms.py", "create_form")
+
+
+def _patch_findings(
+    relative: str, tree: ast.AST
+) -> tuple[list[str], list[tuple[str, str]], list[tuple[str, str]]]:
+    """Every ``.patch(`` call and every call of ``_patch_created`` in one module.
+
+    Returns the findings and, as pairs of file and function, the places of the PATCH calls
+    and the places of the helper calls. The allowed form is one ``.patch(`` inside
+    :data:`PATCH_HOME` and every call of the helper inside :data:`PATCH_CALLER`; the whole
+    pin is the job of :func:`_patch_gate`, which holds the count over the whole code base.
+    """
+    findings: list[str] = []
+    patches: list[tuple[str, str]] = []
+    callers: list[tuple[str, str]] = []
+
+    class Walker(ast.NodeVisitor):
+        def __init__(self) -> None:
+            self.stack: list[str] = []
+
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+            self._function(node)
+
+        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+            self._function(node)
+
+        def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+            self.stack.append(node.name)
+            self.generic_visit(node)
+            self.stack.pop()
+
+        def visit_Call(self, node: ast.Call) -> None:
+            self.generic_visit(node)
+            where = self.stack[-1] if self.stack else "<module>"
+            at = f"{relative}:{node.lineno} in {where}"
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "patch":
+                patches.append((relative, where))
+                if (relative, where) != PATCH_HOME:
+                    findings.append(f"{at}: .patch( outside {PATCH_HOME[1]}")
+            if isinstance(node.func, ast.Name) and node.func.id == PATCH_HOME[1]:
+                callers.append((relative, where))
+                if (relative, where) != PATCH_CALLER:
+                    findings.append(f"{at}: {PATCH_HOME[1]} called outside {PATCH_CALLER[1]}")
+
+    Walker().visit(tree)
+    return findings, patches, callers
+
+
+def _patch_gate(sources: Iterable[tuple[str, ast.AST]]) -> list[str]:
+    """The whole PATCH pin over a set of modules, shared by the gate and its counter proofs."""
+    findings: list[str] = []
+    patches: list[tuple[str, str]] = []
+    callers: list[tuple[str, str]] = []
+    for relative, tree in sources:
+        found, here, calls = _patch_findings(relative, tree)
+        findings.extend(found)
+        patches.extend(here)
+        callers.extend(calls)
+    if len(patches) != 1:
+        findings.append(
+            f"the code base sends {len(patches)} PATCH calls through .patch(, "
+            "the gate expects exactly one"
+        )
+    if not callers:
+        findings.append(f"{PATCH_HOME[1]} is called nowhere: the one PATCH would be unreachable")
+    return findings
+
+
+def test_the_one_patch_of_the_code_lives_in_create_form() -> None:
+    """Issue 61: the only PATCH of this code base writes into what this call just created.
+
+    The claim stands in a docstring of ``clients/forms.py`` until this gate holds it: the one
+    PATCH of the whole code base is ``_patch_created``, called from ``create_form`` alone and
+    only with paths built from ids that the POSTs of the same call returned. Three things are
+    pinned over the syntax tree, the way ``_move_gate`` pins the two MOVEs: the string
+    ``.patch(`` appears exactly once in all of ``src/``, that one call sits inside
+    ``_patch_created``, and the helper is called from nowhere but ``create_form`` (and at
+    least from there, so the helper cannot rot away unreachable). The behavioural half is
+    ``tests/unit/test_forms_client.py::test_every_patch_targets_an_id_this_call_created``.
+    """
+    findings = _patch_gate(_parsed_sources())
+    assert findings == [], "the one PATCH outside its allowed form:\n" + "\n".join(findings)
+
+
+#: Planted Forms modules, each replacing the real client beside the real code base; the gate
+#: must report every one of them (issue 61).
+_PATCH_FN = (
+    "async def _patch_created(client, url, pairs):\n    await client.patch(url, json=pairs)\n"
+)
+_CREATE_FN = (
+    "async def create_form(client, url, pairs):\n    await _patch_created(client, url, pairs)\n"
+)
+_PLANTED_PATCHES = {
+    "a second PATCH beside the helper": _PATCH_FN
+    + _CREATE_FN
+    + "async def redo(client, url, pairs):\n    await client.patch(url, json=pairs)\n",
+    "the PATCH in create_form itself": "async def create_form(client, url, pairs):\n"
+    "    await client.patch(url, json=pairs)\n",
+    "the helper called from another function": _PATCH_FN
+    + _CREATE_FN
+    + "async def finish(client, url, pairs):\n    await _patch_created(client, url, pairs)\n",
+    "the helper without a PATCH": "async def _patch_created(client, url, pairs):\n"
+    "    return None\n" + _CREATE_FN,
+}
+
+#: The form the one real PATCH pair has; the same check must leave it alone.
+_HONEST_PATCH_MODULE = _PATCH_FN + _CREATE_FN
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_PATCHES))
+def test_the_patch_gate_flags_each_planted_bypass(case: str) -> None:
+    """Counter proof through the gate's own check, never through the pattern it pins."""
+    findings = _patch_gate(_with(nextcloud__clients__forms_py=_PLANTED_PATCHES[case]))
+    assert findings, f"the PATCH gate missed a planted bypass ({case})"
+
+
+def test_the_patch_gate_leaves_the_honest_form_alone() -> None:
+    honest = _patch_gate(_with(nextcloud__clients__forms_py=_HONEST_PATCH_MODULE))
+    assert honest == [], honest
