@@ -308,11 +308,20 @@ WRITING_CALLS = ("ocs_post", ".post(", ".put(", ".patch(", ".delete(", "client.r
 #: them (issue 61). POST and PATCH are this family's declared writes: the create and the one
 #: patch of an object the same call just made. What is forbidden is everything that deletes
 #: and everything that overwrites, in every spelling this project writes an HTTP call in: the
-#: httpx form, the OCS helper form and the raw ``client.request`` that would carry any verb
-#: past the four. A needle knows one path; this test knows none and says that these two files
+#: httpx form, the OCS helper form, the raw ``client.request`` and the ``build_request``
+#: spelled out beside it (the file's own :data:`VERB_FIRST_ATTRS` calls both of them
+#: verb-first, so a verb smuggled in through either would carry any PATCH or PUT past the
+#: pin below). A needle knows one path; this test knows none and says that these two files
 #: hold no such call at all, whatever path it would address (T-10-39, one family later).
 FORMS_MODULES = ("nextcloud/clients/forms.py", "tools/forms.py")
-DELETE_AND_PUT_CALLS = (".delete(", ".put(", "ocs_delete", "ocs_put", "client.request")
+DELETE_AND_PUT_CALLS = (
+    ".delete(",
+    ".put(",
+    "ocs_delete",
+    "ocs_put",
+    "client.request",
+    ".build_request(",
+)
 
 #: The three forms :mod:`mcp_connector.nextcloud.clients.talk` really builds: the conversation
 #: list, one window of history, and the one send. This tuple is the half of the proof the
@@ -350,7 +359,7 @@ ALLOWED_FORMS_ROUTES = (
     "        await _patch_created(client, creds, form_path, pairs)",
     (
         '                client, creds, f"{form_path}/questions", '
-        '{"type": spec.type, "text": spec.text},'
+        '{"type": spec.type, "text": spec.text}'
     ),
     "                await _patch_created(client, creds, question_path, updates)",
     "        response = await ocs.ocs_get(client, creds, form_path)",
@@ -1953,11 +1962,27 @@ def test_the_routes_the_forms_client_really_builds_stay_allowed() -> None:
     force the choice between a green gate and a working tool, and that choice always ends
     with the gate losing. There is no tenth request and no destructive form: the family
     creates and reads, and the two modules below say the rest.
+
+    Each literal is read back against the raw module first (I-2): a line the client no
+    longer writes is a stale claim, and nine strings that pass the needle check prove
+    nothing about the nine requests standing in ``clients/forms.py`` without this half.
     """
+    raw = (SRC / "nextcloud" / "clients" / "forms.py").read_text(encoding="utf-8").splitlines()
     for line in ALLOWED_FORMS_ROUTES:
+        assert line in raw, f"the literal is not a line of clients/forms.py: {line.strip()}"
         assert _violations("nextcloud/clients/forms.py", [(1, line)]) == [], (
             f"the gate must not report the allowed route: {line.strip()}"
         )
+
+
+def _delete_and_put_findings(text: str) -> list[str]:
+    """The forbidden call forms of :data:`DELETE_AND_PUT_CALLS` found in one raw source.
+
+    Shared by the module check and by its counter proofs on purpose: a counter proof that
+    reimplements the scan proves something about the counter proof (the rule
+    :func:`_violations` is held to three families above).
+    """
+    return [call for call in DELETE_AND_PUT_CALLS if call in text]
 
 
 @pytest.mark.parametrize("relative", FORMS_MODULES)
@@ -1973,8 +1998,28 @@ def test_forms_modules_expose_no_delete_and_no_put(relative: str) -> None:
     absent without tripping the check that says it is absent (issue 61).
     """
     text = (SRC / relative).read_text(encoding="utf-8")
-    findings = [call for call in DELETE_AND_PUT_CALLS if call in text]
+    findings = _delete_and_put_findings(text)
     assert findings == [], f"{relative} exposes a delete or a put call: {findings}"
+
+
+#: One planted line per forbidden call form, in the spelling a future change would write it
+#: in. The scan must report each of them (I-1: ``build_request`` smuggles a verb exactly like
+#: ``client.request`` does, and the PUT pin above counts only ``request``).
+_PLANTED_DELETE_OR_PUT = {
+    ".delete(": "    await client.delete(url)",
+    ".put(": "    await client.put(url)",
+    ".build_request(": '    await client.send(client.build_request("PATCH", url))',
+    "client.request": '    await client.request("PUT", url)',
+    "ocs_delete": "    await ocs.ocs_delete(client, creds, url)",
+    "ocs_put": "    await ocs.ocs_put(client, creds, url)",
+}
+
+
+@pytest.mark.parametrize("call", sorted(_PLANTED_DELETE_OR_PUT))
+def test_the_no_delete_and_no_put_scan_reports_each_call_form(call: str) -> None:
+    """Counter proof per call form: a broken scan must not stay green (M-1)."""
+    findings = _delete_and_put_findings(_PLANTED_DELETE_OR_PUT[call])
+    assert call in findings, f"the scan missed the planted call form {call!r}: {findings}"
 
 
 #: The one PATCH of this code base and the only function it may sit in (issue 61). The
@@ -1989,17 +2034,20 @@ PATCH_CALLER = ("nextcloud/clients/forms.py", "create_form")
 
 def _patch_findings(
     relative: str, tree: ast.AST
-) -> tuple[list[str], list[tuple[str, str]], list[tuple[str, str]]]:
-    """Every ``.patch(`` call and every call of ``_patch_created`` in one module.
+) -> tuple[list[str], list[tuple[str, str]], list[tuple[str, str]], list[tuple[str, str]]]:
+    """Every ``.patch(`` call, every call of ``_patch_created`` and every verb-spelled PATCH.
 
-    Returns the findings and, as pairs of file and function, the places of the PATCH calls
-    and the places of the helper calls. The allowed form is one ``.patch(`` inside
-    :data:`PATCH_HOME` and every call of the helper inside :data:`PATCH_CALLER`; the whole
-    pin is the job of :func:`_patch_gate`, which holds the count over the whole code base.
+    Returns the findings and, as pairs of file and function, the places of the PATCH calls,
+    the places of the helper calls and the places of the sends that carry the verb as an
+    argument (``request("PATCH", ...)``, ``build_request("PATCH", ...)``). The allowed form is
+    one ``.patch(`` inside :data:`PATCH_HOME` and every call of the helper inside
+    :data:`PATCH_CALLER`; the verb-spelled sends are counted for the literal cross-check of
+    :func:`_patch_gate`, which holds the counts over the whole code base.
     """
     findings: list[str] = []
     patches: list[tuple[str, str]] = []
     callers: list[tuple[str, str]] = []
+    spelled: list[tuple[str, str]] = []
 
     class Walker(ast.NodeVisitor):
         def __init__(self) -> None:
@@ -2028,21 +2076,50 @@ def _patch_findings(
                 callers.append((relative, where))
                 if (relative, where) != PATCH_CALLER:
                     findings.append(f"{at}: {PATCH_HOME[1]} called outside {PATCH_CALLER[1]}")
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr in VERB_FIRST_ATTRS
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value == "PATCH"
+            ):
+                spelled.append((relative, where))
 
     Walker().visit(tree)
-    return findings, patches, callers
+    return findings, patches, callers, spelled
 
 
 def _patch_gate(sources: Iterable[tuple[str, ast.AST]]) -> list[str]:
-    """The whole PATCH pin over a set of modules, shared by the gate and its counter proofs."""
+    """The whole PATCH pin over a set of modules, shared by the gate and its counter proofs.
+
+    Counts hold over the whole code base (exactly one ``.patch(`` call, at least one caller of
+    the helper), and per module the verb literal is cross-checked with the home rule
+    :func:`_move_gate` applies to its MOVE (I-1): outside :data:`PATCH_HOME` every ``PATCH``
+    literal is a finding, and inside it the literals must be the verbs of the verb-spelled
+    PATCH sends, so a verb held in a variable or passed to a helper walks into the finding
+    instead of past the count. The one PATCH is spelled ``.patch(`` and carries no verb
+    literal, which is why the real home holds none.
+    """
     findings: list[str] = []
     patches: list[tuple[str, str]] = []
     callers: list[tuple[str, str]] = []
+    homes = {PATCH_HOME[0]}
     for relative, tree in sources:
-        found, here, calls = _patch_findings(relative, tree)
+        found, here, calls, spelled = _patch_findings(relative, tree)
         findings.extend(found)
         patches.extend(here)
         callers.extend(calls)
+        literals = _verb_literals(tree, "PATCH")
+        if relative not in homes:
+            findings.extend(
+                f"{relative}:{line}: the literal PATCH outside its homes" for line in literals
+            )
+        elif len(literals) != len(spelled):
+            findings.append(
+                f"{relative} spells PATCH {len(literals)} times but sends it in "
+                f"{len(spelled)} verb-spelled PATCH calls; "
+                "a verb held in a variable walks past the count"
+            )
     if len(patches) != 1:
         findings.append(
             f"the code base sends {len(patches)} PATCH calls through .patch(, "
@@ -2058,11 +2135,13 @@ def test_the_one_patch_of_the_code_lives_in_create_form() -> None:
 
     The claim stands in a docstring of ``clients/forms.py`` until this gate holds it: the one
     PATCH of the whole code base is ``_patch_created``, called from ``create_form`` alone and
-    only with paths built from ids that the POSTs of the same call returned. Three things are
-    pinned over the syntax tree, the way ``_move_gate`` pins the two MOVEs: the string
-    ``.patch(`` appears exactly once in all of ``src/``, that one call sits inside
-    ``_patch_created``, and the helper is called from nowhere but ``create_form`` (and at
-    least from there, so the helper cannot rot away unreachable). The behavioural half is
+    only with paths built from ids that the POSTs of the same call returned. Four things are
+    pinned over the syntax tree, the way ``_move_gate`` pins the two MOVEs: exactly one
+    ``.patch(`` call in all of ``src/``, that one call inside ``_patch_created``, the helper
+    called from nowhere but ``create_form`` (and at least from there, so the helper cannot rot
+    away unreachable), and the verb spellings beside it — every ``PATCH`` literal outside its
+    homes, and one inside the home that no verb-spelled PATCH send accounts for, is a
+    finding. The behavioural half is
     ``tests/unit/test_forms_client.py::test_every_patch_targets_an_id_this_call_created``.
     """
     findings = _patch_gate(_parsed_sources())
@@ -2104,3 +2183,34 @@ def test_the_patch_gate_flags_each_planted_bypass(case: str) -> None:
 def test_the_patch_gate_leaves_the_honest_form_alone() -> None:
     honest = _patch_gate(_with(nextcloud__clients__forms_py=_HONEST_PATCH_MODULE))
     assert honest == [], honest
+
+
+#: One planted module per escape of the verb spellings (I-1), each the way a future helper
+#: would send the one verb a ``.patch(`` count cannot see: a raw request in a module that is
+#: not the home of the PATCH, a ``build_request`` in a Forms module (the PUT pin above counts
+#: only ``request``, and ``VERB_FIRST_ATTRS`` names both), and a verb passed as an argument
+#: to a helper that does the sending, the way ``oauth/jwks.py`` passes "GET" to
+#: ``fetch_json``. Each one carries a ``PATCH`` literal, which is what the cross-check of
+#: :func:`_patch_gate` reports.
+_PLANTED_VERB_SPELLINGS = {
+    "a PATCH verb sent in another module": (
+        "tools__tasks_py",
+        'async def f(client, url):\n    await client.request("PATCH", url)\n',
+    ),
+    "a PATCH verb smuggled through build_request": (
+        "tools__forms_py",
+        'async def f(client, url):\n    await client.build_request("PATCH", url)\n',
+    ),
+    "a PATCH verb passed to a helper": (
+        "oauth__jwks_py",
+        'async def f(url):\n    return await fetch_json("PATCH", url)\n',
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_VERB_SPELLINGS))
+def test_the_patch_gate_flags_each_planted_verb_spelling(case: str) -> None:
+    """Counter proof per escape: the verb literal trips the same gate as the call (I-1)."""
+    module, source = _PLANTED_VERB_SPELLINGS[case]
+    findings = _patch_gate(_with(**{module: source}))
+    assert findings, f"the PATCH gate missed a planted verb spelling ({case})"
