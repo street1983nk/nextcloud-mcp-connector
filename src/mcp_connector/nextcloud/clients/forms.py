@@ -138,7 +138,9 @@ async def create_form(
     answers its id, one PATCH sets the title (and the description when there is one), every
     question is a POST of ``{type, text}`` followed by its PATCH when it is required or has a
     name and by its options request when it has options, and one final GET reads back what
-    is there now.
+    is there now. That read back is accepted only with its question list: an answer that
+    does not describe the form is one more failure of the guarded block below and not a
+    shape error for the caller to name (issue 61).
 
     The first POST is the one request whose failure leaves nothing behind to name. Its 403 is
     the administrator's switch on form creation, and its timeout is a write whose outcome is
@@ -188,7 +190,17 @@ async def create_form(
             stored += 1
 
         response = await ocs.ocs_get(client, creds, form_path)
-        return _as_dict(ocs.parse_ocs(response, what=f"the form {form_id}"), what="a form")
+        form = _as_dict(ocs.parse_ocs(response, what=f"the form {form_id}"), what="a form")
+        # The read back is only a read back when it describes the form: an answer without its
+        # question list is a deformed answer of this same guarded block and takes the same
+        # way out, instead of a shape error in the caller that names no form and invites a
+        # second create (issue 61).
+        if not isinstance(form.get("questions"), list):
+            raise ToolError(
+                message="Nextcloud answered the finished form without its list of questions.",
+                hint=_SHAPE_HINT,
+            )
+        return form
     except (ToolError, httpx.HTTPError):
         raise _unfinished_form(form_id, title, stored, len(questions)) from None
 

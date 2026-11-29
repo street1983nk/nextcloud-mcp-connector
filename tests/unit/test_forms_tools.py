@@ -602,12 +602,18 @@ async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: Nc
 
 
 @pytest.mark.anyio
-async def test_the_read_back_of_a_create_without_questions_is_an_error(clients: NcClients) -> None:
-    """A final GET without the questions list is a shape error, not ``question_count`` 0.
+async def test_a_deformed_read_back_of_a_create_names_the_form_left_behind(
+    clients: NcClients,
+) -> None:
+    """A final GET without the questions list raises the midway error, not a nameless shape one.
 
-    The questions were stored by this call; answering 0 of them would be a false number in
-    a success answer.
+    The form exists by then (POST, PATCH and the questions all landed), so an error that
+    names no form invites a retry and a second form. The error is the one the create's
+    guarded block raises for every failure after the first POST: the form id, the intended
+    title, how many questions are stored completely, and the way out (the Forms app to
+    finish or remove the form, forms_browse to look at it).
     """
+    title = "Team survey"
     final = fixture("forms_form.json")
     del final["ocs"]["data"]["questions"]
     with respx.mock(assert_all_called=True) as mock:
@@ -630,12 +636,12 @@ async def test_the_read_back_of_a_create_without_questions_is_an_error(clients: 
         mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
 
         with pytest.raises(ToolError) as excinfo:
-            await forms_tools.create(
-                clients, title="Team survey", description="", questions=ONE_QUESTION
-            )
+            await forms_tools.create(clients, title=title, description="", questions=ONE_QUESTION)
 
-    assert "list of questions" in excinfo.value.message
-    assert excinfo.value.hint
+    assert f'form {FORM_ID} ("{title}")' in excinfo.value.message
+    assert "1 of 1" in excinfo.value.message
+    assert "Forms app" in excinfo.value.hint
+    assert "forms_browse" in excinfo.value.hint
 
 
 @pytest.mark.anyio
