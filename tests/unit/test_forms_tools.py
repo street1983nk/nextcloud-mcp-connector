@@ -145,9 +145,7 @@ async def test_the_form_list_is_sorted_by_the_newest_change_first(clients: NcCli
             {"id": 3, "title": "New", "lastUpdated": 300, "state": 1, "expires": 1893456000},
         ]
     )
-    shared = envelope(
-        [{"id": 4, "title": "Shared", "lastUpdated": 200, "state": 2, "expires": 0}]
-    )
+    shared = envelope([{"id": 4, "title": "Shared", "lastUpdated": 200, "state": 2, "expires": 0}])
     with respx.mock(assert_all_called=True) as mock:
         mock_capabilities(mock)
         mock.get(FORMS_URL).side_effect = [
@@ -232,9 +230,7 @@ async def test_submissions_without_a_form_id_is_refused_before_any_request(
         calls = forms_route(mock)
 
         with pytest.raises(ToolError) as excinfo:
-            await forms_tools.browse(
-                clients, form_id=None, submissions=True, limit=25, offset=0
-            )
+            await forms_tools.browse(clients, form_id=None, submissions=True, limit=25, offset=0)
 
     assert caps.call_count == 0, "the refusal happens before any request at all"
     assert calls.call_count == 0
@@ -407,9 +403,7 @@ async def test_create_validates_before_the_first_request(
         calls = forms_route(mock)
 
         with pytest.raises(ToolError) as excinfo:
-            await forms_tools.create(
-                clients, title=title, description="", questions=questions
-            )
+            await forms_tools.create(clients, title=title, description="", questions=questions)
 
     assert calls.call_count == 0, "nothing may reach the Forms API before the input is valid"
     assert expected in excinfo.value.message
@@ -445,9 +439,7 @@ async def test_arabic_and_punctuation_reach_the_client_unchanged(clients: NcClie
         mock.post(f"{FORM_URL}/questions/11/options").mock(
             return_value=httpx.Response(
                 201,
-                json=envelope(
-                    [{"id": 21, "text": option, "optionType": "choice"}], statuscode=201
-                ),
+                json=envelope([{"id": 21, "text": option, "optionType": "choice"}], statuscode=201),
             )
         )
         mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))

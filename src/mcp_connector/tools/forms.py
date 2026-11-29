@@ -1,0 +1,485 @@
+"""Forms tools: one browse with three levels, and one create that validates everything first.
+
+**One tool, three levels.** ``forms_browse`` answers the list of this account's forms, one
+form with its questions, or one window of the submissions of one form. The cheap refusal of
+this family sits before all of them: submissions without a form id are refused before any
+request at all, capabilities included, because a level that cannot be reached is a mistake
+that costs nothing to name.
+
+**The list merges two answers into one.** The owned list and the shared list are read in two
+calls and joined by id without duplicates; an id that stands in both lists counts as owned,
+so the owned record is the one that is answered. The merged list is sorted by
+``lastUpdated`` descending before anything else happens to it: a merge that sorts the two
+lists separately answers an order nobody asked for.
+
+**The words and the timestamps are chosen here.** Forms sends the state as an integer (0
+open, 1 closed, 2 archived) and the answer is the word; an unknown integer is answered as
+the string of that integer rather than as an error. ``expires`` is a unix timestamp where 0
+means no expiry and is answered as ``null``, and ``submitted`` is the submission timestamp.
+Both go out as ISO 8601 in UTC, the same format the other tools of this server produce.
+
+**Nothing is filtered, added or reordered beyond the projections below.** Who may see which
+submission is decided by Forms, and an answer row whose question was deleted later stays
+under its own id instead of breaking the page. Several rows of one question (checkboxes)
+become one list of answer texts in the order received. A submission keeps the display name
+Forms sent it with — an anonymous one included — and falls back to the user id only when
+that name is missing.
+
+**The create validates everything before its first request.** The capabilities check stands
+first and is not a request of the creation; below it, the title, the description, the number
+of questions and every single question are checked against the bounds of the Forms API v3
+data structure, and every refusal names its place and says what is allowed. Texts reach the
+client unchanged: no normalisation, no escaping, no trimming of the content that is sent.
+The answer carries the edit link built from the configured base URL and one next step, and
+the sentence of that step is part of the contract of this tool.
+
+Deliberately absent: editing a form, deleting one, reading one submission by id, exporting
+submissions, publishing a form and every route the Forms app offers for shares. The client
+below has no code for any of it.
+"""
+
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+from ..errors import ToolError
+from ..nextcloud import NcClients, capabilities
+from ..nextcloud.clients import forms as forms_client
+from ..nextcloud.clients.forms import QuestionSpec
+
+APP = "forms"
+
+#: The eight question types the Forms app stores (issue 61), in the order its documentation
+#: lists them. A ninth type is a refusal and not a request Forms would answer with 400.
+TYPES = (
+    "short",
+    "long",
+    "multiple",
+    "multiple_unique",
+    "dropdown",
+    "date",
+    "linearscale",
+    "file",
+)
+
+#: The types whose answers come from a list of options, so at least one is required.
+OPTION_TYPES = frozenset({"multiple", "multiple_unique", "dropdown"})
+
+#: The types that carry their text only. A question of one of these with options is refused
+#: rather than sent: Forms stores the options and does not show them, which is a half-done
+#: question that no error would name afterwards.
+PLAIN_TYPES = frozenset({"short", "long", "date", "linearscale", "file"})
+
+#: The bounds, in characters, of the Forms API v3 data structure (title max. 256, description
+#: max. 8192, question text max. 2048, name max. 255, option text max. 1024). Lengths are
+#: counted in characters, not bytes.
+MAX_TITLE = 256
+MAX_DESCRIPTION = 8192
+MAX_TEXT = 2048
+MAX_OPTIONS = 500
+MAX_OPTION = 1024
+MAX_NAME = 255
+
+#: The number of questions one form takes.
+MIN_QUESTIONS = 1
+MAX_QUESTIONS = 50
+
+#: Forms sends the state of a form as an integer; the answer is the word. An integer outside
+#: this mapping is answered as its own string and not as an error (issue 61).
+_STATE_WORDS = {0: "open", 1: "closed", 2: "archived"}
+
+#: The one next step of a created form. Fixed wording on purpose: it is part of the answer
+#: shape of this tool.
+CREATE_NEXT = "Open the form in Nextcloud Forms to review and publish it."
+
+_TYPES_HINT = f"Use one of: {', '.join(TYPES)}."
+
+_SUBMISSIONS_HINT = (
+    "Call forms_browse with a form id first; the form list carries the id of every form."
+)
+
+
+async def browse(
+    clients: NcClients,
+    *,
+    form_id: int | None,
+    submissions: bool,
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    """Answer the form list, one form, or one window of the submissions of one form.
+
+    ``limit`` and ``offset`` are only used for submissions; the list is small and the form is
+    one object, so paging them would be a parameter that looks applied and is not.
+
+    The submissions refusal is the one check before the capabilities request. It is the
+    cheapest mistake of this family and costs no request at all to name (the same order the
+    Talk and Mail browses use for their cheapest refusals).
+    """
+    if submissions and form_id is None:
+        raise ToolError(
+            message="Reading submissions needs the id of one form.",
+            hint=_SUBMISSIONS_HINT,
+        )
+
+    await capabilities.require_app(clients, APP)
+
+    if form_id is None:
+        return await _form_list(clients)
+    if submissions:
+        return await _submissions(clients, int(form_id), limit=limit, offset=offset)
+    form = await forms_client.get_form(clients.client, clients.creds, int(form_id))
+    return {"form": _form(form)}
+
+
+async def create(
+    clients: NcClients,
+    *,
+    title: str,
+    description: str,
+    questions: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Create one form with its questions and answer with the form and the way to edit it.
+
+    Everything is validated before the first request of the creation: the capabilities check
+    stands first and is not a request of the creation, and below it the title, the
+    description, the number of questions and every single question are checked before a
+    single POST goes out. Every refusal names its place and says what is allowed.
+
+    The texts reach the client unchanged. The validation counts the title and the question
+    text after a strip (the app refuses a blank one), and nothing is trimmed, escaped or
+    normalised on the way out: Arabic, quotes, commas and line breaks arrive as given.
+
+    The answer is built from the form the client's final GET read back, so ``question_count``
+    is what is stored and not what was asked for. The edit link is built from the configured
+    base URL, the same place every web link of this server comes from.
+    """
+    await capabilities.require_app(clients, APP)
+
+    _checked_title(title)
+    _checked_description(description)
+    specs = _specs(questions)
+
+    form = await forms_client.create_form(
+        clients.client, clients.creds, title=title, description=description, questions=specs
+    )
+    edit_hash = form.get("hash")
+    if not isinstance(edit_hash, str) or not edit_hash:
+        raise ToolError(
+            message="Nextcloud created the form but reported no hash for its edit link.",
+            hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
+        )
+    return {
+        "created": True,
+        "form": {
+            "id": form.get("id"),
+            "title": form.get("title"),
+            "question_count": len(form.get("questions") or []),
+        },
+        "edit_url": f"{clients.creds.base_url}/index.php/apps/forms/{edit_hash}/edit",
+        "shared": False,
+        "next": CREATE_NEXT,
+    }
+
+
+async def _form_list(clients: NcClients) -> dict[str, Any]:
+    """The owned and the shared forms in one list: one entry per id, newest change first.
+
+    Both lists are read in two calls and joined here, because the API answers them
+    separately and no parameter of it merges them. An id that stands in both lists counts as
+    owned: the owned record is kept whole (its ``permissions`` differ from the shared one),
+    and the shared duplicate is dropped. The sort runs after the merge and on
+    ``lastUpdated``, so the order is the order of the changes and not of either answer.
+    """
+    owned = await forms_client.list_forms(clients.client, clients.creds, shared=False)
+    shared = await forms_client.list_forms(clients.client, clients.creds, shared=True)
+
+    merged: list[tuple[dict[str, Any], bool]] = []
+    seen: set[Any] = set()
+    for entry, is_owned in [(item, True) for item in owned] + [(item, False) for item in shared]:
+        identity = entry.get("id")
+        if identity in seen:
+            continue
+        seen.add(identity)
+        merged.append((entry, is_owned))
+    merged.sort(key=lambda pair: _int(pair[0].get("lastUpdated")), reverse=True)
+
+    forms = [_list_entry(entry, is_owned) for entry, is_owned in merged]
+    return {"forms": forms, "count": len(forms)}
+
+
+def _list_entry(entry: dict[str, Any], owned: bool) -> dict[str, Any]:
+    """Project one list row onto the fields a model needs to pick a form and read its state."""
+    return {
+        "id": entry.get("id"),
+        "title": entry.get("title"),
+        "owned": owned,
+        "permissions": entry.get("permissions"),
+        "state": _state(entry.get("state")),
+        "expires": _iso(entry.get("expires")),
+    }
+
+
+def _form(form: dict[str, Any]) -> dict[str, Any]:
+    """Project one form with its questions and options, both levels in their ``order``."""
+    questions = [item for item in form.get("questions") or [] if isinstance(item, dict)]
+    questions.sort(key=lambda question: _int(question.get("order")))
+    return {
+        "id": form.get("id"),
+        "title": form.get("title"),
+        "description": form.get("description"),
+        "state": _state(form.get("state")),
+        "permissions": form.get("permissions"),
+        "submission_count": form.get("submissionCount"),
+        "anonymous": bool(form.get("isAnonymous")),
+        "questions": [_question(question) for question in questions],
+    }
+
+
+def _question(question: dict[str, Any]) -> dict[str, Any]:
+    """One question: its text and its options, with the option texts in their ``order``."""
+    options = [item for item in question.get("options") or [] if isinstance(item, dict)]
+    options.sort(key=lambda option: _int(option.get("order")))
+    return {
+        "id": question.get("id"),
+        "type": question.get("type"),
+        "text": question.get("text"),
+        "name": question.get("name") or "",
+        "required": bool(question.get("isRequired")),
+        "options": [option.get("text") for option in options],
+    }
+
+
+async def _submissions(
+    clients: NcClients, form_id: int, *, limit: int, offset: int
+) -> dict[str, Any]:
+    """One window of submissions with the questions they answer.
+
+    ``total`` is ``filteredSubmissionsCount``, the only total the API reports, and
+    ``next_offset`` is the offset after this page while that is below the total. The
+    questions of the answer are the ones this window carries: the ones a deleted question
+    left behind in an answer row are not here, and such a row is answered under its own id
+    all the same (nothing raises).
+    """
+    payload = await forms_client.list_submissions(
+        clients.client, clients.creds, form_id, limit=limit, offset=offset
+    )
+    raw_submissions = [item for item in payload.get("submissions") or [] if isinstance(item, dict)]
+    questions = [item for item in payload.get("questions") or [] if isinstance(item, dict)]
+    total = _int(payload.get("filteredSubmissionsCount"))
+    end = offset + len(raw_submissions)
+    return {
+        "form_id": form_id,
+        "total": total,
+        "offset": offset,
+        "next_offset": end if end < total else None,
+        "questions": [
+            {
+                "id": question.get("id"),
+                "text": question.get("text"),
+                "name": question.get("name") or "",
+            }
+            for question in questions
+        ],
+        "submissions": [_submission(item) for item in raw_submissions],
+    }
+
+
+def _submission(raw: dict[str, Any]) -> dict[str, Any]:
+    """One submission: when, by whom, and the answer texts grouped under their question id.
+
+    Several rows of one question (checkboxes) become one list in the order received, and a
+    row whose question was deleted later is kept under its own id rather than dropped. The
+    user is the display name Forms sent, whatever it put there for an anonymous submission;
+    the user id is only the fallback when that name is missing.
+    """
+    answers: dict[str, list[Any]] = {}
+    for row in raw.get("answers") or []:
+        if not isinstance(row, dict):
+            continue
+        answers.setdefault(str(row.get("questionId")), []).append(row.get("text"))
+    display = raw.get("userDisplayName")
+    return {
+        "id": raw.get("id"),
+        "submitted": _iso(raw.get("timestamp")),
+        "user": display if isinstance(display, str) else raw.get("userId"),
+        "answers": answers,
+    }
+
+
+def _checked_title(title: str) -> None:
+    """The title is 1 to :data:`MAX_TITLE` characters after a strip (the app refuses blank)."""
+    if not 1 <= len(title.strip()) <= MAX_TITLE:
+        raise ToolError(
+            message=f"The form needs a title of 1 to {MAX_TITLE} characters.",
+            hint="Give the form the title the respondent reads.",
+        )
+
+
+def _checked_description(description: str) -> None:
+    """The description is at most :data:`MAX_DESCRIPTION` characters, and may be empty."""
+    if len(description) > MAX_DESCRIPTION:
+        raise ToolError(
+            message=(
+                f"The description is {len(description)} characters long, and the maximum is "
+                f"{MAX_DESCRIPTION}."
+            ),
+            hint="Shorten the description.",
+        )
+
+
+def _specs(questions: Sequence[Mapping[str, Any]]) -> list[QuestionSpec]:
+    """Every question checked and turned into a :class:`QuestionSpec`, in the given order.
+
+    The count is checked first, then each question on its own: every refusal names the
+    offending question by its 1-based position and says what is allowed. The name of a
+    question must be unique within this call (Forms itself does not enforce it), and the
+    default name "" is shared freely: it means "no name" and not "one name".
+    """
+    if isinstance(questions, (str, bytes)) or not isinstance(questions, Sequence):
+        raise ToolError(
+            message="questions must be a list of question mappings.",
+            hint=f"A form needs {MIN_QUESTIONS} to {MAX_QUESTIONS} questions.",
+        )
+    items = list(questions)
+    if not MIN_QUESTIONS <= len(items) <= MAX_QUESTIONS:
+        raise ToolError(
+            message=f"A form needs {MIN_QUESTIONS} to {MAX_QUESTIONS} questions.",
+            hint="Split the questions over several forms, or add the one question.",
+        )
+
+    specs: list[QuestionSpec] = []
+    by_name: dict[Any, int] = {}
+    for position, item in enumerate(items, start=1):
+        spec = _spec(item, position)
+        if spec.name:
+            if spec.name in by_name:
+                raise ToolError(
+                    message=(
+                        f"Question {position} repeats the name {spec.name!r} of question "
+                        f"{by_name[spec.name]}."
+                    ),
+                    hint="Give each question a name of its own, or leave name out.",
+                )
+            by_name[spec.name] = position
+        specs.append(spec)
+    return specs
+
+
+def _spec(item: Any, position: int) -> QuestionSpec:
+    """One question checked: its type, its text, its options and its name."""
+    where = f"Question {position}"
+    if not isinstance(item, Mapping):
+        raise ToolError(
+            message=f"{where} is not a mapping.",
+            hint=(
+                "Every question carries type and text; required, options and name are "
+                f"optional. {_TYPES_HINT}"
+            ),
+        )
+    kind = item.get("type")
+    if not isinstance(kind, str) or kind not in TYPES:
+        raise ToolError(
+            message=f"{where} has the type {kind!r}, which is not one of the eight.",
+            hint=_TYPES_HINT,
+        )
+    text = item.get("text")
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= MAX_TEXT:
+        raise ToolError(
+            message=f"{where} needs text of 1 to {MAX_TEXT} characters.",
+            hint="Give the question the text the respondent reads.",
+        )
+    return QuestionSpec(
+        type=kind,
+        text=text,
+        required=bool(item.get("required", False)),
+        options=_options(item.get("options", ()), position, kind),
+        name=_name(item.get("name", ""), position),
+    )
+
+
+def _options(value: Any, position: int, kind: str) -> tuple[str, ...]:
+    """The options of one question, checked against what its type allows."""
+    where = f"Question {position}"
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ToolError(
+            message=f"{where} has options that are not a list.",
+            hint="Options are a list of texts.",
+        )
+    items = list(value)
+    if kind in OPTION_TYPES and not items:
+        raise ToolError(
+            message=f"{where} ({kind}) needs at least one option.",
+            hint=(
+                "multiple, multiple_unique and dropdown questions take 1 to "
+                f"{MAX_OPTIONS} options; the other types take none."
+            ),
+        )
+    if kind in PLAIN_TYPES and items:
+        raise ToolError(
+            message=f"{where} ({kind}) takes no options.",
+            hint="short, long, date, linearscale and file questions carry their text only.",
+        )
+    if len(items) > MAX_OPTIONS:
+        raise ToolError(
+            message=f"{where} carries {len(items)} options, and the maximum is {MAX_OPTIONS}.",
+            hint="Split the question into several questions.",
+        )
+    texts: list[str] = []
+    for index, option in enumerate(items, start=1):
+        if not isinstance(option, str) or not option.strip() or len(option) > MAX_OPTION:
+            raise ToolError(
+                message=(
+                    f"{where} has an option ({index}) that is empty or longer than "
+                    f"{MAX_OPTION} characters."
+                ),
+                hint=f"Every option is text of 1 to {MAX_OPTION} characters.",
+            )
+        texts.append(option)
+    return tuple(texts)
+
+
+def _name(value: Any, position: int) -> str:
+    """The name of one question: "" for none, otherwise non-blank and at most 255."""
+    if not isinstance(value, str):
+        raise ToolError(
+            message=f"Question {position} has a name that is not text.",
+            hint=f"The name is at most {MAX_NAME} characters, or left out.",
+        )
+    if not value:
+        return ""
+    if not value.strip() or len(value) > MAX_NAME:
+        raise ToolError(
+            message=(
+                f"Question {position} has a name that is blank or longer than "
+                f"{MAX_NAME} characters."
+            ),
+            hint=f"The name is 1 to {MAX_NAME} characters, or left out.",
+        )
+    return value
+
+
+def _state(value: Any) -> str:
+    """The word for a state integer; an unknown integer answers as its own string."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return str(value)
+    return _STATE_WORDS.get(value, str(value))
+
+
+def _iso(value: Any) -> str | None:
+    """A unix timestamp as ISO 8601 in UTC; 0 (no expiry) and non-numbers are ``None``.
+
+    The format is the one the other tools of this server produce
+    (:func:`mcp_connector.tools.mail` and :func:`mcp_connector.tools.chatgpt` build their
+    timestamps the same way), so a model meets one shape everywhere.
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value == 0:
+        return None
+    return datetime.fromtimestamp(value, tz=UTC).isoformat()
+
+
+def _int(value: Any) -> int:
+    """A counter or a timestamp of the app as a number, and 0 for anything that is not one."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    return value
