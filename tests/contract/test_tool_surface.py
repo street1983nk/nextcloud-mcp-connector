@@ -95,8 +95,11 @@ EXPECTED_TOOLS = {
 # moved: the count of PUT call sites in the source did not. EXPECTED_PUT_CALLS is seven since
 # plan 33-03, and the seventh is the overwriting PUT of clients/tasks.py, not a create.
 # Eight since issue 61: forms_create is the second optional create tool and hangs on
-# NC_MCP_FORMS. It added no PUT either (its one PATCH addresses the form it just created and
-# is pinned in test_no_destructive_calls.py), so the PUT count above does not move.
+# NC_MCP_FORMS. It added no PUT either, so the PUT count above does not move: its one PATCH
+# addresses the form that same call just created, pinned behaviourally in
+# tests/unit/test_forms_client.py:311 (test_every_patch_targets_an_id_this_call_created).
+# The static pin over the syntax tree lands with the no-destructive gate of Task 5
+# (test_the_one_patch_of_the_code_lives_in_create_form).
 CREATE_TOOLS = {
     "files_upload",
     "calendar_create_event",
@@ -889,8 +892,8 @@ async def test_every_tool_carries_honest_annotations() -> None:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
     assert set(tools) == EXPECTED_TOOLS, "the curated set is frozen (D-03 to D-09)"
-    assert EXPECTED_TOOLS | OPTIONAL_TOOLS.keys() >= CREATE_TOOLS, (
-        "every write tool is part of the curated set or hangs on a switch"
+    assert CREATE_TOOLS - OPTIONAL_TOOLS.keys() < EXPECTED_TOOLS, (
+        "every write tool that does not hang on a switch is part of the curated set"
     )
     assert len(CREATE_TOOLS) == 8, "the create-only tools are eight; a folder is not a ninth"
     assert IDEMPOTENT_CREATE_TOOLS < EXPECTED_TOOLS, (

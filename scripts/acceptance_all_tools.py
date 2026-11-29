@@ -999,13 +999,13 @@ async def _forms(client: Client, report: Report, *, registered: set[str], marker
     report.add(FORMS_CREATE, "OK", payload)
 
 
-async def _forms_app_status() -> int | None:
-    """The status the app Forms gives for the form list, past the connector.
+async def _app_status(route: str) -> int | None:
+    """The status one app route gives past the connector, by its path on the instance.
 
     Same instance, same account, same app password as the server under test, and nothing
     of the answer but its status is used. ``None`` when the request itself failed.
     """
-    url = f"{os.environ['NC_MCP_URL'].rstrip('/')}{FORMS_LIST_ROUTE}"
+    url = f"{os.environ['NC_MCP_URL'].rstrip('/')}{route}"
     try:
         async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as direct:
             response = await direct.get(
@@ -1016,25 +1016,16 @@ async def _forms_app_status() -> int | None:
     except httpx.HTTPError:
         return None
     return response.status_code
+
+
+async def _forms_app_status() -> int | None:
+    """The status the app Forms gives for the form list, past the connector."""
+    return await _app_status(FORMS_LIST_ROUTE)
 
 
 async def _profile_fields_app_status() -> int | None:
-    """The status the app Profile Fields gives for the own values, past the connector.
-
-    Same instance, same account, same app password as the server under test, and nothing
-    of the answer but its status is used. ``None`` when the request itself failed.
-    """
-    url = f"{os.environ['NC_MCP_URL'].rstrip('/')}{PROFILE_FIELDS_OWN_VALUES}"
-    try:
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as direct:
-            response = await direct.get(
-                url,
-                headers={"OCS-APIRequest": "true", "Accept": "application/json"},
-                auth=(os.environ["NC_MCP_USER"], os.environ["NC_MCP_APP_PASSWORD"]),
-            )
-    except httpx.HTTPError:
-        return None
-    return response.status_code
+    """The status the app Profile Fields gives for the own values, past the connector."""
+    return await _app_status(PROFILE_FIELDS_OWN_VALUES)
 
 
 async def _mail_app_status(identifier: str) -> int | None:

@@ -212,10 +212,7 @@ print(json.dumps(asyncio.run(main())))
 #               18611 bytes, 27 tools. forms_browse and forms_create behind NC_MCP_FORMS
 #               join the measurement (issue 61); forms_create is 1282 bytes and forms_browse
 #               716, both below the per tool ceiling, which stays where it is.
-#   Budget      unchanged at 26000, because the measurement fits below it. The house rule
-#               reads 24938 + 15 percent = 28678.7, rounded up to the next 500 = 29000 on
-#               this number; that is arithmetic and not a decision, and a budget is lifted
-#               against a measurement that needs it.
+#   Budget      unchanged at 26000, because the measurement fits below it.
 BUDGET_BYTES = 26_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom
