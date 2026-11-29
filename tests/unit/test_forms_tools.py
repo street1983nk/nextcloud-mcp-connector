@@ -163,6 +163,34 @@ async def test_the_form_list_is_sorted_by_the_newest_change_first(clients: NcCli
 
 
 @pytest.mark.anyio
+async def test_an_unknown_state_is_its_own_string_and_a_missing_one_is_null(
+    clients: NcClients,
+) -> None:
+    """State 7 answers as "7" (the unknown-integer rule) and a missing state as ``null``.
+
+    A missing state used to answer the string "None", which is outside the
+    ``open|closed|archived`` contract of the answer keys.
+    """
+    owned = envelope(
+        [
+            {"id": 5, "title": "Odd", "lastUpdated": 10, "state": 7, "expires": 0},
+            {"id": 6, "title": "Bare", "lastUpdated": 5, "expires": 0},
+        ]
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORMS_URL).side_effect = [
+            httpx.Response(200, json=owned),
+            httpx.Response(200, json=envelope([])),
+        ]
+        answer = await forms_tools.browse(
+            clients, form_id=None, submissions=False, limit=25, offset=0
+        )
+
+    assert [entry["state"] for entry in answer["forms"]] == ["7", None]
+
+
+@pytest.mark.anyio
 async def test_the_form_projects_its_questions_with_their_options(clients: NcClients) -> None:
     """The form level: the exact keys of the plan, questions and options in their order.
 
@@ -218,6 +246,24 @@ async def test_the_form_projects_its_questions_with_their_options(clients: NcCli
     assert multiple["options"] == ["Training, visits", "Credit", "Other"]
     assert questions[3]["name"] == ""
     assert questions[3]["required"] is False
+
+
+@pytest.mark.anyio
+async def test_a_form_without_its_questions_list_is_an_error(clients: NcClients) -> None:
+    """The form level raises when the questions list is missing, instead of answering []."""
+    payload = fixture("forms_form.json")
+    del payload["ocs"]["data"]["questions"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(
+                clients, form_id=FORM_ID, submissions=False, limit=25, offset=0
+            )
+
+    assert "list of questions" in excinfo.value.message
+    assert excinfo.value.hint
 
 
 @pytest.mark.anyio
@@ -349,6 +395,58 @@ async def test_next_offset_is_null_on_the_last_page(clients: NcClients) -> None:
     assert continued["total"] == 5
     assert continued["offset"] == 2
     assert continued["next_offset"] == 4
+
+
+@pytest.mark.anyio
+async def test_an_empty_page_answers_null_instead_of_the_same_offset(clients: NcClients) -> None:
+    """An empty page hands out no cursor: ``next_offset`` would repeat the same window.
+
+    The answer is inconsistent (no rows while the counted total is above the offset), and
+    the safe reading of it is "no next window" rather than "ask for this one again".
+    """
+    empty = fixture("forms_submissions.json")
+    empty["ocs"]["data"]["submissions"] = []
+    empty["ocs"]["data"]["filteredSubmissionsCount"] = 5
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=empty))
+        answer = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=2
+        )
+
+    assert answer["total"] == 5
+    assert answer["next_offset"] is None
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        ("filteredSubmissionsCount", "filteredSubmissionsCount"),
+        ("submissions", "list of submissions"),
+        ("questions", "list of questions"),
+    ],
+)
+@pytest.mark.anyio
+async def test_a_submissions_window_with_a_missing_field_is_an_error(
+    clients: NcClients, key: str, expected: str
+) -> None:
+    """A window without one of its three keys is a shape error, not a zero and two empty lists.
+
+    Answering ``total`` 0 from a missing key would tell the model "no more pages" while the
+    submissions of the page are still listed: the silent-empty pattern this family refuses,
+    the same rule the client applies to the envelope around it.
+    """
+    payload = fixture("forms_submissions.json")
+    del payload["ocs"]["data"][key]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=FORM_ID, submissions=True, limit=25, offset=0)
+
+    assert expected in excinfo.value.message
+    assert excinfo.value.hint
 
 
 @pytest.mark.parametrize(
@@ -501,3 +599,76 @@ async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: Nc
         "shared": False,
         "next": "Open the form in Nextcloud Forms to review and publish it.",
     }
+
+
+@pytest.mark.anyio
+async def test_the_read_back_of_a_create_without_questions_is_an_error(clients: NcClients) -> None:
+    """A final GET without the questions list is a shape error, not ``question_count`` 0.
+
+    The questions were stored by this call; answering 0 of them would be a false number in
+    a success answer.
+    """
+    final = fixture("forms_form.json")
+    del final["ocs"]["data"]["questions"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients, title="Team survey", description="", questions=ONE_QUESTION
+            )
+
+    assert "list of questions" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_created_form_without_a_hash_is_named_by_id_and_title(clients: NcClients) -> None:
+    """The no-hash refusal names the form it leaves behind: its id and its intended title.
+
+    The form exists by then (POST, PATCH and the questions all landed), so the message
+    follows the midway rule of the client and names what was created.
+    """
+    title = "Team survey"
+    final = fixture("forms_form.json")
+    del final["ocs"]["data"]["hash"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(clients, title=title, description="", questions=ONE_QUESTION)
+
+    assert f'The form {FORM_ID} ("{title}")' in excinfo.value.message
+    assert excinfo.value.hint

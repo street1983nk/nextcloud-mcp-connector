@@ -14,7 +14,8 @@ lists separately answers an order nobody asked for.
 
 **The words and the timestamps are chosen here.** Forms sends the state as an integer (0
 open, 1 closed, 2 archived) and the answer is the word; an unknown integer is answered as
-the string of that integer rather than as an error. ``expires`` is a unix timestamp where 0
+the string of that integer rather than as an error, and a missing state is answered as
+``null``. ``expires`` is a unix timestamp where 0
 means no expiry and is answered as ``null``, and ``submitted`` is the submission timestamp.
 Both go out as ISO 8601 in UTC, the same format the other tools of this server produce.
 
@@ -34,8 +35,8 @@ The answer carries the edit link built from the configured base URL and one next
 the sentence of that step is part of the contract of this tool.
 
 Deliberately absent: editing a form, deleting one, reading one submission by id, exporting
-submissions, publishing a form and every route the Forms app offers for shares. The client
-below has no code for any of it.
+submissions, publishing a form and every route the Forms app offers for shares. The Forms
+client (:mod:`mcp_connector.nextcloud.clients.forms`) has no code for any of it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -66,8 +67,8 @@ TYPES = (
 OPTION_TYPES = frozenset({"multiple", "multiple_unique", "dropdown"})
 
 #: The types that carry their text only. A question of one of these with options is refused
-#: rather than sent: Forms stores the options and does not show them, which is a half-done
-#: question that no error would name afterwards.
+#: rather than sent: what Forms does with options on these types is not measured, so the
+#: tool refuses them as a precaution instead of storing something nobody checked.
 PLAIN_TYPES = frozenset({"short", "long", "date", "linearscale", "file"})
 
 #: The bounds, in characters, of the Forms API v3 data structure (title max. 256, description
@@ -93,6 +94,9 @@ _STATE_WORDS = {0: "open", 1: "closed", 2: "archived"}
 CREATE_NEXT = "Open the form in Nextcloud Forms to review and publish it."
 
 _TYPES_HINT = f"Use one of: {', '.join(TYPES)}."
+
+#: The same way out the client gives for a deformed answer of the Forms API.
+_SHAPE_HINT = "Check that the Forms app is enabled and up to date on that instance."
 
 _SUBMISSIONS_HINT = (
     "Call forms_browse with a form id first; the form list carries the id of every form."
@@ -163,10 +167,14 @@ async def create(
     form = await forms_client.create_form(
         clients.client, clients.creds, title=title, description=description, questions=specs
     )
+    question_count = len(_form_questions(form))
     edit_hash = form.get("hash")
     if not isinstance(edit_hash, str) or not edit_hash:
         raise ToolError(
-            message="Nextcloud created the form but reported no hash for its edit link.",
+            message=(
+                f'The form {form.get("id")} ("{title}") is created, but Nextcloud reported '
+                "no hash for its edit link."
+            ),
             hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
         )
     return {
@@ -174,7 +182,7 @@ async def create(
         "form": {
             "id": form.get("id"),
             "title": form.get("title"),
-            "question_count": len(form.get("questions") or []),
+            "question_count": question_count,
         },
         "edit_url": f"{clients.creds.base_url}/index.php/apps/forms/{edit_hash}/edit",
         "shared": False,
@@ -222,7 +230,7 @@ def _list_entry(entry: dict[str, Any], owned: bool) -> dict[str, Any]:
 
 def _form(form: dict[str, Any]) -> dict[str, Any]:
     """Project one form with its questions and options, both levels in their ``order``."""
-    questions = [item for item in form.get("questions") or [] if isinstance(item, dict)]
+    questions = _form_questions(form)
     questions.sort(key=lambda question: _int(question.get("order")))
     return {
         "id": form.get("id"),
@@ -234,6 +242,18 @@ def _form(form: dict[str, Any]) -> dict[str, Any]:
         "anonymous": bool(form.get("isAnonymous")),
         "questions": [_question(question) for question in questions],
     }
+
+
+def _form_questions(form: dict[str, Any]) -> list[dict[str, Any]]:
+    """The question list of a form answer, or a shape error when it is not a list.
+
+    The silent-empty pattern this family refuses: a form answered without its questions is
+    not a form with zero questions, and the two readings end in different next steps.
+    """
+    raw = form.get("questions")
+    if not isinstance(raw, list):
+        raise _shape_error("Nextcloud answered the form without its list of questions.")
+    return [item for item in raw if isinstance(item, dict)]
 
 
 def _question(question: dict[str, Any]) -> dict[str, Any]:
@@ -256,23 +276,39 @@ async def _submissions(
     """One window of submissions with the questions they answer.
 
     ``total`` is ``filteredSubmissionsCount``, the only total the API reports, and
-    ``next_offset`` is the offset after this page while that is below the total. The
-    questions of the answer are the ones this window carries: the ones a deleted question
-    left behind in an answer row are not here, and such a row is answered under its own id
-    all the same (nothing raises).
+    ``next_offset`` is the offset after this page while the page is not empty and that is
+    below the total; an empty page answers ``null``, so a cursor cannot repeat the window it
+    just read. A window without its ``submissions``, its ``questions`` or its counted total
+    is a shape error and not a zero with two empty lists. The questions of the answer are
+    the ones this window carries: the ones a deleted question left behind in an answer row
+    are not here, and such a row is answered under its own id all the same (nothing raises).
     """
     payload = await forms_client.list_submissions(
         clients.client, clients.creds, form_id, limit=limit, offset=offset
     )
-    raw_submissions = [item for item in payload.get("submissions") or [] if isinstance(item, dict)]
-    questions = [item for item in payload.get("questions") or [] if isinstance(item, dict)]
-    total = _int(payload.get("filteredSubmissionsCount"))
+    listed = payload.get("submissions")
+    if not isinstance(listed, list):
+        raise _shape_error(
+            "Nextcloud answered the submissions window without its list of submissions."
+        )
+    carried = payload.get("questions")
+    if not isinstance(carried, list):
+        raise _shape_error(
+            "Nextcloud answered the submissions window without its list of questions."
+        )
+    counted = payload.get("filteredSubmissionsCount")
+    if isinstance(counted, bool) or not isinstance(counted, int):
+        raise _shape_error(
+            "Nextcloud answered the submissions window without an integer filteredSubmissionsCount."
+        )
+    raw_submissions = [item for item in listed if isinstance(item, dict)]
+    questions = [item for item in carried if isinstance(item, dict)]
     end = offset + len(raw_submissions)
     return {
         "form_id": form_id,
-        "total": total,
+        "total": counted,
         "offset": offset,
-        "next_offset": end if end < total else None,
+        "next_offset": end if raw_submissions and end < counted else None,
         "questions": [
             {
                 "id": question.get("id"),
@@ -459,8 +495,15 @@ def _name(value: Any, position: int) -> str:
     return value
 
 
-def _state(value: Any) -> str:
-    """The word for a state integer; an unknown integer answers as its own string."""
+def _state(value: Any) -> str | None:
+    """The word for a state integer; an unknown integer answers as its own string.
+
+    A missing state answers as ``null`` and not as the string "None": the contract of the
+    answer is ``open|closed|archived`` plus the string of an integer nobody mapped, and
+    "None" is none of them.
+    """
+    if value is None:
+        return None
     if isinstance(value, bool) or not isinstance(value, int):
         return str(value)
     return _STATE_WORDS.get(value, str(value))
@@ -478,8 +521,13 @@ def _iso(value: Any) -> str | None:
     return datetime.fromtimestamp(value, tz=UTC).isoformat()
 
 
+def _shape_error(message: str) -> ToolError:
+    """A deformed answer of the Forms API: what was missing, plus the client's way out."""
+    return ToolError(message=message, hint=_SHAPE_HINT)
+
+
 def _int(value: Any) -> int:
-    """A counter or a timestamp of the app as a number, and 0 for anything that is not one."""
+    """A sort key of the app as a number, and 0 for anything that is not one."""
     if isinstance(value, bool) or not isinstance(value, int):
         return 0
     return value
