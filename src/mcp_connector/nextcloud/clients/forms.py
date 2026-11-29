@@ -1,8 +1,8 @@
-"""Forms client: the read side of API v3 of the Forms app.
+"""Forms client: API v3 of the Forms app, its reads and its one create.
 
 One app, one API generation, everything below ``/ocs/v2.php/apps/forms/api/v3/forms``. Both
-mandatory OCS headers are set by :func:`ocs.ocs_get`, so this module has no header constant.
-Reading only: this module contains no write call of any kind.
+mandatory OCS headers are set by :func:`ocs.ocs_get` and :func:`ocs.ocs_post`, and copied by
+the one PATCH below, so this module has no header constant.
 
 Three facts measured against Forms 5.4.5 on Nextcloud 34 decide how the answers are read:
 
@@ -13,17 +13,42 @@ Three facts measured against Forms 5.4.5 on Nextcloud 34 decide how the answers 
     status alone, so the answer is an unknown id and never the login page;
 *   the owned list is the route without a ``type`` parameter, the shared list is
     ``type=shared``.
+
+Four more measured facts decide how a form is created, and each one is a trap in the app:
+
+*   ``POST /forms`` creates an **empty** form and answers its id; the title and the
+    description are set by a PATCH on the new form;
+*   ``newOption`` inserts its options one by one and **silently skips** one whose insert
+    fails, so the answer is counted against the request and a difference stops the call;
+*   a PATCH with empty ``keyValuePairs`` answers 403 on the form and 400 on a question, so
+    :func:`_patch_created` is called with pairs that apply and with no empty set;
+*   ``optionType`` goes out with every options request, because Forms 5.3.x without it
+    stored the options untyped and did not show them.
+
+The only PATCH of this whole code base is :func:`_patch_created`, called from
+:func:`create_form` alone and only with paths built from ids that the POSTs of the same call
+returned (issue 61). Nothing is retried and nothing is removed: a create that stops leaves
+its form behind and names it, together with how far it got.
 """
 
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
-from ...errors import ToolError
+from ...errors import REASON_PERMISSION_DENIED, ToolError
 from ..credentials import Credentials
 from . import ocs
 
-__all__ = ["FORMS_PREFIX", "get_form", "list_forms", "list_submissions"]
+__all__ = [
+    "FORMS_PREFIX",
+    "QuestionSpec",
+    "create_form",
+    "get_form",
+    "list_forms",
+    "list_submissions",
+]
 
 #: Forms API generation 3. The version is part of the route, so a change is a deliberate edit.
 FORMS_PREFIX = "/apps/forms/api/v3/forms"
@@ -81,6 +106,186 @@ async def list_submissions(
     )
     payload = ocs.parse_ocs(response, what=f"the submissions of the form {form}")
     return _as_dict(payload, what="a window of submissions")
+
+
+@dataclass(frozen=True)
+class QuestionSpec:
+    """One question as the caller wants it, before any request for it is built.
+
+    A container and nothing more: lengths, types and counts are the tool layer's question,
+    not this one's (issue 61). The client trusts these five fields and the Forms app answers
+    400 for what it does not accept.
+    """
+
+    type: str
+    text: str
+    required: bool
+    options: tuple[str, ...]
+    name: str
+
+
+async def create_form(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    *,
+    title: str,
+    description: str,
+    questions: Sequence[QuestionSpec],
+) -> dict[str, Any]:
+    """Create one form with its questions and options, and read the finished form back.
+
+    The sequence runs once and in this order: ``POST /forms`` creates the empty form and
+    answers its id, one PATCH sets the title (and the description when there is one), every
+    question is a POST of ``{type, text}`` followed by its PATCH when it is required or has a
+    name and by its options request when it has options, and one final GET reads back what
+    is there now.
+
+    The first POST is the one request whose failure leaves nothing behind to name. Its 403 is
+    the administrator's switch on form creation, and its timeout is a write whose outcome is
+    unknown, exactly like a Talk message: one attempt, because a second one could place a
+    second empty form in the account.
+
+    Everything after that first POST is one guarded block. Any failure, a timeout and a
+    deformed answer included, stops the call at once and raises one error that names the form
+    left behind, its intended title and how many questions are stored completely (a question
+    counts when its POST, its PATCH if any and its options if any all landed). The form is
+    not removed again: this server holds no DELETE at all, so the hint points at the Forms
+    app and at ``forms_browse`` instead.
+    """
+    try:
+        response = await ocs.ocs_post(client, creds, FORMS_PREFIX, {})
+        created = _as_dict(ocs.parse_ocs(response, what="the new form"), what="a form")
+        form_id = _created_id(created, what="the new form")
+    except ToolError as exc:
+        if exc.reason == REASON_PERMISSION_DENIED:
+            raise _no_creation_right() from None
+        raise
+
+    form_path = f"{FORMS_PREFIX}/{form_id}"
+    stored = 0
+    try:
+        pairs: dict[str, Any] = {"title": title}
+        if description:
+            pairs["description"] = description
+        await _patch_created(client, creds, form_path, pairs)
+
+        for spec in questions:
+            response = await ocs.ocs_post(
+                client, creds, f"{form_path}/questions", {"type": spec.type, "text": spec.text}
+            )
+            question = _as_dict(ocs.parse_ocs(response, what="the new question"), what="a question")
+            question_id = _created_id(question, what="the new question")
+            question_path = f"{form_path}/questions/{question_id}"
+            updates: dict[str, Any] = {}
+            if spec.required:
+                updates["isRequired"] = True
+            if spec.name:
+                updates["name"] = spec.name
+            if updates:
+                await _patch_created(client, creds, question_path, updates)
+            if spec.options:
+                await _post_options(client, creds, question_path, spec.options)
+            stored += 1
+
+        response = await ocs.ocs_get(client, creds, form_path)
+        return _as_dict(ocs.parse_ocs(response, what=f"the form {form_id}"), what="a form")
+    except (ToolError, httpx.HTTPError):
+        raise _unfinished_form(form_id, title, stored, len(questions)) from None
+
+
+async def _patch_created(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    path: str,
+    pairs: Mapping[str, Any],
+) -> None:
+    """Write ``pairs`` into an object that this very call created a moment ago.
+
+    The only PATCH of this code base, and a deliberate one (issue 61): it is called from
+    :func:`create_form` alone and only with paths built from ids that the POSTs of the same
+    call returned, so no path here can reach anything older than this call. The pairs are
+    never empty either, because an empty ``keyValuePairs`` answers 403 on a form and 400 on a
+    question: the caller sends the title always, the description only when it is not empty,
+    and a question PATCH only for the keys that apply.
+
+    The answer is the id of the updated object and is not used. The ids this call works with
+    come from the POSTs.
+    """
+    response = await client.patch(
+        ocs.ocs_url(creds, path),
+        json={"keyValuePairs": dict(pairs)},
+        headers={**ocs.OCS_HEADERS, "Content-Type": "application/json"},
+        auth=creds.auth(),
+    )
+    ocs.parse_ocs(response, what=f"the update of {path}")
+
+
+async def _post_options(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    question_path: str,
+    option_texts: tuple[str, ...],
+) -> None:
+    """Add all options of one question in one request, and count what came back.
+
+    ``newOption`` inserts the options one by one and silently skips an insert that fails, so
+    the answer can carry fewer options than were sent behind a success status. A difference
+    is a half-done question and stops the whole call. ``optionType`` is always sent, because
+    Forms 5.3.x without it stored the options untyped and did not show them.
+    """
+    response = await ocs.ocs_post(
+        client,
+        creds,
+        f"{question_path}/options",
+        {"optionTexts": list(option_texts), "optionType": "choice"},
+    )
+    added = _as_list(ocs.parse_ocs(response, what="the new options"), what="new options")
+    if len(added) != len(option_texts):
+        raise ToolError(
+            message=f"Nextcloud stored {len(added)} of the {len(option_texts)} options sent.",
+            hint="The question is half finished; the call stops here.",
+        )
+
+
+def _created_id(payload: dict[str, Any], what: str) -> int:
+    """The id of an object this call just created, from an answer that carries it."""
+    value = payload.get("id")
+    if not isinstance(value, int):
+        raise ToolError(
+            message=f"Nextcloud answered {what} without an id.",
+            hint=_SHAPE_HINT,
+        )
+    return value
+
+
+def _unfinished_form(form_id: int, title: str, stored: int, total: int) -> ToolError:
+    """The one error of a create that stopped with the form already in place.
+
+    The form cannot be removed from here (this server holds no DELETE at all), so the message
+    names what is left behind and the hint says who can finish or clear it.
+    """
+    return ToolError(
+        message=(
+            f'Creating the form {form_id} ("{title}") stopped with '
+            f"{stored} of {total} questions stored completely."
+        ),
+        hint=(
+            "Open the Forms app in Nextcloud to finish or remove the form by hand; "
+            "forms_browse shows what is there now."
+        ),
+    )
+
+
+def _no_creation_right() -> ToolError:
+    """The 403 of the create POST is the administrator's switch on creating forms."""
+    return ToolError(
+        message="This account may not create forms in Nextcloud.",
+        hint=(
+            "The administrator can restrict form creation to groups; ask them to grant this "
+            "account access."
+        ),
+        reason=REASON_PERMISSION_DENIED,
+    )
 
 
 def _as_list(payload: Any, what: str) -> list[dict[str, Any]]:
