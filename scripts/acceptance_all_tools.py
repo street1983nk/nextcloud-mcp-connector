@@ -80,6 +80,14 @@ If the instance has no such route (HTTP 404), the step is a ``PREREQ`` that name
 app, never a pass and never a silent skip; if the app answers and the tool did not, it is a
 ``FAIL``. With the switch off the tool is named as not registered and is not called.
 
+With ``NC_MCP_FORMS=on`` the server registers ``forms_browse`` and ``forms_create``, and the
+run lists the forms of the account and creates one form with a single short question, so both
+tools answer once. The tools read and write the routes of the app Forms (``forms``), which is
+not a connector feature; a failed call is sorted the way a failed profile read is, by asking
+the app for its form list past the connector. A missing route (HTTP 404) makes both steps a
+``PREREQ`` that names the missing app (``occ app:install forms``), never a pass and never a
+silent skip. With the switch off the two tools are named as not registered and are not called.
+
 ``fetch`` is called once per id kind that needs an object of this instance, and every one of
 those ids comes out of a read of the same run: a ``fetch("mail:<number>")`` on a guessed number
 would be a request about somebody's mail, and ``message:`` and ``table:`` are no different. A
@@ -112,6 +120,7 @@ FORWARDED_SWITCHES = (
     "NC_MCP_FILES_UPDATE",
     "NC_MCP_TASKS_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
+    "NC_MCP_FORMS",
 )
 
 #: The one modifying file tool, registered only behind ``NC_MCP_FILES_UPDATE``.
@@ -126,6 +135,14 @@ PROFILE_FIELDS_BROWSE = "profile_fields_browse"
 #: The route of the app Profile Fields behind ``level=me``, asked past the connector when the
 #: tool failed, to tell a missing app from a broken tool.
 PROFILE_FIELDS_OWN_VALUES = "/ocs/v2.php/apps/profile_fields/api/v1/me/values"
+
+#: The tools of the Forms family, registered only behind ``NC_MCP_FORMS`` (issue 61).
+FORMS_BROWSE = "forms_browse"
+FORMS_CREATE = "forms_create"
+
+#: The route of the app Forms behind the form list, asked past the connector when a tool
+#: failed, to tell a missing app from a broken tool.
+FORMS_LIST_ROUTE = "/ocs/v2.php/apps/forms/api/v3/forms"
 
 #: The one tool of the mail family, called at three levels in a row. The name lives in a
 #: constant because the chain below would otherwise carry the same string five times, and five
@@ -457,6 +474,9 @@ async def run(client: Client, report: Report) -> set[str]:
 
     # --- profile fields ---------------------------------------------------------------
     await _profile_fields(client, report, registered=set(names))
+
+    # --- forms ------------------------------------------------------------------------
+    await _forms(client, report, registered=set(names), marker=marker)
 
     # --- contacts, search, chatgpt profile ---------------------------------------------
     await call(client, report, "contacts_search", {"query": "a"})
@@ -906,6 +926,96 @@ async def _profile_fields(client: Client, report: Report, *, registered: set[str
         "FAIL",
         f"{payload} (the app Profile Fields itself {asked} for the own values)",
     )
+
+
+async def _forms(client: Client, report: Report, *, registered: set[str], marker: str) -> None:
+    """``forms_browse`` and ``forms_create``, one call each, sorted into tool or instance.
+
+    The run lists the forms of the account and then creates one form with a single short
+    question, so both tools of the family answer once. The tools need the app Forms, which
+    is not a connector feature; a failed call therefore asks the app itself past the
+    connector, as ``_profile_fields`` does: no such route on the instance makes both steps a
+    PREREQ with the name of the app, an app that answers leaves the FAIL where it belongs.
+    With ``NC_MCP_FORMS`` off the tools are not registered and are named as such, not called.
+    """
+    for name in (FORMS_BROWSE, FORMS_CREATE):
+        if name not in registered:
+            print(f"  {'-':<7} {name:<22} not registered (switch off)", flush=True)
+    if FORMS_BROWSE not in registered:
+        return
+    try:
+        result = await client.call_tool(FORMS_BROWSE, {})
+    # Broad on purpose, as in ``call``: one broken tool must land in the matrix.
+    except Exception as exc:
+        report.add(FORMS_BROWSE, "FAIL", f"{type(exc).__name__}: {exc}")
+        result = None
+    payload = text_of(result) if result is not None else ""
+    if result is not None and result.is_error:
+        status = await _forms_app_status()
+        if status == NOT_FOUND:
+            report.add(
+                FORMS_BROWSE,
+                PREREQ,
+                f"this instance itself answers HTTP {status} for the form list of the app "
+                "Forms: the app forms is not installed or not enabled, and "
+                "NC_MCP_FORMS registered tools with nothing to read. Install the "
+                "app (occ app:install forms) or run without the switch",
+            )
+            report.add(FORMS_CREATE, PREREQ, "the app Forms is missing; see forms_browse above")
+            return
+        asked = "did not answer" if status is None else f"answers HTTP {status}"
+        report.add(
+            FORMS_BROWSE,
+            "FAIL",
+            f"{payload} (the app Forms itself {asked} for the form list)",
+        )
+    elif result is not None:
+        answer = loads(payload)
+        forms = answer.get("forms")
+        if not isinstance(forms, list) or answer.get("count") != len(forms):
+            report.add(FORMS_BROWSE, "FAIL", f"not a list of forms: {payload}")
+        else:
+            report.add(FORMS_BROWSE, "OK", payload)
+
+    try:
+        result = await client.call_tool(
+            FORMS_CREATE,
+            {
+                "title": f"acceptance {marker}",
+                "questions": [{"type": "short", "text": "One acceptance question."}],
+            },
+        )
+    except Exception as exc:
+        report.add(FORMS_CREATE, "FAIL", f"{type(exc).__name__}: {exc}")
+        return
+    payload = text_of(result)
+    if result.is_error:
+        report.add(FORMS_CREATE, "FAIL", payload)
+        return
+    answer = loads(payload)
+    if answer.get("created") is not True:
+        report.add(FORMS_CREATE, "FAIL", f"not a created form: {payload}")
+        return
+    report.add(FORMS_CREATE, "OK", payload)
+
+
+async def _forms_app_status() -> int | None:
+    """The status the app Forms gives for the form list, past the connector.
+
+    Same instance, same account, same app password as the server under test, and nothing
+    of the answer but its status is used. ``None`` when the request itself failed.
+    """
+    url = f"{os.environ['NC_MCP_URL'].rstrip('/')}{FORMS_LIST_ROUTE}"
+    try:
+        async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as direct:
+            response = await direct.get(
+                url,
+                headers={"OCS-APIRequest": "true", "Accept": "application/json"},
+                auth=(os.environ["NC_MCP_USER"], os.environ["NC_MCP_APP_PASSWORD"]),
+            )
+    except httpx.HTTPError:
+        return None
+    return response.status_code
 
 
 async def _profile_fields_app_status() -> int | None:

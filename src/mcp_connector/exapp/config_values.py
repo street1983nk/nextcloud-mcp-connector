@@ -11,7 +11,8 @@ tool calls are recorded at all (D-14), and it was the first of them that ships o
 record about named people that an administrator never asked for is the failure that switch
 exists to prevent, so the end of this chain, the default in code, says no. The eighth to the
 tenth followed as opt-in switches that ship off as well: ``NC_MCP_FILES_UPDATE`` and
-``NC_MCP_TASKS_UPDATE`` in phase 33, ``NC_MCP_PROFILE_FIELDS_READ`` in 0.9.0.
+``NC_MCP_TASKS_UPDATE`` in phase 33, ``NC_MCP_PROFILE_FIELDS_READ`` in 0.9.0. The eleventh,
+``NC_MCP_FORMS``, joins with issue 61 and ships off as well.
 
 Three facts carry this module, and each of them is measured rather than assumed:
 
@@ -108,7 +109,7 @@ LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 #: is looking at, and a second spelling there would be a string that drifts silently.
 PUBLIC_URL_KEY = "public_url"
 
-#: The ten keys, in the order the form declares its fields. They are the field ids of the
+#: The eleven keys, in the order the form declares its fields. They are the field ids of the
 #: admin form and the configuration keys at the same time (see the module docstring).
 #: ``oauth_cimd`` stands next to ``oauth_dcr`` because the code reads the two as one answer
 #: (``registry.client_policy``: this switch AND the DCR switch), and two coupled switches
@@ -116,8 +117,8 @@ PUBLIC_URL_KEY = "public_url"
 #: ``talk_send`` comes after them for the same reason read the other way round: it is
 #: independent of all four OAuth values, and putting it between them would tear that grouping
 #: apart. ``audit_log`` joined in phase 18; it is about none of the six above, because it is
-#: about this app watching itself rather than about who may reach it. The three opt-in
-#: switches ``files_update``, ``tasks_update`` and ``profile_fields_read`` follow it.
+#: about this app watching itself rather than about who may reach it. The opt-in switches
+#: ``files_update``, ``tasks_update``, ``profile_fields_read`` and ``forms`` follow it.
 CONFIG_KEYS: tuple[str, ...] = (
     PUBLIC_URL_KEY,
     "oauth_dcr",
@@ -129,6 +130,7 @@ CONFIG_KEYS: tuple[str, ...] = (
     "files_update",
     "tasks_update",
     "profile_fields_read",
+    "forms",
 )
 
 #: The variable each key stands for. The overlay speaks the language of the deploy
@@ -144,6 +146,7 @@ KEY_TO_ENV: Mapping[str, str] = {
     "files_update": config.ENV_FILES_UPDATE,
     "tasks_update": config.ENV_TASKS_UPDATE,
     "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
+    "forms": config.ENV_FORMS,
 }
 
 #: The keys that carry a checkbox, named once so the validation cannot drift from the form.
@@ -153,7 +156,9 @@ KEY_TO_ENV: Mapping[str, str] = {
 #: and that default is off (``config.audit_log_enabled``). Seven since phase 33: the two
 #: opt-in write switches ``files_update`` and ``tasks_update`` follow the same rule, and both
 #: defaults in code are off. Eight since 0.9.0: ``profile_fields_read`` is the opt-in switch
-#: of a read tool, follows the same rule, and its default in code is off as well.
+#: of a read tool, follows the same rule, and its default in code is off as well. Nine since
+#: issue 61: ``forms`` is the opt-in switch of the two Forms tools, follows the same rule,
+#: and its default in code is off as well.
 SWITCH_KEYS: frozenset[str] = frozenset(
     {
         "oauth_dcr",
@@ -164,6 +169,7 @@ SWITCH_KEYS: frozenset[str] = frozenset(
         "files_update",
         "tasks_update",
         "profile_fields_read",
+        "forms",
     }
 )
 

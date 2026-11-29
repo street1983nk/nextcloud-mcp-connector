@@ -112,7 +112,7 @@ def started(tmp_path: Path, *, deploy: str | None, admin: str | None) -> dict[st
             "HP_SHARED_KEY": "a" * 64,
             "NC_MCP_DISABLE_DNS_REBINDING_PROTECTION": "1",
             "PYTHONUTF8": "1",
-            "TEST_ADMIN_OVERLAY": json.dumps({} if admin is None else {"forms": admin}),
+            "TEST_ADMIN_OVERLAY": json.dumps({} if admin is None else {ENV_FORMS: admin}),
         }
     )
     if deploy is not None:

@@ -558,10 +558,10 @@ def _resolved_env() -> tuple[dict[str, str], frozenset[str]]:
     to read over. A failure of the read is an empty overlay, so the deploy environment of an
     existing installation keeps working exactly as it did (T-05-20).
 
-    Four keys of the result travel further than this mapping, and :func:`main` says why: the
+    Five keys of the result travel further than this mapping, and :func:`main` says why: the
     switch of TALK-04 is read by a tool, and the switches of files_update (issue #31), of the
-    modifying task tools and of profile_fields_browse by the registration of the tools, and
-    none of them ever sees this mapping.
+    modifying task tools, of profile_fields_browse and of the two Forms tools (issue 61) by
+    the registration of the tools, and none of them ever sees this mapping.
     """
     env = dict(os.environ)
     if not config.exapp_configured(env):
@@ -688,6 +688,16 @@ def main() -> None:
     # above, and the price is the same activation cycle.
     if config.ENV_PROFILE_FIELDS_READ in resolved:
         os.environ[config.ENV_PROFILE_FIELDS_READ] = resolved[config.ENV_PROFILE_FIELDS_READ]
+
+    # The fifth key that travels, for the same reader and for the same reason (issue 61).
+    # The switch of the two Forms tools is read once, when ``.server`` decides whether it
+    # imports ``opt_forms``, and that decision reads the process environment. Without this
+    # line a box ticked in Nextcloud would leave the tools missing on a store installation,
+    # and a box unticked there would leave them served when the deploy environment armed
+    # them. The write comes before :func:`build_exapp_app` like the ones above, and the
+    # price is the same activation cycle.
+    if config.ENV_FORMS in resolved:
+        os.environ[config.ENV_FORMS] = resolved[config.ENV_FORMS]
 
     try:
         config.exapp_settings(resolved)

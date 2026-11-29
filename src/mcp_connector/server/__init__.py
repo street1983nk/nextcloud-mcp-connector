@@ -280,6 +280,10 @@ def _load_registrations() -> None:
     # This optional bundle stays outside the frozen 27-tool default registry.
     if config.profile_fields_read_enabled():
         importlib.import_module(f"{__name__}.opt_profile_fields")
+    # The two Forms tools stay outside the frozen 27-tool default registry as well, behind
+    # their own switch (issue 61).
+    if config.forms_enabled():
+        importlib.import_module(f"{__name__}.opt_forms")
 
 
 _load_registrations()

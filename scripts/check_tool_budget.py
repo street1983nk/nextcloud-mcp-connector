@@ -5,8 +5,8 @@ Exit code 1 when the budget is exceeded, plus the five biggest tools so a regres
 immediately attributable.
 
 Measured with every switch on since phase 33 (TMOD-05, pitfall 6 of 33-RESEARCH.md): the
-optional tools register only behind ``NC_MCP_FILES_UPDATE``, ``NC_MCP_TASKS_UPDATE`` and
-``NC_MCP_PROFILE_FIELDS_READ`` (the last one since 0.9.0), and a
+optional tools register only behind ``NC_MCP_FILES_UPDATE``, ``NC_MCP_TASKS_UPDATE``,
+``NC_MCP_PROFILE_FIELDS_READ`` (since 0.9.0) and ``NC_MCP_FORMS`` (since issue 61), and a
 gate that weighs the default registry never sees them, neither in the total nor under the per
 tool ceiling. The switches are read when ``mcp_connector.server`` is imported, so each state
 is measured in a fresh interpreter, and the script sets them itself: the CI call stays as it
@@ -21,7 +21,12 @@ from typing import Any
 
 #: The switches the authoritative measurement turns on; held equal to the ones of the
 #: contract gates by ``tests/contract/test_tool_surface.py``.
-SWITCHES = ("NC_MCP_FILES_UPDATE", "NC_MCP_TASKS_UPDATE", "NC_MCP_PROFILE_FIELDS_READ")
+SWITCHES = (
+    "NC_MCP_FILES_UPDATE",
+    "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_PROFILE_FIELDS_READ",
+    "NC_MCP_FORMS",
+)
 
 _MEASURE = """
 import asyncio, json
@@ -202,6 +207,15 @@ print(json.dumps(asyncio.run(main())))
 #               32 tools; standard state 18611 bytes, 27 tools. The files_download
 #               description gained its article ("a file of any size"), 612 to 617 bytes.
 #   Budget      unchanged at 26000, because the measurement fits below it.
+#
+#   Measurement 2026-11-29, 34 tools with every switch on: 24938 bytes; standard state
+#               18611 bytes, 27 tools. forms_browse and forms_create behind NC_MCP_FORMS
+#               join the measurement (issue 61); forms_create is 1282 bytes and forms_browse
+#               716, both below the per tool ceiling, which stays where it is.
+#   Budget      unchanged at 26000, because the measurement fits below it. The house rule
+#               reads 24938 + 15 percent = 28678.7, rounded up to the next 500 = 29000 on
+#               this number; that is arithmetic and not a decision, and a budget is lifted
+#               against a measurement that needs it.
 BUDGET_BYTES = 26_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom
