@@ -719,3 +719,40 @@ def test_an_unanswered_mail_question_is_not_the_same_as_an_absent_app() -> None:
     assert fresh.mail_available is None, "None means not asked yet, and never absent"
     assert fresh.has("mail") is False
     assert dataclasses.replace(fresh, mail_available=True).has("mail") is True
+
+
+# --- Forms: measured on Forms 5.4.5, Nextcloud 34 -----------------------------------------
+
+
+def test_capabilities_with_a_forms_section_report_forms_as_available() -> None:
+    caps = capabilities.parse(
+        {"capabilities": {"forms": {"version": "5.4.5", "apiVersions": ["v3"]}}}
+    )
+
+    assert caps.forms_available is True
+    assert caps.has("forms") is True
+    assert caps.forms_api_versions == ("v3",)
+
+
+def test_capabilities_without_a_forms_section_report_forms_as_missing() -> None:
+    caps = capabilities.parse({"capabilities": {"core": {}}})
+
+    assert caps.forms_available is False
+    assert caps.has("forms") is False
+    assert caps.forms_api_versions == ()
+
+
+@pytest.mark.anyio
+async def test_require_app_names_the_missing_forms_app_and_the_next_step(
+    clients: NcClients,
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(CAPABILITIES_URL).mock(
+            return_value=httpx.Response(200, json=envelope({"capabilities": {"core": {}}}))
+        )
+        with pytest.raises(AppMissingError) as excinfo:
+            await capabilities.require_app(clients, "forms")
+
+    assert "Forms" in excinfo.value.message
+    assert "ask an administrator to install nextcloud forms" in excinfo.value.hint.lower()
+    assert excinfo.value.hint != excinfo.value.message
