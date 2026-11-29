@@ -1,12 +1,12 @@
 """Which optional apps this Nextcloud has, in one round trip (SRV-04).
 
-``GET /ocs/v2.php/cloud/capabilities`` reports Notes, Deck, Tables and Talk including their
+``GET /ocs/v2.php/cloud/capabilities`` reports Notes, Deck, Tables, Talk and Forms including their
 API versions, for Deck whether the user may create boards at all, for Tables whether the app
 is enabled and for Talk the chat length limit of the instance. That is one request instead of
 a try-except around every tool call, and it is the difference between "the Notes app is not
 installed on this Nextcloud" and a stack trace.
 
-Five optional apps are checked here, and one of them is answered through a different channel:
+Six optional apps are checked here, and one of them is answered through a different channel:
 Mail publishes no capabilities section at all, so its question is put to the navigation of the
 signed in user instead (:data:`NAVIGATION_PATH`). That second request is only paid by callers
 that actually use a Mail tool, it is filled into the very same cache entry, and it exists
@@ -102,6 +102,10 @@ _MISSING: dict[str, tuple[str, str]] = {
         "The Mail app is not available on this Nextcloud.",
         "Ask an administrator to enable the Mail app for this account.",
     ),
+    "forms": (
+        "The Forms app is not installed on this Nextcloud.",
+        "Ask an administrator to install Nextcloud Forms.",
+    ),
 }
 
 _NAVIGATION_WHAT = "the app list of this account"
@@ -126,6 +130,8 @@ class Capabilities:
     # capabilities answer cannot fill this field, because Mail has no section in it, so
     # :func:`load_mail` fills it later into the very same cache entry.
     mail_available: bool | None = None
+    forms_available: bool = False
+    forms_api_versions: tuple[str, ...] = ()
 
     def has(self, app: str) -> bool:
         """Whether ``app`` is installed. Unknown names are a programming error."""
@@ -140,6 +146,7 @@ class Capabilities:
             # one entry point that reaches this line for Mail asks the question first
             # (:func:`require_app`).
             "mail": bool(self.mail_available),
+            "forms": self.forms_available,
         }
         try:
             return flags[app]
@@ -268,6 +275,11 @@ def parse(data: Any) -> Capabilities:
     spreed = section.get("spreed")
     spreed = spreed if isinstance(spreed, dict) and spreed else None
 
+    # Forms behaves like Notes and Deck: presence of the section, no ``enabled`` field. An
+    # empty array is read as absent, as with Talk.
+    forms = section.get("forms")
+    forms = forms if isinstance(forms, dict) and forms else None
+
     return Capabilities(
         notes_available=notes is not None,
         notes_api_versions=_versions(notes, "api_version"),
@@ -285,6 +297,8 @@ def parse(data: Any) -> Capabilities:
         # it is the honest place to look up whether a parameter exists at all.
         spreed_features=_versions(spreed, "features"),
         spreed_chat_max_length=_chat_max_length(spreed),
+        forms_available=forms is not None,
+        forms_api_versions=_versions(forms, "apiVersions"),
     )
 
 

@@ -105,6 +105,11 @@ get_board
 # tests/unit/test_ocs_capabilities.py.
 tables_api_versions
 
+# forms_api_versions: the same case as tables_api_versions above. The gate for the app reads
+# forms_available; the version tuple exists so an instance that does not offer API v3 is a
+# named finding instead of a mystery 404. Asserted on in tests/unit/test_ocs_capabilities.py.
+forms_api_versions
+
 # --- The Talk capabilities of phase 9 (plan 09-01, thinned out in plan 09-03) -----------
 # Plan 09-01 parked five names here, because the transport and the app detection of the Talk
 # family were written and tested in one piece before their caller existed. Plan 09-03 added
