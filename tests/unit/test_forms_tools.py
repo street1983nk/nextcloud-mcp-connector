@@ -1,0 +1,511 @@
+"""Unit tests for the two Forms tools: the three browse levels and the one create.
+
+The content traps of this phase are pinned here, because none of them is visible in a
+happy path of the client alone:
+
+*   the owned and the shared list are merged by id without duplicates (an id in both lists
+    counts as owned), and the merged list is sorted by ``lastUpdated`` descending;
+*   several answer rows of one question (checkboxes) become one list under that question id,
+    an answer to a deleted question stays under its own id, and neither of them raises;
+*   a submission keeps the display name Forms sent it with, even an anonymous one; the user
+    id is only the fallback when that name is missing;
+*   ``total`` is ``filteredSubmissionsCount`` and ``next_offset`` is null on the last page;
+*   every create refusal happens before the first request of the creation (the capabilities
+    check is not a request of the creation), and every question refusal names its position;
+*   the texts of a create reach the client unchanged: Arabic, commas, quotes and line breaks
+    arrive exactly as given.
+
+The answer keys of the plan are pinned by full equality where the plan lists them.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import respx
+
+from mcp_connector.errors import ToolError
+from mcp_connector.nextcloud import NcClients, capabilities
+from mcp_connector.nextcloud.credentials import Credentials
+from mcp_connector.tools import forms as forms_tools
+
+BASE = "http://nc.test"
+USER = "alice"
+SECRET = "app-password-test"
+
+CAPABILITIES_URL = f"{BASE}/ocs/v2.php/cloud/capabilities"
+
+# The frozen endpoint literal: the Forms API generation is part of the route.
+FORMS_URL = f"{BASE}/ocs/v2.php/apps/forms/api/v3/forms"
+FORM_ID = 1
+FORM_URL = f"{FORMS_URL}/{FORM_ID}"
+SUBMISSIONS_URL = f"{FORM_URL}/submissions"
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+
+#: The ``forms`` section as Forms 5.4.5 answers it. The presence of a non-empty section is
+#: the detection, exactly as for Notes and Deck.
+FORMS_INSTALLED = {"version": "5.4.5", "apiVersions": ["v3"]}
+
+#: One valid question, for the refusals that are about the title or the number of questions.
+ONE_QUESTION: list[dict[str, Any]] = [{"type": "short", "text": "Indicator value"}]
+
+
+def fixture(name: str) -> Any:
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def envelope(data: Any, statuscode: int = 200, message: str = "OK") -> dict[str, Any]:
+    """An OCS v2 envelope around any payload, as every Forms answer is wrapped."""
+    return {
+        "ocs": {
+            "meta": {
+                "status": "ok" if statuscode < 400 else "failure",
+                "statuscode": statuscode,
+                "message": message,
+            },
+            "data": data,
+        }
+    }
+
+
+@pytest.fixture(autouse=True)
+def _empty_cache() -> None:
+    capabilities.clear_cache()
+
+
+@pytest.fixture
+def clients() -> NcClients:
+    return NcClients(
+        client=httpx.AsyncClient(follow_redirects=False),
+        creds=Credentials(BASE, USER, SECRET),
+    )
+
+
+def mock_capabilities(mock: respx.MockRouter) -> respx.Route:
+    return mock.get(CAPABILITIES_URL).mock(
+        return_value=httpx.Response(
+            200, json=envelope({"capabilities": {"forms": FORMS_INSTALLED}})
+        )
+    )
+
+
+def forms_route(mock: respx.MockRouter) -> respx.Route:
+    """A catch-all over the whole Forms API, to assert that nothing was requested."""
+    return mock.route(url__startswith=FORMS_URL)
+
+
+@pytest.mark.anyio
+async def test_browse_without_arguments_merges_owned_and_shared_once(clients: NcClients) -> None:
+    """One list, one entry per id, the owned record of a tie, newest change first.
+
+    Both recorded answers carry form 1 (the shared one with a later ``lastUpdated``), so a
+    merge that keeps the wrong record or answers the id twice turns this test red on the
+    ``permissions``: the owned record carries five of them, the shared one two. The full
+    equality pins the exact keys of one entry and of the list answer, the word for state 0
+    and the ``null`` of ``expires`` 0.
+    """
+    owned = fixture("forms_list_owned.json")
+    shared = fixture("forms_list_shared.json")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        listing = mock.get(FORMS_URL)
+        listing.side_effect = [
+            httpx.Response(200, json=owned),
+            httpx.Response(200, json=shared),
+        ]
+        answer = await forms_tools.browse(
+            clients, form_id=None, submissions=False, limit=25, offset=0
+        )
+
+    assert answer == {
+        "forms": [
+            {
+                "id": 1,
+                "title": "استبيان التعاونيات",
+                "owned": True,
+                "permissions": ["edit", "embed", "results", "results_delete", "submit"],
+                "state": "open",
+                "expires": None,
+            }
+        ],
+        "count": 1,
+    }
+    assert len(listing.calls) == 2, "both lists are read; the merge is done here"
+
+
+@pytest.mark.anyio
+async def test_the_form_list_is_sorted_by_the_newest_change_first(clients: NcClients) -> None:
+    """``lastUpdated`` descending over the merged list, whatever list each form came from."""
+    owned = envelope(
+        [
+            {"id": 2, "title": "Old", "lastUpdated": 100, "state": 0, "expires": 0},
+            {"id": 3, "title": "New", "lastUpdated": 300, "state": 1, "expires": 1893456000},
+        ]
+    )
+    shared = envelope(
+        [{"id": 4, "title": "Shared", "lastUpdated": 200, "state": 2, "expires": 0}]
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORMS_URL).side_effect = [
+            httpx.Response(200, json=owned),
+            httpx.Response(200, json=shared),
+        ]
+        answer = await forms_tools.browse(
+            clients, form_id=None, submissions=False, limit=25, offset=0
+        )
+
+    assert [entry["id"] for entry in answer["forms"]] == [3, 4, 2]
+    assert [entry["owned"] for entry in answer["forms"]] == [True, False, True]
+    assert [entry["state"] for entry in answer["forms"]] == ["closed", "archived", "open"]
+    assert answer["forms"][0]["expires"] == "2030-01-01T00:00:00+00:00"
+
+
+@pytest.mark.anyio
+async def test_the_form_projects_its_questions_with_their_options(clients: NcClients) -> None:
+    """The form level: the exact keys of the plan, questions and options in their order.
+
+    The payload is shuffled on purpose: the projection sorts both levels by ``order``, and a
+    fixture already in order would pass under an implementation that keeps the array
+    sequence. ``name`` answers "" when the app carries none.
+    """
+    payload = fixture("forms_form.json")
+    data = payload["ocs"]["data"]
+    data["questions"] = list(reversed(data["questions"]))
+    for question in data["questions"]:
+        question["options"] = list(reversed(question["options"]))
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=payload))
+        answer = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=False, limit=25, offset=0
+        )
+
+    form = answer["form"]
+    assert set(answer) == {"form"}
+    assert set(form) == {
+        "id",
+        "title",
+        "description",
+        "state",
+        "permissions",
+        "submission_count",
+        "anonymous",
+        "questions",
+    }
+    assert form["id"] == 1
+    assert form["title"] == "استبيان التعاونيات"
+    assert form["description"] == 'Probe, "quoted", line\nbreak'
+    assert form["state"] == "open"
+    assert form["permissions"] == ["edit", "embed", "results", "results_delete", "submit"]
+    assert form["submission_count"] == 0
+    assert form["anonymous"] is False
+
+    questions = form["questions"]
+    assert [question["id"] for question in questions] == [1, 2, 3, 4, 5, 6, 7, 8]
+    first, dropdown, multiple = questions[0], questions[1], questions[2]
+    assert set(first) == {"id", "type", "text", "name", "required", "options"}
+    assert first == {
+        "id": 1,
+        "type": "short",
+        "text": "Indicator value",
+        "name": "I.1.2",
+        "required": True,
+        "options": [],
+    }
+    assert dropdown["options"] == [f"Coop {n}" for n in range(1, 197)]
+    assert multiple["options"] == ["Training, visits", "Credit", "Other"]
+    assert questions[3]["name"] == ""
+    assert questions[3]["required"] is False
+
+
+@pytest.mark.anyio
+async def test_submissions_without_a_form_id_is_refused_before_any_request(
+    clients: NcClients,
+) -> None:
+    """The one refusal that stands before the capabilities check: no request at all."""
+    with respx.mock(assert_all_called=False) as mock:
+        caps = mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(
+                clients, form_id=None, submissions=True, limit=25, offset=0
+            )
+
+    assert caps.call_count == 0, "the refusal happens before any request at all"
+    assert calls.call_count == 0
+    assert "form" in excinfo.value.message.lower()
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_submissions_group_several_answers_of_one_question(clients: NcClients) -> None:
+    """Two rows of one checkbox question are one list of two texts, in the order received.
+
+    The full equality of the first submission pins the exact keys of a submission row and
+    the string form of the question id keys; the literal pins the ISO 8601 UTC format of
+    ``submitted`` (timestamp 1795968725 of the recorded answer).
+    """
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(
+            return_value=httpx.Response(200, json=fixture("forms_submissions.json"))
+        )
+        answer = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=0
+        )
+
+    assert set(answer) == {
+        "form_id",
+        "total",
+        "offset",
+        "next_offset",
+        "questions",
+        "submissions",
+    }
+    assert set(answer["questions"][0]) == {"id", "text", "name"}
+    first = answer["submissions"][0]
+    assert first == {
+        "id": 1,
+        "submitted": "2026-11-29T16:12:05+00:00",
+        "user": "bob",
+        "answers": {"1": ["42"], "2": ["Coop 196"], "3": ["Training, visits", "Credit"]},
+    }
+    assert answer["submissions"][1]["answers"] == {"1": ["7"], "2": ["Coop 196"]}
+
+
+@pytest.mark.anyio
+async def test_an_anonymous_submission_keeps_the_name_forms_gives_it(clients: NcClients) -> None:
+    """The display name is Forms' answer and is kept as it is; the user id is the fallback.
+
+    The anonymous row carries a display name of its own next to a user id that says something
+    else, so an implementation that prefers the user id answers the wrong name here. The
+    second row drops the display name and is where the fallback is pinned.
+    """
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["submissions"][0]["userDisplayName"] = "Anonymous user"
+    payload["ocs"]["data"]["submissions"][0]["userId"] = "user123"
+    del payload["ocs"]["data"]["submissions"][1]["userDisplayName"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+        answer = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=0
+        )
+
+    assert answer["submissions"][0]["user"] == "Anonymous user"
+    assert answer["submissions"][1]["user"] == "alice"
+
+
+@pytest.mark.anyio
+async def test_an_answer_to_a_deleted_question_does_not_break_the_page(
+    clients: NcClients,
+) -> None:
+    """An answer whose question is gone stays under its own id; the page is answered anyway."""
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["submissions"][0]["answers"].append(
+        {"id": 99, "submissionId": 1, "fileId": None, "questionId": 99, "text": "Ghost answer"}
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+        answer = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=0
+        )
+
+    first = answer["submissions"][0]
+    assert first["answers"]["99"] == ["Ghost answer"]
+    assert [question["id"] for question in answer["questions"]] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert len(answer["submissions"]) == 2
+
+
+@pytest.mark.anyio
+async def test_next_offset_is_null_on_the_last_page(clients: NcClients) -> None:
+    """``total`` is ``filteredSubmissionsCount``, and the cursor is null at the last page.
+
+    The same recorded answer twice, with the counted total raised the second time: the first
+    page reaches the total and answers ``null``, the second one is below it and hands the
+    offset after the page out.
+    """
+    full = fixture("forms_submissions.json")
+    more = fixture("forms_submissions.json")
+    more["ocs"]["data"]["filteredSubmissionsCount"] = 5
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).side_effect = [
+            httpx.Response(200, json=full),
+            httpx.Response(200, json=more),
+        ]
+        last = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=0
+        )
+        continued = await forms_tools.browse(
+            clients, form_id=FORM_ID, submissions=True, limit=25, offset=2
+        )
+
+    assert last["total"] == 2
+    assert last["offset"] == 0
+    assert last["next_offset"] is None
+    assert continued["total"] == 5
+    assert continued["offset"] == 2
+    assert continued["next_offset"] == 4
+
+
+@pytest.mark.parametrize(
+    ("title", "questions", "expected"),
+    [
+        ("", ONE_QUESTION, "title"),
+        ("x" * 257, ONE_QUESTION, "title"),
+        ("T", [], "questions"),
+        ("T", [{"type": "short", "text": f"Q {n}"} for n in range(51)], "questions"),
+        ("T", [{"type": "rating", "text": "Q"}], "Question 1"),
+        ("T", [{"type": "dropdown", "text": "Q"}], "Question 1"),
+        ("T", [{"type": "short", "text": "Q", "options": ["a"]}], "Question 1"),
+        ("T", [{"type": "multiple", "text": "Q", "options": [""]}], "Question 1"),
+        ("T", [{"type": "multiple", "text": "Q", "options": ["x" * 1025]}], "Question 1"),
+        ("T", [{"type": "multiple", "text": "Q", "options": ["x"] * 501}], "Question 1"),
+        (
+            "T",
+            [
+                {"type": "short", "text": "Q1", "name": "dup"},
+                {"type": "short", "text": "Q2", "name": "dup"},
+            ],
+            "Question 2",
+        ),
+    ],
+    ids=[
+        "empty title",
+        "257 character title",
+        "no questions",
+        "51 questions",
+        "type outside the eight",
+        "dropdown without options",
+        "short with options",
+        "empty option",
+        "1025 character option",
+        "501 options",
+        "two questions with the same name",
+    ],
+)
+@pytest.mark.anyio
+async def test_create_validates_before_the_first_request(
+    clients: NcClients, title: str, questions: list[dict[str, Any]], expected: str
+) -> None:
+    """Every refusal of the create is raised before the first request of the creation.
+
+    The capabilities check is not a request of the creation: it stands first and may answer.
+    What is held at zero here is everything below the Forms API, and each refusal carries a
+    message that names its place (the offending question with its 1-based position) and a
+    hint that says what is allowed.
+    """
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients, title=title, description="", questions=questions
+            )
+
+    assert calls.call_count == 0, "nothing may reach the Forms API before the input is valid"
+    assert expected in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_arabic_and_punctuation_reach_the_client_unchanged(clients: NcClients) -> None:
+    """Arabic, a comma, quotes and a line break arrive at the client exactly as given.
+
+    Nothing is normalised, escaped or trimmed on the way, and that is only visible in the
+    bodies of the requests, so the bodies are asserted instead of the answer.
+    """
+    title = "استبيان التعاونيات"
+    text = "أنشطة التعاون"
+    option = 'Training, visits "quoted"\nsecond line'
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "multiple", "text": text, "options": []}, statuscode=201
+                ),
+            )
+        )
+        mock.post(f"{FORM_URL}/questions/11/options").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    [{"id": 21, "text": option, "optionType": "choice"}], statuscode=201
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        await forms_tools.create(
+            clients,
+            title=title,
+            description='Probe, "quoted", line\nbreak',
+            questions=[{"type": "multiple", "text": text, "options": [option]}],
+        )
+        # Collected inside the block: the router rolls its call list back on exit.
+        bodies = [
+            json.loads(call.request.content) for call in mock.calls if call.request.method != "GET"
+        ]
+
+    assert bodies == [
+        {},
+        {"keyValuePairs": {"title": title, "description": 'Probe, "quoted", line\nbreak'}},
+        {"type": "multiple", "text": text},
+        {"optionTexts": [option], "optionType": "choice"},
+    ]
+
+
+@pytest.mark.anyio
+async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: NcClients) -> None:
+    """The exact answer keys of the create, with the edit link built from the base URL.
+
+    ``question_count`` is the number of questions in the form the final GET read back, and
+    the ``next`` sentence is the plan's, word for word.
+    """
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        answer = await forms_tools.create(
+            clients,
+            title="استبيان التعاونيات",
+            description="",
+            questions=[{"type": "short", "text": "Indicator value"}],
+        )
+
+    assert answer == {
+        "created": True,
+        "form": {"id": 1, "title": "استبيان التعاونيات", "question_count": 8},
+        "edit_url": f"{BASE}/index.php/apps/forms/cWPRZkqNBMHjEN7q/edit",
+        "shared": False,
+        "next": "Open the form in Nextcloud Forms to review and publish it.",
+    }
