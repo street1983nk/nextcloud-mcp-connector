@@ -731,7 +731,6 @@ def test_capabilities_with_a_forms_section_report_forms_as_available() -> None:
 
     assert caps.forms_available is True
     assert caps.has("forms") is True
-    assert caps.forms_api_versions == ("v3",)
 
 
 def test_capabilities_without_a_forms_section_report_forms_as_missing() -> None:
@@ -739,7 +738,13 @@ def test_capabilities_without_a_forms_section_report_forms_as_missing() -> None:
 
     assert caps.forms_available is False
     assert caps.has("forms") is False
-    assert caps.forms_api_versions == ()
+
+
+def test_a_forms_section_that_is_an_empty_array_counts_as_absent() -> None:
+    caps = capabilities.parse({"capabilities": {"forms": []}})
+
+    assert caps.forms_available is False
+    assert caps.has("forms") is False
 
 
 @pytest.mark.anyio

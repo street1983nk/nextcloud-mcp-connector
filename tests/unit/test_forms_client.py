@@ -41,6 +41,13 @@ def fixture(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
+def with_data(name: str, data: Any) -> dict[str, Any]:
+    """A recorded envelope whose ``ocs.data`` is replaced by a wrong-typed value."""
+    payload = fixture(name)
+    payload["ocs"]["data"] = data
+    return payload
+
+
 @pytest.fixture
 def creds() -> Credentials:
     return Credentials(BASE, USER, SECRET)
@@ -71,7 +78,7 @@ async def test_list_forms_asks_for_owned_and_for_shared(
         shared_forms = await forms_client.list_forms(client, creds, shared=True)
 
     owned_request, shared_request = (call.request for call in route.calls)
-    assert owned_request.url.params.get("type") in (None, "owned")
+    assert "type" not in owned_request.url.params
     assert shared_request.url.params.get("type") == "shared"
     assert owned_request.headers["OCS-APIRequest"] == "true"
     assert owned_forms == owned["ocs"]["data"]
@@ -135,3 +142,49 @@ async def test_an_unknown_form_id_is_reported_as_unknown(
 
     assert excinfo.value.reason == REASON_UNKNOWN_ID
     assert "login page" not in excinfo.value.message.lower()
+
+
+@pytest.mark.anyio
+async def test_a_list_of_forms_with_a_wrong_shape_is_an_error_not_an_empty_list(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(FORMS_URL).mock(
+            return_value=httpx.Response(200, json=with_data("forms_list_owned.json", {"forms": []}))
+        )
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.list_forms(client, creds, shared=False)
+
+    assert "not a list of owned forms" in excinfo.value.message
+
+
+@pytest.mark.anyio
+async def test_a_form_with_a_wrong_shape_is_an_error_not_an_empty_form(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(FORM_URL).mock(
+            return_value=httpx.Response(
+                200, json=with_data("forms_form.json", ["not", "a", "form"])
+            )
+        )
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.get_form(client, creds, FORM_ID)
+
+    assert "not a form" in excinfo.value.message
+
+
+@pytest.mark.anyio
+async def test_submissions_with_a_wrong_shape_are_an_error_not_an_empty_window(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(SUBMISSIONS_URL).mock(
+            return_value=httpx.Response(
+                200, json=with_data("forms_submissions.json", ["not", "a", "window"])
+            )
+        )
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.list_submissions(client, creds, FORM_ID, limit=25, offset=0)
+
+    assert "not a window of submissions" in excinfo.value.message

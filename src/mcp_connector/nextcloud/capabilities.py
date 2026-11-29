@@ -131,7 +131,6 @@ class Capabilities:
     # :func:`load_mail` fills it later into the very same cache entry.
     mail_available: bool | None = None
     forms_available: bool = False
-    forms_api_versions: tuple[str, ...] = ()
 
     def has(self, app: str) -> bool:
         """Whether ``app`` is installed. Unknown names are a programming error."""
@@ -298,7 +297,6 @@ def parse(data: Any) -> Capabilities:
         spreed_features=_versions(spreed, "features"),
         spreed_chat_max_length=_chat_max_length(spreed),
         forms_available=forms is not None,
-        forms_api_versions=_versions(forms, "apiVersions"),
     )
 
 

@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from ...errors import ToolError
 from ..credentials import Credentials
 from . import ocs
 
@@ -26,6 +27,8 @@ __all__ = ["FORMS_PREFIX", "get_form", "list_forms", "list_submissions"]
 
 #: Forms API generation 3. The version is part of the route, so a change is a deliberate edit.
 FORMS_PREFIX = "/apps/forms/api/v3/forms"
+
+_SHAPE_HINT = "Check that the Forms app is enabled and up to date on that instance."
 
 
 async def list_forms(
@@ -42,8 +45,7 @@ async def list_forms(
     params = {"type": "shared"} if shared else None
     response = await ocs.ocs_get(client, creds, FORMS_PREFIX, params=params)
     kind = "shared" if shared else "owned"
-    payload = ocs.parse_ocs(response, what=f"the list of {kind} forms")
-    return [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+    return _as_list(ocs.parse_ocs(response, what=f"the list of {kind} forms"), what=f"{kind} forms")
 
 
 async def get_form(
@@ -54,8 +56,7 @@ async def get_form(
     """Read one form with its questions and options."""
     form = int(form_id)
     response = await ocs.ocs_get(client, creds, f"{FORMS_PREFIX}/{form}")
-    payload = ocs.parse_ocs(response, what=f"the form {form}")
-    return payload if isinstance(payload, dict) else {}
+    return _as_dict(ocs.parse_ocs(response, what=f"the form {form}"), what="a form")
 
 
 async def list_submissions(
@@ -79,4 +80,22 @@ async def list_submissions(
         params={"limit": int(limit), "offset": int(offset)},
     )
     payload = ocs.parse_ocs(response, what=f"the submissions of the form {form}")
-    return payload if isinstance(payload, dict) else {}
+    return _as_dict(payload, what="a window of submissions")
+
+
+def _as_list(payload: Any, what: str) -> list[dict[str, Any]]:
+    if not isinstance(payload, list):
+        raise ToolError(
+            message=f"Nextcloud answered with something that is not a list of {what}.",
+            hint=_SHAPE_HINT,
+        )
+    return [item for item in payload if isinstance(item, dict)]
+
+
+def _as_dict(payload: Any, what: str) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ToolError(
+            message=f"Nextcloud answered with something that is not {what}.",
+            hint=_SHAPE_HINT,
+        )
+    return payload
