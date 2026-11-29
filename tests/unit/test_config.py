@@ -495,6 +495,63 @@ def test_the_two_update_switches_never_read_each_other(
     assert config.tasks_update_enabled(env) is (tasks == "on")
 
 
+# --- the switch that enables the Forms tools (issue 61) --------------------------
+
+
+def test_the_forms_switch_carries_the_expected_name() -> None:
+    assert config.ENV_FORMS == "NC_MCP_FORMS"
+
+
+@pytest.mark.parametrize("raw", sorted(config._TRUE_VALUES))
+def test_every_understood_on_spelling_enables_the_forms_tools(raw: str) -> None:
+    assert config.forms_enabled({config.ENV_FORMS: raw}) is True
+
+
+@pytest.mark.parametrize("raw", sorted(config._FALSE_VALUES))
+def test_every_understood_off_spelling_disables_the_forms_tools(raw: str) -> None:
+    assert config.forms_enabled({config.ENV_FORMS: raw}) is False
+
+
+@pytest.mark.parametrize("raw", ["ON", "True", "YES", "  on  ", "\tTRUE\n"])
+def test_forms_switch_reads_on_spelling_without_regard_to_case_or_padding(raw: str) -> None:
+    assert config.forms_enabled({config.ENV_FORMS: raw}) is True
+
+
+def test_without_the_forms_variable_the_forms_tools_are_disabled() -> None:
+    """Issue 61: the Forms tools ship off."""
+    assert config.forms_enabled({}) is False
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+def test_a_blank_forms_value_counts_as_disabled(blank: str) -> None:
+    assert config.forms_enabled({config.ENV_FORMS: blank}) is False
+
+
+@pytest.mark.parametrize("raw", ["vielleicht", "maybe", "enabled", "2", "-1", "onoff"])
+def test_an_unrecognised_forms_value_keeps_the_tools_disabled_and_says_so(
+    raw: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="mcp_connector.config"):
+        assert config.forms_enabled({config.ENV_FORMS: raw}) is False
+
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert config.ENV_FORMS in messages
+    assert raw not in messages.replace(config.ENV_FORMS, "")
+
+
+def test_forms_switch_reads_the_process_environment_when_no_mapping_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(config.ENV_FORMS, config_values.SWITCH_ON)
+    assert config.forms_enabled() is True
+
+    monkeypatch.setenv(config.ENV_FORMS, config_values.SWITCH_OFF)
+    assert config.forms_enabled() is False
+
+    monkeypatch.delenv(config.ENV_FORMS)
+    assert config.forms_enabled() is False
+
+
 # --- the three variables of the audit log (D-09, D-14, AUDIT-03) ------------------
 
 

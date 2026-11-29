@@ -136,7 +136,7 @@ async def test_the_admin_form_sits_in_the_admin_section() -> None:
 
 @pytest.mark.anyio
 @respx.mock
-async def test_the_eight_fields_are_the_eight_config_keys_in_order() -> None:
+async def test_the_fields_are_the_config_keys_in_order() -> None:
     """The field id IS the configuration key, so form and read path cannot drift apart.
 
     Five since the audit of the v1.0 milestone: ``NC_MCP_OAUTH_CIMD`` existed as a deploy
@@ -148,6 +148,7 @@ async def test_the_eight_fields_are_the_eight_config_keys_in_order() -> None:
     after the four OAuth values because those belong together and a Talk switch between them
     would tear that grouping apart. Seven since phase 18: ``audit_log`` is the switch of D-14
     and sits last, because it is about this app watching itself and not about who reaches it.
+    The Forms switch of issue 61 is the eleventh.
     """
     route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
 
@@ -165,6 +166,7 @@ async def test_the_eight_fields_are_the_eight_config_keys_in_order() -> None:
         "files_update",
         "tasks_update",
         "profile_fields_read",
+        "forms",
     ]
     assert tuple(field["id"] for field in fields) == config_values.CONFIG_KEYS
     assert [field["type"] for field in fields] == [
@@ -173,6 +175,7 @@ async def test_the_eight_fields_are_the_eight_config_keys_in_order() -> None:
         "checkbox",
         "checkbox",
         "text",
+        "checkbox",
         "checkbox",
         "checkbox",
         "checkbox",
@@ -420,6 +423,39 @@ def test_the_profile_fields_texts_say_what_the_switch_does_and_does_not() -> Non
         assert part in description, part
 
 
+@pytest.mark.anyio
+@respx.mock
+async def test_the_forms_field_is_a_checkbox_that_ships_off() -> None:
+    """The switches of ``forms_browse`` and ``forms_create`` are opt-in and ship disabled."""
+    route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
+
+    await admin_settings.register_admin_form(env=ENV)
+
+    fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
+    switch = next(field for field in fields if field["id"] == "forms")
+    assert switch["type"] == "checkbox"
+    assert switch["default"] is False
+    assert switch["title"] == strings.ADMIN_FIELD_FORMS_LABEL
+    assert switch["description"] == strings.ADMIN_FIELD_FORMS_DESCRIPTION
+    assert "sensitive" not in json.dumps(switch).lower()
+
+
+def test_the_forms_texts_say_what_the_switch_does_and_does_not() -> None:
+    """Off by default, both tools by name, the unshared start of a created form, and the
+    activation cycle an administrator has to know."""
+    assert strings.ADMIN_FIELD_FORMS_LABEL == "Allow reading and creating forms"
+    description = strings.ADMIN_FIELD_FORMS_DESCRIPTION
+    assert description.startswith("Off by default.")
+    for part in (
+        "forms_browse",
+        "forms_create",
+        "starts unshared",
+        "Forms app",
+        "after you disable and enable this app again",
+    ):
+        assert part in description, part
+
+
 def _manifest_display_name(variable: str) -> str:
     """The ``display-name`` of one environment variable in appinfo/info.xml."""
     from pathlib import Path
@@ -443,6 +479,7 @@ def _manifest_display_name(variable: str) -> str:
         ("NC_MCP_FILES_UPDATE", "ADMIN_FIELD_FILES_UPDATE_LABEL"),
         ("NC_MCP_TASKS_UPDATE", "ADMIN_FIELD_TASKS_UPDATE_LABEL"),
         ("NC_MCP_PROFILE_FIELDS_READ", "ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL"),
+        ("NC_MCP_FORMS", "ADMIN_FIELD_FORMS_LABEL"),
     ],
 )
 def test_each_opt_in_switch_has_one_label_in_the_form_and_the_manifest(
@@ -450,7 +487,8 @@ def test_each_opt_in_switch_has_one_label_in_the_form_and_the_manifest(
 ) -> None:
     """Owner decision 2026-11-14: a write switch carries one English label everywhere.
 
-    The opt-in read switch of ``profile_fields_browse`` follows the same rule since 0.9.0.
+    The opt-in read switch of ``profile_fields_browse`` follows the same rule since 0.9.0,
+    and the Forms switch of issue 61 with it.
 
     The admin form and the environment variable of the manifest name the same switch, so an
     admin who reads either sees the same words.

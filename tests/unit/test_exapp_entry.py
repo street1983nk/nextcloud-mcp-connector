@@ -1189,6 +1189,9 @@ def deployed(
     # And the fourth one, the opt-in switch of profile_fields_browse.
     monkeypatch.setenv(config.ENV_PROFILE_FIELDS_READ, "")
     monkeypatch.delenv(config.ENV_PROFILE_FIELDS_READ)
+    # And the fifth one, the opt-in switch of the Forms tools (issue 61).
+    monkeypatch.setenv(config.ENV_FORMS, "")
+    monkeypatch.delenv(config.ENV_FORMS)
 
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
@@ -1968,13 +1971,53 @@ def test_a_start_without_a_stored_profile_fields_switch_leaves_the_variable_alon
     assert config.profile_fields_read_enabled() is False
 
 
-def test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environment() -> None:
-    """The exception of D-20 stays two named keys, and each keeps its reasoning.
+def test_a_stored_forms_switch_wins_over_the_deploy_variable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """The direction that matters for safety: an unticked box keeps the tools away even when
+    the deploy environment armed them (issue 61)."""
+    admin_config.values["forms"] = "0"
 
-    Constructive rather than documented: a third write, or a write of the whole overlay,
-    fails here, and so does a refactor that keeps a line but drops the comment block that
-    explains why it contradicts the comment above it (A7). The second key is the switch of
-    files_update, which the registration of the tools reads (issue #31).
+    start(monkeypatch, tmp_path, env={config.ENV_FORMS: "on"})
+
+    assert os.environ[config.ENV_FORMS] == config_values.SWITCH_OFF
+    assert config.forms_enabled() is False
+
+
+def test_a_stored_forms_switch_of_on_reaches_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """A store installation: no deploy variable, the box ticked in Nextcloud decides."""
+    admin_config.values["forms"] = "1"
+
+    start(monkeypatch, tmp_path)
+
+    assert os.environ[config.ENV_FORMS] == config_values.SWITCH_ON
+    assert config.forms_enabled() is True
+    # The other opt-in switches are not touched by this one.
+    assert config.files_update_enabled() is False
+    assert config.tasks_update_enabled() is False
+    assert config.profile_fields_read_enabled() is False
+
+
+def test_a_start_without_a_stored_forms_switch_leaves_the_variable_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Nothing stored and nothing deployed: no variable appears, and the tools stay off."""
+    start(monkeypatch, tmp_path)
+
+    assert config.ENV_FORMS not in os.environ
+    assert config.forms_enabled() is False
+
+
+def test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environment() -> None:
+    """The exception of D-20 stays a list of named keys, and each keeps its reasoning.
+
+    Constructive rather than documented: one more write than the list below, or a write of
+    the whole overlay, fails here, and so does a refactor that keeps a line but drops the
+    comment block that explains why it contradicts the comment above it (A7). The second key
+    is the switch of files_update, which the registration of the tools reads (issue #31), and
+    the fifth is the switch of the Forms tools (issue 61).
     """
     source = Path(entry_exapp.__file__).read_text(encoding="utf-8")
     pattern = r"os\.environ\[[^\]]+\]\s*="
@@ -1985,6 +2028,7 @@ def test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environm
         "os.environ[config.ENV_FILES_UPDATE] =",
         "os.environ[config.ENV_TASKS_UPDATE] =",
         "os.environ[config.ENV_PROFILE_FIELDS_READ] =",
+        "os.environ[config.ENV_FORMS] =",
     ]
 
     lines = source.splitlines()
@@ -2003,6 +2047,7 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     files_update = source.index("os.environ[config.ENV_FILES_UPDATE]")
     tasks_update = source.index("os.environ[config.ENV_TASKS_UPDATE]")
     profile_fields = source.index("os.environ[config.ENV_PROFILE_FIELDS_READ]")
+    forms = source.index("os.environ[config.ENV_FORMS]")
     resolved = source.index("resolved, refused = _resolved_env()")
     built = source.index("build_exapp_app(resolved)")
     served = source.index("uvicorn.run(")
@@ -2017,6 +2062,8 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     # And for the opt-in reader: ``.server`` decides at that first import whether it loads
     # ``opt_profile_fields`` at all.
     assert resolved < profile_fields < built
+    # The same decision for the two Forms tools and ``opt_forms`` (issue 61).
+    assert resolved < forms < built
 
 
 @pytest.mark.anyio

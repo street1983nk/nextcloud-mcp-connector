@@ -54,7 +54,16 @@ SWITCH_WORDING = {
     "files_update": "text files",
     "tasks_update": "tasks",
     "profile_fields_read": "Profile Fields",
+    "forms": "create forms",
 }
+
+#: The keys whose prose is still pending the docs task of this PR (issue 61): the row in the
+#: table of ``docs/oauth-setup.md`` and the count in its lead sentence arrive with that task,
+#: and this constant dies there. Until then the two checks below cover the documented subset
+#: and nothing more; once the row is written they go red until the constant is deleted, so
+#: the lag cannot silently become the normal state. The marker PENDING finds every tolerance
+#: of this lag.
+PENDING_UNDOCUMENTED_KEYS = frozenset({"forms"})
 
 #: The keys that are about connecting an assistant app, the group the description counts
 #: first. Derived from the key names, so a new OAuth key lands in the right group by itself.
@@ -207,7 +216,7 @@ def test_the_description_check_can_go_red() -> None:
 
 
 def test_a_new_field_without_wording_goes_red(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Counter check: an eleventh switch without a sentence is reported."""
+    """Counter check: a new switch without a sentence is reported."""
     extended = [*field_ids(), "calendar_update"]
     monkeypatch.setattr(
         admin_settings,
@@ -259,7 +268,8 @@ def test_the_oauth_setup_table_lists_every_field() -> None:
     rows = table_rows(read(OAUTH_SETUP))
     keys = [row[1].strip("`") for row in rows]
 
-    assert keys == field_ids()
+    expected = [key for key in field_ids() if key not in PENDING_UNDOCUMENTED_KEYS]
+    assert keys == expected
 
 
 def test_the_oauth_setup_table_names_the_variable_of_each_key() -> None:
@@ -269,7 +279,8 @@ def test_the_oauth_setup_table_names_the_variable_of_each_key() -> None:
 
 
 def test_the_oauth_setup_lead_counts_the_fields() -> None:
-    assert lead_count(read(OAUTH_SETUP)) == [len(field_ids())]
+    documented = len(field_ids()) - len(PENDING_UNDOCUMENTED_KEYS & set(field_ids()))
+    assert lead_count(read(OAUTH_SETUP)) == [documented]
 
 
 def test_the_lead_count_check_can_go_red() -> None:

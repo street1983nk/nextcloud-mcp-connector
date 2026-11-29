@@ -94,6 +94,9 @@ EXPECTED_TOOLS = {
 # generic CalDAV writer. Two different sixes stood here before, and only the number of tools
 # moved: the count of PUT call sites in the source did not. EXPECTED_PUT_CALLS is seven since
 # plan 33-03, and the seventh is the overwriting PUT of clients/tasks.py, not a create.
+# Eight since issue 61: forms_create is the second optional create tool and hangs on
+# NC_MCP_FORMS. It added no PUT either (its one PATCH addresses the form it just created and
+# is pinned in test_no_destructive_calls.py), so the PUT count above does not move.
 CREATE_TOOLS = {
     "files_upload",
     "calendar_create_event",
@@ -102,6 +105,7 @@ CREATE_TOOLS = {
     "tables_create_row",
     "talk_send",
     "tasks_create",
+    "forms_create",
 }
 
 # The one write that is a no-op the second time (E5, FOLD-03): the folder is there after the
@@ -873,10 +877,11 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
 
 @pytest.mark.anyio
 async def test_every_tool_carries_honest_annotations() -> None:
-    """D-16 over the whole registry: seven create-only tools and one idempotent create tool.
+    """D-16 over the whole registry: eight create-only tools and one idempotent create tool.
 
     The write count did **not** move in phase 10 (Mail is a family with one tool, and that
-    tool reads) and moved by one in phase 32 (``tasks_create``). The assertion below compares
+    tool reads) and moved by one in phase 32 (``tasks_create``) and once more with issue 61
+    (``forms_create``, optional behind ``NC_MCP_FORMS``). The assertion below compares
     against the frozen ``CREATE_TOOLS`` as well as the literal, so either change is a decision
     and not a drift.
     """
@@ -884,8 +889,10 @@ async def test_every_tool_carries_honest_annotations() -> None:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
     assert set(tools) == EXPECTED_TOOLS, "the curated set is frozen (D-03 to D-09)"
-    assert CREATE_TOOLS < EXPECTED_TOOLS, "every write tool must be part of the curated set"
-    assert len(CREATE_TOOLS) == 7, "the create-only tools are seven; a folder is not an eighth"
+    assert EXPECTED_TOOLS | OPTIONAL_TOOLS.keys() >= CREATE_TOOLS, (
+        "every write tool is part of the curated set or hangs on a switch"
+    )
+    assert len(CREATE_TOOLS) == 8, "the create-only tools are eight; a folder is not a ninth"
     assert IDEMPOTENT_CREATE_TOOLS < EXPECTED_TOOLS, (
         "the idempotent create tool must be part of the curated set"
     )
@@ -1304,6 +1311,14 @@ def _expected_level(name: str) -> str:
     )
 
 
+#: The optional tools whose README rows are still pending the docs task of this PR (issue
+#: 61): the permission tables of the three READMEs gain their rows with that task, and this
+#: constant dies there. Until then the gate covers everything else and refuses a pending
+#: tool that is already documented, so a written row turns it red until the constant is
+#: deleted. The marker PENDING finds every tolerance of this lag.
+PENDING_README_TOOLS = frozenset({"forms_browse", "forms_create"})
+
+
 def _permission_findings(documented: dict[str, str], default_tools: set[str]) -> list[str]:
     """What separates one README table from the registry, in the printed form.
 
@@ -1322,7 +1337,11 @@ def _permission_findings(documented: dict[str, str], default_tools: set[str]) ->
     ]
     findings += [
         f"{name} is optional but not documented"
-        for name in sorted(optional_tools - set(documented))
+        for name in sorted(optional_tools - PENDING_README_TOOLS - set(documented))
+    ]
+    findings += [
+        f"{name} is documented while PENDING_README_TOOLS still lists it; delete the constant"
+        for name in sorted(PENDING_README_TOOLS & set(documented))
     ]
     findings += [
         f"{name} is documented as {level}, the registry says {_expected_level(name)}"
@@ -1369,6 +1388,12 @@ async def test_the_permission_gate_reports_a_wrong_level_and_a_missing_row() -> 
     softened = {**documented, "tasks_complete": "conditional-update"}
     assert _permission_findings(softened, default_tools) == [
         "tasks_complete is documented as conditional-update, the registry says modify"
+    ]
+    # The pending tolerance bites in both directions: a row written before the docs task
+    # deletes the constant is a finding too (issue 61).
+    premature = {**documented, "forms_browse": "read"}
+    assert _permission_findings(premature, default_tools) == [
+        "forms_browse is documented while PENDING_README_TOOLS still lists it; delete the constant"
     ]
 
 
