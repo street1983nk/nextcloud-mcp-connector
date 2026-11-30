@@ -30,7 +30,8 @@ that name is missing.
 first and is not a request of the creation; below it, the title, the description, the number
 of questions and every single question are checked against the bounds of the Forms API v3
 data structure, and every refusal names its place and says what is allowed. Texts reach the
-client unchanged: no normalisation, no escaping, no trimming of the content that is sent.
+client unchanged: no normalisation, no escaping, no trimming of the content that is sent;
+control characters other than line break and tab are refused instead.
 The answer carries the edit link built from the configured base URL and one next step, and
 the sentence of that step is part of the contract of this tool.
 
@@ -39,6 +40,7 @@ submissions, publishing a form and every route the Forms app offers for shares. 
 client (:mod:`mcp_connector.nextcloud.clients.forms`) has no code for any of it.
 """
 
+import unicodedata
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -73,13 +75,21 @@ PLAIN_TYPES = frozenset({"short", "long", "date", "linearscale", "file"})
 
 #: The bounds, in characters, of the Forms API v3 data structure (title max. 256, description
 #: max. 8192, question text max. 2048, option text max. 1024). Lengths are counted in
-#: characters, not bytes. The technical name carries no bound at all: its column has none
-#: (measured on Forms 5.4.5, Task 6; see :func:`_name`).
+#: characters, not bytes. The technical name has no measured bound in Forms (names up to
+#: 131,072 characters were stored whole on Forms 5.4.5, Task 6); this tool caps it at
+#: :data:`MAX_NAME`, the bound of an option text, so requests and answers stay bounded (see
+#: :func:`_name`).
 MAX_TITLE = 256
 MAX_DESCRIPTION = 8192
 MAX_TEXT = 2048
 MAX_OPTIONS = 500
 MAX_OPTION = 1024
+MAX_NAME = 1024
+
+#: The two control characters a text may carry: line break and tab. Every other character of
+#: Unicode category ``Cc`` (NUL, ESC, CR, DEL, the C1 block) is refused, not stripped; format
+#: marks of category ``Cf`` such as the right-to-left mark of Arabic text stay allowed.
+_ALLOWED_CONTROLS = frozenset({"\n", "\t"})
 
 #: The number of questions one form takes.
 MIN_QUESTIONS = 1
@@ -150,7 +160,8 @@ async def create(
     description, the number of questions and every single question are checked before a
     single POST goes out. Every refusal names its place and says what is allowed.
 
-    The texts reach the client unchanged. A title or question text that is blank after a
+    The texts reach the client unchanged. Control characters other than line break and
+    tab are refused, not stripped. A title or question text that is blank after a
     strip is refused, and the upper bounds count the raw string, because what is validated
     is exactly what Forms receives; nothing is trimmed, escaped or
     normalised on the way out: Arabic, quotes, commas and line breaks arrive as given.
@@ -377,6 +388,7 @@ def _checked_title(title: str) -> None:
             message=f"The form needs a title of 1 to {MAX_TITLE} characters.",
             hint="Give the form the title the respondent reads.",
         )
+    _checked_plain(title, "The title")
     if len(title) > MAX_TITLE:
         raise ToolError(
             message=(f"The title is {len(title)} characters long, and the maximum is {MAX_TITLE}."),
@@ -386,6 +398,7 @@ def _checked_title(title: str) -> None:
 
 def _checked_description(description: str) -> None:
     """The description is at most :data:`MAX_DESCRIPTION` characters, and may be empty."""
+    _checked_plain(description, "The description")
     if len(description) > MAX_DESCRIPTION:
         raise ToolError(
             message=(
@@ -457,6 +470,7 @@ def _spec(item: Any, position: int) -> QuestionSpec:
             message=f"{where} needs text of 1 to {MAX_TEXT} characters.",
             hint="Give the question the text the respondent reads.",
         )
+    _checked_plain(text, f"{where} text")
     if len(text) > MAX_TEXT:
         raise ToolError(
             message=(
@@ -510,18 +524,20 @@ def _options(value: Any, position: int, kind: str) -> tuple[str, ...]:
                 ),
                 hint=f"Every option is text of 1 to {MAX_OPTION} characters.",
             )
+        _checked_plain(option, f"{where} option {index}")
         texts.append(option)
     return tuple(texts)
 
 
 def _name(value: Any, position: int) -> str:
-    """The name of one question: "" for none, otherwise non-blank. No length bound.
+    """The name of one question: "" for none, otherwise non-blank, at most :data:`MAX_NAME`.
 
     Measured on Forms 5.4.5 (Task 6, .local/mediciones_t6.txt): names of 255, 256, 512,
-    1024, 65,536 and 131,072 characters were all accepted and stored whole, so the column
-    has no practical length limit and the 255 this tool once assumed is gone. What remains
-    are the two rules the plan carried beside the bound: the name is not blank, and no two
-    questions of one call share one (the uniqueness check lives in :func:`_specs`).
+    1024, 65,536 and 131,072 characters were all accepted and stored whole, so the Forms
+    column has no measured bound and the 255 this tool once assumed is gone. This tool caps
+    the name at 1024 characters, like an option text, to keep requests and answers bounded
+    (issue 61). Beside the cap: the name is not blank, carries no control character, and no
+    two questions of one call share one (the uniqueness check lives in :func:`_specs`).
     """
     if not isinstance(value, str):
         raise ToolError(
@@ -535,7 +551,30 @@ def _name(value: Any, position: int) -> str:
             message=f"Question {position} has a name that is blank.",
             hint="Give the question a name with text in it, or leave name out.",
         )
+    _checked_plain(value, f"Question {position} name")
+    if len(value) > MAX_NAME:
+        raise ToolError(
+            message=(
+                f"Question {position} has a name of {len(value)} characters, and the maximum "
+                f"is {MAX_NAME}."
+            ),
+            hint=f"Shorten the name to at most {MAX_NAME} characters.",
+        )
     return value
+
+
+def _checked_plain(value: str, place: str) -> None:
+    """Refuse the first control character of ``value`` other than line break and tab.
+
+    The refusal names the place and the code point as ``U+XXXX``, never the raw character,
+    which could itself break the answer it stands in (issue 61).
+    """
+    for character in value:
+        if unicodedata.category(character) == "Cc" and character not in _ALLOWED_CONTROLS:
+            raise ToolError(
+                message=f"{place} contains the control character U+{ord(character):04X}.",
+                hint="Remove control characters; line breaks (\\n) and tabs are allowed.",
+            )
 
 
 def _state(value: Any) -> str | None:

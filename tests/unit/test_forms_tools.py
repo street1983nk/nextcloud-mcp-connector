@@ -566,8 +566,8 @@ async def test_a_long_technical_name_reaches_the_client_unchanged(clients: NcCli
 
     Measured on Forms 5.4.5 (Task 6, .local/mediciones_t6.txt): a technical name PATCHed
     with 255, 256, 512, 1024, 65,536 and 131,072 characters answered 200 at every size and
-    read back stored whole, so the column has no practical length limit and this tool
-    enforces none.
+    read back stored whole, so the column has no practical length limit; this tool caps the
+    name at 1024 characters (issue 61), well above this one.
     """
     name = "n" * 300
     with respx.mock(assert_all_called=True) as mock:

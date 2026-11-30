@@ -30,7 +30,9 @@ class FormQuestion(BaseModel):
     options: list[str] = Field(
         default=[], description="Choices of multiple, multiple_unique and dropdown"
     )
-    name: str = Field(default="", description="Technical name returned with each answer")
+    name: str = Field(
+        default="", description="Technical name returned with each answer, up to 1024 characters"
+    )
 
 
 @mcp.tool(annotations=READ_ONLY, structured_output=False)
