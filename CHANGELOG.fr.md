@@ -27,8 +27,9 @@ dans [CHANGELOG.md](CHANGELOG.md).
   pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement
   prend effet une fois l'application désactivée puis réactivée.
 - Les deux outils ne partagent, n'exportent ni ne publient de formulaire et ne modifient ni
-  ne suppriment de formulaire, de question ou de réponse existante ; le seul PATCH de
-  `forms_create` définit le titre et les questions du formulaire qu'il vient de créer. Un
+  ne suppriment de formulaire, de question ou de réponse existante ; `forms_create` écrit
+  via l'unique site de PATCH de la base de code, dans le formulaire et les questions qu'il
+  vient de créer. Un
   formulaire créé commence non partagé ; son propriétaire le vérifie et le publie dans
   l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
   créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
@@ -36,8 +37,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
   peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté. Le
   journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et
   `offset` d'un appel `forms_browse`, et aucun paramètre d'un appel `forms_create` (#61).
-- La CI installe Forms depuis l'App Store et prouve les deux outils en conditions réelles
-  par un vrai client MCP dans le job `integration` : les huit types de questions dans leur
+- La CI installe Forms depuis l'App Store et prouve les deux outils via la couche d'outils
+  dans le job `integration` : les huit types de questions dans leur
   ordre, une liste déroulante de 196 options en une seule requête, du texte arabe avec
   guillemets, une virgule et un saut de ligne inchangés en aller-retour, et une erreur de
   permission nette pour un compte sans le droit de voir les résultats.

@@ -1,4 +1,4 @@
-"""The ten admin values (BL-06, TALK-04, D-14, opt-in switches), read from the ExApp configuration.
+"""The admin values (BL-06, TALK-04, D-14, opt-in switches), read from the ExApp configuration.
 
 The fifth one joined in phase 6 with ``NC_MCP_OAUTH_CIMD``: a switch that exists as a deploy
 variable and as a documented sentence, but not in this chain, is a switch an installation
@@ -25,7 +25,7 @@ Three facts carry this module, and each of them is measured rather than assumed:
 * **The config key IS the field id of the Declarative Settings form.** AppAPI's
   ``SetValueListener`` stores an admin value with
   ``ExAppConfigService::setAppConfigValue($app, $fieldId, $value)``, without a prefix, so
-  the ten ids of ``exapp/admin_settings.py`` are exactly :data:`CONFIG_KEYS`
+  the ids of ``exapp/admin_settings.py`` are exactly :data:`CONFIG_KEYS`
   (nextcloud/app_api v34.0.3, ``lib/Listener/DeclarativeSettings/SetValueListener.php``).
 * **AppAPI 34 answers in lower case.** The entries carry ``configkey`` and ``configvalue``,
   the column names of ``ex_apps_config`` serialised straight out of the entity. The camel
@@ -551,7 +551,7 @@ def _headers(settings: config.ExAppSettings) -> dict[str, str]:
 
 
 def _config_values(payload: Any) -> dict[str, str] | None:
-    """Pull our ten values out of the OCS envelope, or refuse to guess.
+    """Pull our values out of the OCS envelope, or refuse to guess.
 
     ``None`` means the answer could not be read and is therefore not an empty one. The three
     accepted shapes are the ones ``crypto._config_value`` accepts: a list of entries with

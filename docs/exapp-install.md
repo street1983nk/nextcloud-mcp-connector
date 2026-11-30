@@ -115,7 +115,8 @@ submissions, and `forms_create` creates one form with its questions, which makes
 with the other switches off. Reading submissions needs the right to see the results of the
 form. A created form starts unshared: its owner reviews and publishes it in the Forms app,
 and the tools share or export no form and edit or delete no existing form, question or
-submission (the one PATCH sets the title and questions of the form it has just created).
+submission (a create writes through the one PATCH site in the code base, into the form and
+the questions it has just created).
 It is set the same three ways as the write switches above and takes effect after the app
 was disabled and enabled again. The command below carries `--update-only`, the guard of the
 write switches above: a config key that exists already is only changed with it, and one

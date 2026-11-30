@@ -77,8 +77,9 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   aucun marquage, aucune suppression, aucun téléchargement de pièce jointe
 - Les formulaires restent là où leur propriétaire les a mis : les outils Forms ne partagent
   ni n'exportent de formulaire, ne modifient ni ne suppriment de formulaire, de question ou
-  de réponse existante (le seul PATCH définit le titre et les questions du formulaire qu'il
-  vient de créer), et un formulaire créé commence non partagé : son propriétaire le vérifie
+  de réponse existante (une création écrit via l'unique site de PATCH de la base de code,
+  dans le formulaire et les questions qu'elle vient de créer), et un formulaire créé
+  commence non partagé : son propriétaire le vérifie
   et le publie dans l'application Forms (`NC_MCP_FORMS`, désactivé par défaut)
 - Aucun accès administrateur : le serveur agit comme un utilisateur et hérite exactement de
   ses droits
@@ -216,7 +217,8 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   modification du formulaire.
 - Ce qu'ils ne font pas : aucun partage, aucun export, aucune publication, et aucune
   modification ou suppression d'un formulaire, d'une question ou d'une réponse existante ;
-  le seul PATCH définit le titre et les questions du formulaire qu'il vient de créer. Un
+  une création écrit via l'unique site de PATCH de la base de code, dans le formulaire et
+  les questions qu'elle vient de créer. Un
   formulaire créé commence non partagé : son propriétaire le vérifie et le publie dans
   l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
   créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
@@ -228,8 +230,8 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   que la création reçoit est du contenu.
 - `forms` n'est pas un nom de bundle : `NC_MCP_DISABLED_TOOLS` ne commute pas ces outils, et
   ce nom y arrête le serveur au démarrage comme tout nom inconnu.
-- Mesuré sur Nextcloud 34 avec Forms 5.4.5 ; la CI prouve les deux outils en conditions
-  réelles par un vrai client MCP,
+- Mesuré sur Nextcloud 34 avec Forms 5.4.5 ; la CI prouve les deux outils via la couche
+  d'outils,
   [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Désactiver des bundles d'outils

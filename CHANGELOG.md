@@ -24,16 +24,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   installation from the app store can switch the two tools on. A change takes effect after
   you disable and enable this app again.
 - The two tools share, export or publish no form and edit or delete no existing form,
-  question or submission; the one PATCH of `forms_create` sets the title and questions of
-  the form it has just created. A created form starts unshared; its owner reviews and
+  question or submission; `forms_create` writes through the one PATCH site of the code
+  base, into the form and the questions it has just created. A created form starts
+  unshared; its owner reviews and
   publishes it in the Forms app. A timeout of `forms_create` does not mean nothing was
   created: `forms_browse` lists what is there before the call is repeated.
 - Submissions are personal data of the people who answered the form. Who may see them is
   decided by Forms with the permissions of the connected account. The audit log records the
   parameter names `form_id`, `submissions`, `limit` and `offset` of a `forms_browse` call
   and no parameter of a `forms_create` call (#61).
-- CI installs Forms from the app store and proves the two tools live through a real MCP
-  client in the job `integration`: the eight question types in their order, a dropdown of
+- CI installs Forms from the app store and proves the two tools live through the tool layer
+  in the job `integration`: the eight question types in their order, a dropdown of
   196 options in one request, Arabic text with quotes, a comma and a line break coming back
   unchanged, and one clean permission error for an account without the right to see results.
 - If the Forms app is missing, the two tools say so and name the step that fixes it.

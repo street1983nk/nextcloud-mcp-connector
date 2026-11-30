@@ -75,8 +75,9 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   Löschen, kein Anhang-Download
 - Formulare bleiben, wo ihr Besitzer sie hingelegt hat: die Forms-Tools teilen oder
   exportieren kein Formular, ändern oder löschen kein bestehendes Formular, keine
-  bestehenden Fragen und keine bestehenden Antworten (der eine PATCH setzt Titel und Fragen
-  des gerade angelegten Formulars), und ein angelegtes Formular startet ungeteilt: sein
+  bestehenden Fragen und keine bestehenden Antworten (ein Anlegen schreibt über die eine
+  PATCH-Stelle der Codebasis in das gerade angelegte Formular und seine Fragen), und ein
+  angelegtes Formular startet ungeteilt: sein
   Besitzer prüft und veröffentlicht es in der Forms-App
   (`NC_MCP_FORMS`, ab Werk aus)
 - Kein Admin-Zugriff: Der Server handelt als ein Nutzer und erbt genau dessen Rechte
@@ -205,7 +206,8 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
   den acht Fragetypen der App an und antwortet mit dem Bearbeitungslink des Formulars.
 - Was sie nicht tun: kein Teilen, kein Export, kein Veröffentlichen und kein Bearbeiten
   oder Löschen eines bestehenden Formulars, bestehender Fragen oder bestehender Antworten;
-  der eine PATCH setzt Titel und Fragen des gerade angelegten Formulars. Ein angelegtes
+  ein Anlegen schreibt über die eine PATCH-Stelle der Codebasis in das gerade angelegte
+  Formular und seine Fragen. Ein angelegtes
   Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App.
   Ein Timeout von `forms_create` heißt nicht, dass nichts angelegt wurde: `forms_browse`
   listet, was da ist, bevor der Aufruf wiederholt wird.
@@ -217,8 +219,8 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
   Parameter: alles, was das Anlegen entgegennimmt, ist Inhalt.
 - `forms` ist kein Bundle-Name: `NC_MCP_DISABLED_TOOLS` schaltet diese Tools nicht, und der
   Name dort stoppt den Server beim Start wie jeder unbekannte Name.
-- Auf Nextcloud 34 mit Forms 5.4.5 gemessen; die CI beweist beide Tools live über einen
-  echten MCP-Client,
+- Auf Nextcloud 34 mit Forms 5.4.5 gemessen; die CI beweist beide Tools live über die
+  Toolschicht,
   [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Tool-Bundles abschalten

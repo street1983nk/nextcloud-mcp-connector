@@ -63,9 +63,10 @@ You bring the model, and no content leaves your server.
 - Mail is strictly read only: no sending, no draft, no move, no flag, no delete, and no
   attachment download
 - Forms stay where their owner put them: the Forms tools share or export no form, edit or
-  delete no existing form, question or submission (the one PATCH sets the title and
-  questions of the form it has just created), and a created form starts unshared: its owner
-  reviews and publishes it in the Forms app (`NC_MCP_FORMS`, off by default)
+  delete no existing form, question or submission (a create writes through the one PATCH
+  site in the code base, into the form and the questions it has just created), and a
+  created form starts unshared: its owner reviews and publishes it in the Forms app
+  (`NC_MCP_FORMS`, off by default)
 - No admin access: the server acts as one user and inherits exactly that user's permissions
 - No full text search inside file contents unless a search app such as Findling is installed
 
@@ -185,8 +186,9 @@ missing app is answered in one sentence, never with an empty result.
   form. `forms_create` creates one form with 1 to 50 questions in the eight question types
   of the app and answers with the edit link of the form.
 - What they do not: no sharing, no export, no publishing, and no editing or deleting of an
-  existing form, question or submission; the one PATCH sets the title and questions of the
-  form it has just created. A created form starts unshared: its owner reviews and publishes
+  existing form, question or submission; a create writes through the one PATCH site in the
+  code base, into the form and the questions it has just created. A created form starts
+  unshared: its owner reviews and publishes
   it in the Forms app. A timeout of `forms_create` does not mean nothing was created:
   `forms_browse` lists what is there before the call is repeated.
 - Submissions are personal data of the people who answered the form. Who may see them is
@@ -197,8 +199,8 @@ missing app is answered in one sentence, never with an empty result.
   takes is content.
 - `forms` is not a bundle name: `NC_MCP_DISABLED_TOOLS` does not switch these tools, and
   naming it there stops the server at start like any unknown name.
-- Measured on Nextcloud 34 with Forms 5.4.5; CI proves both tools live through a real MCP
-  client, [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
+- Measured on Nextcloud 34 with Forms 5.4.5; CI proves both tools live through the tool
+  layer, [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Switching tool bundles off
 

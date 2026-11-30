@@ -464,7 +464,7 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 			</route>
 		</routes>
 		<!--
-		  - The ten variables an administrator may set, and the only way to set them: the
+		  - The variables an administrator may set, and the only way to set them: the
 		  - deploy daemon injects a variable into the container if, and only if, the
 		  - manifest declares it here (AppAPI ExAppService::getAppInfo, measured in plan
 		  - 03-08). Without the declaration, the "env" option of `occ app_api:app:register`

@@ -27,8 +27,9 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Eine Änderung wirkt, nachdem die App einmal deaktiviert und wieder aktiviert wurde.
 - Die beiden Tools teilen, exportieren oder veröffentlichen kein Formular und ändern oder
   löschen kein bestehendes Formular, keine bestehenden Fragen und keine bestehenden
-  Antworten; der eine PATCH von `forms_create` setzt Titel und Fragen des gerade
-  angelegten Formulars. Ein angelegtes Formular startet ungeteilt; sein Besitzer prüft und
+  Antworten; `forms_create` schreibt über die eine PATCH-Stelle der Codebasis in das
+  gerade angelegte Formular und seine Fragen. Ein angelegtes Formular startet ungeteilt;
+  sein Besitzer prüft und
   veröffentlicht es in der Forms-App. Ein Timeout von `forms_create` heißt nicht, dass
   nichts angelegt wurde: `forms_browse` listet, was da ist, bevor der Aufruf wiederholt
   wird.
@@ -36,8 +37,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   sie sehen darf, entscheidet Forms mit den Berechtigungen des verbundenen Kontos. Das
   Audit-Log hält von einem `forms_browse`-Aufruf die Parameternamen `form_id`, `submissions`,
   `limit` und `offset` fest und von einem `forms_create`-Aufruf keinen Parameter (#61).
-- Die CI installiert Forms aus dem App Store und beweist die beiden Tools live über einen
-  echten MCP-Client im Job `integration`: die acht Fragetypen in ihrer Reihenfolge, ein
+- Die CI installiert Forms aus dem App Store und beweist die beiden Tools live über die
+  Toolschicht im Job `integration`: die acht Fragetypen in ihrer Reihenfolge, ein
   Dropdown mit 196 Optionen in einer Anfrage, arabischer Text mit Anführungszeichen, einem
   Komma und einem Zeilenumbruch unverändert im Roundtrip, und ein sauberer
   Berechtigungsfehler für ein Konto ohne das Recht, Ergebnisse zu sehen.

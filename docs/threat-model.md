@@ -175,8 +175,8 @@ decision for the operator, see privacy.md, not a vulnerability).
   `files_upload` remains create-only. The Forms tools add one create and one
   read: `forms_create` starts its form unshared; that family offers no
   sharing, no export and no deleting, and edits no existing form, question
-  or submission (its one PATCH sets the title and questions of the form it
-  has just created).
+  or submission (its writes go through the one PATCH site in the code
+  base, into the form and the questions it has just created).
 - Every tool that changes something existing sits behind a switch that
   ships off and needs the ETag read just before. With
   `NC_MCP_FILES_UPDATE` on, `files_update` can replace an existing UTF-8
@@ -227,8 +227,8 @@ bounded by the family: `forms_create` can create one form with its
 questions, that form starts unshared and reaches nobody until its owner
 publishes it in the Forms app, and the family offers no sharing, no
 deleting and no export and edits no existing form, question or submission
-(its one PATCH sets the title and questions of the form it has just
-created).
+(its writes go through the one PATCH site in the code base, into the form
+and the questions it has just created).
 
 ## Residual risks, in plain sentences
 
