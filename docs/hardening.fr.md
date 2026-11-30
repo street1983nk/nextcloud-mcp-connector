@@ -184,10 +184,10 @@ désactivée puis réactivée.
   avec les permissions du compte connecté et n'ajoutent aucune règle propre.
 - Ce qu'ils laissent intact : aucun partage, aucun export, aucune
   publication, et aucune modification ou suppression d'un formulaire, d'une
-  question ou d'une réponse existante ; le seul PATCH définit le titre et
-  les questions du formulaire qu'il vient de créer. Un formulaire créé
-  commence non partagé ; son propriétaire le vérifie et le publie dans
-  l'application Forms.
+  question ou d'une réponse existante ; une création écrit via l'unique
+  site de PATCH de la base de code, dans le formulaire et les questions
+  qu'elle vient de créer. Un formulaire créé commence non partagé ; son
+  propriétaire le vérifie et le publie dans l'application Forms.
 - Les données en jeu : une réponse est l'apport de la personne qui a rempli
   le formulaire, à la fois données personnelles et texte non fiable. Avec le
   commutateur activé, elle atteint l'assistant comme tout autre résultat de
