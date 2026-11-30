@@ -2230,3 +2230,154 @@ def test_the_patch_gate_flags_each_planted_verb_spelling(case: str) -> None:
     module, source = _PLANTED_VERB_SPELLINGS[case]
     findings = _patch_gate(_with(**{module: source}))
     assert findings, f"the PATCH gate missed a planted verb spelling ({case})"
+
+
+#: The keys the one PATCH may carry, per kind of object it writes into (issue 61). Forms lets
+#: a form PATCH change ``access`` and hand the form over by ``ownerId``; the agreed contract
+#: is that this server only names and describes the form and marks its questions, so the two
+#: sets below are the whole of what may ever be written, and the module constants of
+#: ``clients/forms.py`` must say the same.
+EXPECTED_PATCH_KEYS = {
+    "FORM_PATCH_KEYS": frozenset({"title", "description"}),
+    "QUESTION_PATCH_KEYS": frozenset({"isRequired", "name"}),
+}
+
+#: Which allow-list each path variable of ``create_form`` must hand the helper.
+PATCH_KEYS_BY_PATH = {"form_path": "FORM_PATCH_KEYS", "question_path": "QUESTION_PATCH_KEYS"}
+
+
+def _patch_key_findings(tree: ast.AST) -> list[str]:
+    """Hold the module's two PATCH allow-lists and every key ``create_form`` writes to them.
+
+    Three things over the syntax tree: the two module constants are ``frozenset({...})``
+    literals equal to :data:`EXPECTED_PATCH_KEYS`; every ``_patch_created`` call inside
+    ``create_form`` passes ``allowed=`` with the constant that belongs to its path variable
+    (:data:`PATCH_KEYS_BY_PATH`); and every key written into the pairs variable of such a
+    call, by a dict literal or by a string subscript, lies in that same set.
+    """
+    findings: list[str] = []
+    constants: dict[str, frozenset[str]] = {}
+    create: ast.AsyncFunctionDef | ast.FunctionDef | None = None
+    for node in ast.iter_child_nodes(tree):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id in EXPECTED_PATCH_KEYS
+            and isinstance(node.value, ast.Call)
+            and isinstance(node.value.func, ast.Name)
+            and node.value.func.id == "frozenset"
+            and len(node.value.args) == 1
+            and isinstance(node.value.args[0], ast.Set)
+        ):
+            constants[node.targets[0].id] = frozenset(ast.literal_eval(node.value.args[0]))
+        if isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef) and node.name == "create_form":
+            create = node
+    for name, expected in EXPECTED_PATCH_KEYS.items():
+        if constants.get(name) != expected:
+            findings.append(f"{name} is {constants.get(name)!r}, expected {sorted(expected)}")
+    if create is None:
+        return [*findings, "create_form is missing"]
+
+    pairs_sets: dict[str, str] = {}
+    calls = 0
+    for node in ast.walk(create):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == PATCH_HOME[1]
+        ):
+            continue
+        calls += 1
+        path = node.args[2] if len(node.args) > 2 else None
+        pairs = node.args[3] if len(node.args) > 3 else None
+        allowed = [kw.value for kw in node.keywords if kw.arg == "allowed"]
+        if not isinstance(path, ast.Name) or path.id not in PATCH_KEYS_BY_PATH:
+            findings.append(
+                f"line {node.lineno}: the path is not one of {sorted(PATCH_KEYS_BY_PATH)}"
+            )
+            continue
+        wanted = PATCH_KEYS_BY_PATH[path.id]
+        if len(allowed) != 1 or not isinstance(allowed[0], ast.Name) or allowed[0].id != wanted:
+            findings.append(f"line {node.lineno}: {path.id} must pass allowed={wanted}")
+        if not isinstance(pairs, ast.Name):
+            findings.append(f"line {node.lineno}: the pairs are not a named variable")
+            continue
+        pairs_sets[pairs.id] = wanted
+    if calls == 0:
+        findings.append(f"create_form calls {PATCH_HOME[1]} nowhere")
+
+    for node in ast.walk(create):
+        written: list[tuple[str, int, object]] = []
+        if isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name) and isinstance(node.value, ast.Dict):
+                    written.extend(
+                        (
+                            target.id,
+                            node.lineno,
+                            key.value if isinstance(key, ast.Constant) else key,
+                        )
+                        for key in node.value.keys
+                    )
+                if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+                    key = target.slice
+                    written.append(
+                        (
+                            target.value.id,
+                            node.lineno,
+                            key.value if isinstance(key, ast.Constant) else key,
+                        )
+                    )
+        for variable, line, key in written:
+            if variable not in pairs_sets:
+                continue
+            allowed_keys = EXPECTED_PATCH_KEYS[pairs_sets[variable]]
+            if not isinstance(key, str) or key not in allowed_keys:
+                findings.append(
+                    f"line {line}: {variable} gets the key {key!r} outside {pairs_sets[variable]}"
+                )
+    return findings
+
+
+def _forms_client_tree() -> ast.AST:
+    return ast.parse((SRC / "nextcloud" / "clients" / "forms.py").read_text(encoding="utf-8"))
+
+
+def test_the_one_patch_writes_only_its_allowed_keys() -> None:
+    """Issue 61: the form PATCH names and describes, the question PATCH marks, nothing more."""
+    findings = _patch_key_findings(_forms_client_tree())
+    assert findings == [], "the one PATCH can carry more than its keys:\n" + "\n".join(findings)
+
+
+#: Planted edits of the real client, each one a way to widen the PATCH; the check must report
+#: every one of them.
+_PLANTED_PATCH_KEYS = {
+    "ownerId written into the form pairs": (
+        '        pairs: dict[str, Any] = {"title": title}',
+        '        pairs: dict[str, Any] = {"title": title, "ownerId": "bob"}',
+    ),
+    "the question allow-list on the form path": (
+        "allowed=FORM_PATCH_KEYS)",
+        "allowed=QUESTION_PATCH_KEYS)",
+    ),
+    "a wider form allow-list": (
+        'FORM_PATCH_KEYS = frozenset({"title", "description"})',
+        'FORM_PATCH_KEYS = frozenset({"title", "description", "access"})',
+    ),
+    "a subscript key outside the question set": (
+        '                updates["name"] = spec.name',
+        '                updates["order"] = spec.name',
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_PATCH_KEYS))
+def test_the_patch_key_check_reports_each_planted_widening(case: str) -> None:
+    """Counter proof on the real source text, edited in memory only."""
+    old, new = _PLANTED_PATCH_KEYS[case]
+    text = (SRC / "nextcloud" / "clients" / "forms.py").read_text(encoding="utf-8")
+    planted = text.replace(old, new)
+    assert planted != text, f"the planted edit no longer applies: {old.strip()}"
+    assert _patch_key_findings(ast.parse(planted)), f"the check missed: {case}"

@@ -47,6 +47,10 @@ SUBMISSIONS_URL = f"{FORM_URL}/submissions"
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
+#: The access of a form nobody opened: what a fresh form reads back with (measured, and the
+#: value ``tests/fixtures/forms_form.json`` carries).
+CLOSED_ACCESS = {"permitAllUsers": False, "showToAllUsers": False}
+
 
 def fixture(name: str) -> Any:
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
@@ -354,7 +358,15 @@ async def test_every_patch_targets_an_id_this_call_created(
         mock.get(f"{FORMS_URL}/{form_id}").mock(
             return_value=httpx.Response(
                 200,
-                json=envelope({"id": form_id, "title": "Inventory", "questions": [], "shares": []}),
+                json=envelope(
+                    {
+                        "id": form_id,
+                        "title": "Inventory",
+                        "questions": [],
+                        "shares": [],
+                        "access": CLOSED_ACCESS,
+                    }
+                ),
             )
         )
         await forms_client.create_form(
@@ -421,7 +433,13 @@ async def test_a_dropdown_of_196_options_is_one_options_request_in_order(
             return_value=httpx.Response(
                 200,
                 json=envelope(
-                    {"id": FORM_ID, "title": "Favourites", "questions": [], "shares": []}
+                    {
+                        "id": FORM_ID,
+                        "title": "Favourites",
+                        "questions": [],
+                        "shares": [],
+                        "access": CLOSED_ACCESS,
+                    }
                 ),
             )
         )
@@ -578,7 +596,13 @@ async def test_no_patch_is_sent_with_empty_pairs(
             return_value=httpx.Response(
                 200,
                 json=envelope(
-                    {"id": FORM_ID, "title": "Team survey", "questions": [], "shares": []}
+                    {
+                        "id": FORM_ID,
+                        "title": "Team survey",
+                        "questions": [],
+                        "shares": [],
+                        "access": CLOSED_ACCESS,
+                    }
                 ),
             )
         )
@@ -961,3 +985,95 @@ async def test_a_question_post_with_a_bool_or_zero_id_names_the_form_left_behind
         ("PATCH", FORM_URL),
         ("POST", f"{FORM_URL}/questions"),
     ]
+
+
+#: Keys the one PATCH must never carry, with the path kind they would be sent on. Forms lets
+#: a form PATCH change ``access`` and hand the form over by ``ownerId`` (API v3 doc); the
+#: agreed contract is that this server only names, describes and marks what it just made.
+_FOREIGN_PATCHES = {
+    "form ownerId": ("form", {"ownerId": "bob"}),
+    "form access": ("form", {"access": {"permitAllUsers": True, "showToAllUsers": True}}),
+    "form title beside ownerId": ("form", {"title": "x", "ownerId": "bob"}),
+    "question text": ("question", {"text": "x"}),
+    "question isRequired beside order": ("question", {"isRequired": True, "order": 1}),
+    "form empty pairs": ("form", {}),
+    "question empty pairs": ("question", {}),
+}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", sorted(_FOREIGN_PATCHES))
+async def test_the_patch_helper_refuses_keys_outside_its_allow_list(
+    client: httpx.AsyncClient, creds: Credentials, case: str
+) -> None:
+    """The helper itself refuses, before any request: not only its one caller is careful."""
+    kind, pairs = _FOREIGN_PATCHES[case]
+    if kind == "form":
+        path, allowed = f"/apps/forms/api/v3/forms/{FORM_ID}", "FORM_PATCH_KEYS"
+    else:
+        path, allowed = f"/apps/forms/api/v3/forms/{FORM_ID}/questions/11", "QUESTION_PATCH_KEYS"
+    keys = getattr(forms_client, allowed, None)
+    assert isinstance(keys, frozenset), f"forms_client.{allowed} is missing"
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route().mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        with pytest.raises(ToolError):
+            await forms_client._patch_created(  # pyright: ignore[reportPrivateUsage]
+                client, creds, path, pairs, allowed=keys
+            )
+        sent = len(mock.calls)
+
+    assert sent == 0
+
+
+#: Read-back variants of the measured fixture whose access is not the closed one.
+_OPEN_OR_BROKEN_ACCESS: dict[str, object] = {
+    "access missing": ...,
+    "access None": None,
+    "access a list": [False, False],
+    "permitAllUsers True": {"permitAllUsers": True, "showToAllUsers": False},
+    "showToAllUsers True": {"permitAllUsers": False, "showToAllUsers": True},
+    "permitAllUsers missing": {"showToAllUsers": False},
+    "permitAllUsers 0": {"permitAllUsers": 0, "showToAllUsers": False},
+}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", sorted(_OPEN_OR_BROKEN_ACCESS))
+async def test_a_read_back_without_closed_access_names_the_form_left_behind(
+    client: httpx.AsyncClient, creds: Credentials, case: str
+) -> None:
+    """A fresh form is open to nobody; a read back saying otherwise is not success (issue 61)."""
+    final = fixture("forms_form.json")
+    value = _OPEN_OR_BROKEN_ACCESS[case]
+    if value is ...:
+        del final["ocs"]["data"]["access"]
+    else:
+        final["ocs"]["data"]["access"] = value
+    short = forms_client.QuestionSpec(
+        type="short", text="How old are you?", required=False, options=(), name=""
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "How old are you?", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[short]
+            )
+
+    assert f'form {FORM_ID} ("Team survey") stopped with 1 of 1' in excinfo.value.message
+    assert "access" in str(excinfo.value.__cause__)
