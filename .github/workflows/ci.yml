@@ -323,7 +323,8 @@ jobs:
         run: bash scripts/bootstrap_test_nc.sh
       - name: Install the Forms app from the app store
         # tests/integration/test_forms_live.py is the live proof of forms_browse and
-        # forms_create (issue 61) and runs in its own step below and inside the suite.
+        # forms_create (issue 61) and runs in its own step below; the job-wide suite runs
+        # without the file (--deselect), so the proof cannot run twice.
         # The bootstrap script installs the app like notes, deck and tables; this step is
         # the CI guard in the shape of the Profile Fields one: a failing store install is a
         # finding and never a silent skip, so the step prints the version of record and the
@@ -350,13 +351,15 @@ jobs:
             echo "::error title=Forms is not in the enabled list::app:list holds no forms entry. The live proof of forms_browse and forms_create did not run."
             exit 1
           fi
+      - name: Install locked environment
+        run: uv sync --frozen --extra documents
       - name: Forms live proof of forms_browse and forms_create (issue 61)
         # The proof runs its own step so that a green badge always means executed tests:
         # the shared conftest turns a run without NC_MCP_URL into green skips, and the
         # scaffolding helpers skip on a permission refusal. This step checks its own output
         # for skips and deselections and fails with an annotation instead of passing over
-        # nothing (the check of the Profile Fields step below). The suite runs the file
-        # again; this step is the one whose output is checked. No extra -q: addopts already
+        # nothing (the check of the Profile Fields step below). The job-wide suite runs
+        # without this file (--deselect), so this step is its only run. No extra -q: addopts already
         # carries one and a second would suppress the summary line the check reads.
         env:
           PYTHONUTF8: "1"
@@ -373,12 +376,12 @@ jobs:
             echo "::error title=Forms live proof incomplete::pytest skipped or deselected a test of the live proof."
             exit 1
           fi
-      - name: Install locked environment
-        run: uv sync --frozen --extra documents
       - name: Integration tests against Nextcloud
+        # tests/integration/test_forms_live.py is excluded: its dedicated step above is the
+        # one run of the proof, and the suite must not run it a second time (issue 61).
         run: |
           set -a && . ./.env.test && set +a
-          uv run pytest -m integration
+          uv run pytest -m integration --deselect tests/integration/test_forms_live.py
       - name: Client matrix against the running HTTP server (SRV-01, SRV-05)
         run: |
           set -a && . ./.env.test && set +a

@@ -184,7 +184,7 @@ def test_the_integration_job_proves_profile_fields_after_its_suite() -> None:
     """
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     steps = _steps(_job(workflow, "integration"))
-    suite = [i for i, step in enumerate(steps) if step.endswith("uv run pytest -m integration")]
+    suite = [i for i, step in enumerate(steps) if "uv run pytest -m integration" in step]
     install = [i for i, step in enumerate(steps) if "app:install profile_fields" in step]
     measured = [i for i, step in enumerate(steps) if "test_profile_fields_live.py" in step]
     assert len(suite) == len(install) == len(measured) == 1, (suite, install, measured)
@@ -212,18 +212,20 @@ def test_the_integration_job_proves_profile_fields_after_its_suite() -> None:
 def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
     """The live proof of ``forms_browse`` and ``forms_create`` needs the Forms app installed.
 
-    ``tests/integration/test_forms_live.py`` runs inside the job-wide suite, so the app has
-    to be there before that suite measures anything. The step this test pins is the CI
-    guard in the shape of the Profile Fields one (issue 61): a failing install, enable or
-    listing is a finding and never a silent skip, so each failure point carries its own
-    titled error and the step logs the version of record the suite measured.
+    ``tests/integration/test_forms_live.py`` runs in its own proof step below, and the
+    job-wide suite runs without it (the deselect is pinned here: the proof may not run
+    twice), so the app has to be there before either measures anything. The step this test
+    pins is the CI guard in the shape of the Profile Fields one (issue 61): a failing
+    install, enable or listing is a finding and never a silent skip, so each failure point
+    carries its own titled error and the step logs the version of record the suite measured.
     """
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     steps = _steps(_job(workflow, "integration"))
     install = [i for i, step in enumerate(steps) if "app:install forms" in step]
-    suite = [i for i, step in enumerate(steps) if step.endswith("uv run pytest -m integration")]
+    suite = [i for i, step in enumerate(steps) if "uv run pytest -m integration" in step]
     assert len(install) == len(suite) == 1, (install, suite)
     assert install[0] < suite[0], "the Forms app is installed before the suite measures it"
+    assert "--deselect tests/integration/test_forms_live.py" in steps[suite[0]]
     installing = steps[install[0]]
     assert "::error title=Forms is not installable::" in installing
     assert "::error title=Forms did not enable::" in installing
@@ -248,8 +250,10 @@ def test_the_forms_live_proof_step_fails_when_the_tests_skip() -> None:
         if "uv run pytest tests/integration/test_forms_live.py" in step
     ]
     install = [i for i, step in enumerate(steps) if "app:install forms" in step]
-    assert len(proof) == len(install) == 1, (proof, install)
+    sync = [i for i, step in enumerate(steps) if "uv sync --frozen" in step]
+    assert len(proof) == len(install) == len(sync) == 1, (proof, install, sync)
     assert install[0] < proof[0], "the app is installed before the proof measures it"
+    assert sync[0] < proof[0], "the locked environment exists before the proof step"
     proven = steps[proof[0]]
     assert 'test -n "${NC_MCP_URL}"' in proven
     assert "grep -E '[0-9]+ (skipped|deselected)'" in proven
