@@ -91,10 +91,12 @@ key `profile_fields_read`, label "Allow reading Profile Fields". With it on,
 `profile_fields_browse` reads the fields of the Profile Fields app with the permissions of
 the connected account, which makes 28 tools with the write switches off. It is set the same
 three ways as the write switches above and takes effect after the app was disabled and
-enabled again:
+enabled again. The command below carries `--update-only`, the guard of the write switches
+above: a config key that exists already is only changed with it, and one that was not set
+before is created by the same command without it:
 
 ```
-occ app_api:app:config:set mcp_connector profile_fields_read --value on
+occ app_api:app:config:set mcp_connector profile_fields_read --value on --update-only
 occ app_api:app:disable mcp_connector
 occ app_api:app:enable mcp_connector
 ```
@@ -112,11 +114,15 @@ connected account, one form with its questions and options, or one window of its
 submissions, and `forms_create` creates one form with its questions, which makes 29 tools
 with the other switches off. Reading submissions needs the right to see the results of the
 form. A created form starts unshared: its owner reviews and publishes it in the Forms app,
-and the two tools share, change and delete nothing. It is set the same three ways as the
-write switches above and takes effect after the app was disabled and enabled again:
+and the tools share or export no form and edit or delete no existing form, question or
+submission (the one PATCH sets the title and questions of the form it has just created).
+It is set the same three ways as the write switches above and takes effect after the app
+was disabled and enabled again. The command below carries `--update-only`, the guard of the
+write switches above: a config key that exists already is only changed with it, and one
+that was not set before is created by the same command without it:
 
 ```
-occ app_api:app:config:set mcp_connector forms --value on
+occ app_api:app:config:set mcp_connector forms --value on --update-only
 occ app_api:app:disable mcp_connector
 occ app_api:app:enable mcp_connector
 ```

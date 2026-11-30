@@ -25,11 +25,12 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Administrationseinstellungen, Sicherheit, MCP Connector und ist als Umgebungsvariable
   deklariert, damit eine Installation aus dem App Store die beiden Tools einschalten kann.
   Eine Änderung wirkt, nachdem die App einmal deaktiviert und wieder aktiviert wurde.
-- Die beiden Tools teilen nichts, ändern nichts und löschen nichts: kein Teilen, kein
-  Bearbeiten, kein Löschen, kein Export und kein Veröffentlichen eines Formulars, seiner
-  Fragen oder seiner Antworten. Ein angelegtes Formular startet ungeteilt; sein Besitzer
-  prüft und veröffentlicht es in der Forms-App. Ein Timeout von `forms_create` heißt nicht,
-  dass nichts angelegt wurde: `forms_browse` listet, was da ist, bevor der Aufruf wiederholt
+- Die beiden Tools teilen, exportieren oder veröffentlichen kein Formular und ändern oder
+  löschen kein bestehendes Formular, keine bestehenden Fragen und keine bestehenden
+  Antworten; der eine PATCH von `forms_create` setzt Titel und Fragen des gerade
+  angelegten Formulars. Ein angelegtes Formular startet ungeteilt; sein Besitzer prüft und
+  veröffentlicht es in der Forms-App. Ein Timeout von `forms_create` heißt nicht, dass
+  nichts angelegt wurde: `forms_browse` listet, was da ist, bevor der Aufruf wiederholt
   wird.
 - Antworten sind personenbezogene Daten der Menschen, die das Formular ausgefüllt haben. Wer
   sie sehen darf, entscheidet Forms mit den Berechtigungen des verbundenen Kontos. Das

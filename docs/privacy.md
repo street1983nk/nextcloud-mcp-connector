@@ -162,7 +162,7 @@ a running Nextcloud (34, Profile Fields 4.0.0), the search included, is measured
 ### Form submissions of the Forms app
 
 The submissions of a form are personal data of the people who answered it. Where the
-Forms app is installed, they reach an assistant through one tool:
+Forms app is installed, they reach an assistant through one read tool:
 
 - `forms_browse`, an opt-in tool that is off by default. It registers only with
   `NC_MCP_FORMS=on`, set as a deploy variable or with the box "Allow reading and creating

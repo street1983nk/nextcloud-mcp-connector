@@ -182,8 +182,10 @@ désactivée puis réactivée.
   lire les réponses exige le droit de voir les résultats du formulaire.
   `forms_create` crée un formulaire avec ses questions. Les deux agissent
   avec les permissions du compte connecté et n'ajoutent aucune règle propre.
-- Ce qu'ils laissent intact : aucun partage, aucune modification, aucune
-  suppression, aucun export et aucune publication. Un formulaire créé
+- Ce qu'ils laissent intact : aucun partage, aucun export, aucune
+  publication, et aucune modification ou suppression d'un formulaire, d'une
+  question ou d'une réponse existante ; le seul PATCH définit le titre et
+  les questions du formulaire qu'il vient de créer. Un formulaire créé
   commence non partagé ; son propriétaire le vérifie et le publie dans
   l'application Forms.
 - Les données en jeu : une réponse est l'apport de la personne qui a rempli

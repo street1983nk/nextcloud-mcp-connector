@@ -26,12 +26,12 @@ dans [CHANGELOG.md](CHANGELOG.md).
   d'administration, Sécurité, MCP Connector et est déclaré comme variable d'environnement,
   pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement
   prend effet une fois l'application désactivée puis réactivée.
-- Les deux outils ne partagent rien, ne modifient rien et ne suppriment rien : aucun
-  partage, aucune modification, aucune suppression, aucun export et aucune publication d'un
-  formulaire, de ses questions ou de ses réponses. Un formulaire créé commence non partagé ;
-  son propriétaire le vérifie et le publie dans l'application Forms. Un délai dépassé sur
-  `forms_create` ne veut pas dire que rien n'a été créé : `forms_browse` liste ce qui existe
-  avant de répéter l'appel.
+- Les deux outils ne partagent, n'exportent ni ne publient de formulaire et ne modifient ni
+  ne suppriment de formulaire, de question ou de réponse existante ; le seul PATCH de
+  `forms_create` définit le titre et les questions du formulaire qu'il vient de créer. Un
+  formulaire créé commence non partagé ; son propriétaire le vérifie et le publie dans
+  l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
+  créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
 - Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
   peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté. Le
   journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et

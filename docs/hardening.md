@@ -167,9 +167,11 @@ enabled again.
   needs the right to see the results of the form. `forms_create` creates one
   form with its questions. Both run with the permissions of the connected
   account and add no rule of their own.
-- What they leave alone: no sharing, no editing, no deleting, no export and
-  no publishing. A created form starts unshared; its owner reviews and
-  publishes it in the Forms app.
+- What they leave alone: no sharing, no export, no publishing, and no
+  editing or deleting of an existing form, question or submission; the one
+  PATCH sets the title and questions of the form it has just created. A
+  created form starts unshared; its owner reviews and publishes it in the
+  Forms app.
 - Whose data moves here: a submission is the answer of the person who filled
   the form in, personal data and untrusted text at the same time. With the
   switch on it reaches the assistant like any other read result, and from a

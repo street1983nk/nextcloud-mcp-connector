@@ -62,9 +62,10 @@ You bring the model, and no content leaves your server.
   destination
 - Mail is strictly read only: no sending, no draft, no move, no flag, no delete, and no
   attachment download
-- Forms stay where their owner put them: the Forms tools do not share, export, change or
-  delete a form, its questions or its submissions, and a created form starts unshared: its
-  owner reviews and publishes it in the Forms app (`NC_MCP_FORMS`, off by default)
+- Forms stay where their owner put them: the Forms tools share or export no form, edit or
+  delete no existing form, question or submission (the one PATCH sets the title and
+  questions of the form it has just created), and a created form starts unshared: its owner
+  reviews and publishes it in the Forms app (`NC_MCP_FORMS`, off by default)
 - No admin access: the server acts as one user and inherits exactly that user's permissions
 - No full text search inside file contents unless a search app such as Findling is installed
 
@@ -183,10 +184,11 @@ missing app is answered in one sentence, never with an empty result.
   submissions of one form; reading submissions needs the right to see the results of the
   form. `forms_create` creates one form with 1 to 50 questions in the eight question types
   of the app and answers with the edit link of the form.
-- What they do not: no sharing, no editing, no deleting, no export and no publishing of a
-  form, its questions or its submissions. A created form starts unshared: its owner reviews
-  and publishes it in the Forms app. A timeout of `forms_create` does not mean nothing was
-  created: `forms_browse` lists what is there before the call is repeated.
+- What they do not: no sharing, no export, no publishing, and no editing or deleting of an
+  existing form, question or submission; the one PATCH sets the title and questions of the
+  form it has just created. A created form starts unshared: its owner reviews and publishes
+  it in the Forms app. A timeout of `forms_create` does not mean nothing was created:
+  `forms_browse` lists what is there before the call is repeated.
 - Submissions are personal data of the people who answered the form. Who may see them is
   decided by Forms with the permissions of the connected account; the connector adds no rule
   of its own ([docs/privacy.md](docs/privacy.md)).

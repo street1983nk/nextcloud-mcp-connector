@@ -75,10 +75,11 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   l'assemblage privé de blocs de Nextcloud et refusent tout de même une destination existante
 - Mail est strictement en lecture seule : aucun envoi, aucun brouillon, aucun déplacement,
   aucun marquage, aucune suppression, aucun téléchargement de pièce jointe
-- Les formulaires restent là où leur propriétaire les a mis : les outils Forms ne partagent,
-  n'exportent, ne modifient ni ne suppriment un formulaire, ses questions ou ses réponses, et
-  un formulaire créé commence non partagé : son propriétaire le vérifie et le publie dans
-  l'application Forms (`NC_MCP_FORMS`, désactivé par défaut)
+- Les formulaires restent là où leur propriétaire les a mis : les outils Forms ne partagent
+  ni n'exportent de formulaire, ne modifient ni ne suppriment de formulaire, de question ou
+  de réponse existante (le seul PATCH définit le titre et les questions du formulaire qu'il
+  vient de créer), et un formulaire créé commence non partagé : son propriétaire le vérifie
+  et le publie dans l'application Forms (`NC_MCP_FORMS`, désactivé par défaut)
 - Aucun accès administrateur : le serveur agit comme un utilisateur et hérite exactement de
   ses droits
 - Aucune recherche plein texte dans le contenu des fichiers tant qu'une application de
@@ -213,8 +214,9 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   droit de voir les résultats du formulaire. `forms_create` crée un formulaire avec 1 à 50
   questions dans les huit types de questions de l'application et répond avec le lien de
   modification du formulaire.
-- Ce qu'ils ne font pas : aucun partage, aucune modification, aucune suppression, aucun
-  export et aucune publication d'un formulaire, de ses questions ou de ses réponses. Un
+- Ce qu'ils ne font pas : aucun partage, aucun export, aucune publication, et aucune
+  modification ou suppression d'un formulaire, d'une question ou d'une réponse existante ;
+  le seul PATCH définit le titre et les questions du formulaire qu'il vient de créer. Un
   formulaire créé commence non partagé : son propriétaire le vérifie et le publie dans
   l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
   créé : `forms_browse` liste ce qui existe avant de répéter l'appel.

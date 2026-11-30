@@ -73,9 +73,11 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   Ziel trotzdem ab
 - Mail ist strikt lesend: kein Senden, kein Entwurf, kein Verschieben, kein Markieren, kein
   Löschen, kein Anhang-Download
-- Formulare bleiben, wo ihr Besitzer sie hingelegt hat: die Forms-Tools teilen, exportieren,
-  ändern oder löschen kein Formular, keine Fragen und keine Antworten, und ein angelegtes
-  Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App
+- Formulare bleiben, wo ihr Besitzer sie hingelegt hat: die Forms-Tools teilen oder
+  exportieren kein Formular, ändern oder löschen kein bestehendes Formular, keine
+  bestehenden Fragen und keine bestehenden Antworten (der eine PATCH setzt Titel und Fragen
+  des gerade angelegten Formulars), und ein angelegtes Formular startet ungeteilt: sein
+  Besitzer prüft und veröffentlicht es in der Forms-App
   (`NC_MCP_FORMS`, ab Werk aus)
 - Kein Admin-Zugriff: Der Server handelt als ein Nutzer und erbt genau dessen Rechte
 - Keine Volltextsuche in Dateiinhalten, solange keine Such-App wie Findling installiert ist
@@ -201,8 +203,9 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
   blättert durch die Antworten eines Formulars; Antworten lesen erfordert das Recht, die
   Ergebnisse des Formulars zu sehen. `forms_create` legt ein Formular mit 1 bis 50 Fragen in
   den acht Fragetypen der App an und antwortet mit dem Bearbeitungslink des Formulars.
-- Was sie nicht tun: kein Teilen, kein Bearbeiten, kein Löschen, kein Export und kein
-  Veröffentlichen eines Formulars, seiner Fragen oder seiner Antworten. Ein angelegtes
+- Was sie nicht tun: kein Teilen, kein Export, kein Veröffentlichen und kein Bearbeiten
+  oder Löschen eines bestehenden Formulars, bestehender Fragen oder bestehender Antworten;
+  der eine PATCH setzt Titel und Fragen des gerade angelegten Formulars. Ein angelegtes
   Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App.
   Ein Timeout von `forms_create` heißt nicht, dass nichts angelegt wurde: `forms_browse`
   listet, was da ist, bevor der Aufruf wiederholt wird.

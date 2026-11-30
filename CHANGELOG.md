@@ -23,11 +23,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   settings, Security, MCP Connector and declared as an environment variable, so an
   installation from the app store can switch the two tools on. A change takes effect after
   you disable and enable this app again.
-- The two tools share nothing, change nothing and delete nothing: no sharing, no editing, no
-  deleting, no export and no publishing of a form, its questions or its submissions. A
-  created form starts unshared; its owner reviews and publishes it in the Forms app. A
-  timeout of `forms_create` does not mean nothing was created: `forms_browse` lists what is
-  there before the call is repeated.
+- The two tools share, export or publish no form and edit or delete no existing form,
+  question or submission; the one PATCH of `forms_create` sets the title and questions of
+  the form it has just created. A created form starts unshared; its owner reviews and
+  publishes it in the Forms app. A timeout of `forms_create` does not mean nothing was
+  created: `forms_browse` lists what is there before the call is repeated.
 - Submissions are personal data of the people who answered the form. Who may see them is
   decided by Forms with the permissions of the connected account. The audit log records the
   parameter names `form_id`, `submissions`, `limit` and `offset` of a `forms_browse` call

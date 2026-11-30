@@ -181,8 +181,10 @@ wurde.
   sehen. `forms_create` legt ein Formular mit seinen Fragen an. Beide
   handeln mit den Berechtigungen des verbundenen Kontos und fügen keine
   eigene Regel hinzu.
-- Was sie in Ruhe lassen: kein Teilen, kein Bearbeiten, kein Löschen, kein
-  Export und kein Veröffentlichen. Ein angelegtes Formular startet
+- Was sie in Ruhe lassen: kein Teilen, kein Export, kein Veröffentlichen und
+  kein Bearbeiten oder Löschen eines bestehenden Formulars, bestehender
+  Fragen oder bestehender Antworten; der eine PATCH setzt Titel und Fragen
+  des gerade angelegten Formulars. Ein angelegtes Formular startet
   ungeteilt; sein Besitzer prüft und veröffentlicht es in der Forms-App.
 - Wessen Daten hier wandern: eine Antwort ist die Angabe der Person, die das
   Formular ausgefüllt hat, personenbezogene Daten und unvertrauenswürdiger

@@ -173,8 +173,10 @@ decision for the operator, see privacy.md, not a vulnerability).
   permissions, and nothing moves except `tasks_move`, which relocates one
   task with its subtasks into another own or writable shared list.
   `files_upload` remains create-only. The Forms tools add one create and one
-  read: `forms_create` starts its form unshared, and that family shares,
-  edits, deletes and exports nothing.
+  read: `forms_create` starts its form unshared; that family offers no
+  sharing, no export and no deleting, and edits no existing form, question
+  or submission (its one PATCH sets the title and questions of the form it
+  has just created).
 - Every tool that changes something existing sits behind a switch that
   ships off and needs the ETag read just before. With
   `NC_MCP_FILES_UPDATE` on, `files_update` can replace an existing UTF-8
@@ -223,8 +225,10 @@ it in, and with `NC_MCP_FORMS` on they reach the model through
 `forms_browse`, like a mail. What an instruction planted there can reach is
 bounded by the family: `forms_create` can create one form with its
 questions, that form starts unshared and reaches nobody until its owner
-publishes it in the Forms app, and the family holds no sharing, no editing,
-no deleting and no export at all.
+publishes it in the Forms app, and the family offers no sharing, no
+deleting and no export and edits no existing form, question or submission
+(its one PATCH sets the title and questions of the form it has just
+created).
 
 ## Residual risks, in plain sentences
 
