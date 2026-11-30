@@ -1122,3 +1122,30 @@ async def test_a_name_of_1025_characters_is_refused_before_the_create(clients: N
     assert "Question 1" in excinfo.value.message
     assert "1025" in excinfo.value.message
     assert "1024" in excinfo.value.message
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"id": 98, "submissionId": 1, "fileId": None, "text": "Nameless answer"},
+        {"id": 98, "submissionId": 1, "fileId": None, "questionId": None, "text": "Null answer"},
+        {"id": 98, "submissionId": 1, "fileId": None, "questionId": True, "text": "Bool answer"},
+    ],
+    ids=["questionId missing", "questionId None", "questionId bool"],
+)
+@pytest.mark.anyio
+async def test_an_answer_row_without_its_question_id_is_an_error(
+    clients: NcClients, row: dict[str, Any]
+) -> None:
+    """A row that names no question is a deformed answer, never the key "None" (issue 61)."""
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["submissions"][0]["answers"].append(row)
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=FORM_ID, submissions=True, limit=25, offset=0)
+
+    assert "names no question" in excinfo.value.message
+    assert excinfo.value.hint == forms_tools._SHAPE_HINT  # pyright: ignore[reportPrivateUsage]
