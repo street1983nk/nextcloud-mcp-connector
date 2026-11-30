@@ -43,6 +43,16 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Komma und einem Zeilenumbruch unverändert im Roundtrip, und ein sauberer
   Berechtigungsfehler für ein Konto ohne das Recht, Ergebnisse zu sehen.
 - Fehlt die App Forms, sagen es die beiden Tools und nennen den Schritt, der das behebt.
+- Ein Serverfehler auf die erste Anfrage von `forms_create` (507 eingeschlossen) meldet, dass
+  das Ergebnis unbekannt ist; `forms_browse` zeigt, ob das Formular existiert, bevor der
+  Aufruf wiederholt wird (#61).
+- `forms_create` setzt nur Titel und Beschreibung des Formulars sowie `isRequired` und
+  `name` seiner Fragen und prüft, dass das neue Formular weder für alle Nutzer geöffnet noch
+  ihnen angezeigt wird (#61).
+- Steuerzeichen außer Zeilenumbruch und Tabulator werden abgelehnt; ein Fragename hat
+  höchstens 1024 Zeichen (#61).
+- Die Forms-Tools brauchen Forms mit API v3; eine Antwortzeile ohne ihre Frage wird als
+  Fehler gemeldet (#61).
 
 ## [0.9.1] - 2026-11-26
 

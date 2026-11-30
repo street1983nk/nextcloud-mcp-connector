@@ -44,6 +44,16 @@ dans [CHANGELOG.md](CHANGELOG.md).
   permission nette pour un compte sans le droit de voir les résultats.
 - Si l'application Forms est absente, les deux outils le signalent et indiquent l'étape qui
   y remédie.
+- Une erreur serveur sur la première requête de `forms_create` (507 compris) indique que le
+  résultat est inconnu ; `forms_browse` montre si le formulaire existe avant de répéter
+  l'appel (#61).
+- `forms_create` ne définit que le titre et la description du formulaire ainsi que
+  `isRequired` et `name` de ses questions, et vérifie que le nouveau formulaire n'est ni
+  ouvert à tous les utilisateurs ni affiché pour eux (#61).
+- Les caractères de contrôle autres que le saut de ligne et la tabulation sont refusés ; le
+  nom d'une question compte au plus 1024 caractères (#61).
+- Les outils Forms exigent Forms avec l'API v3 ; une ligne de réponse sans sa question est
+  signalée comme une erreur (#61).
 
 ## [0.9.1] - 2026-11-26
 

@@ -38,6 +38,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   196 options in one request, Arabic text with quotes, a comma and a line break coming back
   unchanged, and one clean permission error for an account without the right to see results.
 - If the Forms app is missing, the two tools say so and name the step that fixes it.
+- A server error on the first request of `forms_create` (507 included) says the outcome is
+  unknown; `forms_browse` shows whether the form exists before the call is repeated (#61).
+- `forms_create` only sets the title and description of the form and `isRequired` and
+  `name` of its questions, and checks that the new form is neither open to all users nor
+  shown to them (#61).
+- Control characters other than line break and tab are refused; a question name has at
+  most 1024 characters (#61).
+- The Forms tools need Forms with API v3; an answer row without its question is reported
+  as an error (#61).
 
 ## [0.9.1] - 2026-11-26
 
