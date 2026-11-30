@@ -356,12 +356,12 @@ ALLOWED_FORMS_ROUTES = (
     '    response = await ocs.ocs_get(client, creds, f"{FORMS_PREFIX}/{form}")',
     '        f"{FORMS_PREFIX}/{form}/submissions",',
     "        response = await ocs.ocs_post(client, creds, FORMS_PREFIX, {})",
-    "        await _patch_created(client, creds, form_path, pairs)",
+    "        await _patch_created(client, creds, form_path, pairs, allowed=FORM_PATCH_KEYS)",
     (
         '                client, creds, f"{form_path}/questions", '
         '{"type": spec.type, "text": spec.text}'
     ),
-    "                await _patch_created(client, creds, question_path, updates)",
+    "                    client, creds, question_path, updates, allowed=QUESTION_PATCH_KEYS",
     "        response = await ocs.ocs_get(client, creds, form_path)",
     '        f"{question_path}/options",',
 )

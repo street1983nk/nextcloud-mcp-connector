@@ -27,8 +27,11 @@ Four more measured facts decide how a form is created, and each one is a trap in
 
 The only PATCH of this whole code base is :func:`_patch_created`, called from
 :func:`create_form` alone and only with paths built from ids that the POSTs of the same call
-returned (issue 61). Nothing is retried and nothing is removed: a create that stops leaves
-its form behind and names it, together with how far it got.
+returned (issue 61). It carries only the keys of :data:`FORM_PATCH_KEYS` (title,
+description) on a form and of :data:`QUESTION_PATCH_KEYS` (isRequired, name) on a question,
+and refuses anything else before a request, ``ownerId`` and ``access`` above all. Nothing is
+retried and nothing is removed: a create that stops leaves its form behind and names it,
+together with how far it got.
 """
 
 import json
@@ -55,6 +58,14 @@ __all__ = [
 FORMS_PREFIX = "/apps/forms/api/v3/forms"
 
 _SHAPE_HINT = "Check that the Forms app is enabled and up to date on that instance."
+
+#: The keys the one PATCH may write into a form this call created (issue 61). Forms lets a
+#: form PATCH open the form to all users through ``access`` and hand it to another account
+#: through ``ownerId``; this server only names and describes what it just made.
+FORM_PATCH_KEYS = frozenset({"title", "description"})
+
+#: The keys the one PATCH may write into a question this call created (issue 61).
+QUESTION_PATCH_KEYS = frozenset({"isRequired", "name"})
 
 
 async def list_forms(
@@ -139,9 +150,10 @@ async def create_form(
     answers its id, one PATCH sets the title (and the description when there is one), every
     question is a POST of ``{type, text}`` followed by its PATCH when it is required or has a
     name and by its options request when it has options, and one final GET reads back what
-    is there now. That read back is accepted only when it describes the form — integer id,
-    title, question objects, empty ``shares``: anything else is one more failure of the
-    guarded block below and not a shape error for the caller to name (issue 61).
+    is there now. That read back is accepted only when it describes the form (integer id,
+    title, question objects, empty ``shares``, closed ``access``): anything else is one more
+    failure of the guarded block below and not a shape error for the caller to name (issue
+    61).
 
     The 403 of the first POST leaves nothing behind to name: that is the administrator's
     switch on form creation. A deformed answer and a transport timeout are the other half —
@@ -193,7 +205,7 @@ async def create_form(
         pairs: dict[str, Any] = {"title": title}
         if description:
             pairs["description"] = description
-        await _patch_created(client, creds, form_path, pairs)
+        await _patch_created(client, creds, form_path, pairs, allowed=FORM_PATCH_KEYS)
 
         for spec in questions:
             response = await ocs.ocs_post(
@@ -208,7 +220,9 @@ async def create_form(
             if spec.name:
                 updates["name"] = spec.name
             if updates:
-                await _patch_created(client, creds, question_path, updates)
+                await _patch_created(
+                    client, creds, question_path, updates, allowed=QUESTION_PATCH_KEYS
+                )
             if spec.options:
                 await _post_options(client, creds, question_path, spec.options)
             stored += 1
@@ -216,7 +230,7 @@ async def create_form(
         response = await ocs.ocs_get(client, creds, form_path)
         form = _as_dict(ocs.parse_ocs(response, what=f"the form {form_id}"), what="a form")
         # The read back is only a read back when it describes the form: an answer that lacks
-        # one of its four truths is a deformed answer of this same guarded block and takes
+        # one of its five truths is a deformed answer of this same guarded block and takes
         # the same way out, instead of a success answer carrying nulls (issue 61).
         _checked_read_back(form)
         return form
@@ -229,6 +243,8 @@ async def _patch_created(
     creds: Credentials,
     path: str,
     pairs: Mapping[str, Any],
+    *,
+    allowed: frozenset[str],
 ) -> None:
     """Write ``pairs`` into an object that this very call created a moment ago.
 
@@ -239,9 +255,26 @@ async def _patch_created(
     question: the caller sends the title always, the description only when it is not empty,
     and a question PATCH only for the keys that apply.
 
+    ``allowed`` is the key set of the object kind, :data:`FORM_PATCH_KEYS` or
+    :data:`QUESTION_PATCH_KEYS`, and the helper holds it itself: empty pairs or a key outside
+    the set are refused before any request, so neither ``ownerId`` nor ``access`` can ever
+    reach a form through here.
+
     The answer is the id of the updated object and is not used. The ids this call works with
     come from the POSTs.
     """
+    rejected = sorted(set(pairs) - allowed)
+    if not pairs or rejected:
+        raise ToolError(
+            message=(
+                f"The update of {path} was refused before it was sent: "
+                + (f"keys {', '.join(rejected)} are not allowed." if rejected else "no keys.")
+            ),
+            hint=(
+                "This server only sets the title and description of a form, and isRequired "
+                "and name of a question, that it has just created."
+            ),
+        )
     response = await client.patch(
         ocs.ocs_url(creds, path),
         json={"keyValuePairs": dict(pairs)},
@@ -316,7 +349,9 @@ def _checked_read_back(form: dict[str, Any]) -> None:
     """The finished form as the caller needs it, checked field by field (issue 61).
 
     Measured on the read-back of Forms 5.4.5: the form carries its integer id, its title,
-    its questions as objects and an empty ``shares`` list. Anything else cannot be
+    its questions as objects, an empty ``shares`` list and an ``access`` object whose
+    ``permitAllUsers`` and ``showToAllUsers`` are both exactly ``False`` (identity, so a
+    missing value, ``None`` or ``0`` fails too): five truths. Anything else cannot be
     described to the caller, and the create has already happened, so it is one more failure
     of the guarded block: the named error about the form left behind, instead of a success
     answer carrying nulls.
@@ -337,6 +372,16 @@ def _checked_read_back(form: dict[str, Any]) -> None:
     if not isinstance(shares, list) or shares:
         raise ToolError(
             message="Nextcloud answered the finished form without its empty shares list.",
+            hint=_SHAPE_HINT,
+        )
+    access = form.get("access")
+    if (
+        not isinstance(access, dict)
+        or access.get("permitAllUsers") is not False
+        or access.get("showToAllUsers") is not False
+    ):
+        raise ToolError(
+            message="Nextcloud answered the finished form without its closed access settings.",
             hint=_SHAPE_HINT,
         )
 
