@@ -893,3 +893,71 @@ async def test_a_client_error_on_the_first_post_keeps_its_own_answer(
     assert not _is_outcome_unknown(error)
     assert expected in error.message
     assert methods == ["POST"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("created_id", [True, 0, -1])
+async def test_a_first_post_with_a_bool_or_non_positive_id_says_the_outcome_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials, created_id: object
+) -> None:
+    """``True`` is an int in Python and Forms ids start at 1: neither names a new form.
+
+    No PATCH may go out to ``/forms/True`` or ``/forms/0``: those paths do not come from an
+    id this call created.
+    """
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": created_id, "title": ""}, statuscode=201)
+            )
+        )
+        mock.route().mock(return_value=httpx.Response(500, json=envelope([], statuscode=500)))
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[]
+            )
+        methods = [call.request.method for call in mock.calls]
+
+    assert _is_outcome_unknown(excinfo.value), excinfo.value.message
+    assert methods == ["POST"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("question_id", [False, 0])
+async def test_a_question_post_with_a_bool_or_zero_id_names_the_form_left_behind(
+    client: httpx.AsyncClient, creds: Credentials, question_id: object
+) -> None:
+    """A question answered with id ``False`` or ``0`` is not a question this call created."""
+    question = forms_client.QuestionSpec(
+        type="short", text="How old are you?", required=True, options=(), name="Age"
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": question_id, "type": "short", "text": "How old are you?"},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        mock.route().mock(return_value=httpx.Response(200, json=envelope(0)))
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[question]
+            )
+        sent = [(call.request.method, str(call.request.url)) for call in mock.calls]
+
+    assert f'form {FORM_ID} ("Team survey") stopped with 0 of 1 questions' in excinfo.value.message
+    assert sent == [
+        ("POST", FORMS_URL),
+        ("PATCH", FORM_URL),
+        ("POST", f"{FORM_URL}/questions"),
+    ]
