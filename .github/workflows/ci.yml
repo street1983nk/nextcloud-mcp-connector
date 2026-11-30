@@ -321,6 +321,28 @@ jobs:
         run: docker compose -f compose.test.yml up -d --wait
       - name: Bootstrap apps, users, calendar and address book
         run: bash scripts/bootstrap_test_nc.sh
+      - name: Install the Forms app from the app store
+        # tests/integration/test_forms_live.py is the live proof of forms_browse and
+        # forms_create (issue 61) and runs inside the suite below. The bootstrap script
+        # installs the app like notes, deck and tables; this step is the CI guard in the
+        # shape of the Profile Fields one: a failing store install is a finding and never a
+        # silent skip, so the step prints the version of record and the answer of occ and
+        # fails with an annotation instead of leaving the suite to report a missing app.
+        run: |
+          occ() { docker compose -f compose.test.yml exec -T --user www-data nextcloud php occ "$@"; }
+          occ status | tee nc-status.txt
+          if ! occ app:install forms > forms-install.txt 2>&1; then
+            cat forms-install.txt
+            if ! grep -E 'already installed' forms-install.txt > /dev/null; then
+              version="$(sed -n 's/^ *- versionstring: //p' nc-status.txt)"
+              echo "::error title=Forms is not installable::occ app:install forms failed on Nextcloud ${version}. The live proof of forms_browse and forms_create did not run."
+              exit 1
+            fi
+          fi
+          occ app:enable forms
+          occ app:list > app-list.txt
+          sed -n '/^Enabled:/,/^Disabled:/p' app-list.txt > apps-enabled.txt
+          grep -E '^  - forms: ' apps-enabled.txt
       - name: Install locked environment
         run: uv sync --frozen --extra documents
       - name: Integration tests against Nextcloud

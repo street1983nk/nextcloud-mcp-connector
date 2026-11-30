@@ -209,6 +209,37 @@ def test_the_integration_job_proves_profile_fields_after_its_suite() -> None:
     assert "(skipped|deselected)" in step
 
 
+def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
+    """The live proof of ``forms_browse`` and ``forms_create`` needs the Forms app installed.
+
+    ``tests/integration/test_forms_live.py`` runs inside the job-wide suite, so the app has
+    to be there before that suite measures anything. The step this test pins is the CI
+    guard in the shape of the Profile Fields one (issue 61): a failing store install is a
+    finding and never a silent skip, so it fails with an annotation that names the app and
+    logs the version of record the suite measured.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = _steps(_job(workflow, "integration"))
+    install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+    suite = [i for i, step in enumerate(steps) if step.endswith("uv run pytest -m integration")]
+    assert len(install) == len(suite) == 1, (install, suite)
+    assert install[0] < suite[0], "the Forms app is installed before the suite measures it"
+    installing = steps[install[0]]
+    assert "::error title=Forms is not installable::" in installing
+    assert "grep -E '^  - forms: '" in installing, "the version of the app in the log"
+
+
+def test_the_bootstrap_installs_the_forms_app_like_the_other_apps() -> None:
+    """The other half of the same wiring: the bootstrap script carries ``ensure_app forms``.
+
+    It is what gives local runs and the CI bootstrap the app the live proof creates its
+    forms against; without the line the suite meets a Nextcloud without Forms and the proof
+    fails on the app-missing error instead of measuring the tools.
+    """
+    bootstrap = (ROOT / "scripts" / "bootstrap_test_nc.sh").read_text(encoding="utf-8")
+    assert "\nensure_app forms\n" in bootstrap
+
+
 def test_the_exapp_topology_stays_on_34_0_3_by_default() -> None:
     """Without an override compose.exapp.yml still starts Nextcloud 34.0.3.
 
