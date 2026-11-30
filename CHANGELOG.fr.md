@@ -13,6 +13,37 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+### Ajouté
+
+- `forms_browse` et `forms_create` : deux outils facultatifs pour l'application Nextcloud
+  Forms, désactivés par défaut derrière un commutateur. `forms_browse` liste les formulaires
+  du compte connecté, lit un formulaire avec ses questions et ses options ou fait défiler les
+  réponses d'un formulaire ; lire les réponses exige le droit de voir les résultats du
+  formulaire. `forms_create` crée un formulaire avec 1 à 50 questions dans les huit types de
+  questions de l'application et répond avec le lien de modification du formulaire. 27 outils
+  par défaut, 29 avec le commutateur activé (#61).
+- Le commutateur « Allow reading and creating forms » (`NC_MCP_FORMS`) figure dans Paramètres
+  d'administration, Sécurité, MCP Connector et est déclaré comme variable d'environnement,
+  pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement
+  prend effet une fois l'application désactivée puis réactivée.
+- Les deux outils ne partagent rien, ne modifient rien et ne suppriment rien : aucun
+  partage, aucune modification, aucune suppression, aucun export et aucune publication d'un
+  formulaire, de ses questions ou de ses réponses. Un formulaire créé commence non partagé ;
+  son propriétaire le vérifie et le publie dans l'application Forms. Un délai dépassé sur
+  `forms_create` ne veut pas dire que rien n'a été créé : `forms_browse` liste ce qui existe
+  avant de répéter l'appel.
+- Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
+  peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté. Le
+  journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et
+  `offset` d'un appel `forms_browse`, et aucun paramètre d'un appel `forms_create` (#61).
+- La CI installe Forms depuis l'App Store et prouve les deux outils en conditions réelles
+  par un vrai client MCP dans le job `integration` : les huit types de questions dans leur
+  ordre, une liste déroulante de 196 options en une seule requête, du texte arabe avec
+  guillemets, une virgule et un saut de ligne inchangés en aller-retour, et une erreur de
+  permission nette pour un compte sans le droit de voir les résultats.
+- Si l'application Forms est absente, les deux outils le signalent et indiquent l'étape qui
+  y remédie.
+
 ## [0.9.1] - 2026-11-26
 
 ### Corrigé

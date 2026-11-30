@@ -111,7 +111,8 @@ user connects a hosted assistant, the data that assistant reads is transmitted t
 the assistant's provider:
 
 - Search results, file listings, calendar entries, notes, deck cards and contacts
-  the assistant requests.
+  the assistant requests, and, with the Forms tools on, the submissions of a form:
+  answers other people wrote.
 - With `prepare_context`, short excerpts of the top matching files, so the model
   has content and not only titles.
 
@@ -157,6 +158,32 @@ key or a value.
 The tool is held by `tests/unit/test_profile_fields_tools.py`. The behaviour against
 a running Nextcloud (34, Profile Fields 4.0.0), the search included, is measured by
 `tests/integration/test_profile_fields_live.py`, which runs in CI only.
+
+### Form submissions of the Forms app
+
+The submissions of a form are personal data of the people who answered it. Where the
+Forms app is installed, they reach an assistant through one tool:
+
+- `forms_browse`, an opt-in tool that is off by default. It registers only with
+  `NC_MCP_FORMS=on`, set as a deploy variable or with the box "Allow reading and creating
+  forms" under Administration settings, Security, MCP Connector. It reads the forms of
+  the connected account, one form with its questions and options, and one window of the
+  submissions of one form; reading submissions needs the right to see the results of the
+  form. The companion `forms_create` creates one form with its questions and
+  reads no submission.
+- Who may see a submission is decided by Forms: the connector passes the permissions of
+  the connected account through and adds no rule of its own. A created form starts
+  unshared and reaches nobody until its owner reviews and publishes it in the Forms app.
+
+For an operator this means: with the switch on, the answers of real people travel to the
+assistant like any other read result, and from a hosted assistant on to that assistant's
+provider. The audit log records at most the parameter names `form_id`, `submissions`,
+`limit` and `offset` of a `forms_browse` call, and no parameter of a `forms_create`
+call: everything the create takes is content, a question text included.
+
+The tools are held by `tests/unit/test_forms_tools.py`. The behaviour against a running
+Nextcloud (34, Forms 5.4.5) is measured by `tests/integration/test_forms_live.py`, which
+runs in CI only.
 
 ### The chain that mail closes
 

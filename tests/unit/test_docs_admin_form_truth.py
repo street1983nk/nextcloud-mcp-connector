@@ -57,14 +57,6 @@ SWITCH_WORDING = {
     "forms": "create forms",
 }
 
-#: The keys whose prose is still pending the docs task of this PR (issue 61): the row in the
-#: table of ``docs/oauth-setup.md`` and the count in its lead sentence arrive with that task,
-#: and this constant dies there. Until then the two checks below cover the documented subset
-#: and nothing more; once the row is written they go red until the constant is deleted, so
-#: the lag cannot silently become the normal state. The marker PENDING finds every tolerance
-#: of this lag.
-PENDING_UNDOCUMENTED_KEYS = frozenset({"forms"})
-
 #: The keys that are about connecting an assistant app, the group the description counts
 #: first. Derived from the key names, so a new OAuth key lands in the right group by itself.
 CONNECT_PREFIXES = ("public_url", "oauth_")
@@ -268,8 +260,7 @@ def test_the_oauth_setup_table_lists_every_field() -> None:
     rows = table_rows(read(OAUTH_SETUP))
     keys = [row[1].strip("`") for row in rows]
 
-    expected = [key for key in field_ids() if key not in PENDING_UNDOCUMENTED_KEYS]
-    assert keys == expected
+    assert keys == field_ids()
 
 
 def test_the_oauth_setup_table_names_the_variable_of_each_key() -> None:
@@ -279,8 +270,7 @@ def test_the_oauth_setup_table_names_the_variable_of_each_key() -> None:
 
 
 def test_the_oauth_setup_lead_counts_the_fields() -> None:
-    documented = len(field_ids()) - len(PENDING_UNDOCUMENTED_KEYS & set(field_ids()))
-    assert lead_count(read(OAUTH_SETUP)) == [documented]
+    assert lead_count(read(OAUTH_SETUP)) == [len(field_ids())]
 
 
 def test_the_lead_count_check_can_go_red() -> None:

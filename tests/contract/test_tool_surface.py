@@ -1314,14 +1314,6 @@ def _expected_level(name: str) -> str:
     )
 
 
-#: The optional tools whose README rows are still pending the docs task of this PR (issue
-#: 61): the permission tables of the three READMEs gain their rows with that task, and this
-#: constant dies there. Until then the gate covers everything else and refuses a pending
-#: tool that is already documented, so a written row turns it red until the constant is
-#: deleted. The marker PENDING finds every tolerance of this lag.
-PENDING_README_TOOLS = frozenset({"forms_browse", "forms_create"})
-
-
 def _permission_findings(documented: dict[str, str], default_tools: set[str]) -> list[str]:
     """What separates one README table from the registry, in the printed form.
 
@@ -1340,11 +1332,7 @@ def _permission_findings(documented: dict[str, str], default_tools: set[str]) ->
     ]
     findings += [
         f"{name} is optional but not documented"
-        for name in sorted(optional_tools - PENDING_README_TOOLS - set(documented))
-    ]
-    findings += [
-        f"{name} is documented while PENDING_README_TOOLS still lists it; delete the constant"
-        for name in sorted(PENDING_README_TOOLS & set(documented))
+        for name in sorted(optional_tools - set(documented))
     ]
     findings += [
         f"{name} is documented as {level}, the registry says {_expected_level(name)}"
@@ -1391,12 +1379,6 @@ async def test_the_permission_gate_reports_a_wrong_level_and_a_missing_row() -> 
     softened = {**documented, "tasks_complete": "conditional-update"}
     assert _permission_findings(softened, default_tools) == [
         "tasks_complete is documented as conditional-update, the registry says modify"
-    ]
-    # The pending tolerance bites in both directions: a row written before the docs task
-    # deletes the constant is a finding too (issue 61).
-    premature = {**documented, "forms_browse": "read"}
-    assert _permission_findings(premature, default_tools) == [
-        "forms_browse is documented while PENDING_README_TOOLS still lists it; delete the constant"
     ]
 
 

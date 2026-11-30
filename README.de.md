@@ -73,6 +73,10 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   Ziel trotzdem ab
 - Mail ist strikt lesend: kein Senden, kein Entwurf, kein Verschieben, kein Markieren, kein
   Löschen, kein Anhang-Download
+- Formulare bleiben, wo ihr Besitzer sie hingelegt hat: die Forms-Tools teilen, exportieren,
+  ändern oder löschen kein Formular, keine Fragen und keine Antworten, und ein angelegtes
+  Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App
+  (`NC_MCP_FORMS`, ab Werk aus)
 - Kein Admin-Zugriff: Der Server handelt als ein Nutzer und erbt genau dessen Rechte
 - Keine Volltextsuche in Dateiinhalten, solange keine Such-App wie Findling installiert ist
 
@@ -122,6 +126,8 @@ abweicht.
 | `mail_browse` | read | Mail-Konten, ihre Postfächer und Nachrichtenköpfe; strikt lesend |
 | `contacts_search` | read | Kontakte in den Adressbüchern |
 | `profile_fields_browse` | read | Felder der App Profile Fields: eigene Werte, für Administratoren Definitionen, Werte eines Kontos und eine exakte Suche; nur verfügbar, wenn der Admin `NC_MCP_PROFILE_FIELDS_READ` aktiviert |
+| `forms_browse` | read | Die Formulare dieses Kontos (die eigenen und die geteilten), ein Formular mit seinen Fragen und Optionen oder ein Fenster seiner Antworten, die Antworten unter ihrer Frage gruppiert; Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu sehen; nur verfügbar, wenn der Admin `NC_MCP_FORMS` aktiviert |
+| `forms_create` | create-only | Ein neues Formular mit seinen Fragen (1 bis 50, in den acht Fragetypen der Forms-App); das Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App; nur verfügbar, wenn der Admin `NC_MCP_FORMS` aktiviert |
 | `unified_search` | read | Die Unified Search von Nextcloud über alle Provider, rechtegeprüft |
 | `prepare_context` | read | Dateien, Notizen, Karten, die nächste Terminwoche, wartende Talk-Gespräche und ungelesene Mails in einem Aufruf |
 | `search` | read | OpenAI-kompatibler Sucheinstieg, delegiert an die Unified Search |
@@ -175,6 +181,42 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
 - In der CI auf Nextcloud 34 gegen das Store-Release der App (4.0.0) gemessen,
   [tests/integration/test_profile_fields_live.py](tests/integration/test_profile_fields_live.py).
   Auf Nextcloud 35 nicht gemessen: Der App Store führt für 35 nur einen Nightly der App.
+
+### Optionale Forms-Integration
+
+- `forms_browse` und `forms_create`: ein lesendes und ein nur anlegendes Tool für die
+  Nextcloud-App Forms, ab Werk aus (Opt-in). 27 Tools im Standard, 29 mit eingeschaltetem
+  Schalter.
+- Voraussetzung: Die App Forms ist installiert und aktiviert.
+- Schalter: "Allow reading and creating forms" (`NC_MCP_FORMS`), wird beim Start gelesen.
+  Ein fehlender, ausgeschalteter oder unbekannter Wert lässt die Tools aus.
+  - Aus dem App Store installiert: Haken unter Administrationseinstellungen, Sicherheit, MCP
+    Connector, setzen oder `occ app_api:app:config:set mcp_connector forms --value on`
+    ausführen (mit `--update-only`, sobald der Schlüssel existiert). Eine Änderung wirkt,
+    nachdem die App einmal deaktiviert und wieder aktiviert wurde.
+  - Jeder andere Modus: `NC_MCP_FORMS=on` in der Umgebung des Servers setzen und ihn neu
+    starten.
+- Was sie tun: `forms_browse` listet die Formulare dieses Kontos (die eigenen und die
+  geteilten, jüngste Änderung zuerst), liest ein Formular mit seinen Fragen und Optionen oder
+  blättert durch die Antworten eines Formulars; Antworten lesen erfordert das Recht, die
+  Ergebnisse des Formulars zu sehen. `forms_create` legt ein Formular mit 1 bis 50 Fragen in
+  den acht Fragetypen der App an und antwortet mit dem Bearbeitungslink des Formulars.
+- Was sie nicht tun: kein Teilen, kein Bearbeiten, kein Löschen, kein Export und kein
+  Veröffentlichen eines Formulars, seiner Fragen oder seiner Antworten. Ein angelegtes
+  Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App.
+  Ein Timeout von `forms_create` heißt nicht, dass nichts angelegt wurde: `forms_browse`
+  listet, was da ist, bevor der Aufruf wiederholt wird.
+- Antworten sind personenbezogene Daten der Menschen, die das Formular ausgefüllt haben. Wer
+  sie sehen darf, entscheidet Forms mit den Berechtigungen des verbundenen Kontos; der
+  Connector fügt keine eigene Regel hinzu ([docs/privacy.md](docs/privacy.md)).
+- Das Audit-Log hält von einem `forms_browse`-Aufruf die Parameternamen `form_id`,
+  `submissions`, `limit` und `offset` fest und von einem `forms_create`-Aufruf keinen
+  Parameter: alles, was das Anlegen entgegennimmt, ist Inhalt.
+- `forms` ist kein Bundle-Name: `NC_MCP_DISABLED_TOOLS` schaltet diese Tools nicht, und der
+  Name dort stoppt den Server beim Start wie jeder unbekannte Name.
+- Auf Nextcloud 34 mit Forms 5.4.5 gemessen; die CI beweist beide Tools live über einen
+  echten MCP-Client,
+  [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Tool-Bundles abschalten
 

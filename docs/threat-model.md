@@ -25,9 +25,9 @@ this page missed.
 
 1. **User content in Nextcloud**: files, mail, calendar entries, tasks (in
    the user's own task lists and in lists other accounts share with the
-   user), notes, Deck cards, contacts, Tables rows, Talk history. The
-   connector stores none of it; it reads per request and the asset stays
-   where it was.
+   user), notes, Deck cards, contacts, Tables rows, Talk history, form
+   submissions. The connector stores none of it; it reads per request and the
+   asset stays where it was.
 2. **Credentials**: per-connection Nextcloud app passwords (AES-GCM
    encrypted at rest, key held in Nextcloud's app configuration, outside the
    database file), OAuth refresh and access tokens and client secrets
@@ -48,7 +48,8 @@ this page missed.
 - **Content authors ↔ the model.** A mail is written by somebody with no
   account on the instance, a Talk message by any co-user, a shared document
   by its collaborators, a task in a shared list by the accounts that share
-  it. Whatever they wrote is handed to a language model
+  it, a form submission by whoever answered the form. Whatever they wrote is
+  handed to a language model
   that does not reliably separate data from instructions.
 - **Identity provider ↔ connector** (token exchange path, off in the
   factory state): tokens presented here are untrusted until the signature,
@@ -143,6 +144,14 @@ decision for the operator, see privacy.md, not a vulnerability).
   there. `tests/integration/test_profile_fields_live.py` measures both
   against a running Nextcloud 34, in CI only; hardening.md section 10 has
   the operator's side.
+- Forms: `forms_browse` and `forms_create` are off by default and register
+  only with `NC_MCP_FORMS=on` (deploy variable or admin setting). The read
+  half reaches the forms of the connected account and, where the account
+  holds the right to see the results of a form, its submissions: answers
+  other people wrote, personal data of the respondents. Who may see a
+  submission is decided by Forms with the permissions of the connected
+  account; the connector adds no rule of its own, and `fetch` resolves no
+  form id. hardening.md section 11 has the operator's side.
 
 ### Denial of service: can this app be used to exhaust the instance?
 
@@ -163,7 +172,9 @@ decision for the operator, see privacy.md, not a vulnerability).
   deliberately not offered. No tool renames, re-shares or changes
   permissions, and nothing moves except `tasks_move`, which relocates one
   task with its subtasks into another own or writable shared list.
-  `files_upload` remains create-only.
+  `files_upload` remains create-only. The Forms tools add one create and one
+  read: `forms_create` starts its form unshared, and that family shares,
+  edits, deletes and exports nothing.
 - Every tool that changes something existing sits behind a switch that
   ships off and needs the ETag read just before. With
   `NC_MCP_FILES_UPDATE` on, `files_update` can replace an existing UTF-8
@@ -207,6 +218,14 @@ here: it marks files and folders, not task lists. The live findings for
 the three tools are in
 [tasks-evidence.md](tasks-evidence.md#modifying-tools-on-nextcloud-35-and-32).
 
+**Form submissions.** The answers in a form are written by whoever filled
+it in, and with `NC_MCP_FORMS` on they reach the model through
+`forms_browse`, like a mail. What an instruction planted there can reach is
+bounded by the family: `forms_create` can create one form with its
+questions, that form starts unshared and reaches nobody until its owner
+publishes it in the Forms app, and the family holds no sharing, no editing,
+no deleting and no export at all.
+
 ## Residual risks, in plain sentences
 
 1. **Prompt injection is reduced, not removed.** A model with a live grant
@@ -232,7 +251,12 @@ the three tools are in
    account private values of other accounts, with
    `NC_MCP_PROFILE_FIELDS_READ` on or off. The connector does not filter
    them; connect no administrator account to an assistant.
-6. **No independent audit has verified any of this yet.** The tests named
+6. **Form submissions are other people's data.** With `NC_MCP_FORMS` on,
+   the connected assistant can read the submissions of every form whose
+   results the account may see. Those are the answers of the people who
+   filled the form in; keep the switch off where the assistant should not
+   see them.
+7. **No independent audit has verified any of this yet.** The tests named
    above are the project's own. The scans that run on every push (CodeQL,
    pip-audit, OpenSSF Scorecard) are external tools but not an audit.
    SECURITY.md is the channel for whoever proves a sentence of this page

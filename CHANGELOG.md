@@ -11,6 +11,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `forms_browse` and `forms_create`: two optional tools for the Nextcloud app Forms, off by
+  default behind one switch. `forms_browse` lists the forms of the connected account, reads
+  one form with its questions and options, or pages through the submissions of one form;
+  reading submissions needs the right to see the results of the form. `forms_create` creates
+  one form with 1 to 50 questions in the eight question types of the app and answers with
+  the edit link of the form. 27 tools by default, 29 with the switch on (#61).
+- The switch "Allow reading and creating forms" (`NC_MCP_FORMS`) is in Administration
+  settings, Security, MCP Connector and declared as an environment variable, so an
+  installation from the app store can switch the two tools on. A change takes effect after
+  you disable and enable this app again.
+- The two tools share nothing, change nothing and delete nothing: no sharing, no editing, no
+  deleting, no export and no publishing of a form, its questions or its submissions. A
+  created form starts unshared; its owner reviews and publishes it in the Forms app. A
+  timeout of `forms_create` does not mean nothing was created: `forms_browse` lists what is
+  there before the call is repeated.
+- Submissions are personal data of the people who answered the form. Who may see them is
+  decided by Forms with the permissions of the connected account. The audit log records the
+  parameter names `form_id`, `submissions`, `limit` and `offset` of a `forms_browse` call
+  and no parameter of a `forms_create` call (#61).
+- CI installs Forms from the app store and proves the two tools live through a real MCP
+  client in the job `integration`: the eight question types in their order, a dropdown of
+  196 options in one request, Arabic text with quotes, a comma and a line break coming back
+  unchanged, and one clean permission error for an account without the right to see results.
+- If the Forms app is missing, the two tools say so and name the step that fixes it.
+
 ## [0.9.1] - 2026-11-26
 
 ### Fixed

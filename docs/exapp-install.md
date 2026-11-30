@@ -104,6 +104,28 @@ provider of that app with or without it and follows the permissions of that app.
 is measured on Nextcloud 34 with Profile Fields 4.0.0 and not on Nextcloud 35, for which
 the app store carries only a nightly of that app.
 
+### Forms switch
+
+One more switch ships off, and it adds two tools: `NC_MCP_FORMS`, config key `forms`, label
+"Allow reading and creating forms". With it on, `forms_browse` reads the forms of the
+connected account, one form with its questions and options, or one window of its
+submissions, and `forms_create` creates one form with its questions, which makes 29 tools
+with the other switches off. Reading submissions needs the right to see the results of the
+form. A created form starts unshared: its owner reviews and publishes it in the Forms app,
+and the two tools share, change and delete nothing. It is set the same three ways as the
+write switches above and takes effect after the app was disabled and enabled again:
+
+```
+occ app_api:app:config:set mcp_connector forms --value on
+occ app_api:app:disable mcp_connector
+occ app_api:app:enable mcp_connector
+```
+
+The tools need the Forms app, and a missing app is answered in one sentence that names it.
+Submissions are personal data of the people who answered the form; who may see them is
+decided by Forms with the permissions of the connected account
+([privacy.md](./privacy.md)).
+
 Check that it came up:
 
 ```
