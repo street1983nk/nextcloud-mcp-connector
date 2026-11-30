@@ -808,3 +808,88 @@ async def test_a_read_back_with_shares_names_the_form_left_behind(
             )
 
     assert f'form {FORM_ID} ("Team survey")' in excinfo.value.message
+
+
+async def _first_post_error(
+    client: httpx.AsyncClient, creds: Credentials, answer: httpx.Response
+) -> tuple[ToolError, list[str]]:
+    """Run a create whose first POST gets ``answer``; return the error and the methods sent."""
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(return_value=answer)
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[]
+            )
+        # Collected inside the block: the router rolls its call list back on exit.
+        methods = [call.request.method for call in mock.calls]
+    return excinfo.value, methods
+
+
+def _is_outcome_unknown(error: ToolError) -> bool:
+    return "outcome is unknown" in error.message and "forms_browse" in error.hint
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [500, 502, 503, 504, 507])
+async def test_a_server_error_on_the_first_post_says_the_outcome_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials, status: int
+) -> None:
+    """A 5xx on the first POST does not prove the empty form was not inserted (issue 61).
+
+    The shared mapping answers "Retry later" for a 5xx and "then try again" for a 507, and
+    that retry is exactly what can place a second empty form in the account. 507 is part of
+    the set: Forms documents no 507 for ``POST /forms``, so one there comes from a layer
+    around the app and says nothing about the row.
+    """
+    answer = httpx.Response(
+        status, json=envelope([], statuscode=status, message="Internal Server Error")
+    )
+    error, methods = await _first_post_error(client, creds, answer)
+
+    assert _is_outcome_unknown(error), error.message
+    for text in (error.message, error.hint):
+        assert "Retry later" not in text
+        assert "try again" not in text
+    assert methods == ["POST"]
+
+
+@pytest.mark.anyio
+async def test_a_server_error_with_an_empty_html_body_on_the_first_post_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """A proxy's 502 with an empty HTML body is the same unknown outcome, not a login page."""
+    answer = httpx.Response(502, content=b"", headers={"Content-Type": "text/html"})
+    error, methods = await _first_post_error(client, creds, answer)
+
+    assert _is_outcome_unknown(error), error.message
+    assert methods == ["POST"]
+
+
+@pytest.mark.anyio
+async def test_a_200_carrying_an_ocs_status_500_on_the_first_post_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """An OCS envelope can carry the server error behind HTTP 200 (OCS v1 style)."""
+    answer = httpx.Response(200, json=envelope([], statuscode=500, message="Internal Error"))
+    error, methods = await _first_post_error(client, creds, answer)
+
+    assert _is_outcome_unknown(error), error.message
+    assert "Retry later" not in error.hint
+    assert methods == ["POST"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [(400, "invalid"), (401, "app password"), (429, "rate limiting")],
+)
+async def test_a_client_error_on_the_first_post_keeps_its_own_answer(
+    client: httpx.AsyncClient, creds: Credentials, status: int, expected: str
+) -> None:
+    """Regression guard: only the server side is an unknown outcome, 4xx keep their wording."""
+    answer = httpx.Response(status, json=envelope([], statuscode=status, message=""))
+    error, methods = await _first_post_error(client, creds, answer)
+
+    assert not _is_outcome_unknown(error)
+    assert expected in error.message
+    assert methods == ["POST"]
