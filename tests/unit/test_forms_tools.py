@@ -971,3 +971,154 @@ async def test_a_created_form_without_a_hash_is_named_by_id_and_title(clients: N
 
     assert f'The form {FORM_ID} ("{title}")' in excinfo.value.message
     assert excinfo.value.hint
+
+
+#: Control characters a model can put into a text, and the one place each field is named by.
+#: ``\r`` is refused on purpose: a line break is ``\n``, and a lone CR is a control character
+#: that renders differently in every client. U+0085 is a C1 control (NEL).
+_CONTROL_CHARACTERS = ["\x00", "\x1b", "\r", "\x7f", "\x85"]
+
+
+def _with_control(field: str, character: str) -> tuple[str, str, list[dict[str, Any]], str]:
+    """A create input with ``character`` in ``field``; returns title, description, questions
+    and the place the refusal must name."""
+    bad = f"before{character}after"
+    title, description = "Team survey", ""
+    question: dict[str, Any] = {"type": "multiple", "text": "Pick one", "options": ["Yes"]}
+    if field == "title":
+        title, place = bad, "title"
+    elif field == "description":
+        description, place = bad, "description"
+    elif field == "text":
+        question["text"], place = bad, "Question 1 text"
+    elif field == "option":
+        question["options"], place = [bad], "Question 1 option 1"
+    else:
+        question["name"], place = bad, "Question 1 name"
+    return title, description, [question], place
+
+
+@pytest.mark.parametrize("character", _CONTROL_CHARACTERS, ids=lambda c: f"U+{ord(c):04X}")
+@pytest.mark.parametrize("field", ["title", "description", "text", "option", "name"])
+@pytest.mark.anyio
+async def test_a_control_character_is_refused_before_the_create(
+    clients: NcClients, field: str, character: str
+) -> None:
+    """Control characters other than line break and tab never reach Forms (issue 61).
+
+    The refusal names the place and the code point, never the raw character, and it comes
+    before the first request of the creation: only the capabilities check may have answered.
+    """
+    title, description, questions, place = _with_control(field, character)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients, title=title, description=description, questions=questions
+            )
+
+    message = excinfo.value.message
+    assert calls.call_count == 0, "nothing may reach the Forms API before the input is valid"
+    assert place.lower() in message.lower(), message
+    assert f"U+{ord(character):04X}" in message
+    assert character not in message
+    assert character not in excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_line_breaks_and_tabs_still_reach_the_client_unchanged(clients: NcClients) -> None:
+    """``\\n`` and ``\\t`` are the two control characters a text may carry, unchanged."""
+    description = "First line\n\tindented second line"
+    text = "Column A\tColumn B\nnext row"
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "long", "text": text, "options": []}, statuscode=201
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        await forms_tools.create(
+            clients,
+            title="Team survey",
+            description=description,
+            questions=[{"type": "long", "text": text}],
+        )
+        # Collected inside the block: the router rolls its call list back on exit.
+        bodies = [
+            json.loads(call.request.content) for call in mock.calls if call.request.method != "GET"
+        ]
+
+    assert bodies == [
+        {},
+        {"keyValuePairs": {"title": "Team survey", "description": description}},
+        {"type": "long", "text": text},
+    ]
+
+
+@pytest.mark.anyio
+async def test_a_name_of_1024_characters_is_accepted(clients: NcClients) -> None:
+    """The cap of a question name is 1024 characters, the bound of an option text."""
+    name = "n" * 1024
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        name_patch = mock.patch(f"{FORM_URL}/questions/11").mock(
+            return_value=httpx.Response(200, json=envelope(11))
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        await forms_tools.create(
+            clients,
+            title="Team survey",
+            description="",
+            questions=[{"type": "short", "text": "Indicator value", "name": name}],
+        )
+        body = json.loads(name_patch.calls.last.request.content)
+
+    assert body == {"keyValuePairs": {"name": name}}
+
+
+@pytest.mark.anyio
+async def test_a_name_of_1025_characters_is_refused_before_the_create(clients: NcClients) -> None:
+    """One character over the cap is refused with the length and the maximum, no request."""
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients,
+                title="Team survey",
+                description="",
+                questions=[{"type": "short", "text": "Indicator value", "name": "n" * 1025}],
+            )
+
+    assert calls.call_count == 0
+    assert "Question 1" in excinfo.value.message
+    assert "1025" in excinfo.value.message
+    assert "1024" in excinfo.value.message
