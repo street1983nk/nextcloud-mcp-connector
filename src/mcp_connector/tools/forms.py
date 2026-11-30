@@ -360,13 +360,19 @@ def _submission(raw: dict[str, Any]) -> dict[str, Any]:
     Several rows of one question (checkboxes) become one list in the order received, and a
     row whose question was deleted later is kept under its own id rather than dropped. A
     row that is not an object is a deformed member and raises, like every other collection
-    of this family (issue 61). The
+    of this family, and so does a row that names no question (``questionId`` missing,
+    ``None`` or a bool), instead of being grouped under the key "None" (issue 61). The
     user is the display name Forms sent, whatever it put there for an anonymous submission;
     the user id is only the fallback when that name is missing.
     """
     answers: dict[str, list[Any]] = {}
     for row in _members(raw.get("answers") or [], "answers"):
-        answers.setdefault(str(row.get("questionId")), []).append(row.get("text"))
+        question = row.get("questionId")
+        if question is None or isinstance(question, bool):
+            raise _shape_error(
+                "Nextcloud answered a submission with an answer that names no question."
+            )
+        answers.setdefault(str(question), []).append(row.get("text"))
     display = raw.get("userDisplayName")
     return {
         "id": raw.get("id"),
