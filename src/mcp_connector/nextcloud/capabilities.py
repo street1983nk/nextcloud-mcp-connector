@@ -103,8 +103,8 @@ _MISSING: dict[str, tuple[str, str]] = {
         "Ask an administrator to enable the Mail app for this account.",
     ),
     "forms": (
-        "The Forms app is not installed on this Nextcloud.",
-        "Ask an administrator to install Nextcloud Forms.",
+        "The Forms app is not installed on this Nextcloud, or it offers no API v3.",
+        "Ask an administrator to install Nextcloud Forms or update it to a version with API v3.",
     ),
 }
 
@@ -296,7 +296,9 @@ def parse(data: Any) -> Capabilities:
         # it is the honest place to look up whether a parameter exists at all.
         spreed_features=_versions(spreed, "features"),
         spreed_chat_max_length=_chat_max_length(spreed),
-        forms_available=forms is not None,
+        # FORMS_PREFIX is the v3 route family, and an older Forms answers it with 404 or
+        # another shape, so Forms counts only when it says it speaks v3 (issue 61).
+        forms_available=forms is not None and "v3" in _versions(forms, "apiVersions"),
     )
 
 
