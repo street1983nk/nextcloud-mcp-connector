@@ -31,6 +31,7 @@ returned (issue 61). Nothing is retried and nothing is removed: a create that st
 its form behind and names it, together with how far it got.
 """
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -146,8 +147,12 @@ async def create_form(
     switch on form creation. A deformed answer and a transport timeout are the other half —
     the request reached the server, an empty form may exist now and the call cannot name it,
     so both raise the one unknown-outcome error that says to look with ``forms_browse``
-    before trying again. One attempt: a second one could place a second empty form in the
-    account.
+    before trying again. A server error on that first POST is the same unknown outcome: any
+    HTTP status of 500 and above, or an OCS ``statuscode`` of 500 and above behind any
+    status, 507 included, since Forms documents no 507 for this route and the shared 507
+    advice ("free up quota, then try again") is the retry this error exists to prevent. 400,
+    401, 403 and 429 keep their own answers. One attempt: a second one could place a second
+    empty form in the account.
 
     Everything after that first POST is one guarded block. Any failure, a timeout and a
     deformed answer included, stops the call at once and raises one error that names the form
@@ -158,6 +163,13 @@ async def create_form(
     """
     try:
         response = await ocs.ocs_post(client, creds, FORMS_PREFIX, {})
+        if _server_side(response):
+            # A server error is no proof that the row was not inserted, and the shared
+            # mapping would answer "Retry later" (5xx) or "then try again" (507): exactly the
+            # retry that can place a second empty form. 507 is included on purpose, because
+            # Forms documents no 507 for POST /forms, so one here comes from a layer in front
+            # of or around the app and says nothing about the row (issue 61).
+            raise _create_outcome_unknown() from None
         created = ocs.parse_ocs(response, what="the new form")
     except ToolError as exc:
         if exc.reason == REASON_PERMISSION_DENIED:
@@ -264,6 +276,25 @@ async def _post_options(
             message=f"Nextcloud stored {len(added)} of the {len(option_texts)} options sent.",
             hint="The question is half finished; the call stops here.",
         )
+
+
+def _server_side(response: httpx.Response) -> bool:
+    """Whether the answer of the first POST is a server error, by status line or envelope.
+
+    No HTTP here, only the answer already received. A body that is not JSON, or JSON
+    without an integer ``ocs.meta.statuscode``, is decided by the status line alone and
+    otherwise falls through to the shared parser.
+    """
+    if response.status_code >= 500:
+        return True
+    try:
+        payload = json.loads(response.text)
+    except ValueError:
+        return False
+    envelope = payload.get("ocs") if isinstance(payload, dict) else None
+    meta = envelope.get("meta") if isinstance(envelope, dict) else None
+    status = meta.get("statuscode") if isinstance(meta, dict) else None
+    return isinstance(status, int) and not isinstance(status, bool) and status >= 500
 
 
 def _created_id(payload: dict[str, Any], what: str) -> int:
