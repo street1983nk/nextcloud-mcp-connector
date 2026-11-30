@@ -30,6 +30,7 @@ could act as a session store (D-20), and no tool that stops to ask the user mid 
 import ast
 import io
 import tokenize
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -2381,3 +2382,228 @@ def test_the_patch_key_check_reports_each_planted_widening(case: str) -> None:
     planted = text.replace(old, new)
     assert planted != text, f"the planted edit no longer applies: {old.strip()}"
     assert _patch_key_findings(ast.parse(planted)), f"the check missed: {case}"
+
+
+# --- Issue 61: every HTTP call site of the Forms family, by file, function and kind ---------
+#
+# The needles above know routes and the PATCH gate knows one verb. What neither can say is
+# "these three modules make these requests and no others": a second ``ocs_post`` in a read
+# function, a POST in the tool layer, or a verb reached through ``getattr`` would pass every
+# check above as long as its path is not a needle. The positive list below closes that gap.
+
+#: The three modules of the Forms family whose HTTP call sites are pinned one by one.
+FORMS_HTTP_MODULES = ("nextcloud/clients/forms.py", "tools/forms.py", "server/opt_forms.py")
+
+#: Attribute calls that send (or prepare) a request whatever their receiver is called.
+_HTTP_VERB_ATTRS = frozenset(
+    {
+        "post",
+        "put",
+        "patch",
+        "delete",
+        "head",
+        "options",
+        "request",
+        "build_request",
+        "send",
+        "stream",
+    }
+)
+
+#: Keywords only a request call carries; with one of them a ``.get(`` is a request.
+_REQUEST_KEYWORDS = frozenset({"headers", "auth", "params"})
+
+#: The pin, built from the code as it stands after the review fixes (issue 61): three reads,
+#: the create (its first POST, its question POSTs, its read back), the one PATCH and the
+#: options add, all in the client, and nothing at all in the tool layer or the server module.
+FORMS_HTTP_SITES = Counter(
+    {
+        ("nextcloud/clients/forms.py", "list_forms", "ocs_get"): 1,
+        ("nextcloud/clients/forms.py", "get_form", "ocs_get"): 1,
+        ("nextcloud/clients/forms.py", "list_submissions", "ocs_get"): 1,
+        ("nextcloud/clients/forms.py", "create_form", "ocs_post"): 2,
+        ("nextcloud/clients/forms.py", "create_form", "ocs_get"): 1,
+        ("nextcloud/clients/forms.py", "_patch_created", "patch"): 1,
+        ("nextcloud/clients/forms.py", "_post_options", "ocs_post"): 1,
+    }
+)
+
+
+def _forms_http_sites(relative: str, tree: ast.AST) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """Every HTTP call site of one module as ``(file, function, kind)``, plus findings.
+
+    A pure function over the syntax tree, the same walker pattern as :func:`_patch_findings`:
+
+    *   a call of a name or attribute ``ocs_<x>`` other than ``ocs_url`` is a site of kind
+        ``ocs_<x>`` (``ocs_get``, ``ocs_post``, ``ocs_put``, ``ocs_delete``, ...);
+    *   an attribute call in :data:`_HTTP_VERB_ATTRS` is a site of that kind, whatever the
+        receiver is called;
+    *   an attribute call ``.get(`` is a site of kind ``get`` only when the last identifier
+        of its receiver contains ``client`` or is ``httpx``, or when the call passes one of
+        :data:`_REQUEST_KEYWORDS`. That rule is what keeps the many ``dict.get(`` reads of
+        these modules out, and a request through a receiver named otherwise still needs one
+        of those keywords to authenticate at all;
+    *   ``getattr(x, "<verb>")`` with a verb or ``get`` as a constant is a site of kind
+        ``getattr:<verb>``, and ``getattr`` with a second argument that is not a constant is
+        a finding (``dynamic getattr``);
+    *   an attribute in load context named after a verb (``get`` and ``options`` excepted)
+        that is not itself called is a finding (``bare reference``): ``send = client.post``
+        would otherwise send a request through a name no rule above knows. ``options`` is
+        excepted because ``QuestionSpec.options`` is a data field this family reads; a call
+        ``.options(`` is still a site.
+    """
+    sites: list[tuple[str, str, str]] = []
+    findings: list[str] = []
+    verbs = _HTTP_VERB_ATTRS | {"get"}
+
+    def last_identifier(node: ast.AST) -> str:
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        return ""
+
+    class Walker(ast.NodeVisitor):
+        def __init__(self) -> None:
+            self.stack: list[str] = []
+            self.called: set[int] = set()
+
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+            self._function(node)
+
+        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+            self._function(node)
+
+        def _function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
+            self.stack.append(node.name)
+            self.generic_visit(node)
+            self.stack.pop()
+
+        def _site(self, kind: str) -> None:
+            sites.append((relative, self.stack[-1] if self.stack else "<module>", kind))
+
+        def visit_Call(self, node: ast.Call) -> None:
+            func = node.func
+            self.called.add(id(func))
+            name = last_identifier(func)
+            if name.startswith("ocs_") and name != "ocs_url":
+                self._site(name)
+            elif isinstance(func, ast.Attribute) and func.attr in _HTTP_VERB_ATTRS:
+                self._site(func.attr)
+            elif isinstance(func, ast.Attribute) and func.attr == "get":
+                receiver = last_identifier(func.value)
+                if (
+                    "client" in receiver
+                    or receiver == "httpx"
+                    or any(kw.arg in _REQUEST_KEYWORDS for kw in node.keywords)
+                ):
+                    self._site("get")
+            elif isinstance(func, ast.Name) and func.id == "getattr" and len(node.args) >= 2:
+                attribute = node.args[1]
+                if not isinstance(attribute, ast.Constant):
+                    findings.append(f"{relative}:{node.lineno}: dynamic getattr")
+                elif attribute.value in verbs:
+                    self._site(f"getattr:{attribute.value}")
+            self.generic_visit(node)
+
+        def visit_Attribute(self, node: ast.Attribute) -> None:
+            if (
+                isinstance(node.ctx, ast.Load)
+                and node.attr in _HTTP_VERB_ATTRS - {"options"}
+                and id(node) not in self.called
+            ):
+                findings.append(f"{relative}:{node.lineno}: bare reference to .{node.attr}")
+            self.generic_visit(node)
+
+    Walker().visit(tree)
+    return sites, findings
+
+
+def _forms_http_difference(sources: Iterable[tuple[str, ast.AST]]) -> list[str]:
+    """Everything the Forms modules hold beyond or short of :data:`FORMS_HTTP_SITES`."""
+    sites: list[tuple[str, str, str]] = []
+    findings: list[str] = []
+    for relative, tree in sources:
+        if relative in FORMS_HTTP_MODULES:
+            found, problems = _forms_http_sites(relative, tree)
+            sites.extend(found)
+            findings.extend(problems)
+    actual = Counter(sites)
+    extra = actual - FORMS_HTTP_SITES
+    missing = FORMS_HTTP_SITES - actual
+    findings.extend(f"extra site: {site} x{count}" for site, count in sorted(extra.items()))
+    findings.extend(f"missing site: {site} x{count}" for site, count in sorted(missing.items()))
+    return findings
+
+
+def _forms_http_sources() -> list[tuple[str, ast.AST]]:
+    return [(name, tree) for name, tree in _parsed_sources() if name in FORMS_HTTP_MODULES]
+
+
+def test_every_forms_http_site_is_on_the_positive_list() -> None:
+    """Issue 61: the three Forms modules make exactly the pinned requests, and nothing else."""
+    sources = _forms_http_sources()
+    assert sorted(name for name, _ in sources) == sorted(FORMS_HTTP_MODULES)
+    difference = _forms_http_difference(sources)
+    assert difference == [], "the Forms HTTP call sites changed:\n" + "\n".join(difference)
+
+
+def test_tools_forms_holds_no_post() -> None:
+    """The tool layer never posts itself, whatever the pin above says (issue 61)."""
+    tree = dict(_forms_http_sources())["tools/forms.py"]
+    sites, findings = _forms_http_sites("tools/forms.py", tree)
+    posts = [site for site in sites if "post" in site[2]]
+    assert posts == [], f"tools/forms.py posts: {posts}"
+    assert findings == [], findings
+
+
+#: Planted variants of the real modules, each one way a further request could slip in.
+_PLANTED_FORMS_SITES = {
+    "a second ocs_post in list_forms": (
+        "nextcloud/clients/forms.py",
+        '    params = {"type": "shared"} if shared else None\n',
+        (
+            "    await ocs.ocs_post(client, creds, FORMS_PREFIX, {})\n"
+            '    params = {"type": "shared"} if shared else None\n'
+        ),
+    ),
+    "a post in the tool layer": (
+        "tools/forms.py",
+        "    _checked_title(title)\n",
+        "    await clients.client.post(url)\n    _checked_title(title)\n",
+    ),
+    "a delete through getattr": (
+        "nextcloud/clients/forms.py",
+        "    form = int(form_id)\n",
+        '    form = int(form_id)\n    await getattr(client, "delete")(url)\n',
+    ),
+    "a bare alias of post": (
+        "nextcloud/clients/forms.py",
+        "    form = int(form_id)\n",
+        "    form = int(form_id)\n    send = client.post\n",
+    ),
+    "a dynamic getattr": (
+        "nextcloud/clients/forms.py",
+        "    form = int(form_id)\n",
+        '    form = int(form_id)\n    verb = "post"\n    await getattr(client, verb)(url)\n',
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_FORMS_SITES))
+def test_the_forms_site_checker_reports_planted_sites(case: str) -> None:
+    """Counter proof per variant, built in memory from the real source text."""
+    relative, old, new = _PLANTED_FORMS_SITES[case]
+    text = (SRC / relative).read_text(encoding="utf-8").replace("\r\n", "\n")
+    planted = text.replace(old, new, 1)
+    assert planted != text, f"the planted edit no longer applies: {old.strip()}"
+    sources = [
+        (name, ast.parse(planted) if name == relative else tree)
+        for name, tree in _forms_http_sources()
+    ]
+    assert _forms_http_difference(sources), f"the site checker missed: {case}"
+
+
+def test_the_forms_site_checker_leaves_the_real_sources_alone() -> None:
+    """Honest control: the unmodified modules give no difference at all."""
+    assert _forms_http_difference(_forms_http_sources()) == []
