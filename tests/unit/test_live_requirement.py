@@ -214,7 +214,10 @@ def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
 
     ``tests/integration/test_forms_live.py`` runs in its own proof step below, and the
     job-wide suite runs without it (the deselect is pinned here: the proof may not run
-    twice), so the app has to be there before either measures anything. The step this test
+    twice), so the app has to be there before either measures anything. The guard step is
+    also pinned as the FIRST install attempt: the bootstrap script below it installs the
+    app as its fallback, and a guard that runs second only ever meets "already installed".
+    The step this test
     pins is the CI guard in the shape of the Profile Fields one (issue 61): a failing
     install, enable or listing is a finding and never a silent skip, so each failure point
     carries its own titled error and the step logs the version of record the suite measured.
@@ -223,8 +226,10 @@ def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
     steps = _steps(_job(workflow, "integration"))
     install = [i for i, step in enumerate(steps) if "app:install forms" in step]
     suite = [i for i, step in enumerate(steps) if "uv run pytest -m integration" in step]
-    assert len(install) == len(suite) == 1, (install, suite)
+    bootstrap = [i for i, step in enumerate(steps) if "bootstrap_test_nc.sh" in step]
+    assert len(install) == len(suite) == len(bootstrap) == 1, (install, suite, bootstrap)
     assert install[0] < suite[0], "the Forms app is installed before the suite measures it"
+    assert install[0] < bootstrap[0], "the guard step is the first install attempt"
     assert "--deselect tests/integration/test_forms_live.py" in steps[suite[0]]
     installing = steps[install[0]]
     assert "::error title=Forms is not installable::" in installing

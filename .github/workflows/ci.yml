@@ -319,17 +319,16 @@ jobs:
       - name: Start the test Nextcloud
         # --wait honours the healthcheck in compose.test.yml, so no sleep is needed.
         run: docker compose -f compose.test.yml up -d --wait
-      - name: Bootstrap apps, users, calendar and address book
-        run: bash scripts/bootstrap_test_nc.sh
       - name: Install the Forms app from the app store
         # tests/integration/test_forms_live.py is the live proof of forms_browse and
         # forms_create (issue 61) and runs in its own step below; the job-wide suite runs
         # without the file (--deselect), so the proof cannot run twice.
-        # The bootstrap script installs the app like notes, deck and tables; this step is
-        # the CI guard in the shape of the Profile Fields one: a failing store install is a
-        # finding and never a silent skip, so the step prints the version of record and the
-        # answer of occ and fails with an annotation instead of leaving the proof below to
-        # pass over nothing. Every failure point carries its own titled error.
+        # This step is the FIRST install attempt and the CI guard in the shape of the
+        # Profile Fields one: a failing store install is a finding and never a silent skip,
+        # so the step prints the version of record and the answer of occ and fails with an
+        # annotation instead of leaving the proof below to pass over nothing. The bootstrap
+        # script below installs the app like notes, deck and tables and is the fallback.
+        # Every failure point carries its own titled error.
         run: |
           occ() { docker compose -f compose.test.yml exec -T --user www-data nextcloud php occ "$@"; }
           occ status | tee nc-status.txt
@@ -351,6 +350,8 @@ jobs:
             echo "::error title=Forms is not in the enabled list::app:list holds no forms entry. The live proof of forms_browse and forms_create did not run."
             exit 1
           fi
+      - name: Bootstrap apps, users, calendar and address book
+        run: bash scripts/bootstrap_test_nc.sh
       - name: Install locked environment
         run: uv sync --frozen --extra documents
       - name: Forms live proof of forms_browse and forms_create (issue 61)
