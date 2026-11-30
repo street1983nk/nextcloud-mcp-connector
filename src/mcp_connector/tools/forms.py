@@ -72,14 +72,14 @@ OPTION_TYPES = frozenset({"multiple", "multiple_unique", "dropdown"})
 PLAIN_TYPES = frozenset({"short", "long", "date", "linearscale", "file"})
 
 #: The bounds, in characters, of the Forms API v3 data structure (title max. 256, description
-#: max. 8192, question text max. 2048, name max. 255, option text max. 1024). Lengths are
-#: counted in characters, not bytes.
+#: max. 8192, question text max. 2048, option text max. 1024). Lengths are counted in
+#: characters, not bytes. The technical name carries no bound at all: its column has none
+#: (measured on Forms 5.4.5, Task 6; see :func:`_name`).
 MAX_TITLE = 256
 MAX_DESCRIPTION = 8192
 MAX_TEXT = 2048
 MAX_OPTIONS = 500
 MAX_OPTION = 1024
-MAX_NAME = 255
 
 #: The number of questions one form takes.
 MIN_QUESTIONS = 1
@@ -476,21 +476,25 @@ def _options(value: Any, position: int, kind: str) -> tuple[str, ...]:
 
 
 def _name(value: Any, position: int) -> str:
-    """The name of one question: "" for none, otherwise non-blank and at most 255."""
+    """The name of one question: "" for none, otherwise non-blank. No length bound.
+
+    Measured on Forms 5.4.5 (Task 6, .local/mediciones_t6.txt): names of 255, 256, 512,
+    1024, 65,536 and 131,072 characters were all accepted and stored whole, so the column
+    has no practical length limit and the 255 this tool once assumed is gone. What remains
+    are the two rules the plan carried beside the bound: the name is not blank, and no two
+    questions of one call share one (the uniqueness check lives in :func:`_specs`).
+    """
     if not isinstance(value, str):
         raise ToolError(
             message=f"Question {position} has a name that is not text.",
-            hint=f"The name is at most {MAX_NAME} characters, or left out.",
+            hint="Give the question a name with text in it, or leave name out.",
         )
     if not value:
         return ""
-    if not value.strip() or len(value) > MAX_NAME:
+    if not value.strip():
         raise ToolError(
-            message=(
-                f"Question {position} has a name that is blank or longer than "
-                f"{MAX_NAME} characters."
-            ),
-            hint=f"The name is 1 to {MAX_NAME} characters, or left out.",
+            message=f"Question {position} has a name that is blank.",
+            hint="Give the question a name with text in it, or leave name out.",
         )
     return value
 

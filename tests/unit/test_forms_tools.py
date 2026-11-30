@@ -561,6 +561,56 @@ async def test_arabic_and_punctuation_reach_the_client_unchanged(clients: NcClie
 
 
 @pytest.mark.anyio
+async def test_a_long_technical_name_reaches_the_client_unchanged(clients: NcClients) -> None:
+    """A question name of 300 characters is accepted and goes out exactly as given.
+
+    Measured on Forms 5.4.5 (Task 6, .local/mediciones_t6.txt): a technical name PATCHed
+    with 255, 256, 512, 1024, 65,536 and 131,072 characters answered 200 at every size and
+    read back stored whole, so the column has no practical length limit and this tool
+    enforces none.
+    """
+    name = "n" * 300
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.patch(f"{FORM_URL}/questions/11").mock(
+            return_value=httpx.Response(200, json=envelope(11))
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        await forms_tools.create(
+            clients,
+            title="Team survey",
+            description="",
+            questions=[{"type": "short", "text": "Indicator value", "name": name}],
+        )
+        # Collected inside the block: the router rolls its call list back on exit.
+        bodies = [
+            json.loads(call.request.content) for call in mock.calls if call.request.method != "GET"
+        ]
+
+    assert bodies == [
+        {},
+        {"keyValuePairs": {"title": "Team survey"}},
+        {"type": "short", "text": "Indicator value"},
+        {"keyValuePairs": {"name": name}},
+    ]
+
+
+@pytest.mark.anyio
 async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: NcClients) -> None:
     """The exact answer keys of the create, with the edit link built from the base URL.
 
