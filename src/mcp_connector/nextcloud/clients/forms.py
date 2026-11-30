@@ -138,14 +138,16 @@ async def create_form(
     answers its id, one PATCH sets the title (and the description when there is one), every
     question is a POST of ``{type, text}`` followed by its PATCH when it is required or has a
     name and by its options request when it has options, and one final GET reads back what
-    is there now. That read back is accepted only with its question list: an answer that
-    does not describe the form is one more failure of the guarded block below and not a
-    shape error for the caller to name (issue 61).
+    is there now. That read back is accepted only when it describes the form — integer id,
+    title, question objects, empty ``shares``: anything else is one more failure of the
+    guarded block below and not a shape error for the caller to name (issue 61).
 
-    The first POST is the one request whose failure leaves nothing behind to name. Its 403 is
-    the administrator's switch on form creation, and its timeout is a write whose outcome is
-    unknown, exactly like a Talk message: one attempt, because a second one could place a
-    second empty form in the account.
+    The 403 of the first POST leaves nothing behind to name: that is the administrator's
+    switch on form creation. A deformed answer and a timeout are the other half — the
+    request reached the server, an empty form may exist now and the answer carried no id to
+    name it by, which is why that refusal says to look with ``forms_browse`` before trying
+    again. One attempt, exactly like a Talk message: a second one could place a second empty
+    form in the account.
 
     Everything after that first POST is one guarded block. Any failure, a timeout and a
     deformed answer included, stops the call at once and raises one error that names the form
@@ -156,12 +158,17 @@ async def create_form(
     """
     try:
         response = await ocs.ocs_post(client, creds, FORMS_PREFIX, {})
-        created = _as_dict(ocs.parse_ocs(response, what="the new form"), what="a form")
-        form_id = _created_id(created, what="the new form")
+        created = ocs.parse_ocs(response, what="the new form")
     except ToolError as exc:
         if exc.reason == REASON_PERMISSION_DENIED:
             raise _no_creation_right() from None
         raise
+    # A deformed answer is not "nothing left behind": the POST reached the server and the
+    # empty form may exist, with no id in this answer to name it by (issue 61).
+    try:
+        form_id = _created_id(_as_dict(created, what="a form"), what="the new form")
+    except ToolError as exc:
+        raise _create_outcome_unknown() from exc
 
     form_path = f"{FORMS_PREFIX}/{form_id}"
     stored = 0
@@ -191,18 +198,13 @@ async def create_form(
 
         response = await ocs.ocs_get(client, creds, form_path)
         form = _as_dict(ocs.parse_ocs(response, what=f"the form {form_id}"), what="a form")
-        # The read back is only a read back when it describes the form: an answer without its
-        # question list is a deformed answer of this same guarded block and takes the same
-        # way out, instead of a shape error in the caller that names no form and invites a
-        # second create (issue 61).
-        if not isinstance(form.get("questions"), list):
-            raise ToolError(
-                message="Nextcloud answered the finished form without its list of questions.",
-                hint=_SHAPE_HINT,
-            )
+        # The read back is only a read back when it describes the form: an answer that lacks
+        # one of its four truths is a deformed answer of this same guarded block and takes
+        # the same way out, instead of a success answer carrying nulls (issue 61).
+        _checked_read_back(form)
         return form
-    except (ToolError, httpx.HTTPError):
-        raise _unfinished_form(form_id, title, stored, len(questions)) from None
+    except (ToolError, httpx.HTTPError) as exc:
+        raise _unfinished_form(form_id, title, stored, len(questions)) from exc
 
 
 async def _patch_created(
@@ -270,6 +272,35 @@ def _created_id(payload: dict[str, Any], what: str) -> int:
     return value
 
 
+def _checked_read_back(form: dict[str, Any]) -> None:
+    """The finished form as the caller needs it, checked field by field (issue 61).
+
+    Measured on the read-back of Forms 5.4.5: the form carries its integer id, its title,
+    its questions as objects and an empty ``shares`` list. Anything else cannot be
+    described to the caller, and the create has already happened, so it is one more failure
+    of the guarded block: the named error about the form left behind, instead of a success
+    answer carrying nulls.
+    """
+    identity = form.get("id")
+    if isinstance(identity, bool) or not isinstance(identity, int):
+        raise ToolError(
+            message="Nextcloud answered the finished form without an integer id.",
+            hint=_SHAPE_HINT,
+        )
+    if not isinstance(form.get("title"), str):
+        raise ToolError(
+            message="Nextcloud answered the finished form without its title.",
+            hint=_SHAPE_HINT,
+        )
+    _as_list(form.get("questions"), what="questions of the finished form")
+    shares = form.get("shares")
+    if not isinstance(shares, list) or shares:
+        raise ToolError(
+            message="Nextcloud answered the finished form without its empty shares list.",
+            hint=_SHAPE_HINT,
+        )
+
+
 def _unfinished_form(form_id: int, title: str, stored: int, total: int) -> ToolError:
     """The one error of a create that stopped with the form already in place.
 
@@ -300,13 +331,43 @@ def _no_creation_right() -> ToolError:
     )
 
 
+def _create_outcome_unknown() -> ToolError:
+    """The first POST answered without the id of the new form: the outcome is unknown.
+
+    The request reached the server (it answered), so the empty form may exist now and
+    nothing in this answer names it. A blind retry is the dangerous half of this error: it
+    would place a second empty form in the account, so the hint points at ``forms_browse``
+    first (issue 61).
+    """
+    return ToolError(
+        message=(
+            "Nextcloud answered the create without the id of the new form, so it is unknown "
+            "whether a form was created."
+        ),
+        hint=(
+            "Look at the form list with forms_browse before calling create again, so a retry "
+            "does not make a second form."
+        ),
+    )
+
+
 def _as_list(payload: Any, what: str) -> list[dict[str, Any]]:
     if not isinstance(payload, list):
         raise ToolError(
             message=f"Nextcloud answered with something that is not a list of {what}.",
             hint=_SHAPE_HINT,
         )
-    return [item for item in payload if isinstance(item, dict)]
+    items: list[dict[str, Any]] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            raise ToolError(
+                message=(
+                    f"Nextcloud answered a list of {what} with a member that is not an object."
+                ),
+                hint=_SHAPE_HINT,
+            )
+        items.append(item)
+    return items
 
 
 def _as_dict(payload: Any, what: str) -> dict[str, Any]:

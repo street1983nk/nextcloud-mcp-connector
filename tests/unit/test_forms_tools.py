@@ -611,6 +611,177 @@ async def test_a_long_technical_name_reaches_the_client_unchanged(clients: NcCli
 
 
 @pytest.mark.anyio
+async def test_an_out_of_range_timestamp_is_answered_as_null(clients: NcClients) -> None:
+    """One absurd timestamp does not take the list with it: the field answers ``null``.
+
+    ``datetime.fromtimestamp`` raises OverflowError, OSError or ValueError outside the
+    platform range (10**30 reproduces it), and a list projection has to survive it.
+    """
+    owned = envelope(
+        [{"id": 7, "title": "Absurd", "lastUpdated": 10**30, "expires": 10**30, "state": 0}]
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORMS_URL).side_effect = [
+            httpx.Response(200, json=owned),
+            httpx.Response(200, json=envelope([])),
+        ]
+        answer = await forms_tools.browse(
+            clients, form_id=None, submissions=False, limit=25, offset=0
+        )
+
+    assert answer["count"] == 1
+    assert answer["forms"][0]["expires"] is None
+
+
+@pytest.mark.anyio
+async def test_a_form_list_with_a_non_object_row_is_an_error(clients: NcClients) -> None:
+    """A row that is not an object is a deformed member and raises; nothing is dropped."""
+    owned = envelope([{"id": 1, "title": "A", "lastUpdated": 1, "state": 0, "expires": 0}, "junk"])
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORMS_URL).mock(return_value=httpx.Response(200, json=owned))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=None, submissions=False, limit=25, offset=0)
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_form_list_with_a_row_without_an_id_is_an_error(clients: NcClients) -> None:
+    """An id-less row is a deformed member: two of them may not collapse onto one entry."""
+    owned = envelope([{"title": "No id", "lastUpdated": 1, "state": 0, "expires": 0}])
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORMS_URL).mock(return_value=httpx.Response(200, json=owned))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=None, submissions=False, limit=25, offset=0)
+
+    assert "without a usable id" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_form_with_a_non_object_question_is_an_error(clients: NcClients) -> None:
+    """The question list of a form is checked member by member."""
+    payload = fixture("forms_form.json")
+    payload["ocs"]["data"]["questions"].append("junk")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(
+                clients, form_id=FORM_ID, submissions=False, limit=25, offset=0
+            )
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_question_with_a_non_object_option_is_an_error(clients: NcClients) -> None:
+    """The option list of a question is checked member by member."""
+    payload = fixture("forms_form.json")
+    payload["ocs"]["data"]["questions"][2]["options"].append("junk")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(
+                clients, form_id=FORM_ID, submissions=False, limit=25, offset=0
+            )
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_submissions_window_with_a_non_object_row_is_an_error(clients: NcClients) -> None:
+    """A submission row that is not an object is a deformed member."""
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["submissions"].append("junk")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=FORM_ID, submissions=True, limit=25, offset=0)
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_submissions_window_with_a_non_object_question_is_an_error(
+    clients: NcClients,
+) -> None:
+    """The question list of a submissions window is checked member by member."""
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["questions"].append("junk")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=FORM_ID, submissions=True, limit=25, offset=0)
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_the_title_upper_bound_counts_the_raw_string(clients: NcClients) -> None:
+    """256 characters plus a trailing space is too long; 256 clean characters pass.
+
+    The title reaches Forms unchanged, so the upper bound counts the raw string: the strip
+    only decides whether the title is blank (the plan amendment of the final review).
+    """
+    clean = "t" * 256
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients, title=clean + " ", description="", questions=ONE_QUESTION
+            )
+
+    assert calls.call_count == 0
+    assert "maximum" in excinfo.value.message
+
+    # The first block warmed the capabilities cache; the second one may not skip its request.
+    capabilities.clear_cache()
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        answer = await forms_tools.create(
+            clients, title=clean, description="", questions=ONE_QUESTION
+        )
+
+    assert answer["created"] is True
+
+
+@pytest.mark.anyio
 async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: NcClients) -> None:
     """The exact answer keys of the create, with the edit link built from the base URL.
 

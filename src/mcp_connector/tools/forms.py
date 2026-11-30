@@ -150,8 +150,9 @@ async def create(
     description, the number of questions and every single question are checked before a
     single POST goes out. Every refusal names its place and says what is allowed.
 
-    The texts reach the client unchanged. The validation counts the title and the question
-    text after a strip (the app refuses a blank one), and nothing is trimmed, escaped or
+    The texts reach the client unchanged. A title or question text that is blank after a
+    strip is refused, and the upper bounds count the raw string, because what is validated
+    is exactly what Forms receives; nothing is trimmed, escaped or
     normalised on the way out: Arabic, quotes, commas and line breaks arrive as given.
 
     The answer is built from the form the client's final GET read back, so ``question_count``
@@ -206,6 +207,10 @@ async def _form_list(clients: NcClients) -> dict[str, Any]:
     seen: set[Any] = set()
     for entry, is_owned in [(item, True) for item in owned] + [(item, False) for item in shared]:
         identity = entry.get("id")
+        # An id-less row is a deformed member and not a row that collapses onto every other
+        # id-less row in the merge (issue 61).
+        if not isinstance(identity, (int, str)):
+            raise _shape_error("Nextcloud answered the form list with a row without a usable id.")
         if identity in seen:
             continue
         seen.add(identity)
@@ -248,17 +253,34 @@ def _form_questions(form: dict[str, Any]) -> list[dict[str, Any]]:
     """The question list of a form answer, or a shape error when it is not a list.
 
     The silent-empty pattern this family refuses: a form answered without its questions is
-    not a form with zero questions, and the two readings end in different next steps.
+    not a form with zero questions, and the two readings end in different next steps. A
+    member that is not an object is the same refusal (issue 61).
     """
     raw = form.get("questions")
     if not isinstance(raw, list):
         raise _shape_error("Nextcloud answered the form without its list of questions.")
-    return [item for item in raw if isinstance(item, dict)]
+    return _members(raw, "questions")
+
+
+def _members(items: list[Any], what: str) -> list[dict[str, Any]]:
+    """Every member of an answer list is an object; a member that is not raises.
+
+    Silent dropping is the pattern this plan refuses everywhere: one deformed row is named
+    instead of disappearing from the answer (issue 61).
+    """
+    members: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            raise _shape_error(
+                f"Nextcloud answered a list of {what} with a member that is not an object."
+            )
+        members.append(item)
+    return members
 
 
 def _question(question: dict[str, Any]) -> dict[str, Any]:
     """One question: its text and its options, with the option texts in their ``order``."""
-    options = [item for item in question.get("options") or [] if isinstance(item, dict)]
+    options = _members(question.get("options") or [], "options")
     options.sort(key=lambda option: _int(option.get("order")))
     return {
         "id": question.get("id"),
@@ -301,8 +323,8 @@ async def _submissions(
         raise _shape_error(
             "Nextcloud answered the submissions window without an integer filteredSubmissionsCount."
         )
-    raw_submissions = [item for item in listed if isinstance(item, dict)]
-    questions = [item for item in carried if isinstance(item, dict)]
+    raw_submissions = _members(listed, "submissions")
+    questions = _members(carried, "questions")
     end = offset + len(raw_submissions)
     return {
         "form_id": form_id,
@@ -344,11 +366,21 @@ def _submission(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def _checked_title(title: str) -> None:
-    """The title is 1 to :data:`MAX_TITLE` characters after a strip (the app refuses blank)."""
-    if not 1 <= len(title.strip()) <= MAX_TITLE:
+    """The title is non-blank after a strip and at most :data:`MAX_TITLE` characters raw.
+
+    The upper bound counts the raw string and not the stripped one: the title reaches Forms
+    unchanged, so the bound has to hold for exactly what is sent (the plan amendment of the
+    final review). A 256 character title with a trailing space is therefore too long.
+    """
+    if not title.strip():
         raise ToolError(
             message=f"The form needs a title of 1 to {MAX_TITLE} characters.",
             hint="Give the form the title the respondent reads.",
+        )
+    if len(title) > MAX_TITLE:
+        raise ToolError(
+            message=(f"The title is {len(title)} characters long, and the maximum is {MAX_TITLE}."),
+            hint="Shorten the title to the maximum.",
         )
 
 
@@ -420,10 +452,17 @@ def _spec(item: Any, position: int) -> QuestionSpec:
             hint=_TYPES_HINT,
         )
     text = item.get("text")
-    if not isinstance(text, str) or not 1 <= len(text.strip()) <= MAX_TEXT:
+    if not isinstance(text, str) or not text.strip():
         raise ToolError(
             message=f"{where} needs text of 1 to {MAX_TEXT} characters.",
             hint="Give the question the text the respondent reads.",
+        )
+    if len(text) > MAX_TEXT:
+        raise ToolError(
+            message=(
+                f"{where} text is {len(text)} characters long, and the maximum is {MAX_TEXT}."
+            ),
+            hint="Shorten the question text to the maximum.",
         )
     return QuestionSpec(
         type=kind,
@@ -518,11 +557,16 @@ def _iso(value: Any) -> str | None:
 
     The format is the one the other tools of this server produce
     (:func:`mcp_connector.tools.mail` and :func:`mcp_connector.tools.chatgpt` build their
-    timestamps the same way), so a model meets one shape everywhere.
+    timestamps the same way), so a model meets one shape everywhere. A timestamp outside
+    the platform range is answered as ``null``: one absurd value may not take the whole
+    projection with it (issue 61).
     """
     if isinstance(value, bool) or not isinstance(value, int) or value == 0:
         return None
-    return datetime.fromtimestamp(value, tz=UTC).isoformat()
+    try:
+        return datetime.fromtimestamp(value, tz=UTC).isoformat()
+    except (OSError, OverflowError, ValueError):
+        return None
 
 
 def _shape_error(message: str) -> ToolError:

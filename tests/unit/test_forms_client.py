@@ -352,7 +352,10 @@ async def test_every_patch_targets_an_id_this_call_created(
             return_value=httpx.Response(200, json=envelope(second_id))
         )
         mock.get(f"{FORMS_URL}/{form_id}").mock(
-            return_value=httpx.Response(200, json=envelope({"id": form_id, "questions": []}))
+            return_value=httpx.Response(
+                200,
+                json=envelope({"id": form_id, "title": "Inventory", "questions": [], "shares": []}),
+            )
         )
         await forms_client.create_form(
             client,
@@ -415,7 +418,12 @@ async def test_a_dropdown_of_196_options_is_one_options_request_in_order(
             )
         )
         mock.get(FORM_URL).mock(
-            return_value=httpx.Response(200, json=envelope({"id": FORM_ID, "questions": []}))
+            return_value=httpx.Response(
+                200,
+                json=envelope(
+                    {"id": FORM_ID, "title": "Favourites", "questions": [], "shares": []}
+                ),
+            )
         )
         await forms_client.create_form(
             client, creds, title="Favourites", description="", questions=[dropdown]
@@ -567,7 +575,12 @@ async def test_no_patch_is_sent_with_empty_pairs(
             )
         )
         mock.get(FORM_URL).mock(
-            return_value=httpx.Response(200, json=envelope({"id": FORM_ID, "questions": []}))
+            return_value=httpx.Response(
+                200,
+                json=envelope(
+                    {"id": FORM_ID, "title": "Team survey", "questions": [], "shares": []}
+                ),
+            )
         )
         await forms_client.create_form(
             client, creds, title="Team survey", description="", questions=[plain]
@@ -616,3 +629,176 @@ async def test_a_403_on_the_first_post_says_the_account_may_not_create_forms(
     assert "administrator" in excinfo.value.hint.lower()
     assert "group" in excinfo.value.hint.lower()
     assert asked.call_count == 1
+
+
+@pytest.mark.anyio
+async def test_a_timeout_at_a_question_names_the_form_and_keeps_its_cause(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """A timeout after the first POST is the named midway error, with the timeout as its cause.
+
+    The message contract stays (form id, intended title, stored/total); what the caller's
+    traceback gains is the original exception instead of a cut-off chain (issue 61).
+    """
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(side_effect=httpx.TimeoutException("timed out"))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client,
+                creds,
+                title="Team survey",
+                description="",
+                questions=[
+                    forms_client.QuestionSpec(
+                        type="short", text="How old are you?", required=False, options=(), name=""
+                    )
+                ],
+            )
+
+    assert f'form {FORM_ID} ("Team survey")' in excinfo.value.message
+    assert "0 of 1" in excinfo.value.message
+    assert isinstance(excinfo.value.__cause__, httpx.TimeoutException)
+
+
+@pytest.mark.anyio
+async def test_a_deformed_first_answer_says_the_outcome_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """A 201 whose data carries no id is not "nothing left behind": the form may exist.
+
+    The refusal names no form (the answer carried no id to name it by), so it says the
+    outcome is unknown and points at ``forms_browse``, because a blind retry could place a
+    second empty form in the account (issue 61).
+    """
+    with respx.mock(assert_all_called=True) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(201, json=envelope({"title": ""}, statuscode=201))
+        )
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[]
+            )
+
+    assert "unknown" in excinfo.value.message
+    assert "forms_browse" in excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_a_non_object_member_of_the_added_options_names_the_form_left_behind(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """The created-options list is checked member by member; a junk member names the form."""
+    dropdown = forms_client.QuestionSpec(
+        type="dropdown", text="Pick one", required=False, options=("Yes", "No"), name=""
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "dropdown", "text": "Pick one", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.post(f"{FORM_URL}/questions/11/options").mock(
+            return_value=httpx.Response(
+                201, json=envelope([{"id": 21, "text": "Yes"}, "junk"], statuscode=201)
+            )
+        )
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[dropdown]
+            )
+
+    assert f'form {FORM_ID} ("Team survey")' in excinfo.value.message
+    assert "0 of 1" in excinfo.value.message
+    assert "member that is not an object" in str(excinfo.value.__cause__)
+
+
+@pytest.mark.anyio
+async def test_a_read_back_without_its_id_names_the_form_left_behind(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """The read back is validated field by field before the call answers created (issue 61)."""
+    final = fixture("forms_form.json")
+    del final["ocs"]["data"]["id"]
+    short = forms_client.QuestionSpec(
+        type="short", text="How old are you?", required=False, options=(), name=""
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "How old are you?", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[short]
+            )
+
+    assert f'form {FORM_ID} ("Team survey")' in excinfo.value.message
+    assert "1 of 1" in excinfo.value.message
+
+
+@pytest.mark.anyio
+async def test_a_read_back_with_shares_names_the_form_left_behind(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """A read back that already carries shares is not the form this call just made."""
+    final = fixture("forms_form.json")
+    final["ocs"]["data"]["shares"] = [{"shareType": 7, "shareWith": "bob"}]
+    short = forms_client.QuestionSpec(
+        type="short", text="How old are you?", required=False, options=(), name=""
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "How old are you?", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_client.create_form(
+                client, creds, title="Team survey", description="", questions=[short]
+            )
+
+    assert f'form {FORM_ID} ("Team survey")' in excinfo.value.message
