@@ -594,20 +594,26 @@ async def test_no_patch_is_sent_with_empty_pairs(
 
 
 @pytest.mark.anyio
-async def test_a_timeout_is_not_retried(client: httpx.AsyncClient, creds: Credentials) -> None:
-    """A timeout on the first POST is a write whose outcome is unknown, exactly as in talk_send.
+async def test_a_timeout_on_the_first_post_says_the_outcome_is_unknown(
+    client: httpx.AsyncClient, creds: Credentials
+) -> None:
+    """A timeout on the first POST is the unknown-outcome error after exactly one attempt.
 
-    The form may or may not exist now, and a second attempt could place a second empty form in
-    the account. One request, and the transport timeout travels on unchanged.
+    The form may or may not exist now, and a second attempt could place a second empty form
+    in the account, so the error says the outcome is unknown and points at ``forms_browse``
+    before a retry (issue 61). The transport timeout stays reachable as the cause.
     """
     with respx.mock(assert_all_called=True) as mock:
         asked = mock.post(FORMS_URL).mock(side_effect=httpx.ReadTimeout("injected by the test"))
-        with pytest.raises(httpx.TimeoutException):
+        with pytest.raises(ToolError) as excinfo:
             await forms_client.create_form(
                 client, creds, title="Team survey", description="", questions=[]
             )
 
     assert asked.call_count == 1
+    assert "unknown" in excinfo.value.message
+    assert "forms_browse" in excinfo.value.hint
+    assert isinstance(excinfo.value.__cause__, httpx.ReadTimeout)
 
 
 @pytest.mark.anyio

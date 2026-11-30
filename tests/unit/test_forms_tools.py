@@ -782,6 +782,78 @@ async def test_the_title_upper_bound_counts_the_raw_string(clients: NcClients) -
 
 
 @pytest.mark.anyio
+async def test_a_submission_with_a_non_object_answer_row_is_an_error(clients: NcClients) -> None:
+    """The answer rows of a submission are checked member by member; a junk row raises.
+
+    The exact pattern :func:`_members` declares forbidden: one deformed row is named
+    instead of disappearing from the answer (issue 61).
+    """
+    payload = fixture("forms_submissions.json")
+    payload["ocs"]["data"]["submissions"][0]["answers"].append("junk")
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(SUBMISSIONS_URL).mock(return_value=httpx.Response(200, json=payload))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.browse(clients, form_id=FORM_ID, submissions=True, limit=25, offset=0)
+
+    assert "member that is not an object" in excinfo.value.message
+    assert excinfo.value.hint
+
+
+@pytest.mark.anyio
+async def test_the_question_text_upper_bound_counts_the_raw_string(clients: NcClients) -> None:
+    """2048 characters plus a trailing space is too long; 2048 clean characters pass.
+
+    The same rule as the title: the question text reaches Forms unchanged, so the upper
+    bound counts the raw string and the strip only decides whether it is blank.
+    """
+    clean = "q" * 2048
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        calls = forms_route(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients,
+                title="Team survey",
+                description="",
+                questions=[{"type": "short", "text": clean + " "}],
+            )
+
+    assert calls.call_count == 0
+    assert "maximum" in excinfo.value.message
+
+    # The first block warmed the capabilities cache; the second one may not skip its request.
+    capabilities.clear_cache()
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": clean, "options": []}, statuscode=201
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=fixture("forms_form.json")))
+        answer = await forms_tools.create(
+            clients,
+            title="Team survey",
+            description="",
+            questions=[{"type": "short", "text": clean}],
+        )
+
+    assert answer["created"] is True
+
+
+@pytest.mark.anyio
 async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: NcClients) -> None:
     """The exact answer keys of the create, with the edit link built from the base URL.
 

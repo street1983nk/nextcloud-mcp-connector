@@ -347,14 +347,14 @@ def _submission(raw: dict[str, Any]) -> dict[str, Any]:
     """One submission: when, by whom, and the answer texts grouped under their question id.
 
     Several rows of one question (checkboxes) become one list in the order received, and a
-    row whose question was deleted later is kept under its own id rather than dropped. The
+    row whose question was deleted later is kept under its own id rather than dropped. A
+    row that is not an object is a deformed member and raises, like every other collection
+    of this family (issue 61). The
     user is the display name Forms sent, whatever it put there for an anonymous submission;
     the user id is only the fallback when that name is missing.
     """
     answers: dict[str, list[Any]] = {}
-    for row in raw.get("answers") or []:
-        if not isinstance(row, dict):
-            continue
+    for row in _members(raw.get("answers") or [], "answers"):
         answers.setdefault(str(row.get("questionId")), []).append(row.get("text"))
     display = raw.get("userDisplayName")
     return {

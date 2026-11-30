@@ -143,11 +143,11 @@ async def create_form(
     guarded block below and not a shape error for the caller to name (issue 61).
 
     The 403 of the first POST leaves nothing behind to name: that is the administrator's
-    switch on form creation. A deformed answer and a timeout are the other half — the
-    request reached the server, an empty form may exist now and the answer carried no id to
-    name it by, which is why that refusal says to look with ``forms_browse`` before trying
-    again. One attempt, exactly like a Talk message: a second one could place a second empty
-    form in the account.
+    switch on form creation. A deformed answer and a transport timeout are the other half —
+    the request reached the server, an empty form may exist now and the call cannot name it,
+    so both raise the one unknown-outcome error that says to look with ``forms_browse``
+    before trying again. One attempt: a second one could place a second empty form in the
+    account.
 
     Everything after that first POST is one guarded block. Any failure, a timeout and a
     deformed answer included, stops the call at once and raises one error that names the form
@@ -163,6 +163,11 @@ async def create_form(
         if exc.reason == REASON_PERMISSION_DENIED:
             raise _no_creation_right() from None
         raise
+    except httpx.HTTPError as exc:
+        # A transport timeout of the first POST is a write whose outcome is unknown, and a
+        # bare timeout would read as "retry" in the common wrapper: the retry is exactly
+        # what could place a second empty form in the account (issue 61).
+        raise _create_outcome_unknown() from exc
     # A deformed answer is not "nothing left behind": the POST reached the server and the
     # empty form may exist, with no id in this answer to name it by (issue 61).
     try:
@@ -332,17 +337,17 @@ def _no_creation_right() -> ToolError:
 
 
 def _create_outcome_unknown() -> ToolError:
-    """The first POST answered without the id of the new form: the outcome is unknown.
+    """The first POST ended without the id of the new form: the outcome is unknown.
 
-    The request reached the server (it answered), so the empty form may exist now and
-    nothing in this answer names it. A blind retry is the dangerous half of this error: it
-    would place a second empty form in the account, so the hint points at ``forms_browse``
-    first (issue 61).
+    The request reached the server (it answered, or the answer never came), so the empty
+    form may exist now and nothing names it. A blind retry is the dangerous half of this
+    error: it would place a second empty form in the account, so the hint points at
+    ``forms_browse`` first (issue 61).
     """
     return ToolError(
         message=(
-            "Nextcloud answered the create without the id of the new form, so it is unknown "
-            "whether a form was created."
+            "The create did not hand back the id of the new form, so the outcome is "
+            "unknown; one attempt was made."
         ),
         hint=(
             "Look at the form list with forms_browse before calling create again, so a retry "
