@@ -2040,8 +2040,11 @@ def _patch_findings(
     Returns the findings and, as pairs of file and function, the places of the PATCH calls,
     the places of the helper calls and the places of the sends that carry the verb as an
     argument (``request("PATCH", ...)``, ``build_request("PATCH", ...)``). The allowed form is
-    one ``.patch(`` inside :data:`PATCH_HOME` and every call of the helper inside
-    :data:`PATCH_CALLER`; the verb-spelled sends are counted for the literal cross-check of
+    one ``.patch(`` inside :data:`PATCH_HOME`, every call of the helper inside
+    :data:`PATCH_CALLER`, and every verb-spelled PATCH send inside :data:`PATCH_HOME` as well
+    (I-1b): the one PATCH of this code base lives in ``_patch_created`` and is spelled
+    ``.patch(``, so a PATCH sent as a verb is a finding in any other function, wherever the
+    verb sits. The verb-spelled sends are also counted for the literal cross-check of
     :func:`_patch_gate`, which holds the counts over the whole code base.
     """
     findings: list[str] = []
@@ -2084,6 +2087,8 @@ def _patch_findings(
                 and node.args[0].value == "PATCH"
             ):
                 spelled.append((relative, where))
+                if (relative, where) != PATCH_HOME:
+                    findings.append(f"{at}: verb-spelled PATCH outside {PATCH_HOME[1]}")
 
     Walker().visit(tree)
     return findings, patches, callers, spelled
@@ -2097,8 +2102,10 @@ def _patch_gate(sources: Iterable[tuple[str, ast.AST]]) -> list[str]:
     :func:`_move_gate` applies to its MOVE (I-1): outside :data:`PATCH_HOME` every ``PATCH``
     literal is a finding, and inside it the literals must be the verbs of the verb-spelled
     PATCH sends, so a verb held in a variable or passed to a helper walks into the finding
-    instead of past the count. The one PATCH is spelled ``.patch(`` and carries no verb
-    literal, which is why the real home holds none.
+    instead of past the count. The verb-spelled sends are placed as well (I-1b): a send
+    outside ``_patch_created`` is a finding, the same single home the ``.patch(`` call pin
+    enforces. The one PATCH is spelled ``.patch(`` and carries no verb literal, which is why
+    the real home holds none.
     """
     findings: list[str] = []
     patches: list[tuple[str, str]] = []
@@ -2140,8 +2147,9 @@ def test_the_one_patch_of_the_code_lives_in_create_form() -> None:
     ``.patch(`` call in all of ``src/``, that one call inside ``_patch_created``, the helper
     called from nowhere but ``create_form`` (and at least from there, so the helper cannot rot
     away unreachable), and the verb spellings beside it — every ``PATCH`` literal outside its
-    homes, and one inside the home that no verb-spelled PATCH send accounts for, is a
-    finding. The behavioural half is
+    homes, one inside the home that no verb-spelled PATCH send accounts for, and a
+    verb-spelled PATCH send in any function but ``_patch_created`` itself, are findings. The
+    behavioural half is
     ``tests/unit/test_forms_client.py::test_every_patch_targets_an_id_this_call_created``.
     """
     findings = _patch_gate(_parsed_sources())
@@ -2167,6 +2175,14 @@ _PLANTED_PATCHES = {
     + "async def finish(client, url, pairs):\n    await _patch_created(client, url, pairs)\n",
     "the helper without a PATCH": "async def _patch_created(client, url, pairs):\n"
     "    return None\n" + _CREATE_FN,
+    # I-1b: the verb spelling in a foreign function of the home module. The receiver is not
+    # called ``client`` on purpose: the no-put scan of the two Forms modules looks for the
+    # substring ``client.request`` and would let this one through, so the location pin of
+    # _patch_findings is what must report it.
+    "a PATCH verb in another function of the home": _PATCH_FN
+    + _CREATE_FN
+    + "async def redo(session, url, pairs):\n"
+    '    await session.request("PATCH", url, json=pairs)\n',
 }
 
 #: The form the one real PATCH pair has; the same check must leave it alone.
