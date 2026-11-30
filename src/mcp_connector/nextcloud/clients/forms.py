@@ -298,11 +298,15 @@ def _server_side(response: httpx.Response) -> bool:
 
 
 def _created_id(payload: dict[str, Any], what: str) -> int:
-    """The id of an object this call just created, from an answer that carries it."""
+    """The id of an object this call just created, from an answer that carries it.
+
+    Only a positive integer counts: ``True`` is an int in Python, and Forms ids start at 1,
+    so a bool, a zero or a negative number would build a path to nothing this call created.
+    """
     value = payload.get("id")
-    if not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ToolError(
-            message=f"Nextcloud answered {what} without an id.",
+            message=f"Nextcloud answered {what} without a valid id.",
             hint=_SHAPE_HINT,
         )
     return value
