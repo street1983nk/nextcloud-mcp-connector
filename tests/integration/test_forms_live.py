@@ -22,9 +22,11 @@ connector never touches ``access``), sending answers as ``bob`` (it holds no sub
 route at all), and fetching the edit page (it builds the link and stops there).
 
 ``alice`` creates every form and ``bob`` answers them. A scaffolding call the app refuses
-is a skip and not a failure: an account that may not open its own form says nothing about
-the connector, and a red test there would blame the wrong side (the convention of
-``test_tables_roundtrip.py``). The connector's own answers are asserted strictly.
+for missing rights (HTTP 403) is a skip and not a failure: an account that may not open its
+own form says nothing about the connector, and a red test there would blame the wrong side
+(the convention of ``test_tables_roundtrip.py``). Every other refusal of a scaffolding call
+— a 5xx, a route 404, a deformed answer — is a broken app and raises, so the proof fails
+instead of quietly skipping it. The connector's own answers are asserted strictly.
 
 One measured quirk shapes the paging test: the app stamps submissions with a
 whole-second timestamp and orders them ``DESC`` without a tiebreaker, so the three
@@ -157,6 +159,8 @@ async def _open_to_all_accounts(clients: NcClients, form_id: int, *, submit_mult
     try:
         ocs.parse_ocs(response, what=f"the test-only opening of the form {form_id}")
     except ToolError as exc:
+        if exc.reason != REASON_PERMISSION_DENIED:
+            raise
         pytest.skip(f"this account may not open its own form to all accounts ({exc})")
 
 
@@ -177,6 +181,8 @@ async def _submit(clients: NcClients, form_id: int, answers: dict[str, list[str]
     try:
         ocs.parse_ocs(response, what=f"the test-only submission to the form {form_id}")
     except ToolError as exc:
+        if exc.reason != REASON_PERMISSION_DENIED:
+            raise
         pytest.skip(f"this account may not answer the form {form_id} ({exc})")
 
 
@@ -301,6 +307,7 @@ async def test_the_question_name_comes_back_with_each_answer(
     window = await forms_tools.browse(alice, form_id=form_id, submissions=True, limit=10, offset=0)
     names = {int(question["id"]): question["name"] for question in window["questions"]}
     assert names == expected_names
+    assert len(window["submissions"]) == 1
     for submission in window["submissions"]:
         # Every answer read together with the name of its question, as a model needs it.
         assert {names[int(key)]: value for key, value in submission["answers"].items()} == {

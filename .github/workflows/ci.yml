@@ -323,11 +323,12 @@ jobs:
         run: bash scripts/bootstrap_test_nc.sh
       - name: Install the Forms app from the app store
         # tests/integration/test_forms_live.py is the live proof of forms_browse and
-        # forms_create (issue 61) and runs inside the suite below. The bootstrap script
-        # installs the app like notes, deck and tables; this step is the CI guard in the
-        # shape of the Profile Fields one: a failing store install is a finding and never a
-        # silent skip, so the step prints the version of record and the answer of occ and
-        # fails with an annotation instead of leaving the suite to report a missing app.
+        # forms_create (issue 61) and runs in its own step below and inside the suite.
+        # The bootstrap script installs the app like notes, deck and tables; this step is
+        # the CI guard in the shape of the Profile Fields one: a failing store install is a
+        # finding and never a silent skip, so the step prints the version of record and the
+        # answer of occ and fails with an annotation instead of leaving the proof below to
+        # pass over nothing. Every failure point carries its own titled error.
         run: |
           occ() { docker compose -f compose.test.yml exec -T --user www-data nextcloud php occ "$@"; }
           occ status | tee nc-status.txt
@@ -339,10 +340,39 @@ jobs:
               exit 1
             fi
           fi
-          occ app:enable forms
+          if ! occ app:enable forms; then
+            echo "::error title=Forms did not enable::occ app:enable forms failed. The live proof of forms_browse and forms_create did not run."
+            exit 1
+          fi
           occ app:list > app-list.txt
           sed -n '/^Enabled:/,/^Disabled:/p' app-list.txt > apps-enabled.txt
-          grep -E '^  - forms: ' apps-enabled.txt
+          if ! grep -E '^  - forms: ' apps-enabled.txt; then
+            echo "::error title=Forms is not in the enabled list::app:list holds no forms entry. The live proof of forms_browse and forms_create did not run."
+            exit 1
+          fi
+      - name: Forms live proof of forms_browse and forms_create (issue 61)
+        # The proof runs its own step so that a green badge always means executed tests:
+        # the shared conftest turns a run without NC_MCP_URL into green skips, and the
+        # scaffolding helpers skip on a permission refusal. This step checks its own output
+        # for skips and deselections and fails with an annotation instead of passing over
+        # nothing (the check of the Profile Fields step below). The suite runs the file
+        # again; this step is the one whose output is checked. No extra -q: addopts already
+        # carries one and a second would suppress the summary line the check reads.
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          set -a && . ./.env.test && set +a
+          test -n "${NC_MCP_URL}"
+          if ! uv run pytest tests/integration/test_forms_live.py -m integration \
+              > forms-live.txt 2>&1; then
+            cat forms-live.txt
+            exit 1
+          fi
+          cat forms-live.txt
+          if grep -E '[0-9]+ (skipped|deselected)' forms-live.txt > /dev/null; then
+            echo "::error title=Forms live proof incomplete::pytest skipped or deselected a test of the live proof."
+            exit 1
+          fi
       - name: Install locked environment
         run: uv sync --frozen --extra documents
       - name: Integration tests against Nextcloud

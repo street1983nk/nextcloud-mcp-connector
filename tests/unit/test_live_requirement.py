@@ -214,9 +214,9 @@ def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
 
     ``tests/integration/test_forms_live.py`` runs inside the job-wide suite, so the app has
     to be there before that suite measures anything. The step this test pins is the CI
-    guard in the shape of the Profile Fields one (issue 61): a failing store install is a
-    finding and never a silent skip, so it fails with an annotation that names the app and
-    logs the version of record the suite measured.
+    guard in the shape of the Profile Fields one (issue 61): a failing install, enable or
+    listing is a finding and never a silent skip, so each failure point carries its own
+    titled error and the step logs the version of record the suite measured.
     """
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     steps = _steps(_job(workflow, "integration"))
@@ -226,7 +226,34 @@ def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
     assert install[0] < suite[0], "the Forms app is installed before the suite measures it"
     installing = steps[install[0]]
     assert "::error title=Forms is not installable::" in installing
+    assert "::error title=Forms did not enable::" in installing
+    assert "::error title=Forms is not in the enabled list::" in installing
     assert "grep -E '^  - forms: '" in installing, "the version of the app in the log"
+
+
+def test_the_forms_live_proof_step_fails_when_the_tests_skip() -> None:
+    """A green badge must mean executed tests (issue 61).
+
+    The shared conftest turns a run without ``NC_MCP_URL`` into green skips and the
+    scaffolding helpers of the file skip on a permission refusal, so the proof runs its
+    own step and that step refuses a run that skipped or deselected anything: the
+    skip-or-deselect check of the Profile Fields step, with its titled error. The step
+    checks the connection first itself, because the conftest would skip without it.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = _steps(_job(workflow, "integration"))
+    proof = [
+        i
+        for i, step in enumerate(steps)
+        if "uv run pytest tests/integration/test_forms_live.py" in step
+    ]
+    install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+    assert len(proof) == len(install) == 1, (proof, install)
+    assert install[0] < proof[0], "the app is installed before the proof measures it"
+    proven = steps[proof[0]]
+    assert 'test -n "${NC_MCP_URL}"' in proven
+    assert "grep -E '[0-9]+ (skipped|deselected)'" in proven
+    assert "::error title=Forms live proof incomplete::" in proven
 
 
 def test_the_bootstrap_installs_the_forms_app_like_the_other_apps() -> None:
