@@ -234,6 +234,33 @@ def test_a_profile_fields_call_records_no_name_of_an_account_or_value_argument()
     assert "PAYLOADMARK" not in json.dumps(recorded)
 
 
+#: The arguments of ``forms_browse`` the recorder keeps, and the arguments of
+#: ``forms_create`` it keeps none of (issue 61): everything the create takes is content, and
+#: content never enters an entry. Literals of this file and not derived from the allowlist,
+#: so widening either entry turns the case below red.
+FORMS_RECORDED = frozenset({"form_id", "submissions", "limit", "offset"})
+FORMS_CREATE_CONTENT = frozenset({"title", "questions", "description"})
+
+
+def test_a_forms_call_records_the_reading_parameters_and_no_create_parameter() -> None:
+    """Every argument set at once: the browse keeps four names, the create keeps none."""
+    surface = _measured_surface()
+    for name, keep in (("forms_browse", FORMS_RECORDED), ("forms_create", frozenset())):
+        schema = surface[name]
+        arguments = dict.fromkeys(sorted(schema), "PAYLOADMARK")
+        ctx = SimpleNamespace(
+            request_context=SimpleNamespace(params={"name": name, "arguments": arguments})
+        )
+
+        recorded = set_parameter_names(ctx, name)
+
+        assert recorded == sorted(keep)
+        assert "PAYLOADMARK" not in json.dumps(recorded)
+    assert surface["forms_browse"] == FORMS_RECORDED
+    assert surface["forms_create"] == FORMS_CREATE_CONTENT
+    assert not PARAM_ALLOWLIST["forms_create"] & FORMS_CREATE_CONTENT
+
+
 async def _undecorated(ctx: Any = None) -> str:
     """The counter proof of the marker case, and it is deliberately never registered.
 

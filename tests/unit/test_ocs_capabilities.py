@@ -719,3 +719,87 @@ def test_an_unanswered_mail_question_is_not_the_same_as_an_absent_app() -> None:
     assert fresh.mail_available is None, "None means not asked yet, and never absent"
     assert fresh.has("mail") is False
     assert dataclasses.replace(fresh, mail_available=True).has("mail") is True
+
+
+# --- Forms: measured on Forms 5.4.5, Nextcloud 34 -----------------------------------------
+
+
+def test_capabilities_with_a_forms_section_report_forms_as_available() -> None:
+    caps = capabilities.parse(
+        {"capabilities": {"forms": {"version": "5.4.5", "apiVersions": ["v3"]}}}
+    )
+
+    assert caps.forms_available is True
+    assert caps.has("forms") is True
+
+
+def test_capabilities_without_a_forms_section_report_forms_as_missing() -> None:
+    caps = capabilities.parse({"capabilities": {"core": {}}})
+
+    assert caps.forms_available is False
+    assert caps.has("forms") is False
+
+
+def test_a_forms_section_that_is_an_empty_array_counts_as_absent() -> None:
+    caps = capabilities.parse({"capabilities": {"forms": []}})
+
+    assert caps.forms_available is False
+    assert caps.has("forms") is False
+
+
+@pytest.mark.anyio
+async def test_require_app_names_the_missing_forms_app_and_the_next_step(
+    clients: NcClients,
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(CAPABILITIES_URL).mock(
+            return_value=httpx.Response(200, json=envelope({"capabilities": {"core": {}}}))
+        )
+        with pytest.raises(AppMissingError) as excinfo:
+            await capabilities.require_app(clients, "forms")
+
+    assert "Forms" in excinfo.value.message
+    assert "ask an administrator to install nextcloud forms" in excinfo.value.hint.lower()
+    assert excinfo.value.hint != excinfo.value.message
+
+
+@pytest.mark.parametrize(
+    ("section", "available"),
+    [
+        ({"version": "5.4.5"}, False),
+        ({"version": "5.4.5", "apiVersions": ["v2"]}, False),
+        ({"version": "5.4.5", "apiVersions": [3]}, False),
+        ({"version": "5.4.5", "apiVersions": ["v2", "v3"]}, True),
+        ({"version": "5.4.5", "apiVersions": "v3"}, True),
+    ],
+)
+def test_forms_counts_as_available_only_with_api_v3(
+    section: dict[str, object], available: bool
+) -> None:
+    """The Forms tools speak the v3 routes only, so a section without v3 is no Forms for them.
+
+    Issue 61: an older Forms answers the v3 routes with 404 or with another shape, which would
+    read as an unknown form or a deformed answer instead of the missing app it is.
+    """
+    caps = capabilities.parse({"capabilities": {"forms": section}})
+
+    assert caps.forms_available is available
+    assert caps.has("forms") is available
+
+
+@pytest.mark.anyio
+async def test_require_app_refuses_a_forms_without_api_v3(clients: NcClients) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(CAPABILITIES_URL).mock(
+            return_value=httpx.Response(
+                200,
+                json=envelope(
+                    {"capabilities": {"forms": {"version": "2.5.2", "apiVersions": ["v2"]}}}
+                ),
+            )
+        )
+        with pytest.raises(AppMissingError) as excinfo:
+            await capabilities.require_app(clients, "forms")
+
+    assert "Forms" in excinfo.value.message
+    assert "v3" in excinfo.value.message

@@ -166,3 +166,39 @@ Tenu par `tests/unit/test_profile_fields_tools.py` et
 en fonctionnement (34, Profile Fields 4.0.0), recherche comprise, est mesuré
 par `tests/integration/test_profile_fields_live.py`, qui ne s'exécute qu'en
 CI. Non mesuré sur Nextcloud 35.
+
+## 11. Forms : deux outils facultatifs, et des réponses comme données personnelles
+
+`forms_browse` et `forms_create` travaillent sur l'application Forms. Les
+deux sont désactivés par défaut et ne s'enregistrent qu'avec
+`NC_MCP_FORMS=on`, défini comme variable de déploiement ou par la case
+« Allow reading and creating forms » dans Paramètres d'administration,
+Sécurité, MCP Connector. Un changement prend effet une fois l'application
+désactivée puis réactivée.
+
+- Ce qu'ils atteignent : `forms_browse` liste les formulaires du compte
+  connecté (les siens et ceux partagés avec lui), lit un formulaire avec ses
+  questions et ses options ou fait défiler les réponses d'un formulaire ;
+  lire les réponses exige le droit de voir les résultats du formulaire.
+  `forms_create` crée un formulaire avec ses questions. Les deux agissent
+  avec les permissions du compte connecté et n'ajoutent aucune règle propre.
+- Ce qu'ils laissent intact : aucun partage, aucun export, aucune
+  publication, et aucune modification ou suppression d'un formulaire, d'une
+  question ou d'une réponse existante ; une création écrit via l'unique
+  site de PATCH de la base de code, dans le formulaire et les questions
+  qu'elle vient de créer. Un formulaire créé commence non partagé ; son
+  propriétaire le vérifie et le publie dans l'application Forms.
+- Les données en jeu : une réponse est l'apport de la personne qui a rempli
+  le formulaire, à la fois données personnelles et texte non fiable. Avec le
+  commutateur activé, elle atteint l'assistant comme tout autre résultat de
+  lecture, et avec un assistant hébergé elle quitte l'instance pour le
+  fournisseur de cet assistant (privacy.md le développe).
+- Le journal d'audit (section 7) consigne au plus les noms de paramètres
+  `form_id`, `submissions`, `limit` et `offset` d'un appel `forms_browse`,
+  et aucun paramètre d'un appel `forms_create` : tout ce que la création
+  reçoit est du contenu.
+
+Tenu par `tests/unit/test_forms_tools.py` et
+`tests/contract/test_audit_surface.py`. Le comportement face à un Nextcloud
+en fonctionnement (34, Forms 5.4.5) est mesuré par
+`tests/integration/test_forms_live.py`, qui ne s'exécute qu'en CI.

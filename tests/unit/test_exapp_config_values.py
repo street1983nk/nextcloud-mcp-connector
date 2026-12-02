@@ -70,10 +70,10 @@ def answer(values: dict[str, Any], *, camel: bool = False) -> respx.Route:
     )
 
 
-# --- the contract of the seven keys --------------------------------------------------
+# --- the contract of the keys -------------------------------------------------------
 
 
-def test_the_seven_keys_are_the_field_ids_of_the_admin_form() -> None:
+def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
     """Pattern 1 of the research: the config key IS the field id, without a prefix.
 
     Five since finding B-1 of the v1.0 milestone audit: ``NC_MCP_OAUTH_CIMD`` was a deploy
@@ -82,7 +82,8 @@ def test_the_seven_keys_are_the_field_ids_of_the_admin_form() -> None:
     set at all. Six since phase 9, where ``talk_send`` was the same case, and it came after
     the four OAuth values because those belong together (``registry.client_policy`` reads two
     of them as one answer). Seven since phase 18: ``audit_log`` is the switch of D-14, and it
-    is last because it is about this app watching itself and not about who may reach it.
+    is last because it is about this app watching itself and not about who may reach it. The
+    Forms switch of issue 61 appends its key.
     """
     assert config_values.CONFIG_KEYS == (
         "public_url",
@@ -95,6 +96,7 @@ def test_the_seven_keys_are_the_field_ids_of_the_admin_form() -> None:
         "files_update",
         "tasks_update",
         "profile_fields_read",
+        "forms",
     )
 
 
@@ -111,6 +113,7 @@ def test_every_key_maps_to_the_variable_the_existing_code_already_reads() -> Non
         "files_update": config.ENV_FILES_UPDATE,
         "tasks_update": config.ENV_TASKS_UPDATE,
         "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
+        "forms": config.ENV_FORMS,
     }
     assert set(config_values.KEY_TO_ENV) == set(config_values.CONFIG_KEYS)
 
@@ -140,6 +143,13 @@ def test_the_profile_fields_switch_is_validated_like_every_other_checkbox() -> N
     assert config.profile_fields_read_enabled({}) is False
 
 
+def test_the_forms_switch_is_validated_like_every_other_checkbox() -> None:
+    """A refused value leaves the key out of the overlay, so the deploy variable and then
+    ``config.forms_enabled`` decide, and that last one says off (issue 61)."""
+    assert "forms" in config_values.SWITCH_KEYS
+    assert config.forms_enabled({}) is False
+
+
 def test_the_switch_spellings_are_the_ones_the_registry_understands() -> None:
     """Both sources have to speak one language, or a value works in Env and not in the form."""
     assert config_values.TRUE_VALUES == registry._TRUE_VALUES
@@ -158,8 +168,8 @@ def test_only_one_place_in_this_module_reaches_the_network() -> None:
 
 @pytest.mark.anyio
 @respx.mock
-async def test_one_request_asks_for_all_seven_keys() -> None:
-    """Seven values, one round trip: the read takes a list and there is nothing to loop."""
+async def test_one_request_asks_for_every_key() -> None:
+    """Every key, one round trip: the read takes a list and there is nothing to loop."""
     route = answer({"public_url": ADMIN_URL})
 
     values = await config_values.read_values(env=ENV)
@@ -179,6 +189,7 @@ async def test_one_request_asks_for_all_seven_keys() -> None:
             "files_update",
             "tasks_update",
             "profile_fields_read",
+            "forms",
         ]
     }
     assert values == {"public_url": ADMIN_URL}

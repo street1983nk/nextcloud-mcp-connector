@@ -94,6 +94,12 @@ EXPECTED_TOOLS = {
 # generic CalDAV writer. Two different sixes stood here before, and only the number of tools
 # moved: the count of PUT call sites in the source did not. EXPECTED_PUT_CALLS is seven since
 # plan 33-03, and the seventh is the overwriting PUT of clients/tasks.py, not a create.
+# Eight since issue 61: forms_create is the second optional create tool and hangs on
+# NC_MCP_FORMS. It added no PUT either, so the PUT count above does not move: its one PATCH
+# addresses the form that same call just created, pinned behaviourally in
+# tests/unit/test_forms_client.py:311 (test_every_patch_targets_an_id_this_call_created).
+# The static pin over the syntax tree lands with the no-destructive gate of Task 5
+# (test_the_one_patch_of_the_code_lives_in_create_form).
 CREATE_TOOLS = {
     "files_upload",
     "calendar_create_event",
@@ -102,6 +108,7 @@ CREATE_TOOLS = {
     "tables_create_row",
     "talk_send",
     "tasks_create",
+    "forms_create",
 }
 
 # The one write that is a no-op the second time (E5, FOLD-03): the folder is there after the
@@ -873,10 +880,11 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
 
 @pytest.mark.anyio
 async def test_every_tool_carries_honest_annotations() -> None:
-    """D-16 over the whole registry: seven create-only tools and one idempotent create tool.
+    """D-16 over the whole registry: eight create-only tools and one idempotent create tool.
 
     The write count did **not** move in phase 10 (Mail is a family with one tool, and that
-    tool reads) and moved by one in phase 32 (``tasks_create``). The assertion below compares
+    tool reads) and moved by one in phase 32 (``tasks_create``) and once more with issue 61
+    (``forms_create``, optional behind ``NC_MCP_FORMS``). The assertion below compares
     against the frozen ``CREATE_TOOLS`` as well as the literal, so either change is a decision
     and not a drift.
     """
@@ -884,8 +892,10 @@ async def test_every_tool_carries_honest_annotations() -> None:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
     assert set(tools) == EXPECTED_TOOLS, "the curated set is frozen (D-03 to D-09)"
-    assert CREATE_TOOLS < EXPECTED_TOOLS, "every write tool must be part of the curated set"
-    assert len(CREATE_TOOLS) == 7, "the create-only tools are seven; a folder is not an eighth"
+    assert CREATE_TOOLS - OPTIONAL_TOOLS.keys() < EXPECTED_TOOLS, (
+        "every write tool that does not hang on a switch is part of the curated set"
+    )
+    assert len(CREATE_TOOLS) == 8, "the create-only tools are eight; a folder is not a ninth"
     assert IDEMPOTENT_CREATE_TOOLS < EXPECTED_TOOLS, (
         "the idempotent create tool must be part of the curated set"
     )

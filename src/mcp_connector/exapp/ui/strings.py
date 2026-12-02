@@ -46,6 +46,8 @@ __all__ = [
     "ADMIN_FIELD_DCR_LABEL",
     "ADMIN_FIELD_FILES_UPDATE_DESCRIPTION",
     "ADMIN_FIELD_FILES_UPDATE_LABEL",
+    "ADMIN_FIELD_FORMS_DESCRIPTION",
+    "ADMIN_FIELD_FORMS_LABEL",
     "ADMIN_FIELD_PROFILE_FIELDS_READ_DESCRIPTION",
     "ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL",
     "ADMIN_FIELD_PUBLIC_URL_DESCRIPTION",
@@ -678,12 +680,12 @@ ADMIN_SETTINGS_TITLE = "MCP Connector"
 
 ADMIN_SETTINGS_DESCRIPTION = (
     "Settings an installation from the app store needs. A field left empty keeps whatever the "
-    "deploy environment of the container sets, and a value set here wins over it. Of the ten "
-    "fields, the first five are about connecting an assistant app. The five switches after "
-    "them decide whether an assistant may send a Talk message through this app, whether this "
-    "app keeps a record of tool calls, and whether assistants may edit existing text files, "
-    "change existing tasks and read Profile Fields. Changes take effect after you disable and "
-    "enable this app again."
+    "deploy environment of the container sets, and a value set here wins over it. Of the "
+    "eleven fields, the first five are about connecting an assistant app. The six switches "
+    "after them decide whether an assistant may send a Talk message through this app, whether "
+    "this app keeps a record of tool calls, and whether assistants may edit existing text "
+    "files, change existing tasks, read Profile Fields, and read and create forms. Changes "
+    "take effect after you disable and enable this app again."
 )
 
 #: Where the administration form of this app sits, named once so a move is one edit. The
@@ -843,6 +845,20 @@ ADMIN_FIELD_PROFILE_FIELDS_READ_DESCRIPTION = (
     "needs the Profile Fields app. The search of this connector does not depend on this "
     "switch and follows the permissions of that app. A change takes effect after you disable "
     "and enable this app again."
+)
+
+ADMIN_FIELD_FORMS_LABEL = "Allow reading and creating forms"
+
+#: The form half of ``NC_MCP_FORMS`` (issue 61). An opt-in like the three above, for the two
+#: tools of the Forms family: ``forms_browse`` reads the forms and submissions of the
+#: connected account, and ``forms_create`` creates one form with its questions. The created
+#: form starts unshared, which is the app's own promise and not this switch's. The switch
+#: follows the same activation cycle as the other switches.
+ADMIN_FIELD_FORMS_DESCRIPTION = (
+    "Off by default. When on, assistants can read the forms of this account with "
+    "forms_browse and create new forms with forms_create. A created form starts unshared: "
+    "its owner reviews and publishes it in the Forms app. It needs the Forms app. A change "
+    "takes effect after you disable and enable this app again."
 )
 
 

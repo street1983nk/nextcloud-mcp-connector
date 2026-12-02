@@ -245,6 +245,10 @@ ensure_app tables
 # covers the rest, so this install step is as cheap as the ones above. The app id is `spreed`,
 # not `talk`.
 ensure_app spreed
+# Forms is the tool family of issue 61 (forms_browse and forms_create behind NC_MCP_FORMS),
+# and tests/integration/test_forms_live.py creates and reads real forms here, so the app
+# joins the set like the others. The app id is `forms`.
+ensure_app forms
 
 # alice is the full test user, bob is the restricted one for the permission tests.
 ensure_user alice "${ALICE_PASSWORD}"

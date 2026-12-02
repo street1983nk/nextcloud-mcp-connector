@@ -464,7 +464,7 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 			</route>
 		</routes>
 		<!--
-		  - The ten variables an administrator may set, and the only way to set them: the
+		  - The variables an administrator may set, and the only way to set them: the
 		  - deploy daemon injects a variable into the container if, and only if, the
 		  - manifest declares it here (AppAPI ExAppService::getAppInfo, measured in plan
 		  - 03-08). Without the declaration, the "env" option of `occ app_api:app:register`
@@ -525,6 +525,10 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 		  - (0.9.0), so the lesson of issue #12 is not learned once more: without this
 		  - declaration a store installation could not switch profile_fields_browse on.
 		  - No default, the code defaults to off.
+		  -
+		  - NC_MCP_FORMS joins them together with the two tools it switches (issue 61),
+		  - for the same reason: without this declaration a store installation could not
+		  - switch forms_browse and forms_create on. No default, the code defaults to off.
 		-->
 		<environment-variables>
 			<variable>
@@ -569,6 +573,11 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 				<name>NC_MCP_PROFILE_FIELDS_READ</name>
 				<display-name>Allow reading Profile Fields</display-name>
 				<description>Off unless set to on. When enabled, assistants can read the fields of the Profile Fields app with profile_fields_browse, read-only and with the permissions of the connected account. It needs the Profile Fields app. The search of this connector does not depend on this switch and follows the permissions of that app. A change takes effect after you disable and enable this app again.</description>
+			</variable>
+			<variable>
+				<name>NC_MCP_FORMS</name>
+				<display-name>Allow reading and creating forms</display-name>
+				<description>Off unless set to on. When enabled, assistants can read the forms of this account with forms_browse and create new forms with forms_create. A created form starts unshared: its owner reviews and publishes it in the Forms app. It needs the Forms app. A change takes effect after you disable and enable this app again.</description>
 			</variable>
 			<variable>
 				<name>NC_MCP_DISABLED_TOOLS</name>
