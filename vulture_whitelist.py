@@ -37,6 +37,7 @@ talk_browse
 talk_send
 mail_browse
 contacts_search
+contacts_create
 tasks_search
 tasks_read
 tasks_create
@@ -417,3 +418,13 @@ background
 # --- Tool logic ahead of its registration, plan 33-08 --------------------------------------
 # Empty again: move_task sat here between task 1 and task 2 and left with tasks_move, which
 # calls it.
+
+# --- Contacts create path ahead of its writer and tool, plan 36-03 ---------------------
+# Empty again: build_vcard, discover_write_targets and generated left with plan 36-05,
+# whose create builds the card, discovers the targets and skips generated books.
+
+# --- Contacts writer ahead of its tool, plan 36-04 -------------------------------------
+# Empty again: put_new_card and get_card left with plan 36-05, whose create calls them.
+
+# --- Tool logic ahead of its registration, plan 36-05 ----------------------------------
+# Empty again: create left with plan 36-06, which registers contacts_create.

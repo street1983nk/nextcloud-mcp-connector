@@ -13,6 +13,7 @@ below.
   nothing but ``FN`` has to survive the parser.
 """
 
+import ast
 from pathlib import Path
 
 import httpx
@@ -368,13 +369,197 @@ def test_the_module_parses_vcards_with_vobject_and_never_with_a_regex() -> None:
 # --------------------------------------------------------------------------------------
 
 
-def test_the_module_has_no_write_path_at_all() -> None:
-    """T-01-57: contacts are read only in this phase, and that is greppable."""
+#: Verbs that may not stand as a string in the code of the module. Docstrings do not count:
+#: the module docstring may say what the module does not send.
+_VERB_LITERALS = frozenset({"PUT", "DELETE", "MOVE", "COPY", "PROPPATCH"})
+
+#: The only verbs ``client.request`` may carry in this module: the two reads.
+_READ_VERBS = frozenset({"PROPFIND", "REPORT"})
+
+#: Call attributes that send something other than a GET, a read verb or the one PUT.
+_OTHER_SENDERS = frozenset({"delete", "patch", "post", "send", "build_request", "stream"})
+
+#: The one function that may write, and the precondition it has to carry.
+_WRITER = "put_new_card"
+
+
+def _docstring_ids(tree: ast.AST) -> set[int]:
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        first = node.body[0] if node.body else None
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            found.add(id(first.value))
+    return found
+
+
+def _calls_by_function(tree: ast.AST) -> list[tuple[str, ast.Call]]:
+    """Every call with the name of the innermost function around it (``<module>`` if none)."""
+    found: list[tuple[str, ast.Call]] = []
+
+    def visit(node: ast.AST, where: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = (
+                child.name if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef) else where
+            )
+            if isinstance(child, ast.Call):
+                found.append((where, child))
+            visit(child, inner)
+
+    visit(tree, "<module>")
+    return found
+
+
+def _attr(call: ast.Call) -> str:
+    return call.func.attr if isinstance(call.func, ast.Attribute) else ""
+
+
+def _write_findings(source: str) -> list[str]:
+    """T-36-01: exactly one create-only write, in ``put_new_card``, and nothing else that writes.
+
+    Written for this test on its own and on purpose not through ``_put_pin_findings`` of the
+    contract gate (R9): two holders that share one check share one blind spot.
+    """
+    tree = ast.parse(source)
+    findings: list[str] = []
+    docstrings = _docstring_ids(tree)
+    calls = _calls_by_function(tree)
+
+    puts = [(where, call) for where, call in calls if _attr(call) == "put"]
+    if len(puts) != 1:
+        findings.append(f"{len(puts)} calls of .put(, expected exactly one")
+    for where, call in puts:
+        if where != _WRITER:
+            findings.append(f"line {call.lineno}: .put( in {where}, expected only in {_WRITER}")
+        if any(keyword.arg is None for keyword in call.keywords):
+            findings.append(f"line {call.lineno}: .put( with unpacked keywords")
+        if any(keyword.arg == "timeout" for keyword in call.keywords):
+            findings.append(f"line {call.lineno}: .put( with a timeout of its own")
+        headers = next((kw.value for kw in call.keywords if kw.arg == "headers"), None)
+        if not isinstance(headers, ast.Dict):
+            findings.append(f"line {call.lineno}: .put( without a literal headers dict")
+            continue
+        literal: dict[str, ast.expr] = {}
+        for key, value in zip(headers.keys, headers.values, strict=True):
+            if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
+                findings.append(f"line {call.lineno}: headers with a key that is no literal")
+                continue
+            literal[key.value] = value
+        precondition = literal.get("If-None-Match")
+        if not (isinstance(precondition, ast.Constant) and precondition.value == "*"):
+            findings.append(f"line {call.lineno}: .put( without the literal If-None-Match: *")
+        if "If-Match" in literal:
+            findings.append(f"line {call.lineno}: .put( with If-Match")
+
+    for _where, call in calls:
+        name = _attr(call)
+        if name in _OTHER_SENDERS:
+            findings.append(f"line {call.lineno}: .{name}( has no place in this module")
+        if name == "request":
+            verb = call.args[0] if call.args else None
+            if not (isinstance(verb, ast.Constant) and verb.value in _READ_VERBS):
+                findings.append(f"line {call.lineno}: .request( with a verb that is no read")
+            if any(keyword.arg in ("method", None) for keyword in call.keywords):
+                findings.append(f"line {call.lineno}: .request( with a hidden verb")
+
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value in _VERB_LITERALS
+            and id(node) not in docstrings
+        ):
+            findings.append(f"line {node.lineno}: the verb {node.value!r} as a string in code")
+    return findings
+
+
+def test_the_module_has_exactly_one_create_only_write() -> None:
+    """T-36-01, which replaces T-01-57 of phase 1 (contacts were read only until phase 36).
+
+    The old holder grepped the whole file for the verbs and for ``.put(``. Since plan 36-04
+    the module carries exactly one write, and this holder says where it is and what it must
+    carry: one ``.put(``, in ``put_new_card``, with a literal ``If-None-Match: *`` and without
+    ``If-Match`` or a timeout of its own; no other sending call, ``request`` only with the two
+    read verbs, and no destructive verb as a string in the code. Docstrings do not count, so
+    the module docstring can say what the module does not send.
+    """
     source = Path(carddav.__file__).read_text(encoding="utf-8")
-    for method in ("PUT", "DELETE", "MOVE", "PROPPATCH"):
-        assert method not in source, f"{method} has no place in a read only client"
-    for call in (".put(", ".delete(", ".patch("):
-        assert call not in source, f"{call} is a write and this module never writes"
+    assert _write_findings(source) == []
+
+
+_HONEST_WRITER = (
+    "async def put_new_card(client, url, data):\n"
+    '    """Writes with a PUT; no DELETE, no MOVE, no COPY and no PROPPATCH."""\n'
+    "    await client.put(\n"
+    "        url,\n"
+    "        content=data,\n"
+    '        headers={"If-None-Match": "*", "Content-Type": "text/vcard; charset=utf-8"},\n'
+    "    )\n"
+    "\n"
+    "\n"
+    "async def read(client, url):\n"
+    '    await client.request("PROPFIND", url)\n'
+    '    await client.request("REPORT", url)\n'
+    "    await client.get(url)\n"
+)
+
+_PLANTED_WRITES = {
+    "second put in another function": _HONEST_WRITER
+    + "\n\nasync def again(client, url):\n"
+    + '    await client.put(url, headers={"If-None-Match": "*"})\n',
+    "put with If-Match": _HONEST_WRITER.replace(
+        '{"If-None-Match": "*", ', '{"If-None-Match": "*", "If-Match": etag, '
+    ),
+    "headers in a variable": _HONEST_WRITER.replace(
+        "        headers={", "        headers=HEADERS,\n        extra={"
+    ),
+    "If-None-Match on a variable": _HONEST_WRITER.replace(
+        '"If-None-Match": "*"', '"If-None-Match": star'
+    ),
+    "unpacked headers": _HONEST_WRITER.replace(
+        '"Content-Type": "text/vcard; charset=utf-8"', "**more"
+    ),
+    "timeout of its own": _HONEST_WRITER.replace("content=data,", "content=data, timeout=5,"),
+    "put in another function only": _HONEST_WRITER.replace("put_new_card", "write_card"),
+    "request with PUT": _HONEST_WRITER + '    await client.request("PUT", url, content=b"")\n',
+    "request with DELETE": _HONEST_WRITER + '    await client.request("DELETE", url)\n',
+    "request with a verb in a variable": _HONEST_WRITER + "    await client.request(verb, url)\n",
+    "request with method keyword": _HONEST_WRITER
+    + '    await client.request(method="PROPFIND", url=url)\n',
+    "delete call": _HONEST_WRITER + "    await client.delete(url)\n",
+    "patch call": _HONEST_WRITER + "    await client.patch(url)\n",
+    "build_request plus send": _HONEST_WRITER
+    + '    await client.send(client.build_request("PROPFIND", url))\n',
+    "MOVE as a string": _HONEST_WRITER + '    verb = "MOVE"\n',
+    "COPY in an f-string": _HONEST_WRITER + '    verb = f"COPY"\n',
+}
+
+
+def test_the_write_holder_leaves_the_honest_form_alone() -> None:
+    """The docstring of the honest form names every verb; only code counts."""
+    assert _write_findings(_HONEST_WRITER) == []
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_WRITES))
+def test_the_write_holder_reports_each_planted_write(case: str) -> None:
+    """Counter proof through the same function the real file goes through."""
+    planted = _PLANTED_WRITES[case]
+    assert planted != _HONEST_WRITER, f"the plant {case!r} did not change the source"
+    assert _write_findings(planted), f"the holder missed a planted write ({case})"
+
+
+def test_the_write_holder_reports_a_second_put_appended_to_the_real_module() -> None:
+    real = Path(carddav.__file__).read_text(encoding="utf-8")
+    planted = (
+        f"{real}\n\nasync def _injected(client, url):\n"
+        '    await client.put(url, headers={"If-None-Match": "*"})\n'
+    )
+    assert _write_findings(planted)
 
 
 @pytest.mark.parametrize("uri", ["../calendars", "contacts/sub", "", "  ", "with\nnewline", ".."])

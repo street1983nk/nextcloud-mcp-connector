@@ -90,7 +90,25 @@ _DAV = "{DAV:}"
 _OC = "{http://owncloud.org/ns}"
 _PROPS = (
     b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
-    b"<d:prop><oc:fileid/><oc:permissions/><d:quota-used-bytes/></d:prop></d:propfind>"
+    b"<d:prop><oc:fileid/><oc:permissions/><d:quota-used-bytes/><oc:size/></d:prop>"
+    b"</d:propfind>"
+)
+#: The used bytes exactly as the quota of Nextcloud counts them (plan 36.1-13): the size of
+#: the cache entry ``files`` of the home storage, the value ``Wrapper\Quota::getSize`` reads
+#: for ``free_space`` (``'root' => 'files'`` in ``SetupManager``). With
+#: ``quota_include_external_storage`` the quota counts ``getFileInfo('', 'ext')->getSize(true)``
+#: instead, which is what ``oc:size`` of ``/`` reports (``FilesPlugin`` -> ``Node::getSize``).
+#: ``quota-used-bytes`` is not used: ``OC_Helper::getStorageInfo`` keeps it five minutes in
+#: the local cache ``storage_info``, so it may lag behind the filecache the quota checks.
+PHP_USED = (
+    "<?php\n"
+    "require_once '/var/www/html/lib/base.php';\n"
+    "$config = \\OCP\\Server::get(\\OCP\\IConfig::class);\n"
+    "$external = $config->getSystemValueBool('quota_include_external_storage', false);\n"
+    "$root = \\OCP\\Server::get(\\OCP\\Files\\IRootFolder::class);\n"
+    "$entry = $root->getUserFolder($argv[1])->getStorage()->getCache()->get('files');\n"
+    "$size = $entry === false ? -1 : $entry->getSize();\n"
+    "echo 'extern=' . ($external ? '1' : '0') . ' size=' . $size . PHP_EOL;\n"
 )
 
 type Seen = tuple[str, str, int]
@@ -195,6 +213,56 @@ def in_container(*argv: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def php_in_container(snippet: str, *args: str) -> str:
+    """One PHP snippet through stdin in the Nextcloud container as ``www-data``; last line."""
+    finished = subprocess.run(  # noqa: S603 - fixed argv, test harness
+        [  # noqa: S607
+            "docker",
+            "exec",
+            "-i",
+            "-u",
+            "www-data",
+            "-w",
+            "/var/www/html",
+            topology.NC_CONTAINER,
+            "php",
+            "--",
+            *args,
+        ],
+        input=snippet,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    lines = [line.strip() for line in (finished.stdout or "").splitlines() if line.strip()]
+    assert finished.returncode == 0, f"php in the container failed: {finished.stderr[:300]}"
+    return lines[-1] if lines else ""
+
+
+def used_now(run: "Run") -> tuple[int, str]:
+    """``(used bytes, source)`` the quota of Nextcloud counts right now (plan 36.1-13).
+
+    The source is the current filecache, never the five minute cache behind
+    ``quota-used-bytes``; the line ``KONTINGENT`` carries both values side by side.
+    """
+    raw = php_in_container(PHP_USED, run.alice)
+    match = re.fullmatch(r"extern=([01]) size=(-?\d+)", raw)
+    assert match, f"no size from the filecache: {raw[:120]}"
+    entry = props(run.harness, "/")[1][0]
+    if match.group(1) == "1":
+        used, source = int(entry["size"] or -1), "oc-size-wurzel"
+    else:
+        used, source = int(match.group(2)), "filecache-files"
+    record(
+        f"KONTINGENT used_quelle={source} used={used} filecache_files={match.group(2)} "
+        f"oc_size={entry['size'] or 'fehlt'} quota_used_bytes={entry['used'] or 'fehlt'} "
+        f"extern={match.group(1)}"
+    )
+    assert used >= 0, f"the used bytes could not be read from {source}"
+    return used, source
+
+
 def on_disk(user: str, path: str, kind: str = "-d") -> bool:
     """Whether the container's file system holds ``path`` in the home of ``user``.
 
@@ -218,6 +286,7 @@ def props(harness: cw.Harness, path: str, depth: str = "0") -> tuple[int, list[d
             "fileid": (entry.findtext(f".//{_OC}fileid") or "").strip(),
             "permissions": (entry.findtext(f".//{_OC}permissions") or "").strip(),
             "used": (entry.findtext(f".//{_DAV}quota-used-bytes") or "").strip(),
+            "size": (entry.findtext(f".//{_OC}size") or "").strip(),
         }
         for entry in etree.fromstring(response.content).iter(f"{_DAV}response")
     ]
@@ -999,10 +1068,14 @@ async def test_a_tight_quota_creates_and_an_exhausted_one_is_named(run: Run) -> 
     with a margin of exactly 4096 the folder was refused there. Whatever the instance
     answers, the tool either created the folder or says the named sentence of a full
     quota, and the line carries which.
+
+    The used bytes come from the current filecache (plan 36.1-13, :func:`used_now`), the
+    value the quota itself checks; ``quota-used-bytes`` lagged up to five minutes behind on
+    Nextcloud 34 (``OC_Helper::getStorageInfo``, local cache ``storage_info``).
     """
     base = f"{P}/q-{STAMP}"
     run.harness.mkcol(base)
-    used = int(props(run.harness, "/")[1][0]["used"] or 0)
+    used, source = used_now(run)
     steps = [
         ("knapp", f"{used + 8192} B", "used plus 8192 B", True),
         ("eng", f"{used + 1024} B", "used plus 1024 B", False),
@@ -1011,7 +1084,7 @@ async def test_a_tight_quota_creates_and_an_exhausted_one_is_named(run: Run) -> 
     with Case(run, "kontingent-knapp") as case:
         run.quota_before = quota_setting(run.alice)
         was = run.quota_before
-        case.note(f"used {used} B, quota before: {was}")
+        case.note(f"used {used} B ({source}), quota before: {was}")
         try:
             for name, quota, label, must_create in steps:
                 cw.occ("user:setting", run.alice, "files", "quota", quota)

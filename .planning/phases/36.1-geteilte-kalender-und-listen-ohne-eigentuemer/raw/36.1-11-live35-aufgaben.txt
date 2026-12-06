@@ -1,0 +1,235 @@
+
+LAUF aufgaben32 stempel=80d66109 kopf=p32live-80d66109 container=nc35-nc
+VERSION nc=35.0.0.10 versionstring=35.0.0 (occ status)
+TASKSAPP erwartet=1 occ_app_list=0.18.1 passt=ja
+BASELINE nc35.0.0.10 konto=alice calendars=2 objekte=33 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc35.0.0.10 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc35.0.0.10 konto=p32live-80d66109-frisch calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc35.0.0.10 konto=p32live-80d66109-nie calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc35.0.0.10 konto=p32live80d66109aus calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE nc35.0.0.10 konto=eigentuemer calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=vorher
+GRUPPE nc35.0.0.10 name=p32live80d66109grp vorhanden=nein shares=0 phase=vorher
+SETUP eigentuemer occ user:add exit=0 konto=eigentuemer
+ANZEIGENAME eigentuemer gesetzt=ja weg=occ vor-erster-webanfrage=ja
+SETUP gruppe mitglieder=2 alice_und_eigentuemer=ja
+SETUP namenszusatz liste=rw passt=ja
+SETUP namenszusatz liste=ro passt=ja
+SETUP namenszusatz liste=grw passt=ja
+SETUP namenszusatz liste=gro passt=ja
+
+KONTROLLE a nc=35.0.0.10 nutzer=alice ergebnis=ok | mode=appapi NC_MCP_APP_PASSWORD or NC_MCP_STATIC_BEARER set in the process=no; the credential is APP_SECRET and no app password
+.
+KONTROLLE b nc=35.0.0.10 nutzer=alice status=PROPFIND:401 ergebnis=ok | tool: ToolError reason=unspecified message='Nextcloud rejected the app password.'; calendarobjects p32live-80d66109-a vorher=4 nachher=4
+.
+AUFGABE anlegen-mit-list nc=35.0.0.10 nutzer=alice status=PROPFIND:207,PUT:201,GET:200,PROPFIND:207,GET:200,PUT:201,GET:200 ergebnis=ok | GET 200 with the app password; DUE;VALUE=DATE:20261203 in the raw object; no 20261204 anywhere in the raw object; DTSTART;VALUE=DATE:20261201; CATEGORIES 'CATEGORIES:p32live-80d66109-x,p32live-80d66109-y'; PRIORITY:3; RELATED-TO the UID of the parent f41b0025-ab39-4acd-b125-8317b423ee18; {"confirmed": true, "created": true, "due": "2026-12-03", "id": "task:p32live-80d66109-a:26db3e45-c701-4ffe-b23d-b982e202203a.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "start": "2026-12-01", "summary": "p32live-80d66109-kind"}; no hint (erkennung=keine)
+.
+AUFGABE ohne-list-zwei-listen nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=unspecified message='This account has more than one task list to write to, so list has to be named.'; hint 'Name the list with list=<name>. Writable task lists: p32live-80d66109-a, p32live-80d66109-b, p32live-80d66109-grw (shared, key sddc9552c06cccda2), p32live-80d66109-rw (shared, key s9c10e93c5cf5eaff), personal.'; no PUT; calendarobjects vorher={'a': 6, 'b': 4} nachher={'a': 6, 'b': 4}
+.
+AUFGABE geteilt-namen nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | roher displayname mit zusatz in der discovery: 2 von 2; the server really adds the owner, so stripping is proven; rw: {'name': 'p32live-80d66109-rw', 'shared': True, 'writable': True}; ro: {'name': 'p32live-80d66109-ro', 'shared': True, 'writable': False}; a: {'name': 'p32live-80d66109-a', 'shared': False, 'writable': True}; the task of the rw share is a hit; degraded keine
+.
+AUFGABE geteilt-rw-mit-list nc=35.0.0.10 nutzer=alice status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | the id carries the hashed key: True; GET by the owner 200; calendarobjects vorher=2 nachher=3; PUT [201]
+.
+AUFGABE geteilt-ro-vorab nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; The task list 'p32live-80d66109-ro' is read only for this account.; the hook saw no PUT; calendarobjects vorher=1 nachher=1
+.
+AUFGABE geteilt-ro-server nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | harness PUT with the app password of alice, not the connector; PUT 404; calendarobjects vorher=1 nachher=1
+.
+AUFGABE d-32-16 nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message='The parent task lives in a shared list, and a shared list is only written to when it is named.'; no PUT; calendarobjects vorher=3 nachher=3
+.
+AUFGABE suche-standard-und-faellig nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207 ergebnis=ok | open task in the default search; completed task not in it; completed task with status=completed; due 2026-12-04 within due_by 2026-12-10; due 2026-12-20 outside; an undated task is not due by a day
+.
+AUFGABE ausfall-liste nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | REPORT of p32live-80d66109-b held back 3.0 s in the client hook; degraded [{'list': 'p32live-80d66109-b', 'reason': 'The task list did not answer within 1 second.'}]; the other lists still answer
+.
+AUFGABE fetch-gleich-read nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,PROPFIND:207,GET:200,REPORT:207,REPORT:207 ergebnis=ok | id task:p32live-80d66109-a:26db3e45-c701-4ffe-b23d-b982e202203a.ics; title p32live-80d66109-kind; status open; deep link of an own list
+.
+AUFGABE deck nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | positive control: app-generated--deck--board-126 with VTODO in the discovery of alice; positive control: Deck REST 200; no hit for the card title: set(); ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; deck marker in no answer
+.
+AUFGABE task-03-mit-anmeldung nc=35.0.0.10 nutzer=p32live-80d66109-frisch status=PROPFIND:207,PROPFIND:207 ergebnis=ok | occ user:add exit=0; Basic cloud/user 200; BASELINE calendars=2 objekte=2 geloescht=0 shares=0 abos=0; {"hint": "This account has no task list yet. Create one in the Nextcloud Tasks app; tasks_search finds its tasks from then on.", "tasks": []}; ToolError reason=unspecified message='This account has no task list.'; hint 'Create a list in the Nextcloud Tasks app, then try again.'; no PUT; occ user:delete ok
+.
+AUFGABE task-03-ohne-anmeldung nc=35.0.0.10 nutzer=p32live-80d66109-nie status=PROPFIND:207,PROPFIND:207 ergebnis=ok | occ user:add exit=0; BASELINE calendars=0 objekte=0 geloescht=0 shares=0 abos=0; {"hint": "This account has no task list yet. Create one in the Nextcloud Tasks app; tasks_search finds its tasks from then on.", "tasks": []}; ToolError reason=unspecified message='This account has no task list.'; hint 'Create a list in the Nextcloud Tasks app, then try again.'; no PUT; occ user:delete ok
+.
+AUFGABE provider-tasksapp-1 nc=35.0.0.10 nutzer=alice status=ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207,GET:200,REPORT:207,PROPFIND:207,PUT:201,GET:200 ergebnis=ok | tasksapp occ=0.18.1 ENTSCHEID erkennung=keine; provider tasks listed=True hits=['task:p32live-80d66109-a:p32live-80d66109-faellig-01a493.ics']; the provider is listed; hit id == task:p32live-80d66109-a:p32live-80d66109-faellig-01a493.ics; tasks_read of that id; tasks_create created=True hint=nein
+.
+SETUP d-32-18 occ user:add exit=0 konto=p32live80d66109aus
+SETUP d-32-18 MKCALENDAR liste=p32live-80d66109-aus status=201
+AUFGABE d-32-18-privat nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | PUT [201]; calendarobjects vorher=0 nachher=1; raw object GET 200 with the password of the account; list {'name': 'p32live-80d66109-aus', 'shared': False, 'writable': True}
+SETUP d-32-18 DELETE privat-objekt status=204 (Papierkorb im Rueckbau)
+SETUP d-32-18 FREIGABE an-bob-ro status=200
+AUFGABE d-32-18-geteilt nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The only own task list to write to, 'p32live-80d66109-aus', is shared with others, and a list others can see is only written to when it is named."; shared with others in the message; hint 'Name the list with list=<name>. Writable task lists: p32live-80d66109-aus.'; the hook saw no PUT; calendarobjects vorher=0 nachher=0; neither the id nor the display name of bob; no share marker; no group id
+AUFGABE d-32-18-mit-list nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | PUT [201]; calendarobjects vorher=0 nachher=1; raw object GET 200 with the password of the account; list {'name': 'p32live-80d66109-aus', 'shared': False, 'writable': True}
+AUFGABE d-32-18-parent nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message='The parent task lives in a list that is shared with others, and such a list is only written to when it is named.'; shared with others in the message; hint "To create the subtask there, name that list with list='p32live-80d66109-aus'."; the hook saw no PUT; calendarobjects vorher=1 nachher=1; neither the id nor the display name of bob; no share marker; no group id
+SETUP d-32-18 FREIGABE zurueck status=200
+SETUP d-32-18 LINK veroeffentlicht status=202
+AUFGABE d-32-18-link nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The only own task list to write to, 'p32live-80d66109-aus', is shared with others, and a list others can see is only written to when it is named."; shared with others in the message; hint 'Name the list with list=<name>. Writable task lists: p32live-80d66109-aus.'; the hook saw no PUT; calendarobjects vorher=1 nachher=1; neither the id nor the display name of bob; no share marker; no group id
+SETUP d-32-18 LINK zurueck status=200
+AUFGABE d-32-18-zurueckgenommen nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | PUT [201]; calendarobjects vorher=1 nachher=2; raw object GET 200 with the password of the account; list {'name': 'p32live-80d66109-aus', 'shared': False, 'writable': True}
+.
+AUFGABE d-32-17-geteilt nc=35.0.0.10 nutzer=alice status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207 ergebnis=ok | the provider finds the task of the rw share; roh_mit_besitzer=ja; positive control: the raw subline names the owner on 34+; subline_vorhanden=ja text_gleich=True; subline without bob; subline without the share marker; text without bob; text without the share marker; bereinigt='(p32live-80d66109-rw)'; the subline ends with the list name without the owner; search text equals the subline
+.
+AUFGABE d-32-17-geteilt-faellig nc=35.0.0.10 nutzer=alice status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:500,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207 ergebnis=ok | the provider finds the task of the rw share; roh_mit_besitzer=ja; positive control: the raw subline names the owner on 34+; subline_vorhanden=ja text_gleich=True; subline without bob; subline without the share marker; text without bob; text without the share marker; bereinigt='Fällig am 04.12.2026 (p32live-80d66109-rw)'; the subline ends with the list name without the owner; search text equals the subline
+.
+AUFGABE d-32-17-eigen nc=35.0.0.10 nutzer=alice status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200 ergebnis=ok | the subline is the raw one; search text equals the raw subline
+.
+AUFGABE d-32-18-gruppe-privat nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | PUT [201]; calendarobjects vorher=2 nachher=3; raw object GET 200 with the password of the account; list {'name': 'p32live-80d66109-aus', 'shared': False, 'writable': True}
+SETUP d-32-18-gruppe FREIGABE an-gruppe-ro status=200
+AUFGABE d-32-18-gruppe-ro nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The only own task list to write to, 'p32live-80d66109-aus', is shared with others, and a list others can see is only written to when it is named."; shared with others in the message; hint 'Name the list with list=<name>. Writable task lists: p32live-80d66109-aus.'; the hook saw no PUT; calendarobjects vorher=3 nachher=3; neither the id nor the display name of bob; no share marker; no group id
+SETUP d-32-18-gruppe FREIGABE an-gruppe-rw status=200
+AUFGABE d-32-18-gruppe-rw nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The only own task list to write to, 'p32live-80d66109-aus', is shared with others, and a list others can see is only written to when it is named."; shared with others in the message; hint 'Name the list with list=<name>. Writable task lists: p32live-80d66109-aus.'; the hook saw no PUT; calendarobjects vorher=3 nachher=3; neither the id nor the display name of bob; no share marker; no group id
+AUFGABE d-32-18-gruppe-parent nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message='The parent task lives in a list that is shared with others, and such a list is only written to when it is named.'; shared with others in the message; hint "To create the subtask there, name that list with list='p32live-80d66109-aus'."; the hook saw no PUT; calendarobjects vorher=3 nachher=3; neither the id nor the display name of bob; no share marker; no group id
+SETUP d-32-18-gruppe FREIGABE zurueck status=200
+AUFGABE d-32-18-gruppe-zurueck nc=35.0.0.10 nutzer=p32live80d66109aus status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | PUT [201]; calendarobjects vorher=3 nachher=4; raw object GET 200 with the password of the account; list {'name': 'p32live-80d66109-aus', 'shared': False, 'writable': True}
+.
+AUFGABE gruppe-rein-flags nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | roher displayname mit zusatz in der discovery: 2 von 2; positive control: the server adds the owner to both; grw: {'name': 'p32live-80d66109-grw', 'shared': True, 'writable': True}; gro: {'name': 'p32live-80d66109-gro', 'shared': True, 'writable': False}; the task of grw is a hit; the task of gro is a hit; no group id in the answer
+.
+AUFGABE gruppe-rein-ohne-list nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=unspecified message='This account has more than one task list to write to, so list has to be named.'; hint offers the rw group share: 'Name the list with list=<name>. Writable task lists: p32live-80d66109-a, p32live-80d66109-b, p32live-80d66109-grw (shared, key sddc9552c06cccda2), p32live-80d66109-rw (shared, key s9c10e93c5cf5eaff), personal.'; the read only group share is not offered; the hook saw no PUT; calendarobjects vorher={'grw': 2, 'gro': 1} nachher={'grw': 2, 'gro': 1}; neither the id nor the display name of bob; no group, no marker
+.
+AUFGABE gruppe-rein-rw-mit-list nc=35.0.0.10 nutzer=alice status=PROPFIND:207,PUT:201,GET:200 ergebnis=ok | the id carries the hashed key: True; GET by the owner 200; calendarobjects vorher=2 nachher=3; PUT [201]; list {'name': 'p32live-80d66109-grw', 'shared': True, 'writable': True}
+.
+AUFGABE gruppe-rein-ro-vorab nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The task list 'p32live-80d66109-gro' is read only for this account."; The task list 'p32live-80d66109-gro' is read only for this account.; the hook saw no PUT; calendarobjects vorher=1 nachher=1; no group id
+.
+AUFGABE gruppe-rein-parent nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message='The parent task lives in a shared list, and a shared list is only written to when it is named.'; hint "To create the subtask there, name that list with list='p32live-80d66109-grw'."; no PUT; calendarobjects vorher=3 nachher=3
+.
+AUFGABE gruppe-rein-fetch nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207 ergebnis=ok | url='/index.php/apps/tasks/'; the link is the start page of the Tasks app; no owner in the link; metadata shared=true; title p32live-80d66109-gruppeohne
+.
+AUFGABE d-32-17-gruppe nc=35.0.0.10 nutzer=alice status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:500,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207 ergebnis=ok | the provider finds the task of the grw share; roh_mit_besitzer=ja; positive control: the raw subline names the owner on 34+; subline_vorhanden=ja text_gleich=True; subline without bob; subline without the share marker; text without bob; text without the share marker; bereinigt='(p32live-80d66109-grw)'; the subline ends with the list name without the owner; search text equals the subline
+.
+AUFGABE d-32-17-gruppe-faellig nc=35.0.0.10 nutzer=alice status=ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207,ocs.GET:200,systemtags.PROPFIND:207,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,ocs.GET:200,PROPFIND:207 ergebnis=ok | the provider finds the task of the grw share; roh_mit_besitzer=ja; positive control: the raw subline names the owner on 34+; subline_vorhanden=ja text_gleich=True; subline without bob; subline without the share marker; text without bob; text without the share marker; bereinigt='Fällig am 04.12.2026 (p32live-80d66109-grw)'; the subline ends with the list name without the owner; search text equals the subline
+.
+AUFGABE wiederkehrend-app nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,GET:200,REPORT:207 ergebnis=ok | treffer_open=1 treffer_completed=0 treffer_all=1; open: 1; done: 0; all: one hit without expansion, 1; the hit is the object of the harness; recurring True; status open; lesen status=open recurring=True; tasks_read recurring=true; tasks_read status open; the master and not the override; DUE as written 2026-11-20T13:00:00+00:00
+.
+AUFGABE wiederkehrend-instanz-erledigt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,GET:200,REPORT:207 ergebnis=ok | treffer_open=1 treffer_completed=0 treffer_all=1; open: 1; done: 0; all: one hit without expansion, 1; the hit is the object of the harness; recurring True; status open; lesen status=open recurring=True; tasks_read recurring=true; tasks_read status open; the master and not the override; DUE as written 2026-11-20T13:00:00+00:00
+.
+AUFGABE wiederkehrend-master-erledigt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,REPORT:207,PROPFIND:207,GET:200,REPORT:207 ergebnis=ok | treffer_open=0 treffer_completed=1 treffer_all=1; open: 0; done: 1; all: one hit without expansion, 1; the hit is the object of the harness; recurring True; status completed; lesen status=completed recurring=True; tasks_read recurring=true; tasks_read status completed; the master and not the override; DUE as written 2026-11-20T13:00:00+00:00
+.
+AUFGABE deckel-500 nc=35.0.0.10 nutzer=bob status=keine ergebnis=entfaellt | grund=serie-nicht-angefordert (NC_MCP_TASKS_CAP_SERIES is not 1)
+.
+FALL aendern-abhaken nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200,REPORT:207,PUT:204 ergebnis=ok | felder_wie_phase30=ja form_wie_completed_ics=ja eine_sekunde=ja ein_put=ja crlf=ja antwort=ja sha_vorher=124c3f168355 sha_nachher=606033ea0244
+AUFGABE aendern-abhaken nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,PUT:204 ergebnis=ok | felder hinzu=COMPLETED,PERCENT-COMPLETE,STATUS entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED; hinzu=COMPLETED,PERCENT-COMPLETE,STATUS entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED / hinzu=COMPLETED,PERCENT-COMPLETE,STATUS entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED; ['STATUS:COMPLETED', 'PERCENT-COMPLETE:100', 'COMPLETED:<utc>']; COMPLETED, DTSTAMP, LAST-MODIFIED {'20261128T095533Z'}; writes [204]; the stored text keeps CRLF; {"already": false, "changed": ["task:p32live-80d66109-a:p3310-80d66109-abhaken-36c7fa.ics"], "etag": "\"f3406bb3519c8941d63313d3ce45d70d\"", "id": "task:p32live-80d66109-a:p3310-80d66109-abhaken-36c7fa.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "status": "completed", "unchanged": 0}
+.
+FALL aendern-wiederoeffnen nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder=ja form_wie_reopened_ics=ja ein_put=ja antwort=ja sha_vorher=7fcbb784df5d sha_nachher=ba657abd50e1
+AUFGABE aendern-wiederoeffnen nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=keine entfernt=COMPLETED,PERCENT-COMPLETE geaendert=DTSTAMP,LAST-MODIFIED,STATUS; hinzu=keine entfernt=COMPLETED,PERCENT-COMPLETE geaendert=DTSTAMP,LAST-MODIFIED,STATUS / hinzu=keine entfernt=COMPLETED,PERCENT-COMPLETE geaendert=DTSTAMP,LAST-MODIFIED,STATUS; ['STATUS:NEEDS-ACTION']; writes [204]; {"already": false, "changed": ["task:p32live-80d66109-a:p3310-80d66109-oeffnen-0264dc.ics"], "etag": "\"3373dcbf1d79b8ed7eb18938370cbc59\"", "id": "task:p32live-80d66109-a:p3310-80d66109-oeffnen-0264dc.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "status": "open", "unchanged": 0}
+.
+FALL aendern-schon-erledigt nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200 ergebnis=ok | kein_put=ja already=ja sha_gleich=ja sha=66eeb6de426c
+AUFGABE aendern-schon-erledigt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | writes []; {"already": true, "id": "task:p32live-80d66109-a:p3310-80d66109-schon-33ee7d.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "status": "completed"}; 66eeb6de426c / 66eeb6de426c
+.
+FALL aendern-kinder nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200,REPORT:207,PUT:204,PUT:204,PUT:204,PUT:204 ergebnis=ok | puts_nachordnung=ja alle_erledigt=ja changed_nachordnung=ja kinder_crlf=ja eltern_crlf=ja puts=4
+AUFGABE aendern-kinder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,PUT:204,PUT:204,PUT:204,PUT:204 ergebnis=ok | PUT order 4 of 4; parent, children and grandchild STATUS:COMPLETED; {"already": false, "changed": ["task:p32live-80d66109-a:p3310-80d66109-kinder-k1a-2fd749.ics", "task:p32live-80d66109-a:p3310-80d66109-kinder-k1-67dad2.ics", "task:p32live-80d66109-a:p3310-80d66109-kinder-k2-7e4696.ics", "task:p32live-80d66109-a:p3310-80d66109-kinder-eltern-e2dac1.ics"], "etag": "\"39afc0f9d14220664e747e266c217acb\"", "id": "task:p32live-80d66109-a:p3310-80d66109-kinder-eltern-e2dac1.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "status": "completed", "unchanged": 0}; CRLF after REPORT; CRLF of the parent
+.
+FALL aendern-felder nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | schritt=setzen felder_wie_app=ja antwort_changed=ja ein_put=ja due_form_wie_with_time_ics=ja tags_eine_zeile_wie_tags_ics=ja sha_vorher=0b664579b89d sha_nachher=227c13992ab3
+AUFGABE aendern-felder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=CATEGORIES,DESCRIPTION entfernt=keine geaendert=DTSTAMP,DUE,LAST-MODIFIED; hinzu=CATEGORIES,DESCRIPTION entfernt=keine geaendert=DTSTAMP,DUE,LAST-MODIFIED / hinzu=CATEGORIES,DESCRIPTION entfernt=keine geaendert=DTSTAMP,DUE,LAST-MODIFIED; {"changed": ["description", "due", "tags"], "etag": "\"6022d0205c1d5f39aab47fb846ba3ea5\"", "id": "task:p32live-80d66109-a:p3310-80d66109-felder-d1054c.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}}; writes [204]; ['DUE:<utc>']; ['CATEGORIES:p3310-80d66109-eins,p3310-80d66109-zwei']
+FALL aendern-felder nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | schritt=due-entfernen felder_wie_app=ja antwort_changed=ja ein_put=ja form_zeile_weg_wie_app=ja sha_vorher=227c13992ab3 sha_nachher=af9bc4690dc6
+AUFGABE aendern-felder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=keine entfernt=DUE geaendert=DTSTAMP,LAST-MODIFIED; hinzu=keine entfernt=DUE geaendert=DTSTAMP,LAST-MODIFIED / hinzu=keine entfernt=DUE geaendert=DTSTAMP,LAST-MODIFIED; {"changed": ["due"], "etag": "\"5fd2ddb3a4151edeafbbf1a5eaa82fe7\"", "id": "task:p32live-80d66109-a:p3310-80d66109-felder-d1054c.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "removed": ["due"]}; writes [204]; cleared_due.ics has no DUE
+FALL aendern-felder nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | schritt=tags-entfernen felder_wie_app=ja antwort_changed=ja ein_put=ja sha_vorher=af9bc4690dc6 sha_nachher=fb30c040db22
+AUFGABE aendern-felder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=keine entfernt=CATEGORIES geaendert=DTSTAMP,LAST-MODIFIED; hinzu=keine entfernt=CATEGORIES geaendert=DTSTAMP,LAST-MODIFIED / hinzu=keine entfernt=CATEGORIES geaendert=DTSTAMP,LAST-MODIFIED; {"changed": ["tags"], "etag": "\"f5cd8460192c307ba9e8c9161afef5d1\"", "id": "task:p32live-80d66109-a:p3310-80d66109-felder-d1054c.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "removed": ["tags"]}; writes [204]
+FALL aendern-felder nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | schritt=beschreibung-entfernen felder_wie_app=ja antwort_changed=ja ein_put=ja sha_vorher=fb30c040db22 sha_nachher=f9f8020d87ae
+AUFGABE aendern-felder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED leer=DESCRIPTION; hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED leer=DESCRIPTION / hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED leer=DESCRIPTION; {"changed": ["description"], "etag": "\"4779777119ab65b5294318e94dd7fa1a\"", "id": "task:p32live-80d66109-a:p3310-80d66109-felder-d1054c.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "removed": ["description"]}; writes [204]
+.
+FALL aendern-reich nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | vorher_gefaltet=ja felder=ja unberuehrte_zeilen_woertlich=ja valarm_gleich=ja vtimezone_gleich=ja x_zeilen_gleich=ja parameter_summary=ja antwort=ja sha_vorher=45f66eec37a6 sha_nachher=12e6f958be0d
+AUFGABE aendern-reich nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,PUT:204 ergebnis=ok | felder hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED,PRIORITY,SUMMARY; the probe really holds a folded line; hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED,PRIORITY,SUMMARY / hinzu=keine entfernt=keine geaendert=DTSTAMP,LAST-MODIFIED,PRIORITY,SUMMARY; every physical line of an untouched property as stored; VALARM; VTIMEZONE; ['X-P3310-FOO:bar', 'X-APPLE-SORT-ORDER:123', 'X-OC-HIDESUBTASKS:1']; ['SUMMARY;X-P3310-PARAM=abc:p3310-80d66109-reich-neu']; {"changed": ["summary", "priority"], "etag": "\"be91f7ee4127ef2da7ac0781788964a2\"", "id": "task:p32live-80d66109-a:p3310-80d66109-reich-8330a2.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}}
+.
+FALL aendern-ohne-unterschied nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200 ergebnis=ok | kein_put=ja changed_leer=ja sha_gleich=ja sha=70408d490661
+AUFGABE aendern-ohne-unterschied nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | writes []; {"changed": [], "id": "task:p32live-80d66109-a:p3310-80d66109-gleich-eacb1a.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}}; 70408d490661 / 70408d490661
+.
+FALL aendern-veraltet nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200 ergebnis=ok | harness_aenderung=ja abgelehnt=ja kein_schreiben=ja sha_gleich_nach_harness=ja nicht_im_ziel=ja sha=607085c5f058
+AUFGABE aendern-veraltet nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_complete-085991.ics changed since it was read.'; PUT 204; ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_complete-085991.ics changed since it was read.'; writes []; 607085c5f058 607085c5f058; target rows 0
+.
+FALL aendern-veraltet nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200 ergebnis=ok | harness_aenderung=ja abgelehnt=ja kein_schreiben=ja sha_gleich_nach_harness=ja nicht_im_ziel=ja sha=758d6cec854a
+AUFGABE aendern-veraltet nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_update-1b7ef4.ics changed since it was read.'; PUT 204; ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_update-1b7ef4.ics changed since it was read.'; writes []; 758d6cec854a 758d6cec854a; target rows 0
+.
+FALL aendern-veraltet nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200 ergebnis=ok | harness_aenderung=ja abgelehnt=ja kein_schreiben=ja sha_gleich_nach_harness=ja nicht_im_ziel=ja sha=7dcf5b833b0f
+AUFGABE aendern-veraltet nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_move-9de827.ics changed since it was read.'; PUT 204; ConflictError reason=unspecified message='The task task:p32live-80d66109-a:p3310-80d66109-veraltet-tasks_move-9de827.ics changed since it was read.'; writes []; 7dcf5b833b0f 7dcf5b833b0f; target rows 0
+.
+FALL aendern-nur-lesend nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207 ergebnis=ok | abgelehnt_nur_lesend=ja kein_schreiben=ja sha_beim_eigentuemer_gleich=ja sha=94a59f202fbc
+AUFGABE aendern-nur-lesend nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; writes []; 94a59f202fbc
+.
+FALL aendern-nur-lesend nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207 ergebnis=ok | abgelehnt_nur_lesend=ja kein_schreiben=ja sha_beim_eigentuemer_gleich=ja sha=0abc3f101f77
+AUFGABE aendern-nur-lesend nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; writes []; 0abc3f101f77
+.
+FALL aendern-nur-lesend nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207 ergebnis=ok | abgelehnt_nur_lesend=ja kein_schreiben=ja sha_beim_eigentuemer_gleich=ja sha=cc4d91394504
+AUFGABE aendern-nur-lesend nc=35.0.0.10 nutzer=alice status=PROPFIND:207 ergebnis=ok | ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; ToolError reason=guard_tripped message="The task list 'p32live-80d66109-ro' is read only for this account."; writes []; cc4d91394504
+.
+FALL aendern-nur-lesend-server nc=35.0.0.10 werkzeug=harness status=keine ergebnis=ok | get_lesbar=ja put_abgelehnt=ja move_abgelehnt=ja sha_beim_eigentuemer_gleich=ja nicht_im_ziel=ja put_status=404 move_status=404
+AUFGABE aendern-nur-lesend-server nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | GET 200; PUT 404; MOVE 404; 8e92ae9225cc; target rows 0
+.
+FALL aendern-wiederkehrend nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200 ergebnis=ok | abgelehnt_wiederkehrend=ja kein_schreiben=ja sha_gleich=ja sha=0bcddf900024
+AUFGABE aendern-wiederkehrend nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; writes []; 0bcddf900024
+.
+FALL aendern-wiederkehrend nc=35.0.0.10 werkzeug=tasks_update status=PROPFIND:207,GET:200 ergebnis=ok | abgelehnt_wiederkehrend=ja kein_schreiben=ja sha_gleich=ja sha=0bcddf900024
+AUFGABE aendern-wiederkehrend nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; writes []; 0bcddf900024
+.
+FALL aendern-wiederkehrend nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200 ergebnis=ok | abgelehnt_wiederkehrend=ja kein_schreiben=ja sha_gleich=ja sha=0bcddf900024
+AUFGABE aendern-wiederkehrend nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200 ergebnis=ok | ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; ToolError reason=guard_tripped message='The task task:p32live-80d66109-b:p32live-80d66109-wieder-app-1c1acf.ics is a recurring task; this server does not change recurring tasks.'; writes []; 0bcddf900024
+.
+FALL aendern-deck nc=35.0.0.10 werkzeug=tasks_complete status=keine ergebnis=ok | wie_unbekannt=ja keine_anfrage=ja keine_deck_marke=ja
+AUFGABE aendern-deck nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; requests keine; marker in no answer
+.
+FALL aendern-deck nc=35.0.0.10 werkzeug=tasks_update status=keine ergebnis=ok | wie_unbekannt=ja keine_anfrage=ja keine_deck_marke=ja
+AUFGABE aendern-deck nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; requests keine; marker in no answer
+.
+FALL aendern-deck nc=35.0.0.10 werkzeug=tasks_move status=keine ergebnis=ok | wie_unbekannt=ja keine_anfrage=ja keine_deck_marke=ja deck_ziel_abgelehnt=ja deck_ziel_keine_marke=ja
+AUFGABE aendern-deck nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; ToolError reason=unknown_id message="Nextcloud does not know the task 'task:app-generated--deck--board-126:card-204.ics'."; requests keine; marker in no answer; requests keine; ToolError reason=guard_tripped message="This account has no task list called 'app-generated--deck--board-126'."
+.
+FALL verschieben-genannt nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201 ergebnis=ok | ziel=geteilt-schreibbar quelle_leer=ja im_ziel=ja text_gleich=ja gleiche_uid=ja neue_id=ja ein_move=ja sha=ed019b599b55
+AUFGABE verschieben-genannt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201 ergebnis=ok | source rows 0; target rows 1; ed019b599b55 ed019b599b55; UID; {"etag": "\"4c1b1050c653b50b42d512ce674f179b\"", "id": "task:s9c10e93c5cf5eaff:p3310-80d66109-verschieben-rw-b25700.ics", "list": {"name": "p32live-80d66109-rw", "shared": true, "writable": true}, "moved": [], "previous_id": "task:p32live-80d66109-a:p3310-80d66109-verschieben-rw-b25700.ics"}; PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201
+FALL verschieben-genannt nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201 ergebnis=ok | ziel=eigene quelle_leer=ja im_ziel=ja text_gleich=ja gleiche_uid=ja neue_id=ja ein_move=ja sha=fe94b941e979
+AUFGABE verschieben-genannt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201 ergebnis=ok | source rows 0; target rows 1; fe94b941e979 fe94b941e979; UID; {"etag": "\"dacf578df363d28fcf2c010955219c84\"", "id": "task:p32live-80d66109-b:p3310-80d66109-verschieben-b-3e655d.ics", "list": {"name": "p32live-80d66109-b", "shared": false, "writable": true}, "moved": [], "previous_id": "task:p32live-80d66109-a:p3310-80d66109-verschieben-b-3e655d.ics"}; PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201
+.
+FALL verschieben-belegt nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200,REPORT:207,REPORT:207 ergebnis=ok | abgelehnt=ja kein_move=ja quelle_gleich=ja ziel_gleich=ja sha_quelle=60cadfcc837c sha_ziel=41aba9699695
+AUFGABE verschieben-belegt nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,REPORT:207 ergebnis=ok | ToolError reason=guard_tripped message='The task list p32live-80d66109-b already holds an object with the name of the task task:p32live-80d66109-a:p3310-80d66109-belegt-037348.ics.' occupant uid differs=True; ToolError reason=guard_tripped message='The task list p32live-80d66109-b already holds an object with the name of the task task:p32live-80d66109-a:p3310-80d66109-belegt-037348.ics.'; writes []; 60cadfcc837c; 41aba9699695
+.
+FALL verschieben-kinder nc=35.0.0.10 werkzeug=tasks_move status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201,MOVE:201,MOVE:201 ergebnis=ok | quelle_leer=ja alle_im_ziel_unveraendert=ja moves_nachordnung=ja moved=ja moves=3
+AUFGABE verschieben-kinder nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,REPORT:207,MOVE:201,MOVE:201,MOVE:201 ergebnis=ok | source rows [0, 0, 0]; texts as before; MOVE order 3; {"etag": "\"d78c0b90d0b2b61ad2bfb01df62b4947\"", "id": "task:p32live-80d66109-b:p3310-80d66109-zug-eltern-173573.ics", "list": {"name": "p32live-80d66109-b", "shared": false, "writable": true}, "moved": ["task:p32live-80d66109-b:p3310-80d66109-zug-k1-11a036.ics", "task:p32live-80d66109-b:p3310-80d66109-zug-k2-0b6bd1.ics"], "previous_id": "task:p32live-80d66109-a:p3310-80d66109-zug-eltern-173573.ics"}
+.
+FALL kette-teilfehler nc=35.0.0.10 werkzeug=tasks_complete status=PROPFIND:207,GET:200,REPORT:207,PUT:204,PUT:412 ergebnis=ok | harness_aenderte_den_zweiten=ja gestoppt=ja grund_412=ja changed_genau_erster=ja puts=ja eltern_sha_gleich=ja zweiter_sha_wie_harness=ja dritter_sha_gleich=ja erster_erledigt=ja sha_eltern=44208515a8cf
+AUFGABE kette-teilfehler nc=35.0.0.10 nutzer=alice status=PROPFIND:207,GET:200,REPORT:207,PUT:204,PUT:412 ergebnis=ok | {"already": false, "changed": ["task:p32live-80d66109-a:p3310-80d66109-kette-k1-9c872d.ics"], "failed": "task:p32live-80d66109-a:p3310-80d66109-kette-k2-2e30cf.ics", "id": "task:p32live-80d66109-a:p3310-80d66109-kette-eltern-cc402f.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "message": "Stopped at task:p32live-80d66109-a:p3310-80d66109-kette-k2-2e30cf.ics: it changed since it was read (412). 1 subtasks listed in changed were changed and stay so; the named task task:p32live-80d66109-a:p3310-80d66109-kette-eltern-cc402f.ics was not changed. Nothing was retried or undone: read the task again with tasks_read before the next call.", "reason": "conflict", "status": "open", "unchanged": 0}; harness PUT 204; {"already": false, "changed": ["task:p32live-80d66109-a:p3310-80d66109-kette-k1-9c872d.ics"], "failed": "task:p32live-80d66109-a:p3310-80d66109-kette-k2-2e30cf.ics", "id": "task:p32live-80d66109-a:p3310-80d66109-kette-eltern-cc402f.ics", "list": {"name": "p32live-80d66109-a", "shared": false, "writable": true}, "message": "Stopped at task:p32live-80d66109-a:p3310-80d66109-kette-k2-2e30cf.ics: it changed since it was read (412). 1 subtasks listed in changed were changed and stay so; the named task task:p32live-80d66109-a:p3310-80d66109-kette-eltern-cc402f.ics was not changed. Nothing was retried or undone: read the task again with tasks_read before the next call.", "reason": "conflict", "status": "open", "unchanged": 0}; conflict; changed; [204, 412]; 44208515a8cf; second; third; first
+.
+AUFGABE keine-kennung nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | 114 answers scanned for the id and the display name of bob and of the owner; answers kept: 114; found 0 of 4 names; no _shared_by_ in any answer
+.
+OWNERDISPLAY familie=aufgabenliste nc=35.0.0.10 geliefert=ja passt=ja | eigentuemer=fremd liste=rw
+OWNERDISPLAY familie=aufgabenliste nc=35.0.0.10 geliefert=ja passt=ja | eigentuemer=fremd liste=ro
+AUFGABE geteilt-unpaarig-361 nc=35.0.0.10 nutzer=alice status=PROPFIND:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207,REPORT:207 ergebnis=ok | rw owner-displayname geliefert; rw passt zum zusatz; ro owner-displayname geliefert; ro passt zum zusatz; fremdrw listenname ohne eigentuemer; fremdro listenname ohne eigentuemer; scanner funde=0
+.
+AUFGABE fremdname-361 nc=35.0.0.10 nutzer=alice status=keine ergebnis=ok | antworten=115 mit-konto-id-oder-uri=0 positivkontrolle=ja
+.
+RUECKBAU freigabe rw status=200
+RUECKBAU freigabe ro status=200
+RUECKBAU freigabe grw status=200
+RUECKBAU freigabe gro status=200
+RUECKBAU liste a delete=204 no_trashbin=1 danach=404
+RUECKBAU liste b delete=204 no_trashbin=1 danach=404
+RUECKBAU liste rw delete=204 no_trashbin=1 danach=404
+RUECKBAU liste ro delete=204 no_trashbin=1 danach=404
+RUECKBAU liste grw delete=204 no_trashbin=1 danach=404
+RUECKBAU liste gro delete=204 no_trashbin=1 danach=404
+RUECKBAU liste deckel delete=404 no_trashbin=1 danach=404
+RUECKBAU deck board=126 gelöscht
+RUECKBAU papierkorb alice entfernt=0
+PAPIERKORB nc35.0.0.10 konto=alice gefunden=0 geleert=0
+RUECKBAU papierkorb bob entfernt=0
+PAPIERKORB nc35.0.0.10 konto=bob gefunden=0 geleert=0
+RUECKBAU papierkorb eigentuemer entfernt=0
+PAPIERKORB nc35.0.0.10 konto=eigentuemer gefunden=0 geleert=0
+RUECKBAU freigabe aus status=200
+RUECKBAU gruppenfreigabe aus status=200
+RUECKBAU link aus status=200
+RUECKBAU papierkorb p32live80d66109aus vor-liste entfernt=1
+PAPIERKORB nc35.0.0.10 konto=p32live80d66109aus gefunden=1 geleert=1 phase=vor-liste
+RUECKBAU liste aus delete=204 no_trashbin=1 danach=404
+RUECKBAU papierkorb p32live80d66109aus entfernt=0
+PAPIERKORB nc35.0.0.10 konto=p32live80d66109aus gefunden=0 geleert=0 phase=nach-liste
+RUECKBAU reste p32live80d66109aus listen_mit_kopf=0
+RUECKBAU konto p32live-80d66109-frisch nicht da
+RUECKBAU konto p32live-80d66109-nie nicht da
+RUECKBAU konto p32live80d66109aus geloescht
+RUECKBAU konto eigentuemer geloescht
+RUECKBAU gruppe geloescht
+RUECKBAU reste listen_mit_kopf=0
+ANZEIGENAME bob unveraendert=ja
+GRUPPE nc35.0.0.10 name=p32live80d66109grp vorhanden=nein shares=0 phase=nachher
+BASELINE nc35.0.0.10 konto=alice calendars=2 objekte=33 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35.0.0.10 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35.0.0.10 konto=p32live-80d66109-frisch calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35.0.0.10 konto=p32live-80d66109-nie calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35.0.0.10 konto=p32live80d66109aus calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35.0.0.10 konto=eigentuemer calendars=0 objekte=0 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+
+60 passed in 95.74s (0:01:35)

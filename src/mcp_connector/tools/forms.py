@@ -45,6 +45,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from .. import ids
 from ..errors import ToolError
 from ..nextcloud import NcClients, capabilities
 from ..nextcloud.clients import forms as forms_client
@@ -466,8 +467,16 @@ def _spec(item: Any, position: int) -> QuestionSpec:
         )
     kind = item.get("type")
     if not isinstance(kind, str) or kind not in TYPES:
+        # The one value of this function that reaches a message straight from the caller, so
+        # it goes through the echo rule (ids.shown_value, T-36.1-F-04): a type that names a
+        # share would otherwise carry the owner's account id back into the refusal.
+        shown = ids.shown_value(kind)
         raise ToolError(
-            message=f"{where} has the type {kind!r}, which is not one of the eight.",
+            message=(
+                f"{where} has the type {shown}, which is not one of the eight."
+                if shown is not None
+                else f"{where} has a type that is not one of the eight."
+            ),
             hint=_TYPES_HINT,
         )
     text = item.get("text")

@@ -107,6 +107,10 @@ UNAFFECTED: dict[str, str] = {
         "Answers full_name, emails, phones, organization, addressbook and uid; no PHOTO, no URL "
         "and no raw vCard (tools/contacts.py:132-142)."
     ),
+    "contacts_create": (
+        "Answers the fields of the one card it created plus their read-back and takes no file "
+        "argument (tools/contacts.py:175-228, nextcloud/clients/carddav.py:768-794)."
+    ),
     "tables_create_row": (
         "Answers the own row, and a link value comes back only with the title the caller gave "
         "itself (tools/tables.py:411-422)."

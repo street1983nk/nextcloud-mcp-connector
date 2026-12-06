@@ -208,11 +208,17 @@ print(json.dumps(asyncio.run(main())))
 #               description gained its article ("a file of any size"), 612 to 617 bytes.
 #   Budget      unchanged at 26000, because the measurement fits below it.
 #
-#   Measurement 2026-11-29, 34 tools with every switch on: 24938 bytes; standard state
-#               18611 bytes, 27 tools. forms_browse and forms_create behind NC_MCP_FORMS
-#               join the measurement (issue 61); forms_create is 1282 bytes and forms_browse
-#               716, both below the per tool ceiling, which stays where it is.
-#   Budget      unchanged at 26000, because the measurement fits below it.
+#   Measurement 2026-11-27, contacts_create of phase 36: contacts_create is 937 bytes,
+#               below the per tool ceiling, which stays where it is.
+#   Measurement 2026-11-29, forms_browse and forms_create behind NC_MCP_FORMS (issue 61):
+#               forms_create is 1282 bytes and forms_browse 716, both below the per tool
+#               ceiling as well.
+#   Measurement 2026-12-06, the two strands together: 25899 bytes with every switch on,
+#               35 tools; standard state 19549 bytes, 28 tools.
+#   Budget      unchanged at 26000, because the measurement still fits below it, but only
+#               by 101 bytes. One more optional tool breaks this gate, which is what it is
+#               for; re-anchoring it is phase 39 (E-v1.9-03) and is now the first thing
+#               that phase has to decide.
 BUDGET_BYTES = 26_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom

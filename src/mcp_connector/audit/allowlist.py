@@ -19,14 +19,20 @@ from collections.abc import Mapping
 #: ``description``, ``location``, ``summary``, ``title`` and ``values`` join for exactly the
 #: same reason: they are the payload fields of ``calendar_create_event``, ``deck_create_card``,
 #: ``notes_create`` and ``tables_create_row``, the text a person typed, and the presence of
-#: the payload is already said by the tool name.
+#: the payload is already said by the tool name. ``full_name``, ``emails``, ``phones`` and
+#: ``organization`` are the payload of ``contacts_create``: data about a third person, so
+#: not even the fact that one of them was given goes into an entry (CONT-05).
 FORBIDDEN_PARAMS: frozenset[str] = frozenset(
     {
         "content",
         "content_base64",
         "description",
+        "emails",
+        "full_name",
         "location",
         "message",
+        "organization",
+        "phones",
         "summary",
         "title",
         "values",
@@ -55,6 +61,7 @@ FORBIDDEN_PARAMS: frozenset[str] = frozenset(
 PARAM_ALLOWLIST: Mapping[str, frozenset[str]] = {
     "calendar_create_event": frozenset({"all_day", "calendar", "end", "start", "timezone"}),
     "calendar_list_events": frozenset({"calendar", "end", "limit", "start", "timezone"}),
+    "contacts_create": frozenset({"addressbook"}),
     "contacts_search": frozenset({"limit", "query"}),
     "deck_browse": frozenset({"board_id", "level", "limit", "stack_id"}),
     "deck_create_card": frozenset({"board_id", "duedate", "stack_id"}),

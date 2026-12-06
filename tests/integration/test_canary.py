@@ -13,7 +13,7 @@ Four rules make a green run mean something:
 *   **The marker is never an argument (D-28-06).** Every argument set is asserted free of the
     marker before its call, so a marker in an answer can only come from the instance.
 *   **The registry is the plan.** ``set(PLAN) == registry`` against ``list_tools()``, and the
-    output says ``KANARIE <mode> geprüft <n> von <registry>`` with ``n == 30``: the 27
+    output says ``KANARIE <mode> geprüft <n> von <registry>`` with ``n == 31``: the 28
     standard tools plus the three modifying task tools, because the canary runs with
     ``NC_MCP_TASKS_UPDATE=on`` (plan 33-09).
 *   **The control marker must show.** The untagged control file and note carry a second
@@ -37,6 +37,13 @@ list of the world and back. Each of them is also called with a Deck key (as task
 ``tasks_move`` as target list) and has to refuse; no answer of theirs may carry the Deck
 marker either (``AENDERN`` and ``DECK`` lines). Changing leaves no new object behind, so
 ``WRITE_KINDS`` stays as it is.
+
+``contacts_create`` (CONT-05, plan 36-07) is called with a name of the stem, ``<stem> Kanarie``,
+right before ``contacts_search``, which searches for the stem: in the normal state the create
+has to answer without an error and the search has to show that name (``KONTAKT`` lines). The
+card is booked as kind ``contact`` with the UID the tool answered; the cleanup of the world
+finds ``<uid>.vcf`` in the own address books of the account, deletes it and reads the 404
+back. In an outage the create runs as well, so every mode leaves one card and removes it.
 
 The outage runs through ``respx`` with ``pass_through`` for every other request, never through
 ``occ app:disable``, which does not produce an outage (phase 25, K1).
@@ -77,9 +84,10 @@ from mcp_connector.tools import withhold
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 RAW = cw.RAW_DIR / "28-10-canary.txt"
-#: The 27 standard tools plus tasks_complete, tasks_update and tasks_move, with
-#: NC_MCP_TASKS_UPDATE on (plan 33-09); files_update stays off in this run.
-EXPECTED_TOOLS = 30
+#: The 28 standard tools (contacts_create joined them in phase 36) plus tasks_complete,
+#: tasks_update and tasks_move, with NC_MCP_TASKS_UPDATE on (plan 33-09); files_update and
+#: profile_fields_browse stay off in this run.
+EXPECTED_TOOLS = 31
 MAX_PAGES = 50
 COMMAND = (
     "PYTHONUTF8=1 NC_MCP_TASKS_UPDATE=on .venv/Scripts/python.exe -m pytest "
@@ -103,6 +111,7 @@ WRITE_KINDS: dict[str, str] = {
     "notes_create": "note",
     "talk_send": "message",
     "tasks_create": "task",
+    "contacts_create": "contact",
 }
 
 #: The modifying task tools behind NC_MCP_TASKS_UPDATE (TMOD-05).
@@ -180,6 +189,11 @@ def around(surface: str, marker: str, width: int = 90) -> str:
     return f"@{at}: ...{surface[start : at + len(marker) + width]}..."
 
 
+def canary_contact(world: cw.World) -> str:
+    """The full name of the one contact the canary creates: the stem and a fixed word."""
+    return f"{world.stamm} Kanarie"
+
+
 def plan(world: cw.World) -> dict[str, list[dict[str, Any]]]:
     """At least one argument set per tool; none of them carries the marker (D-28-06)."""
     fileid = world.fileids["tagged_file"]
@@ -253,6 +267,9 @@ def plan(world: cw.World) -> dict[str, list[dict[str, Any]]]:
         "deck_create_card": [
             {"board_id": world.board_id, "stack_id": world.stack_id, "title": f"{world.stamm}-neu"}
         ],
+        # Created first and searched right after: the name carries the stem, never the
+        # marker (D-28-06), and the search for the stem has to show it (plan 36-07).
+        "contacts_create": [{"full_name": canary_contact(world)}],
         "contacts_search": [{"query": world.stamm}],
         "tables_browse": [
             {"level": "tables"},
@@ -346,7 +363,8 @@ def book_write(world: cw.World, tool: str, result: CallToolResult) -> str:
         return "-"
     data = payload(result)
     kind = WRITE_KINDS[tool]
-    raw_id = str(data.get("id") or "")
+    # A contact answers with its UID and has no id; every other kind answers with an id.
+    raw_id = str(data.get("uid" if kind == "contact" else "id") or "")
     ident = f"message:{data.get('token')}:{raw_id}" if kind == "message" else raw_id
     world.register_tool_write(kind, ident)
     return f"{kind} {ident}"
@@ -422,6 +440,17 @@ async def call_and_scan(
             f"{'abweisung' if refuse else 'echt'} is_error={[bool(r.is_error) for r in pages]} "
             f"befund={[p for p in problems if p]}",
         )
+    if mode == "normal" and tool in ("contacts_create", "contacts_search"):
+        name = canary_contact(world)
+        if tool == "contacts_create":
+            ok = all(not r.is_error for r in pages) and all(
+                b.startswith("contact ") for b in booked
+            )
+            detail = f"is_error={[bool(r.is_error) for r in pages]} gebucht={booked}"
+        else:
+            ok = any(name in s for r in pages for s in surfaces(r))
+            detail = f"kontakt {'gefunden' if ok else 'fehlt'} in {len(pages)} seite(n)"
+        cw.check(RAW, "KONTAKT", tool, case, ok, detail)
     if mode == "normal" and control_expected(world, tool, args):
         seen = any(world.control_marker in s for r in pages for s in surfaces(r))
         cw.check(

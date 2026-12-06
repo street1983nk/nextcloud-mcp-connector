@@ -14,12 +14,18 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ### Hinzugefügt
 
+- `contacts_create` (Bundle `contacts`): legt einen neuen Kontakt mit vollem Namen,
+  Mail-Adressen, Telefonnummern und Organisation an. Es schreibt eine neue Karte mit neuer
+  UID und lehnt es ab, eine bestehende zu ersetzen. Ohne `addressbook` schreibt es in das
+  eigene Adressbuch `contacts` des Kontos, sonst in dessen einziges eigenes Adressbuch, wenn
+  es niemand sonst sieht; in ein geteiltes Adressbuch nur, wenn es genannt wird, in ein
+  generiertes nie. 28 Tools im Standard. Gewünscht in #62.
 - `forms_browse` und `forms_create`: zwei optionale Tools für die Nextcloud-App Forms, ab
   Werk aus hinter einem Schalter. `forms_browse` listet die Formulare des verbundenen Kontos,
   liest ein Formular mit seinen Fragen und Optionen oder blättert durch die Antworten eines
   Formulars; Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu sehen.
   `forms_create` legt ein Formular mit 1 bis 50 Fragen in den acht Fragetypen der App an und
-  antwortet mit dem Bearbeitungslink des Formulars. 27 Tools im Standard, 29 mit
+  antwortet mit dem Bearbeitungslink des Formulars. 28 Tools im Standard, 30 mit
   eingeschaltetem Schalter (#61).
 - Der Schalter "Allow reading and creating forms" (`NC_MCP_FORMS`) steht unter
   Administrationseinstellungen, Sicherheit, MCP Connector und ist als Umgebungsvariable
@@ -53,6 +59,30 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   höchstens 1024 Zeichen (#61).
 - Die Forms-Tools brauchen Forms mit API v3; eine Antwortzeile ohne ihre Frage wird als
   Fehler gemeldet (#61).
+
+### Geändert
+
+- Adressbücher, Kalender und Aufgabenlisten, die ein anderes Konto mit diesem geteilt hat,
+  erscheinen ohne ihren Eigentümer und ohne dessen User-ID: in Antworten, Fehlern,
+  Hinweisen, Kandidatenlisten und `degraded` von `contacts_search`, `contacts_create`,
+  `calendar_list_events`, `calendar_create_event`, `fetch`, `search`, `unified_search` und
+  `prepare_context`. Nextcloud hängt den Anzeigenamen des Eigentümers an den Namen einer
+  solchen Sammlung an und liefert ihn, gemessen auf Nextcloud 34 und 35, auch einzeln mit;
+  gekürzt wird der Name nur, wenn er genau auf " (<dieser Anzeigename>)" endet. Sonst heißt
+  ein Adressbuch "a shared address book" und ein Kalender "a shared calendar".
+  Aufgabenlisten erscheinen seit 0.8.0 ohne Eigentümer und nutzen jetzt dieselbe Regel.
+- Die ID eines Termins in einem geteilten Kalender trägt einen neutralen Schlüssel (`s` und
+  16 Hex-Zeichen) statt der URI des Kalenders, die die User-ID des Eigentümers enthält.
+  `fetch` nimmt auch Termin-IDs der alten Form an. Der Parameter `calendar` von
+  `calendar_list_events` und `calendar_create_event` nimmt den Schlüssel an, und wenn ein
+  Kalender gewählt werden muss, steht ein geteilter als "<Name> (key <Schlüssel>)" in der
+  Liste.
+- Ein Suchtreffer, dessen Link einen geteilten Kalender oder eine geteilte Aufgabenliste
+  nennt, im Klartext, prozentkodiert oder in einem base64-Segment, verlinkt stattdessen die
+  Startseite der Kalender-App (eine Aufgabe wie bisher die Startseite der Aufgaben-App),
+  jeder andere Link dieser Art die Startseite der Instanz. Solche Treffer verlieren ihre
+  Unterzeile, die den Kalendernamen samt Eigentümer wiederholte; Aufgabentreffer bekommen
+  ihre wie bisher ohne Eigentümer zurück.
 
 ## [0.9.1] - 2026-11-26
 

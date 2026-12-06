@@ -74,6 +74,7 @@ EXPECTED_TOOLS = {
     "deck_browse",
     "deck_create_card",
     "contacts_search",
+    "contacts_create",
     "unified_search",
     "prepare_context",
     "tables_browse",
@@ -100,6 +101,10 @@ EXPECTED_TOOLS = {
 # tests/unit/test_forms_client.py:311 (test_every_patch_targets_an_id_this_call_created).
 # The static pin over the syntax tree lands with the no-destructive gate of Task 5
 # (test_the_one_patch_of_the_code_lives_in_create_form).
+# Nine since phase 36, which adds contacts_create: a new card with a new UID under
+# If-None-Match, a second call is a second contact (D-36-02). That one does move the PUT
+# count, because its PUT is a call site of its own, carddav.put_new_card (plan 36-04), which
+# is why EXPECTED_PUT_CALLS in tests/contract/test_no_destructive_calls.py stands at eight.
 CREATE_TOOLS = {
     "files_upload",
     "calendar_create_event",
@@ -108,6 +113,7 @@ CREATE_TOOLS = {
     "tables_create_row",
     "talk_send",
     "tasks_create",
+    "contacts_create",
     "forms_create",
 }
 
@@ -296,7 +302,11 @@ async def test_calendar_list_events_demands_a_window_with_a_timezone() -> None:
 
 @pytest.mark.anyio
 async def test_contacts_search_is_listed_as_a_pure_read() -> None:
-    """D-07: the contacts vertical is read only, and the annotation has to say so."""
+    """contacts_search reads and nothing else, and the annotation has to say so.
+
+    Since phase 36 the contacts bundle has a write tool as well (contacts_create); the search
+    next to it stays a pure read.
+    """
     async with Client(mcp, raise_exceptions=True) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
@@ -607,12 +617,12 @@ async def test_prepare_context_is_listed_as_a_bundling_read() -> None:
 
 @pytest.mark.anyio
 async def test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema() -> None:
-    """The whole surface in one assertion: 27 tools, and the diet holds for 25 of them."""
+    """The whole surface in one assertion: 28 tools, and the diet holds for 26 of them."""
     async with Client(mcp, raise_exceptions=True) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
     assert set(tools) == EXPECTED_TOOLS
-    assert len(tools) == 27, "the curated set is twenty-seven tools, no more and no fewer"
+    assert len(tools) == 28, "the curated set is twenty-eight tools, no more and no fewer"
 
     with_schema = {name for name, tool in tools.items() if tool.output_schema is not None}
     assert with_schema == STRUCTURED_TOOLS, (
@@ -805,6 +815,34 @@ async def test_calendar_create_event_is_annotated_as_create_only() -> None:
     assert set(schema.get("required", [])) >= {"summary", "start", "end"}
 
 
+@pytest.mark.anyio
+async def test_contacts_create_is_annotated_as_create_only() -> None:
+    """Not idempotent: every call writes a new card with a new UID under If-None-Match."""
+    async with Client(mcp, raise_exceptions=True) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+    assert "contacts_create" in tools, "the contacts write path must be exposed (D-36-02)"
+    tool = tools["contacts_create"]
+
+    annotations = tool.annotations
+    assert annotations is not None
+    assert annotations.read_only_hint is False, "contacts_create writes"
+    assert annotations.destructive_hint is False, "it can only create, never replace or delete"
+    assert annotations.idempotent_hint is False, "a second call creates a second contact"
+    assert annotations.open_world_hint is False
+    assert tool.output_schema is None, "structured_output=False (schema diet)"
+
+    schema = tool.input_schema
+    assert set(schema.get("required", [])) == {"full_name"}
+    assert set(schema.get("properties", {})) == {
+        "full_name",
+        "emails",
+        "phones",
+        "organization",
+        "addressbook",
+    }, "no account, owner, principal or uid parameter: the target is the caller's own"
+
+
 # ---------------------------------------------------------------------------
 # The whole surface at once (plan 01-14, phase acceptance)
 #
@@ -880,11 +918,12 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
 
 @pytest.mark.anyio
 async def test_every_tool_carries_honest_annotations() -> None:
-    """D-16 over the whole registry: eight create-only tools and one idempotent create tool.
+    """D-16 over the whole registry: nine create-only tools and one idempotent create tool.
 
     The write count did **not** move in phase 10 (Mail is a family with one tool, and that
-    tool reads) and moved by one in phase 32 (``tasks_create``) and once more with issue 61
-    (``forms_create``, optional behind ``NC_MCP_FORMS``). The assertion below compares
+    tool reads) and moved by one in phase 32 (``tasks_create``), once more with issue 61
+    (``forms_create``, optional behind ``NC_MCP_FORMS``) and once more in phase 36
+    (``contacts_create``, part of the default). The assertion below compares
     against the frozen ``CREATE_TOOLS`` as well as the literal, so either change is a decision
     and not a drift.
     """
@@ -895,7 +934,7 @@ async def test_every_tool_carries_honest_annotations() -> None:
     assert CREATE_TOOLS - OPTIONAL_TOOLS.keys() < EXPECTED_TOOLS, (
         "every write tool that does not hang on a switch is part of the curated set"
     )
-    assert len(CREATE_TOOLS) == 8, "the create-only tools are eight; a folder is not a ninth"
+    assert len(CREATE_TOOLS) == 9, "the create-only tools are nine; a folder is not a tenth"
     assert IDEMPOTENT_CREATE_TOOLS < EXPECTED_TOOLS, (
         "the idempotent create tool must be part of the curated set"
     )
@@ -1053,7 +1092,7 @@ async def test_no_input_schema_accepts_a_user_parameter() -> None:
     async with Client(mcp, raise_exceptions=True) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
-    assert set(tools) == EXPECTED_TOOLS, "the confused deputy check must cover all 27 schemas"
+    assert set(tools) == EXPECTED_TOOLS, "the confused deputy check must cover all 28 schemas"
 
     findings: list[str] = []
     for name, tool in sorted(tools.items()):
@@ -1178,7 +1217,7 @@ def _account_parameter_findings(
 
 
 def test_no_input_schema_of_the_switched_on_surface_names_an_account_unexplained() -> None:
-    """T-01-95 over all 32 schemas and over every spelling, with the exceptions by name."""
+    """T-01-95 over all 33 schemas and over every spelling, with the exceptions by name."""
     surface = switched_on_surface()
 
     assert surface_findings(surface, EXPECTED_TOOLS) == []
@@ -1459,7 +1498,7 @@ def test_a_documented_tool_count_is_the_current_one_or_says_which_run_it_is_from
     current = len(EXPECTED_TOOLS)
     unexplained: list[str] = []
 
-    for page in [*sorted(DOCS.glob("*.md")), README]:
+    for page in [*sorted(DOCS.glob("*.md")), *READMES]:
         text = page.read_text(encoding="utf-8")
         explained = holder in text
         for number, line in _counted_tools(text):
@@ -1473,8 +1512,15 @@ def test_a_documented_tool_count_is_the_current_one_or_says_which_run_it_is_from
 
 
 def _counted_tools(text: str) -> Iterator[tuple[int, str]]:
-    """Every place a page names a number of tools, with the line it stands in."""
-    counts = re.compile(r"tools=(\d+)|(\d+)\s+tools\b")
+    """Every place a page names a number of tools, with the line it stands in.
+
+    The three words, because the three READMEs are one statement in three languages: an
+    English page says "28 tools", the German one "28 Tools" and the French one
+    "28 outils". Until 2026-12-06 this pattern knew the English word only, so the German
+    and the French count could go stale while the gate stayed green, which is exactly what
+    happened when contacts_create joined the default.
+    """
+    counts = re.compile(r"tools=(\d+)|(\d+)\s+(?:tools|Tools|outils)\b")
     for line in text.splitlines():
         for match in counts.finditer(line):
             yield int(match.group(1) or match.group(2)), line

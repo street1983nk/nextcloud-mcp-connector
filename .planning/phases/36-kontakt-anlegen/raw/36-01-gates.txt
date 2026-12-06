@@ -1,0 +1,62 @@
+# Gate-Inventur Phase 36, Plan 36-01, gemessen im Worktree contacts-0100 (Branch plan/v1.9-0100, HEAD 7bce62c1)
+# Quelle: 36-RULES.md Abschnitt 7 und 36-RESEARCH.md "Gates, die sich bewegen" (Stand f640002c), jede Zeile per Grep belegt
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=61 heute="EXPECTED_TOOLS 27 Namen" neu="28 Namen, + contacts_create" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=93 heute="Kommentar create-only tools are seven" neu="eight, Begründung contacts_create" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=97 heute="CREATE_TOOLS 7" neu="8, + contacts_create" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=292 heute="Docstring D-07: the contacts vertical is read only" neu="Docstring ehrlich, Test bleibt" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=603 heute="Docstring 27 tools, the diet holds for 25 of them" neu="28 tools, Diät-Zahl nach Messung" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=608 heute="len(tools) == 27, twenty-seven" neu="28, twenty-eight" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=781 heute="Vorbild test_calendar_create_event_is_annotated_as_create_only" neu="neuer Test contacts_create ist CREATE_ONLY" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=888 heute="len(CREATE_TOOLS) == 7, seven" neu="8, eight" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_surface.py zeile=1046 heute="Meldung all 27 schemas" neu="all 28 schemas" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_classes.py zeile=21 heute="TOTAL = 27" neu="28" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_classes.py zeile=27 heute="TOTAL_SWITCHED_ON = 32" neu="33" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_classes.py zeile=50 heute="Split 13/4/10" neu="13/4/11" plan=36-06
+GATE-ZEILE datei=tests/contract/tool_classes.py zeile=89 heute="UNAFFECTED ohne contacts_create (contacts_search Z. 106)" neu="+ contacts_create mit Grund und Anker" plan=36-06
+GATE-ZEILE datei=tests/contract/test_tool_bundles.py zeile=32 heute="contacts: {contacts_search}" neu="{contacts_search, contacts_create}, 12 Bundles bleiben" plan=36-06
+GATE-ZEILE datei=src/mcp_connector/audit/allowlist.py zeile=23 heute="FORBIDDEN_PARAMS 8 Namen" neu="+ full_name, emails, phones, organization" plan=36-06
+GATE-ZEILE datei=src/mcp_connector/audit/allowlist.py zeile=53 heute="contacts_search: {limit, query}, kein contacts_create" neu="+ contacts_create: {addressbook}" plan=36-06
+GATE-ZEILE datei=tests/contract/test_no_destructive_calls.py zeile=272 heute="Kommentar contacts.py has been held to since phase 1 (D-07)" neu="Kommentar angepasst" plan=36-04
+GATE-ZEILE datei=tests/contract/test_no_destructive_calls.py zeile=490 heute="UNCONDITIONAL_PUTS" neu="unverändert" plan=36-04
+GATE-ZEILE datei=tests/contract/test_no_destructive_calls.py zeile=500 heute="EXPECTED_PUT_CALLS = 7" neu="8 mit Begründung und Gegenprobe" plan=36-04
+GATE-ZEILE datei=tests/contract/test_no_destructive_calls.py zeile=1032 heute="Pins caldav.put_new_object und tasks" neu="+ Pin carddav.put_new_card create_only=True" plan=36-04
+GATE-ZEILE datei=tests/unit/test_carddav_client.py zeile=371 heute="test_the_module_has_no_write_path_at_all (T-01-57, Grep inkl. Docstrings)" neu="positive AST-Nadel (T-36-01)" plan=36-04
+GATE-ZEILE datei=src/mcp_connector/nextcloud/clients/carddav.py zeile=24 heute="Docstring contacts have no write path in this phase (threat T-01-57)" neu="ehrlich ersetzt mit Begründung" plan=36-04
+GATE-ZEILE datei=tests/unit/test_account_id_paths.py zeile=209 heute="nur Home-URL mit Konto-Id" neu="+ Karten-URL mit Konto-Id" plan=36-04
+GATE-ZEILE datei=tests/unit/test_contacts_tools.py zeile=245 heute="Docstring D-07: contacts are read only; .put(-Verbot Z. 247" neu="Docstring ehrlich, Verbot bleibt" plan=36-05
+GATE-ZEILE datei=src/mcp_connector/tools/contacts.py zeile=6 heute="Docstring It only reads, no create path (T-01-57)" neu="ehrlich ersetzt" plan=36-05
+GATE-ZEILE datei=README.md zeile=25 heute="27 tools ...; 31 when (Z. 26)" neu="28 / 32" plan=36-06
+GATE-ZEILE datei=README.md zeile=109 heute="Rechtetabelle contacts_search read" neu="+ contacts_create create-only" plan=36-06
+GATE-ZEILE datei=README.md zeile=137 heute="27 tools by default, 28 with the switch on" neu="28 / 29" plan=36-06
+GATE-ZEILE datei=README.md zeile=178 heute="Bundle contacts: contacts_search" neu="+ contacts_create" plan=36-06
+GATE-ZEILE datei=README.de.md zeile=28 heute="27 Tools; 31 (Z. 29)" neu="28 / 32" plan=36-06
+GATE-ZEILE datei=README.de.md zeile=123 heute="Rechtetabelle contacts_search" neu="+ contacts_create" plan=36-06
+GATE-ZEILE datei=README.de.md zeile=152 heute="27 Tools im Standard, 28 mit Schalter" neu="28 / 29" plan=36-06
+GATE-ZEILE datei=README.de.md zeile=194 heute="Bundle contacts: contacts_search" neu="+ contacts_create" plan=36-06
+GATE-ZEILE datei=README.fr.md zeile=28 heute="27 outils; 31 (Z. 29)" neu="28 / 32" plan=36-06
+GATE-ZEILE datei=README.fr.md zeile=127 heute="Rechtetabelle contacts_search" neu="+ contacts_create" plan=36-06
+GATE-ZEILE datei=README.fr.md zeile=157 heute="27 outils par défaut, 28 avec le commutateur" neu="28 / 29" plan=36-06
+GATE-ZEILE datei=README.fr.md zeile=206 heute="Bundle contacts : contacts_search" neu="+ contacts_create" plan=36-06
+GATE-ZEILE datei=CHANGELOG.md zeile=12 heute="[Unreleased] leer" neu="Added contacts_create" plan=36-06
+GATE-ZEILE datei=CHANGELOG.de.md zeile=13 heute="[Unreleased] leer" neu="Hinzugefügt contacts_create" plan=36-06
+GATE-ZEILE datei=CHANGELOG.fr.md zeile=14 heute="[Unreleased] leer" neu="Ajouté contacts_create" plan=36-06
+GATE-ZEILE datei=scripts/check_tool_budget.py zeile=201 heute="letzte Messzeile 22938 bytes, 32 tools" neu="+ neue Messzeile, BUDGET_BYTES Z. 205 = 26_000 unverändert" plan=36-06
+GATE-ZEILE datei=tests/integration/test_canary.py zeile=82 heute="EXPECTED_TOOLS = 30" neu="31" plan=36-07
+GATE-ZEILE datei=tests/integration/test_canary.py zeile=99 heute="WRITE_KINDS 6 Einträge ohne contacts_create" neu="+ contacts_create: contact" plan=36-07
+GATE-ZEILE datei=tests/integration/test_canary.py zeile=183 heute="Aufrufplan plan(world), contacts_search Z. 256" neu="+ contacts_create mit Stamm-Namen" plan=36-07
+GATE-ZEILE datei=tests/integration/canary_world.py zeile=868 heute="WRITE_KINDS = (event, card, row, note, message, task)" neu="+ contact, Aufräumen per DAV" plan=36-07
+GATE-ZEILE datei=scripts/acceptance_all_tools.py zeile=462 heute="ruft contacts_search" neu="+ contacts_create, danach contacts_search" plan=36-07
+GATE-ZEILE datei=docs/threat-model.md zeile=28 heute="contacts nur als Lesebereich genannt, kein T-01-57-Eintrag in der Datei" neu="neue Einträge, T-01-57 als abgelöst" plan=36-09
+# Zusatzfunde, die die Recherche nicht nennt
+GATE-ZUSATZ datei=tests/integration/test_canary.py zeile=16 heute="Docstring n == 30: the 27 standard tools plus three" neu="31: the 28 standard tools" plan=36-07
+GATE-ZUSATZ datei=tests/contract/test_no_destructive_calls.py zeile=1192 heute="Docstring one more honest PUT is seven plus one" neu="eight plus one (folgt EXPECTED_PUT_CALLS)" plan=36-04
+GATE-ZUSATZ datei=tests/contract/test_no_destructive_calls.py zeile=11 heute="Modul-Docstring zählt die PUT-Stellen auf" neu="+ carddav.put_new_card" plan=36-04
+GATE-ZUSATZ datei=tests/contract/test_tool_surface.py zeile=301 heute="Meldung contacts_search only reads" neu="unverändert, bleibt wahr" plan=36-06
+GATE-ZUSATZ datei=tests/integration/test_canary_world.py zeile=243 heute="prüft cw.WRITE_KINDS" neu="folgt WRITE_KINDS um contact" plan=36-07
+GATE-ZUSATZ datei=tests/unit/test_exapp_profile_fields_read_switch.py zeile=27 heute="DEFAULT_TOOL_COUNT = 27, Test Z. 107 test_the_shipped_state_serves_the_27_default_tools" neu="28, Testname _28_default_tools, Prüflogik gleich" plan=36-06 quelle="ENTSCHEID gate-27" (nachgemeldet in 36-06)
+GATE-ZUSATZ datei=tests/unit/test_profile_fields_tools.py zeile=204 heute="len(names) == (28 if enabled else 27), Test Z. 180 _27_tool_registry" neu="(29 if enabled else 28), Testname _28_tool_registry, Prüflogik gleich" plan=36-06 quelle="ENTSCHEID gate-27" (nachgemeldet in 36-06)
+GATE-ZUSATZ datei=tests/integration/test_profile_fields_live.py zeile=87 heute="DEFAULT_TOOL_COUNT = 27, Test Z. 450 test_without_the_switch_the_registry_is_the_27_default_tools, Docstring Z. 8 exactly the 27 tools" neu="28, Testname _28_default_tools, Docstring 28, Prüflogik gleich" plan=36-07 quelle="ENTSCHEID gate-27" (Ausdehnung dieses Entscheids auf eine dritte Datei, die in der Inventur fehlte; Bestätigung durch den Owner steht aus)
+GATE-ZUSATZ datei=tests/integration/test_contacts_search.py zeile=1 heute="Docstring opt-in, read only" neu="unverändert, gilt nur für contacts_search und bleibt wahr" plan=36-07
+# Fakten
+FAKT write_kind_card=deck
+FAKT test_disabled_tools_pfad=tests/unit (nicht tests/contract), unverändert laut Abschnitt 7

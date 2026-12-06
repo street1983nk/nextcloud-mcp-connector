@@ -24,7 +24,7 @@ from urllib.parse import quote, unquote, urlsplit
 import httpx
 from lxml import etree
 
-from ... import config
+from ... import config, ids
 from ...errors import (
     REASON_PERMISSION_DENIED,
     REASON_UNKNOWN_ID,
@@ -475,8 +475,13 @@ def build_fileid_body(scope: str, fileid: str, props: Sequence[str] = _SEARCH_PR
     """
     number = (fileid or "").strip()
     if not _DIGITS.fullmatch(number):
+        shown = ids.shown_value(fileid)
         raise ToolError(
-            message=f"{fileid!r} is not a numeric Nextcloud file id.",
+            message=(
+                f"{shown} is not a numeric Nextcloud file id."
+                if shown is not None
+                else "The given id is not a numeric Nextcloud file id."
+            ),
             hint="Use an id from a search tool, for example file:4711.",
         )
     return _fileids_body(scope, [number], props)

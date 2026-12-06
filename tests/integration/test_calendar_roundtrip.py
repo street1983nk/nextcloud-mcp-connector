@@ -13,19 +13,110 @@ Run it with::
     set -a && . ./.env.test && set +a && uv run pytest -m integration -q
 """
 
+import os
 import uuid
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import quote
 
+import canary_world as cw
 import httpx
 import pytest
+from lxml import etree
 
 from mcp_connector.config import normalize_base_url
 from mcp_connector.errors import ConflictError
 from mcp_connector.nextcloud import NcClients
 from mcp_connector.nextcloud.clients import caldav
+from mcp_connector.nextcloud.clients import xml as dav_xml
 from mcp_connector.nextcloud.credentials import Credentials
 from mcp_connector.tools import calendar as calendar_tools
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+#: Deletes a trash bin entry for good instead of moving it once more.
+NO_TRASHBIN = {"X-NC-CalDAV-No-Trashbin": "1"}
+
+
+#: Every calendar object this module writes (plan 36.1-13): (calendar uri, object name).
+#: The module removes exactly these at its end, never an event a run before it left behind.
+_MADE: list[tuple[str, str]] = []
+
+
+async def _create_event(clients: NcClients, **fields: Any) -> dict[str, Any]:
+    """``calendar_create_event`` as before, and the object behind its id noted for removal."""
+    answer = await calendar_tools.create_event(clients, **fields)
+    _, calendar_uri, object_name = str(answer["id"]).split(":", 2)
+    _MADE.append((calendar_uri, object_name))
+    return answer
+
+
+def _trash_hrefs(harness: cw.Harness, stems: set[str]) -> list[str]:
+    """The hrefs of the calendar trash bin entries of the given objects (by name or UID)."""
+    root = etree.Element(
+        f"{{{dav_xml.CAL}}}calendar-query", nsmap={"d": dav_xml.DAV, "c": dav_xml.CAL}
+    )
+    prop = etree.SubElement(root, f"{{{dav_xml.DAV}}}prop")
+    etree.SubElement(prop, f"{{{dav_xml.CAL}}}calendar-data")
+    scope = etree.SubElement(root, f"{{{dav_xml.CAL}}}filter")
+    etree.SubElement(scope, f"{{{dav_xml.CAL}}}comp-filter", name="VCALENDAR")
+    response = harness.request(
+        "REPORT",
+        f"{harness.calendar_home()}trashbin/objects/",
+        headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8"},
+        content=etree.tostring(root, xml_declaration=True, encoding="utf-8"),
+    )
+    if response.status_code != 207:
+        return []
+    found: list[str] = []
+    for entry in etree.fromstring(response.content).iter("{DAV:}response"):
+        data = "".join(str(part) for part in entry.itertext())
+        data = data.replace("\r\n ", "").replace("\n ", "")
+        href = entry.findtext("{DAV:}href") or ""
+        if href and any(stem in href or f"UID:{stem}" in data for stem in stems):
+            found.append(href)
+    return found
+
+
+def _remove_events(harness: cw.Harness, made: list[tuple[str, str]]) -> int:
+    """Delete the objects of this module, then their trash bin entries; the rest left."""
+    deleted = purged = 0
+    for calendar_uri, object_name in made:
+        url = f"{harness.calendar_url(calendar_uri)}{quote(object_name, safe='')}"
+        deleted += 1 if harness.request("DELETE", url).status_code in (200, 204) else 0
+    stems = {object_name.removesuffix(".ics") for _, object_name in made}
+    origin = httpx.URL(harness.base_url)
+    for href in _trash_hrefs(harness, stems):
+        gone = harness.request(
+            "DELETE", str(origin.copy_with(path=href, query=None)), headers=NO_TRASHBIN
+        )
+        purged += 1 if gone.status_code in (200, 204) else 0
+    rest = len(_trash_hrefs(harness, stems))
+    for calendar_uri, object_name in made:
+        url = f"{harness.calendar_url(calendar_uri)}{quote(object_name, safe='')}"
+        rest += 1 if harness.request("GET", url).status_code == 200 else 0
+    print(
+        f"RUECKBAU modul=calendar_roundtrip objekte={len(made)} geloescht={deleted} "
+        f"papierkorb={purged} rest={rest}"
+    )
+    return rest
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _remove_what_this_module_made() -> Iterator[None]:
+    """Through the harness with the app password of the account, never through a tool."""
+    yield
+    url, user, password = (
+        (os.environ.get(name) or "").strip()
+        for name in ("NC_MCP_URL", "NC_MCP_USER", "NC_MCP_APP_PASSWORD")
+    )
+    if not (url and user and password and _MADE):
+        return
+    harness = cw.Harness(cw.LiveEnv(normalize_base_url(url), user, password))
+    try:
+        rest = _remove_events(harness, list(dict.fromkeys(_MADE)))
+    finally:
+        harness.close()
+    assert rest == 0, f"{rest} events of this module are still in the calendar or its trash bin"
 
 
 def token() -> str:
@@ -64,7 +155,7 @@ async def test_a_berlin_event_is_found_again_through_a_utc_window(
     clients: NcClients,
 ) -> None:
     marker = token()
-    created = await calendar_tools.create_event(
+    created = await _create_event(
         clients,
         summary=f"{marker} Projektbesprechung",
         start="2026-09-15T14:00:00+02:00",
@@ -93,14 +184,14 @@ async def test_two_events_around_the_dst_boundary_keep_their_local_time(
 ) -> None:
     """The proof against the real server: 09:00 Berlin is 07:00Z, then 08:00Z."""
     marker = token()
-    before = await calendar_tools.create_event(
+    before = await _create_event(
         clients,
         summary=f"{marker} Standup CEST",
         start="2026-10-19T09:00:00+02:00",
         end="2026-10-19T09:15:00+02:00",
         timezone="Europe/Berlin",
     )
-    after = await calendar_tools.create_event(
+    after = await _create_event(
         clients,
         summary=f"{marker} Standup CET",
         start="2026-10-26T09:00:00+01:00",
@@ -129,7 +220,7 @@ async def test_two_events_around_the_dst_boundary_keep_their_local_time(
 
 async def test_an_all_day_event_stays_a_date_on_the_server(clients: NcClients) -> None:
     marker = token()
-    created = await calendar_tools.create_event(
+    created = await _create_event(
         clients,
         summary=f"{marker} Betriebsausflug",
         start="2026-10-24",
@@ -157,7 +248,7 @@ async def test_an_all_day_event_stays_a_date_on_the_server(clients: NcClients) -
 async def test_a_window_that_ends_on_the_event_start_excludes_it(clients: NcClients) -> None:
     """Matrix case (d) against sabre: ``time-range`` is half open, on the server too."""
     marker = token()
-    created = await calendar_tools.create_event(
+    created = await _create_event(
         clients,
         summary=f"{marker} Grenzfall",
         start="2026-09-20T10:00:00Z",
@@ -186,6 +277,7 @@ async def test_the_same_calendar_object_cannot_be_written_twice(clients: NcClien
     ).encode("utf-8")
 
     first = await caldav.put_event(clients.client, clients.creds, "personal", object_name, ics)
+    _MADE.append(("personal", object_name))
     assert first["created"] is True
 
     with pytest.raises(ConflictError):

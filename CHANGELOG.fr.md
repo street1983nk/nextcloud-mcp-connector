@@ -15,13 +15,19 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ### Ajouté
 
+- `contacts_create` (bundle `contacts`) : crée un nouveau contact avec nom complet, adresses
+  e-mail, numéros de téléphone et organisation. Il écrit une nouvelle carte avec un nouvel
+  UID et refuse de remplacer une carte existante. Sans `addressbook`, il écrit dans le
+  carnet d'adresses `contacts` du compte, sinon dans le seul carnet d'adresses propre du
+  compte si personne d'autre ne le voit ; dans un carnet partagé seulement s'il est nommé,
+  jamais dans un carnet généré. 28 outils par défaut. Demandé dans #62.
 - `forms_browse` et `forms_create` : deux outils facultatifs pour l'application Nextcloud
   Forms, désactivés par défaut derrière un commutateur. `forms_browse` liste les formulaires
   du compte connecté, lit un formulaire avec ses questions et ses options ou fait défiler les
   réponses d'un formulaire ; lire les réponses exige le droit de voir les résultats du
   formulaire. `forms_create` crée un formulaire avec 1 à 50 questions dans les huit types de
-  questions de l'application et répond avec le lien de modification du formulaire. 27 outils
-  par défaut, 29 avec le commutateur activé (#61).
+  questions de l'application et répond avec le lien de modification du formulaire. 28 outils
+  par défaut, 30 avec le commutateur activé (#61).
 - Le commutateur « Allow reading and creating forms » (`NC_MCP_FORMS`) figure dans Paramètres
   d'administration, Sécurité, MCP Connector et est déclaré comme variable d'environnement,
   pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement
@@ -54,6 +60,32 @@ dans [CHANGELOG.md](CHANGELOG.md).
   nom d'une question compte au plus 1024 caractères (#61).
 - Les outils Forms exigent Forms avec l'API v3 ; une ligne de réponse sans sa question est
   signalée comme une erreur (#61).
+
+### Modifié
+
+- Les carnets d'adresses, agendas et listes de tâches qu'un autre compte a partagés avec
+  celui-ci apparaissent sans leur propriétaire et sans son identifiant utilisateur : dans
+  les réponses, les erreurs, les indications, les listes de candidats et `degraded` de
+  `contacts_search`, `contacts_create`, `calendar_list_events`, `calendar_create_event`,
+  `fetch`, `search`, `unified_search` et `prepare_context`. Nextcloud ajoute le nom
+  d'affichage du propriétaire au nom d'une telle collection et, mesuré sur Nextcloud 34 et
+  35, fournit aussi ce nom à part ; le nom n'est raccourci que s'il se termine exactement
+  par « (<ce nom d'affichage>) ». Sinon, un carnet d'adresses s'appelle
+  « a shared address book » et un agenda « a shared calendar ». Les listes de tâches
+  apparaissent sans leur propriétaire depuis 0.8.0 et suivent désormais la même règle.
+- L'id d'un événement d'un agenda partagé porte une clé neutre (`s` et 16 caractères
+  hexadécimaux) au lieu de l'URI de l'agenda, qui contient l'identifiant utilisateur du
+  propriétaire. `fetch` accepte aussi les id d'événement de l'ancienne forme. Le paramètre
+  `calendar` de `calendar_list_events` et `calendar_create_event` accepte la clé, et
+  lorsqu'il faut choisir un agenda, un agenda partagé figure dans la liste sous la forme
+  « <nom> (key <clé>) ».
+- Un résultat de recherche dont le lien désigne un agenda ou une liste de tâches partagés,
+  en clair, encodé en pourcentage ou dans un segment base64, renvoie à la place vers la
+  page d'accueil de l'application Agenda (une tâche, comme avant, vers celle de
+  l'application Tâches), tout autre lien de ce type vers la page d'accueil de l'instance.
+  Ces résultats perdent leur sous-titre, qui répétait le nom de l'agenda avec son
+  propriétaire ; les résultats de tâches retrouvent le leur sans le propriétaire, comme
+  avant.
 
 ## [0.9.1] - 2026-11-26
 

@@ -1,0 +1,20 @@
+ENTSCHEID q-361-01 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID q-361-02 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID q-361-03 antwort=a datum=2026-11-27 quelle=owner zitat="Ja"
+FREIGABE zustand-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell rueckweg=-vor361 datum=2026-11-27 quelle=owner zitat="Ja"
+ENTSCHEID t-36-f-07 antwort=b massnahme=owner-displayname-messen-und-genau-den-zusatz-entfernen-sonst-neutral ort=phase-36.1-gemeinsame-hilfsfunktion datum=2026-11-27 quelle=owner zitat="Ja"
+SIGNAL speicher-frei datum=2026-11-27 zeit=13:47 quelle=hauptsitzung (Findling ohne laufenden Testlauf, Docker leer)
+ENTSCHEID befund-361-07 antwort=1 massnahme=gap-plan-ro-name-und-link-untersuchen-dann-owner-entscheid-test-oder-code-dann-livelauf-komplett-neu datum=2026-11-28 quelle=owner zitat="Go"
+ENTSCHEID gap-361-harness antwort=ja massnahme=anzeigename-vor-freigaben-zuerst-ocs-test-bleibt-streng-kein-connector-code datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
+FREIGABE kalender-app-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell befehl=occ-app-install-calendar datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
+FREIGABE livelauf-361-07-neu antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell umfang=komplett datum=2026-11-28 zeit=07:10 quelle=owner zitat="Ja"
+ENTSCHEID gap-361-harness-kontakte antwort=ja massnahme=anzeigename-b-vor-freigaben-test-bleibt-streng-dann-lauf3-komplett-nc34-nc35-kalender-app-auch-nc35 datum=2026-11-28 zeit=07:25 quelle=owner zitat="Ja bitte"
+SIGNAL speicher-frei datum=2026-11-28 zeit=07:40 quelle=hauptsitzung (Docker eigene=0, kein Livelauf, frei_kib=6193928)
+ENTSCHEID befund-361-08-echo antwort=a massnahme=gap-plan-36.1-09-calendar-select-und-pick-target-wie-ids-shown-mit-red-test datum=2026-11-28 zeit=08:01 quelle=owner zitat="Ja"
+FREIGABE tasks-app-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell befehl=occ-app-install-tasks danach=aufgabentest-beide-instanzen datum=2026-11-28 zeit=08:01 quelle=owner zitat="Ja"
+ENTSCHEID befund-361-08-f04-f05 antwort=gap-plan massnahme=gap-plan-36.1-10-eine-echo-regel-auch-prozent-base64-waechtertest-inventurzeilen-tasks-contacts datum=2026-11-28 zeit=08:37 quelle=owner zitat="Qualität geht vor"
+ENTSCHEID befund-361-10-ids-kind antwort=gap-plan massnahme=gap-plan-36.1-11-inventur-aller-eingabe-echos-in-meldungen-fix-und-waechter quelle=owner datum=2026-11-28 zeit=08:58 zitat="Ich möchte keine Lücken alles muss perfekt und sicher laufen" (Dauerregel, auf diesen Fund angewandt durch die Hauptsitzung)
+ENTSCHEID scope-361-11 antwort=ja massnahme=rules-abschnitt-4-erweitert-um-clients-dav-notes-deck-tables-mail-talk-und-tools-notes-talk-deck-alle-18-echo-stellen-ueber-ids-shown-value-waechter-erweitert-ersatztexte-glaetten-voller-lauf-und-livelauf datum=2026-11-28 zeit=09:38 quelle=owner zitat="Ja"
+ENTSCHEID befund-361-11-gruppe antwort=harness massnahme=gap-plan-36.1-12-wegwerf-eigentuemer-fuer-namensfaelle-im-aufgabentest-plus-setup-pruefung-web-cache-dann-livelauf-komplett-nc34-nc35 datum=2026-11-28 zeit=10:31 quelle=owner zitat="Ja"
+ENTSCHEID befund-361-12-kontingent antwort=gap-plan massnahme=gap-plan-36.1-13-used-aus-oc-size-und-rueckbau-liegengebliebener-testdateien quelle=owner-dauerregel datum=2026-11-28 zeit=11:32 zitat="Ich möchte keine Lücken alles muss perfekt und sicher laufen" (angewandt durch die Hauptsitzung)
+FREIGABE findling-361 antwort=ja ausfuehrung=hauptsitzung instanzen=nc34,nc35 seriell zweck=test_content_hit_fidelity datum=2026-11-28 zeit=12:34 quelle=owner zitat="Ja"

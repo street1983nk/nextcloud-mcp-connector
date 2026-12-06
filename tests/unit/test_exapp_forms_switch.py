@@ -31,8 +31,9 @@ from mcp_connector.server import CREATE_ONLY, READ_ONLY
 SWITCHED_TOOLS: frozenset[str] = frozenset({"forms_browse", "forms_create"})
 
 #: Counted at the code like in the live proof: the module level ``@mcp.tool`` decorators of
-#: the twelve ``server/reg_*.py`` files.
-DEFAULT_TOOL_COUNT = 27
+#: the twelve ``server/reg_*.py`` files. 28 since phase 36, which adds contacts_create to the
+#: default (measured 2026-12-06: 28 default, 35 with every switch on).
+DEFAULT_TOOL_COUNT = 28
 
 #: One start of ``main`` in a fresh interpreter, the admin read and the data key answered
 #: locally and ``uvicorn.run`` replaced. It prints what the started process believes about
@@ -138,7 +139,7 @@ def standard_tools(tmp_path_factory: pytest.TempPathFactory) -> frozenset[str]:
     return frozenset(str(name) for name in tools)
 
 
-def test_the_shipped_state_serves_the_27_default_tools(standard_tools: frozenset[str]) -> None:
+def test_the_shipped_state_serves_the_28_default_tools(standard_tools: frozenset[str]) -> None:
     """Opt-in means the registry of an installation that set nothing is the default one."""
     assert len(standard_tools) == DEFAULT_TOOL_COUNT
     assert not SWITCHED_TOOLS & standard_tools

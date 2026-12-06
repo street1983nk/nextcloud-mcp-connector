@@ -31,7 +31,7 @@ import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, NoReturn
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import httpx
 import pytest
@@ -46,6 +46,7 @@ from mcp_connector.config import normalize_base_url
 from mcp_connector.errors import ToolError
 from mcp_connector.nextcloud import capabilities, exclusion
 from mcp_connector.nextcloud.clients import caldav as caldav_client
+from mcp_connector.nextcloud.clients import carddav as carddav_client
 from mcp_connector.nextcloud.clients import dav
 from mcp_connector.nextcloud.clients import deck as deck_client
 from mcp_connector.nextcloud.clients import systemtags as systemtags_client
@@ -100,6 +101,10 @@ _NC = "{http://nextcloud.org/ns}"
 _TRASH_PROPFIND = (
     b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
     b"<d:prop><nc:trashbin-filename/></d:prop></d:propfind>"
+)
+_ADDRESSBOOK_PROPFIND = (
+    b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/>'
+    b"</d:prop></d:propfind>"
 )
 NOTES_API = "/index.php/apps/notes/api/v1"
 SHARES_API = "/apps/files_sharing/api/v1/shares"
@@ -705,6 +710,45 @@ class Harness:
                 return "gelöscht" if int(board.get("deletedAt") or 0) > 0 else "noch aktiv"
         return "entfernt"
 
+    # Contacts: the harness side of a card contacts_create made (plan 36-07). The connector
+    # cannot remove a card, so the harness does, with the account's own app password.
+
+    def addressbook_home(self) -> str:
+        return (
+            f"{self.base_url}{carddav_client.DAV_ADDRESSBOOKS_PREFIX}{quote(self.user, safe='')}/"
+        )
+
+    def own_addressbooks(self) -> list[str]:
+        """The URIs of the address books this account owns, read with a parser of its own.
+
+        A book shared into the account (``<uri>_shared_by_<owner>``) and the two books
+        Nextcloud generates are left out: a card of the canary lives in an own book only.
+        """
+        response = self.request(
+            "PROPFIND",
+            self.addressbook_home(),
+            headers={"Depth": "1", "Content-Type": "application/xml"},
+            content=_ADDRESSBOOK_PROPFIND,
+        )
+        assert response.status_code == 207, f"PROPFIND address books: {response.status_code}"
+        found: list[str] = []
+        for entry in etree.fromstring(response.content).iter(f"{_DAV}response"):
+            if entry.find(f".//{{{dav_xml.CARD}}}addressbook") is None:
+                continue
+            uri = unquote((entry.findtext(f"{_DAV}href") or "").rstrip("/")).rsplit("/", 1)[-1]
+            if "_shared_by_" in uri or uri.startswith(carddav_client.GENERATED_PREFIXES):
+                continue
+            found.append(uri)
+        return found
+
+    def contact_urls(self, uid: str) -> list[str]:
+        """Every URL of ``<uid>.vcf`` in an own address book that answers 200 right now."""
+        urls = [
+            f"{self.addressbook_home()}{quote(uri, safe='')}/{quote(f'{uid}.vcf', safe='')}"
+            for uri in self.own_addressbooks()
+        ]
+        return [url for url in urls if self.request("GET", url).status_code == 200]
+
 
 # --- cleanup --------------------------------------------------------------------------
 
@@ -865,7 +909,8 @@ def run_id() -> tuple[str, str]:
 # --- the canary world (plan 28-07) ------------------------------------------------------
 
 #: What a write tool of the canary may leave behind, see :meth:`World.register_tool_write`.
-WRITE_KINDS = ("event", "card", "row", "note", "message", "task")
+#: ``card`` is a Deck card; a CardDAV card of ``contacts_create`` is ``contact`` (plan 36-07).
+WRITE_KINDS = ("event", "card", "row", "note", "message", "task", "contact")
 
 
 def _fold(line: str) -> str:
@@ -1043,7 +1088,8 @@ class World:
 
         ``kind`` is one of :data:`WRITE_KINDS`; ``ident`` is the id the tool answered
         (``event:<cal>:<object>``, ``card:<b>:<s>:<c>``, a row id, ``note:<id>``,
-        ``message:<token>:<id>`` or ``task:<list key>:<object>``).
+        ``message:<token>:<id>``, ``task:<list key>:<object>`` or, for a contact, the bare
+        ``uid`` that ``contacts_create`` answered).
         """
         if kind not in WRITE_KINDS:
             raise ValueError(f"unknown write kind {kind!r}, expected one of {WRITE_KINDS}")
@@ -1142,6 +1188,23 @@ def _add_tool_write(cleanup: Cleanup, harness: Harness, entry: str) -> None:
             f"tool {entry}",
             lambda: harness.delete_calendar_url(task_url),
             lambda: str(harness.status_of(task_url)),
+        )
+    elif kind == "contact":
+        # The card is looked for in the own address books of the account, never at a guessed
+        # URL; found now, while it exists, so the read back can show its 404. A card in no
+        # book or in more than one becomes a residue line instead of a silent pass.
+        try:
+            urls = harness.contact_urls(ident)
+            assert len(urls) == 1, f"the card {ident} answers in {len(urls)} own address books"
+        except (AssertionError, httpx.HTTPError, etree.XMLSyntaxError) as exc:
+            failure = f"nicht aufgeloest {type(exc).__name__}: {short(str(exc), 120)}"
+            cleanup.add(f"tool {entry}", lambda: None, lambda: failure)
+            return
+        contact_url = urls[0]
+        cleanup.add(
+            f"tool {entry}",
+            lambda: harness.request("DELETE", contact_url).status_code,
+            lambda: str(harness.status_of(contact_url)),
         )
     elif kind == "message":
         token, message_id = parts[0], parts[-1]

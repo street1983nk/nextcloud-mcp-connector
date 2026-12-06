@@ -13,12 +13,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `contacts_create` (bundle `contacts`): create one new contact with full name, mail
+  addresses, phone numbers and organisation. It writes a new card with a new UID and
+  refuses to replace an existing one. Without `addressbook` it writes into the account's
+  own address book `contacts`, else into its only own address book if nobody else sees it;
+  into a shared address book only when it is named, into a generated one never. 28 tools by
+  default. Requested in #62.
 - `forms_browse` and `forms_create`: two optional tools for the Nextcloud app Forms, off by
   default behind one switch. `forms_browse` lists the forms of the connected account, reads
   one form with its questions and options, or pages through the submissions of one form;
   reading submissions needs the right to see the results of the form. `forms_create` creates
   one form with 1 to 50 questions in the eight question types of the app and answers with
-  the edit link of the form. 27 tools by default, 29 with the switch on (#61).
+  the edit link of the form. 28 tools by default, 30 with the switch on (#61).
 - The switch "Allow reading and creating forms" (`NC_MCP_FORMS`) is in Administration
   settings, Security, MCP Connector and declared as an environment variable, so an
   installation from the app store can switch the two tools on. A change takes effect after
@@ -47,6 +53,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   most 1024 characters (#61).
 - The Forms tools need Forms with API v3; an answer row without its question is reported
   as an error (#61).
+
+### Changed
+
+- Address books, calendars and task lists that another account shared into this one are
+  named without their owner and without the owner's user ID: in answers, errors, hints,
+  candidate lists and `degraded` of `contacts_search`, `contacts_create`,
+  `calendar_list_events`, `calendar_create_event`, `fetch`, `search`, `unified_search` and
+  `prepare_context`. Nextcloud appends the owner's display name to the name of such a
+  collection and, measured on Nextcloud 34 and 35, also reports that display name on its
+  own; the name is shortened only when it ends with exactly " (<that display name>)".
+  Otherwise an address book is "a shared address book" and a calendar "a shared calendar".
+  Task lists have been named without their owner since 0.8.0 and now use the same rule.
+- The id of an event in a shared calendar carries a neutral key (`s` and 16 hex characters)
+  instead of the calendar's URI, which contains the owner's user ID. `fetch` also accepts
+  event ids of the old form. The `calendar` parameter of `calendar_list_events` and
+  `calendar_create_event` accepts the key, and when a calendar has to be picked, a shared
+  one is listed as "<name> (key <key>)".
+- A search hit whose link names a shared calendar or task list, raw, percent encoded or
+  inside a base64 segment, links the start page of the Calendar app instead (a task, as
+  before, the start page of the Tasks app), any other link of this kind the start page of
+  the instance. Such hits lose their subline, which repeated the calendar's name with its
+  owner; task hits get theirs back without the owner, as before.
 
 ## [0.9.1] - 2026-11-26
 

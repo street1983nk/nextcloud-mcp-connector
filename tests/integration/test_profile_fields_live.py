@@ -5,7 +5,7 @@ expects and nothing about the shape the app sends, and nothing at all about who 
 to read what. This file measures both against the store release of ``profile_fields`` on a
 running Nextcloud, through a real MCP client over Streamable HTTP:
 
-*   without the switch ``NC_MCP_PROFILE_FIELDS_READ`` the server lists exactly the 27 tools
+*   without the switch ``NC_MCP_PROFILE_FIELDS_READ`` the server lists exactly the 28 tools
     of the default registry and the tool is neither listed nor callable; with the switch it
     is the one additional tool (the positive control of the absence),
 *   an administrator gets the field definitions back,
@@ -84,7 +84,7 @@ TOOL = "profile_fields_browse"
 #: level of the twelve ``server/reg_*.py`` files. The four indented ones (``files_update`` and
 #: the three modifying task tools) hang on switches of their own, which the servers of this
 #: file never see.
-DEFAULT_TOOL_COUNT = 27
+DEFAULT_TOOL_COUNT = 28
 ENV_EXPECT = "NC_MCP_EXPECT_PROFILE_FIELDS"
 REQUIRED = {
     "base_url": "NC_MCP_URL",
@@ -447,7 +447,7 @@ def own_value(answer: dict[str, Any], field_key: str) -> Any:
 # --- the switch -----------------------------------------------------------------------
 
 
-async def test_without_the_switch_the_registry_is_the_27_default_tools(
+async def test_without_the_switch_the_registry_is_the_28_default_tools(
     server_off: str, server_on: str, world: World
 ) -> None:
     off = await tool_names(server_off, world.alice)

@@ -1,0 +1,23 @@
+LAUF 36.1-11-live (nach 0f447b81, alle Echo-Stellen; Kalender-App, Tasks-App; zustand-361)
+START 2026-11-28T09:07:26Z repo_head=9824f60d
+DOCKER-GATE nc34 laufend=0 RAM frei_kib=6994028 gate=ok
+NEUREGISTRIERUNG nc34 image_sha=6612cee2; APPS nc34 "calendar":"6.7.0" "deck":"1.18.7" "mail":"5.13.3" "notes":"6.1.1" "spreed":"24.0.8" "tables":"2.4.0" "tasks":"0.18.1" 
+NC34 kalender=19 kanarie=5 kontakte=35 passed; aufgaben 58 passed 2 failed (d-32-17-gruppe, -faellig: Unterzeile verworfen, kein Leck)
+BEFUND nc34 aufgaben d-32-17-gruppe: Web-APCu-DisplayNameCache hält alten Namen des festen Kontos bob nach occ-Setzen (CalDavBackend.php:436 vs owner-displayname frisch); Gegenprobe B grün, C rot; Bisect: auch f6f68086 rot; Produkt fällt sicher zurück
+ABBRUCH nach Plan: NC35 nicht gestartet
+DOCKER ende eigene=0 2026-11-28T09:29:24Z
+LAUF 2 von 36.1-11-live nach Harness-Fix 1989f719 (36.1-12)
+START 2026-11-28T09:43:40Z repo_head=1989f719
+DOCKER-GATE nc34 laufend=0 RAM frei_kib=6487288 gate=ok
+EXAPP nc34 image_sha=6612cee2 (gleiches src wie 0f447b81, keine Neuregistrierung)
+NEUREGISTRIERUNG nc34 vor Mail (GreenMail nach Neustart leer), image_sha=f8653f68
+APP-PASSWORT weitere angelegt=ja name=p361weitere nutzer=testnutzer
+APP-PASSWORT weitere geloescht=ja ids=2
+APP-PASSWORT quota-vergleich angelegt=ja geloescht=ja
+NC34 kalender=19 aufgaben=60 kanarie=5 kontakte=35 mail=24 passed; weitere 55 passed 1 failed (files kontingent-knapp, auch mit f6f68086 rot, kein 36.1-Ausgabeweg); SETUP namenszusatz alle passt=ja; bob unveraendert=ja
+NC34 gestoppt; DOCKER-GATE nc35 laufend=0 RAM frei_kib=5180752
+NEUREGISTRIERUNG nc35 image_sha=eea54f6d; APPS nc35 "calendar":"6.7.0" "deck":"1.19.0" "mail":"5.12.0" "notes":"6.1.0" "spreed":"25.0.0" "tables":"2.3.1" "tasks":"0.18.1" 
+APP-PASSWORT nc35 weitere angelegt=ja
+APP-PASSWORT nc35 weitere geloescht=ja
+NC35 kalender=19 aufgaben=60 kanarie=5 kontakte=35 mail=24 weitere=56 passed; SETUP namenszusatz alle passt=ja; bob unveraendert=ja; fremdname 22/115/34 mit-konto-id-oder-uri=0
+DOCKER ende eigene=0 2026-11-28T09:59:56Z

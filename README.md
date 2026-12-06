@@ -22,8 +22,8 @@ You bring the model, and no content leaves your server.
 
 ## What it does
 
-- 27 tools across ten app families: files, calendar, tasks, notes, Deck, contacts, Tables,
-  Talk, Mail and cloud wide search; 31 when the admin enables the optional write tools
+- 28 tools across ten app families: files, calendar, tasks, notes, Deck, contacts, Tables,
+  Talk, Mail and cloud wide search; 32 when the admin enables the optional write tools
   (`files_update`, `tasks_complete`, `tasks_update`, `tasks_move`)
 - OAuth 2.1 to the MCP authorization specification: dynamic client registration, PKCE S256,
   audience bound tokens, refresh rotation with reuse detection and immediate revocation.
@@ -112,6 +112,7 @@ hand: a contract test reads the live registry and fails if a name or a level dis
 | `talk_send` | create-only | One message into a conversation; never edited or deleted, switchable off instance wide |
 | `mail_browse` | read | Mail accounts, their mailboxes and message envelopes; strictly read only |
 | `contacts_search` | read | Address book contacts |
+| `contacts_create` | create-only | A new contact; existing contacts are never changed |
 | `profile_fields_browse` | read | Fields of the Profile Fields app: own values, and for administrators definitions, values of one account and an exact search; available only when the admin enables `NC_MCP_PROFILE_FIELDS_READ` |
 | `forms_browse` | read | The forms of this account (its own and the shared ones), one form with its questions and options, or one window of its submissions with the answers grouped under their questions; reading submissions needs the right to see the results of the form; available only when the admin enables `NC_MCP_FORMS` |
 | `forms_create` | create-only | A new form with its questions (1 to 50, in the eight question types of the Forms app); the form starts unshared: its owner reviews and publishes it in the Forms app; available only when the admin enables `NC_MCP_FORMS` |
@@ -141,7 +142,7 @@ missing app is answered in one sentence, never with an empty result.
 ### Optional Profile Fields integration
 
 - `profile_fields_browse`: one read-only tool for the Nextcloud app Profile Fields, off by
-  default (opt-in). 27 tools by default, 28 with the switch on.
+  default (opt-in). 28 tools by default, 29 with the switch on.
 - Needs the Profile Fields app, installed and enabled.
 - Switch: "Allow reading Profile Fields" (`NC_MCP_PROFILE_FIELDS_READ`), read at start. A
   missing, off or unrecognized value leaves the tool off.
@@ -171,7 +172,7 @@ missing app is answered in one sentence, never with an empty result.
 ### Optional Forms integration
 
 - `forms_browse` and `forms_create`: one read-only and one create-only tool for the
-  Nextcloud app Forms, off by default (opt-in). 27 tools by default, 29 with the switch on.
+  Nextcloud app Forms, off by default (opt-in). 28 tools by default, 30 with the switch on.
 - Needs the Forms app, installed and enabled.
 - Switch: "Allow reading and creating forms" (`NC_MCP_FORMS`), read at start. A missing, off
   or unrecognized value leaves the tools off.
@@ -216,7 +217,7 @@ missing app is answered in one sentence, never with an empty result.
 - Bundles and their tools:
   - `calendar`: `calendar_list_events`, `calendar_create_event`
   - `chatgpt`: `search`, `fetch`
-  - `contacts`: `contacts_search`
+  - `contacts`: `contacts_search`, `contacts_create`
   - `context`: `prepare_context`
   - `deck`: `deck_browse`, `deck_create_card`
   - `files`: `files_search`, `files_list`, `files_read`, `files_download`,

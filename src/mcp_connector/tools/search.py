@@ -476,7 +476,9 @@ def _normalise(
     """Turn the surviving entries of one provider into compact hits, counting the unusable.
 
     The subline of a task from a shared list goes into ``held`` instead of the hit; the same
-    test as the link of :func:`provider_map.hit_url` decides what is shared (D-32-17).
+    test as the link of :func:`provider_map.hit_url` decides what is shared (D-32-17). Any
+    other hit whose link names a shared collection, such as a shared calendar, keeps no
+    subline, because the subline repeats the display name with the owner (q-361-03).
     """
     hits: list[dict[str, Any]] = []
     skipped = 0
@@ -493,8 +495,15 @@ def _normalise(
         }
         subline = str(entry.get("subline") or "")
         raw_url = provider_map.absolute_url(clients.creds.base_url, entry.get("resourceUrl"))
-        if subline and kind == "task" and ids.SHARED_BY_MARKER in raw_url:
-            held.append((hit, subline))
+        # A link that public_link replaces names a shared collection, raw, percent encoded or
+        # in a base64 segment (q-361-03).
+        shared = provider_map.public_link(clients.creds.base_url, raw_url) != raw_url
+        if subline and shared:
+            # The subline of such a hit ends with the display name of the collection, owner
+            # included (calendar provider: "<date> (<display name>)"). A task gets it back
+            # without the owner after the discovery (D-32-17), any other hit keeps none.
+            if kind == "task":
+                held.append((hit, subline))
         elif subline:
             hit["subline"] = subline
         hit["url"] = provider_map.hit_url(clients.creds.base_url, kind, identifier, entry)

@@ -58,6 +58,13 @@ Tasks are created without naming a list (the test account has one own task list)
 their id with ``tasks_search``, and read twice, with ``tasks_read`` and with ``fetch``; the two
 readers have to agree on id, title and status.
 
+Contacts work the same way (plan 36-07): ``contacts_create`` writes one contact whose name
+carries the marker of the run and a random part, without naming an address book (the test
+account owns ``contacts``, which the bootstrap creates, and that is where the tool writes
+without a name). ``contacts_search`` for the marker has to find exactly that contact again by
+its UID, with the same name; that result is reported as a row of its own ("found"). Like every
+other object of this run, the contact stays on the test instance: the connector cannot delete.
+
 With ``NC_MCP_TASKS_UPDATE=on`` in the environment of this script the server is started with
 it, and the chain goes on with the three modifying task tools: ``tasks_update`` with the ETag
 of ``tasks_read``, ``tasks_complete`` with the ETag that answer handed back, ``tasks_move``
@@ -479,7 +486,7 @@ async def run(client: Client, report: Report) -> set[str]:
     await _forms(client, report, registered=set(names), marker=marker)
 
     # --- contacts, search, chatgpt profile ---------------------------------------------
-    await call(client, report, "contacts_search", {"query": "a"})
+    await _contacts(client, report, marker)
     await call(client, report, "unified_search", {"query": marker})
     await call(client, report, "prepare_context", {"query": marker})
     await call(client, report, "search", {"query": marker})
@@ -507,6 +514,33 @@ async def run(client: Client, report: Report) -> set[str]:
             report.add("fetch", "SKIP", reason)
 
     return set(names)
+
+
+async def _contacts(client: Client, report: Report, marker: str) -> None:
+    """contacts_create with a name of marker and chance, then contacts_search finds it by UID.
+
+    No address book is named: the test account owns ``contacts`` and the tool writes there
+    without a name. The hit is matched by the UID the create answered, never by position, and
+    its name has to be the name that was sent, umlauts and sharp s included.
+    """
+    full_name = f"Abnahme {marker}-{uuid.uuid4().hex[:6]} Jürgen Groß"
+    created = loads(await call(client, report, "contacts_create", {"full_name": full_name}))
+    uid = str(created.get("uid") or "")
+    if not uid:
+        report.add("contacts_search", "FAIL", "contacts_create returned no uid to look for")
+        return
+    found = loads(await call(client, report, "contacts_search", {"query": marker}))
+    hits = [
+        hit
+        for hit in (found.get("contacts") or [])
+        if isinstance(hit, dict) and hit.get("uid") == uid
+    ]
+    if len(hits) == 1 and hits[0].get("full_name") == full_name:
+        report.add("contacts_search", "OK", f"found: the contact created one second ago, {uid}")
+    else:
+        report.add(
+            "contacts_search", "FAIL", f"the contact created one second ago is no hit: {uid}"
+        )
 
 
 #: Part of the refusal of ``tasks_create`` without ``list`` when the account has more than one

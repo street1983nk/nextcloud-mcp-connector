@@ -242,7 +242,7 @@ async def test_more_hits_than_the_limit_are_cut_and_the_cut_is_reported(
 
 
 def test_the_tool_module_has_no_write_path(clients: NcClients) -> None:
-    """D-07: contacts are read only, and that stays greppable in the tool layer too."""
+    """The tool layer sends nothing itself; the one contact write lives in carddav.put_new_card."""
     source = Path(contacts_tools.__file__).read_text(encoding="utf-8")
     for call in (".put(", ".delete(", ".patch("):
         assert call not in source

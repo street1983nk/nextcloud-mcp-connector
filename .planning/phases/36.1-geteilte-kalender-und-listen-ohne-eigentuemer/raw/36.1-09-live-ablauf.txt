@@ -1,0 +1,12 @@
+LAUF 36.1-09-live (nach Fix 5061fb67, mit Tasks-App; FREIGABE tasks-app-361, zustand-361)
+START 2026-11-28T07:15:43Z repo_head=195172e0
+DOCKER-GATE nc34 laufend=0 gate=ok RAM frei_kib=7149120 gate=ok
+NEUREGISTRIERUNG nc34 bootstrap image_sha=e1457e11 netz=nc-mcp-exapp-net (src HEAD mit 5061fb67)
+TASKS-APP nc34 "tasks":"0.18.1" (FREIGABE tasks-app-361)
+KALENDER-APP nc34 "calendar":"6.7.0"
+NC34 kalender=19 aufgaben=60 kanarie=5 kontakte=35 passed; fremdname 22/115/34 mit-konto-id-oder-uri=0; provider-tasksapp-1 ok
+NC34 gestoppt; DOCKER-GATE nc35 laufend=0 RAM frei_kib=4958616 gate=ok
+REGISTRY nc-mcp-exapp-registry gestartet (Bootstrap NC35)
+NEUREGISTRIERUNG nc35 image_sha=4a031056; TASKS-APP nc35 "tasks":"0.18.1"
+NC35 kalender=19 aufgaben=60 kanarie=5 kontakte=35 passed; fremdname 22/115/34 mit-konto-id-oder-uri=0; provider-tasksapp-1 ok
+DOCKER ende eigene=0 2026-11-28T07:27:12Z

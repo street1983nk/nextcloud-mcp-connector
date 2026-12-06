@@ -1,0 +1,8 @@
+RUECKWEG instanz=nc34 tag=127.0.0.1:5000/mcp_connector:d6c0765a-vor36 von=0.9.0 image=sha256:5f486c5f
+EXAPP-CONTAINER instanz=nc34 image=127.0.0.1:5000/mcp_connector:0.9.0 laeuft=nein
+Failed to remove ExApp mcp_connector
+Hint: If the container was already removed manually, you can use the --force option to fully remove it from AppAPI.
+Hint: If the container was already removed manually, you can use the --force option to fully remove it from AppAPI.
+ExApp mcp_connector successfully unregistered.
+Daemon config unregistered.
+DOCKER ende eigene=0

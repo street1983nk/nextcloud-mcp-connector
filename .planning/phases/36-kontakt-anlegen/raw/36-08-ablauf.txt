@@ -1,0 +1,3 @@
+Hauptsitzung 2026-11-27, nach fix c9b67d0f: nc34 neu registriert (unregister --force, bootstrap, Daemon vorhanden), Livetest exit 0, Kanarie 5 passed, Abnahme exit 1 nur wegen tasks_create (Testkonto hat mehr als eine eigene Aufgabenliste, Zustand des Testkontos, kein Produktbefund), contacts_create und contacts_search OK, 28 Werkzeuge.
+nc35: Daemon harp_proxy_docker neu registriert (Ursache des frueheren 401: veralteter HaRP-Schluessel im Daemon), ExApp neu registriert, Livetest exit 0 inkl. appapi, Kanarie 5 passed, Abnahme exit 0, 28 Werkzeuge.
+DOCKER ende eigene=0

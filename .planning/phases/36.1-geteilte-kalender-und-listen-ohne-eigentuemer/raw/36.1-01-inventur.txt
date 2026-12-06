@@ -1,0 +1,166 @@
+# Inventur 36.1-01: Ausgabewege geteilter Sammlungen und Discovery-Rümpfe
+# Stand E=239788813831d02171468c7e07a5ab9cf70be0b7 (main), gemessen 2026-11-27.
+# Formen statt Klartext: <konto-id>, <eigentuemer>, <uri>. Keine echten Konto-Ids.
+# Bewertung befund=ja: bei einer fremd geteilten Sammlung (URI mit Marke) kann Eigentümer
+# (auch teilweise, einschließlich der Formen "x) (y" und "Bob) Team2 (Al"), Konto-Id, Marke
+# oder URI (auch prozent- oder base64-kodiert) in die Ausgabe gelangen, auch über einen Rückfall.
+
+# ---------------------------------------------------------------------------------------
+# Kalender (calendar_list_events, calendar_create_event): Plan 36.1-03
+# ---------------------------------------------------------------------------------------
+AUSGABE werkzeug=calendar_list_events,prepare_context ort=src/mcp_connector/tools/calendar.py:101 art=degraded traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: degraded.calendar ist der rohe Anzeigename "<name> (<eigentuemer>)".
+AUSGABE werkzeug=calendar_list_events,prepare_context ort=src/mcp_connector/tools/calendar.py:244 art=degraded traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: _reason gibt ToolError.message weiter, die aus caldav.py:297 die rohe URI trägt.
+AUSGABE werkzeug=calendar_list_events ort=src/mcp_connector/tools/calendar.py:110 art=hinweis traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: "None of the calendars could be read." mit Hinweis aus allen reason-Texten (URI über caldav.py:297).
+AUSGABE werkzeug=calendar_list_events,calendar_create_event ort=src/mcp_connector/tools/calendar.py:180 art=hinweis traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: _select "Available calendars: <display_name>, ..." roh; Abgleich nur gegen uri und rohen display_name (Zeile 175).
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:201 art=kandidaten traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: _pick_target mehrdeutig, Kandidaten "<display_name> (<uri>)" mit roher URI und rohem Namen.
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:215 art=kandidaten traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: ohne personal-Kalender Kandidaten "<display_name> (<uri>)" im Hinweis.
+AUSGABE werkzeug=calendar_list_events,prepare_context ort=src/mcp_connector/tools/calendar.py:237 art=antwort traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: _query_one reicht calendar=entry.display_name, jedes Event trägt den rohen Namen.
+AUSGABE werkzeug=calendar_list_events,calendar_create_event,prepare_context ort=src/mcp_connector/tools/calendar.py:443 art=id traegt=uri d32_14=nein befund=ja plan=36.1-03 | _as_output gibt id (event:<uri>:<objekt>) und calendar (Zeile 449) unverändert aus; Quelle ist caldav.py:476 und :483.
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:302 art=fehler traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: put_event(..., target.uri, ...) setzt EVENT_WORDING {label}=URI (caldav.py:433) für 403/404/409 und den _check-Zweig.
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:306 art=id traegt=uri d32_14=nein befund=ja plan=36.1-03 | Rückfall-Antwort ohne Rücklesen: id=encode_event(target.uri, objekt).
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:313 art=antwort traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: "calendar": target.display_name in der Rückfall-Antwort.
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:336 art=antwort traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: Rücklesen mit calendar=target.display_name, der Name landet in der Antwort.
+AUSGABE werkzeug=calendar_list_events,calendar_create_event,fetch ort=src/mcp_connector/nextcloud/clients/caldav.py:232 art=antwort traegt=uri d32_14=nein befund=ja plan=36.1-03 | CalendarRef.display_name fällt ohne Anzeigenamen auf die URI zurück; bei einem geteilten Kalender mit <uri>_shared_by_<konto-id>.
+AUSGABE werkzeug=calendar_list_events,prepare_context ort=src/mcp_connector/nextcloud/clients/caldav.py:297 art=fehler traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: _check(response, f"the calendar {calendar_uri}") in query_events, jede Statusmeldung (Weiterleitung, 403, 404, 5xx, sonstige) nennt die rohe URI.
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/nextcloud/clients/caldav.py:433 art=fehler traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: put_event übergibt calendar_uri als label; EVENT_WORDING (Zeilen 379, 381, 385) "the calendar {label}".
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/nextcloud/clients/caldav.py:436 art=antwort traegt=uri d32_14=nein befund=nein plan=36.1-03 | put_event-Rückgabe "calendar": calendar_uri wird in calendar.py:302 verworfen, erreicht heute keine Ausgabe; 36.1-03 hält das per Test fest.
+AUSGABE werkzeug=calendar_list_events,calendar_create_event,fetch,prepare_context ort=src/mcp_connector/nextcloud/clients/caldav.py:476 art=id traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: parse_ics baut id=encode_event(calendar_uri, objekt), also event:<uri>_shared_by_<konto-id>:<objekt>.
+AUSGABE werkzeug=fetch,calendar_list_events ort=src/mcp_connector/nextcloud/clients/caldav.py:483 art=antwort traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: "calendar": calendar or calendar_uri, Rückfall auf die rohe URI (fetch ruft get_event ohne calendar).
+AUSGABE werkzeug=calendar_list_events,calendar_create_event,fetch ort=src/mcp_connector/nextcloud/clients/caldav.py:116 art=fehler traegt=nichts d32_14=nein befund=nein plan=keiner | safe_segment nennt den Wert nicht mehr (T-36-F-06, Fix 263180c6); kein raw!r außerhalb von Kommentaren.
+AUSGABE werkzeug=calendar_create_event,fetch ort=src/mcp_connector/nextcloud/clients/caldav.py:331 art=fehler traegt=nichts d32_14=nein befund=nein plan=keiner | get_event-Meldungen nennen nur den Objektnamen (UUID beziehungsweise Name aus der Id), nie den Kalender.
+AUSGABE werkzeug=calendar_list_events,calendar_create_event,fetch,prepare_context ort=src/mcp_connector/ids.py:124 art=id traegt=uri d32_14=nein befund=ja plan=36.1-03 | Vorbefund bestätigt: encode_event(calendar_uri, objekt) setzt die URI in die Id; q-361-01=a: Schlüssel s+16 Hex für geteilte Kalender.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/ids.py:259 art=fehler traegt=uri d32_14=nein befund=ja plan=36.1-03 | Eine nicht lesbare Event-Id wird mit raw!r zurückgegeben; eine alte Id eines geteilten Kalenders (q-361-01: alte Ids werden angenommen) könnte so die URI wiederholen.
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,search,fetch ort=src/mcp_connector/ids.py:149 art=id traegt=schluessel d32_14=ja befund=nein plan=keiner | encode_task nimmt den Schlüssel aus task_list_key (Zeile 128), nie die URI einer geteilten Liste (D-32-14).
+
+# ---------------------------------------------------------------------------------------
+# fetch, search, unified_search, provider_map, prepare_context: Plan 36.1-05
+# ---------------------------------------------------------------------------------------
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:523 art=text traegt=uri d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: Zeile "Calendar: <event.calendar>", wegen get_event ohne calendar der Rückfall caldav.py:483 auf die rohe URI.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:525 art=metadata traegt=uri d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: metadata.calendar = calendar_uri.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:536 art=id traegt=uri d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: id=encode_event(calendar_uri, objekt) mit der URI aus der übergebenen Id.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:539 art=url traegt=nichts d32_14=nein befund=nein plan=keiner | Link auf die Tagesansicht der Kalender-App mit Datum, ohne Kalender-URI.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:285 art=hinweis traegt=uri d32_14=nein befund=ja plan=36.1-05 | Eine url:-Id (Kalendertreffer der Suche) wird mit "Open the url in a browser to read it: <link>" zurückgegeben; der Link trägt base64 den DAV-Pfad mit der URI des geteilten Kalenders.
+AUSGABE werkzeug=search ort=src/mcp_connector/tools/chatgpt.py:225 art=id traegt=uri d32_14=nein befund=ja plan=36.1-05 | _as_hit reicht id, url (Zeile 227) und subline als text (Zeile 228) aus unified_search unverändert durch; Kalendertreffer tragen dort Link und rohen Kalendernamen.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:569 art=text traegt=name-regel d32_14=ja befund=nein plan=keiner | _fetch_task: "List: <name>" und metadata.list (Zeile 582) aus read_task, Name nach D-32-14.
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:575 art=url traegt=schluessel d32_14=ja befund=nein plan=keiner | Geteilte Liste oder Hash-Schlüssel: Startseite der Tasks-App; eigener Schlüssel ist die eigene URI (D-32-15).
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/provider_map.py:210 art=id traegt=uri d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: Provider calendar fehlt in PROVIDER_KINDS (Zeile 64 bis 101), Treffer werden url:<link>; der Link ist .../apps/calendar/edit/<base64 des DAV-Pfads mit <uri>_shared_by_<konto-id>> (QUELLE unten). Der Modulkommentar Zeile 23 bis 26 ("day view") ist veraltet.
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/provider_map.py:224 art=url traegt=uri d32_14=nein befund=ja plan=36.1-05 | hit_url gibt den Link eines Kalendertreffers unverändert zurück (base64-Segment mit Marke und Konto-Id); q-361-03=a: neutraler Link auf die Kalender-App.
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/provider_map.py:220 art=url traegt=uri d32_14=ja befund=ja plan=36.1-05 | Aufgabenlink wird nur ersetzt, wenn die Marke roh im Link steht; ein prozent-kodierter Link (zum Beispiel _shared%5Fby_) bliebe stehen, obwohl _tasks_target (Zeile 318) ihn dekodiert als Aufgabe liest. q-361-03: Schutz für jeden url-Treffer mit der Marke, auch kodiert.
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/provider_map.py:206 art=id traegt=schluessel d32_14=ja befund=nein plan=keiner | Aufgabentreffer: task:<schlüssel>:<objekt>, nie die URI (D-32-14).
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/tools/search.py:499 art=subline traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-05 | Kalendertreffer (kind url) behalten ihre subline "<datum> (<anzeigename-roh>)" (QUELLE subline=mit-kalendername); nur Aufgabentreffer werden zurückgehalten.
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/tools/search.py:496 art=subline traegt=anzeigename-roh d32_14=ja befund=ja plan=36.1-05 | Zurückhalten der Aufgaben-subline prüft die Marke nur roh im Link; prozent-kodierte Marke ließe die subline mit Eigentümer durch (gleiche Ursache wie provider_map.py:220).
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/tools/search.py:500 art=url traegt=uri d32_14=nein befund=ja plan=36.1-05 | hit["id"] (Zeile 491) und hit["url"] aus provider_map, für Kalendertreffer mit base64-Pfad des geteilten Kalenders.
+AUSGABE werkzeug=search,unified_search,prepare_context ort=src/mcp_connector/tools/search.py:530 art=subline traegt=name-regel d32_14=ja befund=nein plan=keiner | _clean_task_sublines über tasks_client.clean_subline (D-32-17), sonst keine subline.
+AUSGABE werkzeug=prepare_context ort=src/mcp_connector/tools/context.py:314 art=antwort traegt=uri d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: Terminbein ruft list_events und reicht events (id, calendar) über _schedule (Zeile 597 bis 599) unverändert durch; Fix stromaufwärts in 36.1-03, Test in 36.1-05.
+AUSGABE werkzeug=prepare_context ort=src/mcp_connector/tools/context.py:589 art=degraded traegt=anzeigename-roh d32_14=nein befund=ja plan=36.1-05 | Vorbefund bestätigt: _degraded_of reicht degraded des Kalenders (roher Name, reason mit URI) durch.
+AUSGABE werkzeug=prepare_context ort=src/mcp_connector/tools/context.py:277 art=hinweis traegt=uri d32_14=nein befund=ja plan=36.1-05 | Fallen Suche und Kalender aus, trägt der Hinweis die reason-Texte, darunter die ToolError.message aus caldav.py:297.
+AUSGABE werkzeug=prepare_context ort=src/mcp_connector/tools/context.py:564 art=id traegt=uri d32_14=nein befund=ja plan=36.1-05 | _short gibt die id des Suchtreffers aus; für Kalendertreffer url:<link> mit base64-Pfad. Keine subline, kein url-Feld.
+AUSGABE werkzeug=prepare_context ort=src/mcp_connector/tools/context.py:796 art=degraded traegt=nichts d32_14=nein befund=nein plan=keiner | source=hit id nur für EXCERPT_KINDS (file, note, card, Zeile 210); Kalendertreffer bekommen keinen Auszug.
+
+# ---------------------------------------------------------------------------------------
+# Aufgaben (tasks_*): Plan 36.1-04
+# ---------------------------------------------------------------------------------------
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch,search ort=src/mcp_connector/nextcloud/clients/tasks.py:357 art=antwort traegt=nichts d32_14=n/a befund=nein plan=keiner | Eigene Liste: Anzeigename oder URI (eigene URI darf erscheinen, D-36.1-03).
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch,search ort=src/mcp_connector/nextcloud/clients/tasks.py:361 art=antwort traegt=name-regel d32_14=ja befund=nein plan=36.1-04 | Vorbefund bestätigt: _list_name kürzt genau " (<owner-displayname>)"; das ist schon die Regel aus t-36-f-07=b, 36.1-04 stellt auf die gemeinsame Hilfsfunktion um.
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch,search ort=src/mcp_connector/nextcloud/clients/tasks.py:367 art=antwort traegt=uri d32_14=ja befund=nein plan=36.1-04 | Rückfall auf den URI-Teil vor der Marke, sonst den Schlüssel (D-36.1-04); der Teil vor der Marke ist die URI der Sammlung beim Eigentümer, nicht seine Konto-Id.
+AUSGABE werkzeug=search,unified_search ort=src/mcp_connector/nextcloud/clients/tasks.py:391 art=subline traegt=name-regel d32_14=ja befund=nein plan=keiner | Vorbefund bestätigt: clean_subline ersetzt den rohen Namen und gibt None, wenn der Eigentümer oder die Marke bleibt.
+AUSGABE werkzeug=tasks_search ort=src/mcp_connector/nextcloud/clients/tasks.py:465 art=fehler traegt=name-regel d32_14=ja befund=nein plan=keiner | _check mit "the task list {name}", Name nach D-32-14.
+AUSGABE werkzeug=tasks_read,tasks_complete,tasks_update,tasks_move ort=src/mcp_connector/nextcloud/clients/tasks.py:505 art=fehler traegt=name-regel d32_14=ja befund=nein plan=keiner | Meldungen mit Objektname und Listenname (auch Zeilen 538, 572 bis 643), nie die URI.
+AUSGABE werkzeug=tasks_search ort=src/mcp_connector/tools/tasks.py:307 art=degraded traegt=name-regel d32_14=ja befund=nein plan=keiner | Vorbefund bestätigt: degraded.list über _list_name (Zeile 553).
+AUSGABE werkzeug=tasks_search,tasks_create ort=src/mcp_connector/tools/tasks.py:377 art=hinweis traegt=name-regel d32_14=ja befund=nein plan=keiner | Vorbefund bestätigt: "Available task lists" aus _list_name.
+AUSGABE werkzeug=tasks_search,tasks_create ort=src/mcp_connector/tools/tasks.py:401 art=kandidaten traegt=schluessel d32_14=ja befund=nein plan=keiner | Vorbefund bestätigt: Kandidat "<name> (key <schlüssel>, <art>)".
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move ort=src/mcp_connector/tools/tasks.py:560 art=antwort traegt=name-regel d32_14=ja befund=nein plan=keiner | _list_info: name, key, shared; nie die URI.
+AUSGABE werkzeug=tasks_create ort=src/mcp_connector/tools/tasks.py:1038 art=hinweis traegt=schluessel d32_14=ja befund=nein plan=keiner | Vorbefund bestätigt: "<name> (shared, key <schlüssel>)".
+AUSGABE werkzeug=tasks_create,tasks_move ort=src/mcp_connector/tools/tasks.py:2007 art=fehler traegt=name-regel d32_14=ja befund=nein plan=keiner | Meldungen mit _list_name (auch Zeilen 988 bis 1012, 1213, 1261, 1522, 1985, 2039, 2045, 2150).
+AUSGABE werkzeug=tasks_read,tasks_complete,tasks_update,tasks_move ort=src/mcp_connector/tools/tasks.py:594 art=fehler traegt=schluessel d32_14=ja befund=nein plan=keiner | Echo der übergebenen Task-Id (auch Zeile 681); Task-Ids tragen seit D-32-14 den Schlüssel.
+AUFGABEN-FALLBACK ort=src/mcp_connector/nextcloud/clients/tasks.py:367 ergebnis=uri-teil-vor-marke eigentuemer_moeglich=nein
+AUFGABEN-FALLBACK ort=src/mcp_connector/nextcloud/clients/tasks.py:368 ergebnis=schluessel eigentuemer_moeglich=nein
+AUFGABEN-FALLBACK ort=src/mcp_connector/nextcloud/clients/tasks.py:357 ergebnis=roh eigentuemer_moeglich=nein
+
+# ---------------------------------------------------------------------------------------
+# Kontakte (contacts_search, contacts_create) und Hilfsfunktion: Plan 36.1-02
+# ---------------------------------------------------------------------------------------
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/nextcloud/clients/carddav.py:172 art=antwort traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Vorbefund bestätigt: AddressBookRef.label über public_name mit Klammerregel (_balanced Zeile 136, _group_start Zeile 149); T-36-F-07: "x) (y" und "Bob) Team2 (Al" lassen einen Rest stehen.
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/nextcloud/clients/carddav.py:331 art=antwort traegt=uri d32_14=nein befund=nein plan=36.1-02 | Rückfall display_name or uri; die Marke in der URI führt in public_name (Zeile 121) zum neutralen Wort, muss in der neuen Hilfsfunktion erhalten bleiben.
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/nextcloud/clients/carddav.py:816 art=fehler traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Vorbefund bestätigt: query_contacts nimmt das Label (aus contacts.py:138) für _check und für jeden Kontakt (Zeile 818); Rückfall public_name(uri) ist neutral.
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/nextcloud/clients/carddav.py:632 art=fehler traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | CARD_WORDING {label} (Zeilen 632, 634, 638, 645) aus _shown, Klammerregel (T-36-F-07).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/nextcloud/clients/carddav.py:748 art=fehler traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | UID-Konflikt "already exists in {label}", Label aus _shown.
+AUSGABE werkzeug=contacts_search,contacts_create ort=src/mcp_connector/nextcloud/clients/carddav.py:197 art=fehler traegt=nichts d32_14=nein befund=nein plan=keiner | safe_segment nennt den Wert nicht (T-36-F-04, Fix bea49914).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/nextcloud/clients/carddav.py:713 art=fehler traegt=nichts d32_14=nein befund=nein plan=keiner | get_card nennt nur "the new contact card".
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/tools/contacts.py:97 art=degraded traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | degraded.addressbook = book.label (Klammerregel).
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/tools/contacts.py:106 art=hinweis traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Hinweis aus den reason-Texten, die das Label tragen.
+AUSGABE werkzeug=contacts_search ort=src/mcp_connector/tools/contacts.py:138 art=antwort traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | addressbook=book.label in jedem Kontakt.
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:222 art=antwort traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Antwortfeld addressbook = _shown(target) (Zeile 200).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:384 art=fehler traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | _quoted_label in Meldung und Hinweis (auch Zeilen 396, 398).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:455 art=hinweis traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Vorbefund bestätigt: _writable_hint "<_shown> (shared)" (genutzt in Zeilen 420 und 450).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:469 art=kandidaten traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Vorbefund bestätigt: _candidate "<_shown> (uri <uri>)" nur für eigene, "<_shown> (shared)" für geteilte (Hinweis Zeile 425).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:508 art=antwort traegt=name-regel d32_14=nein befund=ja plan=36.1-02 | Rücklesen: parse_vcard(addressbook=_shown(target)).
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:419 art=fehler traegt=nichts d32_14=nein befund=nein plan=keiner | Echo der Eingabe wanted; _names (Zeile 473) nimmt die URI einer geteilten Sammlung nicht an, Abgleich am vollen Anzeigenamen ist nur Eingabe, keine Ausgabe.
+NAMENSREGEL ort=src/mcp_connector/nextcloud/clients/carddav.py:172 eigentuemer_anzeigename_verfuegbar=nein-noch plan=36.1-02
+NAMENSREGEL ort=src/mcp_connector/nextcloud/clients/carddav.py:816 eigentuemer_anzeigename_verfuegbar=nein-ohne-discovery plan=36.1-02
+NAMENSREGEL ort=src/mcp_connector/tools/contacts.py:488 eigentuemer_anzeigename_verfuegbar=nein-noch plan=36.1-02
+
+# ---------------------------------------------------------------------------------------
+# Discovery-Rümpfe (ENTSCHEID t-36-f-07=b)
+# ---------------------------------------------------------------------------------------
+DISCOVERY rumpf=src/mcp_connector/nextcloud/clients/carddav.py:build_discovery_body familie=adressbuch owner_displayname=nein pin=tests/unit/test_carddav_write_discovery.py:DISCOVERY_BODY_SHA256 plan=36.1-02
+DISCOVERY rumpf=src/mcp_connector/nextcloud/clients/carddav.py:build_write_discovery_body familie=adressbuch owner_displayname=nein pin=tests/unit/test_carddav_write_discovery.py:test_the_write_discovery_body_asks_for_rights_owner_read_only_and_invite plan=36.1-02
+DISCOVERY rumpf=src/mcp_connector/nextcloud/clients/caldav.py:build_discovery_body familie=kalender owner_displayname=nein pin=tests/unit/test_caldav_bytes_pin.py:DISCOVERY_BODY_SHA256 plan=36.1-03
+DISCOVERY rumpf=src/mcp_connector/nextcloud/clients/tasks.py:build_task_discovery_body familie=aufgabenliste owner_displayname=ja pin=tests/unit/test_tasks_client.py:test_the_discovery_body_asks_for_everything_the_classification_reads plan=36.1-04
+# Hinweise zu den Pins: der Schreibziel-Rumpf ist per Mengengleichheit der Elemente gepinnt
+# (Zeile 339), nicht per SHA-256; 36.1-02 erweitert die Menge um nx:owner-displayname
+# (36.1-RULES.md Abschnitt 7, "eventueller Pin des Schreibziel-Rumpfs"). Zusätzlich
+# test_carddav_write_discovery.py:350 (Schreib- ungleich Suchrumpf) und
+# test_tasks_client.py:465 (Aufgaben- ungleich Kalenderrumpf) bleiben wahr, weil die
+# Rümpfe sich weiter in anderen Eigenschaften unterscheiden.
+
+# ---------------------------------------------------------------------------------------
+# Nextcloud-Quelltext (nur gelesen, raw.githubusercontent.com, nextcloud/server)
+# ---------------------------------------------------------------------------------------
+QUELLE nextcloud=stable34 provider_id=calendar link=/apps/calendar/edit/<base64(/remote.php/dav/calendars/<nutzer>/<uri>_shared_by_<konto-id>/<objekt>)> uri_geteilt=<uri>_shared_by_<konto-id> subline=mit-kalendername
+QUELLE nextcloud=stable35 provider_id=calendar link=/apps/calendar/edit/<base64(/remote.php/dav/calendars/<nutzer>/<uri>_shared_by_<konto-id>/<objekt>)> uri_geteilt=<uri>_shared_by_<konto-id> subline=mit-kalendername
+QUELLE nextcloud=stable34 owner_displayname=adressbuch:ja kalender:ja datei=apps/dav/lib/CardDAV/CardDavBackend.php:1578(addOwnerPrincipal),apps/dav/lib/CalDAV/CalDavBackend.php:3996(addOwnerPrincipalToCalendar)
+QUELLE nextcloud=stable35 owner_displayname=adressbuch:ja kalender:ja datei=apps/dav/lib/CardDAV/CardDavBackend.php:1577(addOwnerPrincipal),apps/dav/lib/CalDAV/CalDavBackend.php:4000(addOwnerPrincipalToCalendar)
+# Belege: EventsSearchProvider.php getId 'calendar' (stable34 Zeile 66, stable35 Zeile 67);
+# resourceUrl = getDeepLinkToCalendarApp(principaluri, calendar['uri'], objekt-uri) (34:188,
+# 35:189), Link = linkToRoute('calendar.view.index') . 'edit/' . base64_encode(davUrl)
+# (34:301-303); subline = Datum plus " (<{DAV:}displayname>)" (34:349-350, 35:350-351), bei
+# geteilten Kalendern also mit Eigentümer. Kalender kommen aus getCalendarsForUser
+# (ACalendarSearchProvider.php:50); geteilte URI: $row['uri'] . '_shared_by_' . $name
+# (CalDavBackend 34:433, 35:434), Anzeigename: displayname . ' (' . getDisplayName($name)
+# ?? $name . ')' (34:434). Adressbücher: CardDavBackend 34:173-174 gleiches Muster.
+# owner-displayname: {http://nextcloud.com/ns}owner-displayname (NS_NEXTCLOUD,
+# DAV/Sharing/Plugin.php:30) wird für eigene und geteilte Sammlungen aus
+# principalBackend->getPrincipal...ByPath(owner-principal)['{DAV:}displayname'] gesetzt,
+# nur wenn der Prinzipal einen Anzeigenamen hat. Abweichung möglich: der Zusatz im
+# Anzeigenamen nimmt userManager->getDisplayName($name) ?? $name, owner-displayname den
+# Anzeigenamen des Prinzipals; beide sollten gleich sein, 36.1-07 misst das live auf NC34
+# und NC35 (OWNERDISPLAY-Zeilen). Kalender bereits live gemessen für Aufgabenlisten in
+# 32-02 (D-32-14, NC32 und NC35); Adressbücher noch nicht live gemessen.
+
+# plan=keiner: 23 Zeilen, alle befund=nein (Wege ohne Sammlungsnamen oder schon nach D-32-14).
+# Erlaubnis nach 36.1-RULES.md Abschnitt 4: tools/search.py und tools/context.py haben Zeilen
+# mit befund=ja (36.1-05); tools/tasks.py hat keine Zeile mit befund=ja und bleibt unverändert.
+SUMME ausgaben=73 befund=46 d32_14_gedeckt=19 plan_02=13 plan_03=20 plan_04=2 plan_05=15 fehlt=0
+AUSGABE werkzeug=calendar_list_events,calendar_create_event ort=src/mcp_connector/tools/calendar.py:190 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2
+AUSGABE werkzeug=calendar_create_event ort=src/mcp_connector/tools/calendar.py:212 art=meldung traegt=eingabe-uri d32_14=nein befund=ja plan=36.1-09 | Nachtrag aus 36.1-08 Task 2
+AUSGABE werkzeug=tasks_search,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch ort=src/mcp_connector/tools/tasks.py:404 art=meldung traegt=eingabe-kodiert d32_14=nein befund=ja plan=36.1-10 | Nachtrag aus 36.1-08 T-36.1-F-04/F-05, ENTSCHEID befund-361-08-f04-f05
+AUSGABE werkzeug=contacts_create ort=src/mcp_connector/tools/contacts.py:497 art=meldung traegt=eingabe-kodiert d32_14=nein befund=ja plan=36.1-10 | Nachtrag aus 36.1-08 T-36.1-F-04/F-05, ENTSCHEID befund-361-08-f04-f05
+AUSGABE werkzeug=fetch,tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,notes_read ort=src/mcp_connector/ids.py:290 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag aus 36.1-11 Task 0 (raw/36.1-11-echo-inventur.txt), ENTSCHEID befund-361-10-ids-kind
+AUSGABE werkzeug=fetch ort=src/mcp_connector/nextcloud/clients/caldav.py:404 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag aus 36.1-11 Task 0 (raw/36.1-11-echo-inventur.txt), ENTSCHEID befund-361-10-ids-kind
+AUSGABE werkzeug=tasks_read,tasks_create,tasks_complete,tasks_update,tasks_move,fetch ort=src/mcp_connector/nextcloud/clients/tasks.py:505 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag aus 36.1-11 Task 0 (raw/36.1-11-echo-inventur.txt), ENTSCHEID befund-361-10-ids-kind
+AUSGABE werkzeug=fetch ort=src/mcp_connector/tools/chatgpt.py:500 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag aus 36.1-11 Task 0 (raw/36.1-11-echo-inventur.txt), ENTSCHEID befund-361-10-ids-kind
+AUSGABE werkzeug=tasks_update ort=src/mcp_connector/tools/tasks.py:1824 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag aus 36.1-11 Task 0 (raw/36.1-11-echo-inventur.txt), ENTSCHEID befund-361-10-ids-kind
+AUSGABE werkzeug=fetch ort=src/mcp_connector/nextcloud/clients/dav.py:479 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=fetch,notes_read ort=src/mcp_connector/nextcloud/clients/notes.py:133 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=fetch,deck_browse,deck_create_card ort=src/mcp_connector/nextcloud/clients/deck.py:215 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=tables_browse,tables_create_row ort=src/mcp_connector/nextcloud/clients/tables.py:215 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=mail_browse ort=src/mcp_connector/nextcloud/clients/mail.py:231 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=talk_browse,talk_send,fetch ort=src/mcp_connector/nextcloud/clients/talk.py:296 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=fetch ort=src/mcp_connector/nextcloud/clients/talk.py:316 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=notes_read ort=src/mcp_connector/tools/notes.py:389 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=notes_read ort=src/mcp_connector/tools/notes.py:394 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=talk_browse,talk_send,fetch ort=src/mcp_connector/tools/talk.py:881 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=deck_browse ort=src/mcp_connector/tools/deck.py:164 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=deck_create_card ort=src/mcp_connector/tools/deck.py:210 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)
+AUSGABE werkzeug=deck_create_card ort=src/mcp_connector/tools/deck.py:214 art=meldung traegt=eingabe-id d32_14=nein befund=ja plan=36.1-11 | Nachtrag 36.1-11 (ENTSCHEID scope-361-11, Erweiterung RULES Abschnitt 4; Echo-Inventur aabb7bac)

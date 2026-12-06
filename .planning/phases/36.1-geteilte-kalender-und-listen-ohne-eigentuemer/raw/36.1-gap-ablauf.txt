@@ -1,0 +1,5 @@
+START 2026-11-28T05:31:03Z repo_head=d0fa6027 zweck=gap-probe
+DOCKER-GATE nc34 laufend=0 gate=ok
+RAM frei_kib=6884644 gate=ok
+PROBE nc34 rc=0 datei=36.1-gap-probe34.txt (1 passed, BASELINE gleich=ja, AUFRAEUMEN rest=0)
+DOCKER ende eigene=0 2026-11-28T05:32:08Z

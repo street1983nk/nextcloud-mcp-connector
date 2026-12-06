@@ -8,9 +8,18 @@ Ein schlankes MCP-only-ExApp für Nextcloud: Nutzer installieren es per Klick au
 
 Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer. Seit v1.7 auf Wunsch weniger: was das System-Tag `kein-ki` trägt, sieht er gar nicht.
 
-## Current Milestone
+## Current Milestone: v1.9 Forms und Kontakte anlegen (Release 0.10.0)
 
-Keiner aktiv. v1.8 wurde am 2026-11-14 abgeschlossen, Release 0.8.0 steht im Store. Der nächste Zyklus startet mit `/gsd:new-milestone`, sobald das Owner-Thema feststeht (Kandidaten unter Next Milestone Goals). Die Phasenordner 25 bis 34 bleiben in .planning/phases/ liegen, weil Doku, Tests und Skripte auf sie verweisen (Entscheid beim v1.7-Abschluss, beim v1.8-Abschluss beibehalten).
+**Goal:** Ein Assistent kann einen neuen Kontakt anlegen, Formulare der App Forms samt Antworten mit genau den Rechten der Ergebnisseite lesen und ein neues, unveröffentlichtes Formular anlegen, ohne dass eine bestehende Grenze aufweicht; Release 0.10.0 steht danach im Store.
+
+**Target features:**
+- `contacts_create` (Issue #62, wir schreiben es; Excauboi am 26.11.2026: "Please go ahead with this one"): nur Anlegen über CardDAV mit `If-None-Match: *`, neue UID, kein Ändern, kein Löschen, ohne eigenen Schalter (wie `calendar_create_event`)
+- `forms_browse` und `forms_create` (Issue #61, PR von Excauboi nach dem Muster von PR #54, noch nicht eröffnet): lesen mit genau den Rechten der Ergebnisseite von Forms; anlegen nur neu; keine Freigabe, kein öffentlicher Link, auch nicht hinter einem Schalter (README: "No share changes")
+- Kandidat, vom Owner zu bestätigen: PR #54 (Excauboi, `files_update` aus einem ChatGPT-Anhang hinter eigenem Schalter `NC_MCP_FILES_UPDATE_ATTACHMENT`), vom Owner im PR für 0.10.0 angekündigt ("still aiming for 0.10.0")
+- Werkzeugbudget vor dem Bau gemessen (27.11.2026): 22938 Bytes mit allen Schaltern (32 Werkzeuge), 18611 Bytes im Standard (27 Werkzeuge), Budget 26000, Decke je Werkzeug 1400; die drei neuen Werkzeuge passen nach Schätzung nicht in den Rest, deshalb Neuverankerung nach Hausregel E1 am gemessenen Endstand (Owner-Bestätigung offen)
+- Release 0.10.0 nach Runbook `docs/store-submission.md` mit Live-Validierung gegen eine echte Nextcloud mit Forms, Volltest DE/EN/FR, secure-phase vor dem Tag, CHANGELOG EN/DE/FR, README-Faktencheck aller Sprachen und Owner-Freigabe je Push, Tag, Store-Abgabe und Kommentar
+
+Die Phasenordner 25 bis 35 bleiben in .planning/phases/ liegen, weil Doku, Tests und Skripte auf sie verweisen (Entscheid beim v1.7-Abschluss, beim v1.8-Abschluss beibehalten; `phases.clear` läuft deshalb beim Start von v1.9 nicht).
 
 ## Current State
 
@@ -97,6 +106,10 @@ Kandidaten nach v1.8 (Stand 2026-11-14):
 
 ### Active
 
+- [ ] v1.9: Kontakt anlegen über `contacts_create` (CONT-01 bis CONT-06, Issue #62)
+- [ ] v1.9: Forms lesen und anlegen über `forms_browse` und `forms_create` aus dem PR von Excauboi (FORM-01 bis FORM-07, Issue #61)
+- [ ] v1.9: Ersetzen aus einem ChatGPT-Anhang aus PR #54 (FUPD-01 bis FUPD-03, Owner-Bestätigung offen)
+- [ ] v1.9: Budget, Doku und Release 0.10.0 (BUDG-01, DOC-06, EXAPP-16 bis EXAPP-18)
 - [ ] Enterprise-Governance auf dem Tag (EXCL-F01, bezahlte Schicht, nach dem Fabrice-Call)
 - [ ] Tag-Alias `no-ai` neben `kein-ki` (eigene kleine Phase nach 0.8.0, Schreibweise beim Owner erfragen)
 - [ ] Audit-Grund "unspecified" bei veraltetem ETag klären (offen aus 34-11)
@@ -188,6 +201,9 @@ Kandidaten nach v1.8 (Stand 2026-11-14):
 | E14 (v1.8): Verschieben einer Aufgabe in eine andere Liste fest in 0.8.0 (Owner, 11.11.2026, "Deine Empfehlung für 1 und 2"; Punkt 2 war Verschieben) | Regeln wie bei den anderen ändernden Zugriffen: ETag, Schreibrecht auf Quelle und Ziel, nie in Deck-Kalender, nie still in geteilte Listen, Audit; `MOVE` unter AppAPI-Impersonation und Unteraufgaben werden gemessen, nicht geraten | , Umgesetzt in 0.8.0 (Messung Phase 30, MESS-06; Bau Phase 33, TMOD-08) |
 | E15 (v1.8): Eigener Admin-Schalter für die ändernden Aufgaben-Werkzeuge, ab Werk aus, nach dem Vorbild `NC_MCP_FILES_UPDATE` (Owner, 12.11.2026, "Empfehlungen übernehmen"; vom Orchestrator übermittelt, vorgelegt war die Empfehlung aus `docs/spike-tasks.md`, Abschnitt 10.3). Mit derselben Antwort entschieden: wiederkehrende Aufgaben bleiben für ändernde Zugriffe abgelehnt (A15), Unteraufgaben werden beim Abhaken der Elternaufgabe mit abgehakt (A16), Unteraufgaben ziehen beim Verschieben mit und werden mitgelöscht (A21) | Empfehlung nach vorab festgelegter Regel, Auslöser S1: das Ergebniswort für das Löschen ist "wiederherstellbar", 0.8.0 liefert damit erstmals ein destruktives Werkzeug aus; S2 bis S4 nicht ausgelöst, kein Auslöser ungemessen. Preis: die Kette von `NC_MCP_FILES_UPDATE` (12 Fundstellen in Quelltext und Store-Manifest, 38 Testtreffer, 15 Stellen in öffentlichen Texten) samt Admin-Settings. Welche Werkzeuge der Schalter im Einzelnen umfasst, ist nicht eigens festgelegt und wird in der discuss-phase von Phase 33 geklärt | , Umgesetzt in 0.8.0 (Phase 33, TMOD-01) |
 | Werkzeugschnitt v1.8: Abhaken und Wiederöffnen (`tasks_complete`, Arbeitsname) getrennt von `tasks_update`; Verschieben als eigenes Werkzeug, das Löschen entfällt seit dem 12.11.2026 (Planung 11.11.2026, vom Owner delegiert) | Decke 1400 Bytes je Werkzeug, der häufigste Fall bleibt ohne Feldschema, jeder Teil ist abtrennbar, der Audit-Eintrag nennt die Handlung | , Pending (Namen frieren mit der Registrierung in Phase 33 ein) |
+| E-v1.9-01: Forms ohne jede Freigabe, kein öffentlicher Link, auch nicht hinter einem Schalter; Antworten nur mit genau den Rechten der Ergebnisseite von Forms; `forms_create` legt nur neu an (Owner, 26.11.2026, Antwort in #61 gepostet, von Excauboi bestätigt) | README-Zusage "No share changes"; ein öffentlicher Link ist in Forms eine Freigabe (`POST /api/v3/forms/{formId}/shares`) | , Pending (PR von Excauboi steht aus) |
+| E-v1.9-02: `contacts_create` nur Anlegen mit `If-None-Match: *`, ohne eigenen Schalter wie `calendar_create_event`; wir schreiben es (Owner, 26.11.2026, Antwort in #62 gepostet; Excauboi: "Please go ahead with this one") | Anlegen überschreibt nichts; ein Schalter für ein reines Anlegewerkzeug wäre uneinheitlich zum Kalender | , Pending (Phase 36) |
+| E-v1.9-03 (Planung 27.11.2026, Owner-Bestätigung offen): Budget nach Hausregel E1 am gemessenen Endstand von 0.10.0 neu verankern, Decke je Werkzeug bleibt 1400; Forms ohne eigenen Schalter, abschaltbar über das neue Bundle `forms`; PR #54 als eigene Phase in 0.10.0 | Rest 3062 Bytes bei geschätzt 2900 bis 3750 Bytes für die drei Werkzeuge plus rund 470 Bytes aus PR #54 | , Pending |
 
 ## Evolution
 
@@ -207,4 +223,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-14 nach Abschluss von Milestone v1.8 (Release 0.8.0 im Store)*
+*Last updated: 2026-11-27 beim Start von Milestone v1.9 (Forms und Kontakte anlegen, Release 0.10.0); davor 2026-11-14 nach Abschluss von Milestone v1.8 (Release 0.8.0 im Store)*

@@ -1,0 +1,88 @@
+# contacts_measure.py up nc34 2026-11-27T06:50:58Z
+
+== up nc34 ==
+DOCKER laufend=0 fremd=0
+RAM frei_kib=2936013 gate=rot
+ABBRUCH RAM gate shut; nothing was started
+# contacts_measure.py up nc34 2026-11-27T06:51:16Z
+
+== up nc34 ==
+DOCKER laufend=0 fremd=0
+RAM frei_kib=4938793 gate=ok
+ABBRUCH docker compose -f C:\Users\Student\nextcloud-mcp-connector-worktrees\contacts-0100\compose.exapp.yml up -d exited 1: error while interpolating services.appapi-harp.environment.HP_SHARED_KEY: required variable HP_SHARED_KEY is missing a value: export HP_SHARED_KEY with 64 hex characters first, see .env.exapp.example
+# contacts_measure.py up nc34 2026-11-27T06:51:33Z
+
+== up nc34 ==
+DOCKER laufend=0 fremd=0
+RAM frei_kib=4582277 gate=ok
+docker compose up -> 28 Zeilen
+nc-mcp-exapp-nc: installed (attempt 1)
+# contacts_measure.py live nc34 2026-11-27T06:52:04Z
+
+== live nc34 steps=buecher,eigenschaften,schreiben,lesen, start 2026-11-27T06:52:04Z ==
+GRUNDLINIE konten=4
+KONTO angelegt rolle=a
+occ user:auth-tokens:add <redacted:KONTO_a> --password-from-env --name spike30 (token kept)
+KONTO angelegt rolle=b
+occ user:auth-tokens:add <redacted:KONTO_b> --password-from-env --name spike30 (token kept)
+MESSUNG instanz=nc34 art=appapi fall=buecher-vor-login status=207 anzahl=2 uris=z-server-generated--system,z-app-generated--contactsinteraction--recent
+MESSUNG instanz=nc34 art=apppw fall=buecher-vor-login status=207 anzahl=2 uris=z-server-generated--system,z-app-generated--contactsinteraction--recent
+LOGIN rolle=a status=200
+LOGIN rolle=b status=200
+MESSUNG instanz=nc34 art=appapi fall=buecher-nach-login status=207 anzahl=2 uris=z-server-generated--system,z-app-generated--contactsinteraction--recent
+MESSUNG instanz=nc34 art=apppw fall=buecher-nach-login status=207 anzahl=2 uris=z-server-generated--system,z-app-generated--contactsinteraction--recent
+KONFIG dav system_addressbook_exposed=nicht-gesetzt
+BUCH contacts rolle=a angelegt_per_occ=ja
+BUCH contacts rolle=b angelegt_per_occ=nein
+MESSUNG instanz=nc34 art=appapi fall=buch-eigen status=207 runde=vor-freigabe uri=contacts buchart=eigen eigentuemer=fehlt read_only=fehlt privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=0
+MESSUNG instanz=nc34 art=appapi fall=buch-system status=207 runde=vor-freigabe uri=z-server-generated--system buchart=generiert eigentuemer=fremd read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,write-properties invite=0
+MESSUNG instanz=nc34 art=appapi fall=buch-interaktion status=207 runde=vor-freigabe uri=z-app-generated--contactsinteraction--recent buchart=generiert eigentuemer=fehlt read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,unbind invite=0
+MESSUNG instanz=nc34 art=apppw fall=buch-eigen status=207 runde=vor-freigabe uri=contacts buchart=eigen eigentuemer=fehlt read_only=fehlt privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=0
+MESSUNG instanz=nc34 art=apppw fall=buch-system status=207 runde=vor-freigabe uri=z-server-generated--system buchart=generiert eigentuemer=fremd read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,write-properties invite=0
+MESSUNG instanz=nc34 art=apppw fall=buch-interaktion status=207 runde=vor-freigabe uri=z-app-generated--contactsinteraction--recent buchart=generiert eigentuemer=fehlt read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,unbind invite=0
+FREIGABE besitzer=b buch=lesen an=a schreibend=nein status=200
+FREIGABE besitzer=b buch=schreiben an=a schreibend=ja status=200
+FREIGABE besitzer=a buch=contacts an=b schreibend=nein status=200
+MESSUNG instanz=nc34 art=appapi fall=buch-selbst-geteilt status=207 runde=nach-freigabe uri=contacts buchart=eigen eigentuemer=fehlt read_only=fehlt privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=1
+MESSUNG instanz=nc34 art=appapi fall=buch-geteilt-lesend status=207 runde=nach-freigabe uri=mcp3646daa686-lesen_shared_by_<eigentuemer-fremd> buchart=geteilt eigentuemer=fremd read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,write-properties invite=0
+MESSUNG instanz=nc34 art=appapi fall=buch-geteilt-schreibend status=207 runde=nach-freigabe uri=mcp3646daa686-schreiben_shared_by_<eigentuemer-fremd> buchart=geteilt eigentuemer=fremd read_only=leer privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=0
+MESSUNG instanz=nc34 art=apppw fall=buch-selbst-geteilt status=207 runde=nach-freigabe uri=contacts buchart=eigen eigentuemer=fehlt read_only=fehlt privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=1
+MESSUNG instanz=nc34 art=apppw fall=buch-geteilt-lesend status=207 runde=nach-freigabe uri=mcp3646daa686-lesen_shared_by_<eigentuemer-fremd> buchart=geteilt eigentuemer=fremd read_only=1 privilegien=read,read-acl,read-current-user-privilege-set,write-properties invite=0
+MESSUNG instanz=nc34 art=apppw fall=buch-geteilt-schreibend status=207 runde=nach-freigabe uri=mcp3646daa686-schreiben_shared_by_<eigentuemer-fremd> buchart=geteilt eigentuemer=fremd read_only=leer privilegien=bind,read,read-acl,read-current-user-privilege-set,unbind,unlock,write,write-acl,write-content,write-properties invite=0
+MESSUNG instanz=nc34 art=appapi fall=anlegen status=201 ergebnis=angelegt etag=ja repariert=nein
+MESSUNG instanz=nc34 art=appapi fall=zweites-put status=412 ergebnis=adresse-belegt karte_entstanden=entfaellt erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=uid-belegt status=409 ergebnis=uid-belegt karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=geteilt-lesend status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=geteilt-schreibend status=201 ergebnis=angelegt karte_entstanden=ja erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=system status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=interaktion status=403 ergebnis=verboten karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=zwei-konten status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=appapi fall=rueckleser-ohne-accept status=200 version=3.0
+MESSUNG instanz=nc34 art=appapi fall=rueckleser-v4 status=200 version=4.0
+MESSUNG instanz=nc34 art=appapi fall=suche status=207 gefunden=ja
+MESSUNG instanz=nc34 art=appapi fall=gleichheit status=200 fn=ja email=ja tel=ja org=ja uid=ja
+MESSUNG instanz=nc34 art=apppw fall=anlegen status=201 ergebnis=angelegt etag=ja repariert=nein
+MESSUNG instanz=nc34 art=apppw fall=zweites-put status=412 ergebnis=adresse-belegt karte_entstanden=entfaellt erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=uid-belegt status=409 ergebnis=uid-belegt karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=geteilt-lesend status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=geteilt-schreibend status=201 ergebnis=angelegt karte_entstanden=ja erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=system status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=interaktion status=403 ergebnis=verboten karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=zwei-konten status=404 ergebnis=nicht-gefunden karte_entstanden=nein erste_unveraendert=ja
+MESSUNG instanz=nc34 art=apppw fall=rueckleser-ohne-accept status=200 version=3.0
+MESSUNG instanz=nc34 art=apppw fall=rueckleser-v4 status=200 version=4.0
+MESSUNG instanz=nc34 art=apppw fall=suche status=207 gefunden=ja
+MESSUNG instanz=nc34 art=apppw fall=gleichheit status=200 fn=ja email=ja tel=ja org=ja uid=ja
+AUFRAEUMEN karten=4 freigaben=3 konten=2 rest=0 grundlinie_gleich=ja
+# contacts_measure.py teardown nc34 2026-11-27T06:52:23Z
+
+== teardown nc34 ==
+AUFRAEUMEN karten=0 freigaben=0 konten=0 rest=0
+# contacts_measure.py stop nc34 2026-11-27T06:52:30Z
+
+== stop nc34 ==
+DOCKER ende eigene=5
+# contacts_measure.py stop nc34 2026-11-27T06:52:37Z
+
+== stop nc34 ==
+DOCKER ende eigene=0

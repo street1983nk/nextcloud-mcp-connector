@@ -11,9 +11,12 @@ Run it with:
     set -a && . ./.env.test && set +a && uv run pytest -m integration -q
 """
 
+import os
 import time
 import uuid
+from collections.abc import Iterator
 
+import canary_world as cw
 import httpx
 import pytest
 
@@ -25,6 +28,52 @@ from mcp_connector.paging import decode_cursor
 from mcp_connector.tools import files as files_tools
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+#: Every path this module writes into the home of the account (plan 36.1-13): the module
+#: removes exactly these at its end, never anything a run before it left behind.
+_MADE: list[str] = []
+
+
+def _made(path: str) -> str:
+    _MADE.append(path)
+    return path
+
+
+def _remove_files(harness: cw.Harness, paths: list[str]) -> int:
+    """Delete the files of this module, then their trash bin entries; the rest that is left."""
+    deleted = purged = rest = 0
+    for path in paths:
+        if harness.stat(path)[0] == 207:
+            deleted += 1 if harness.delete(path) in (200, 204) else 0
+        name = path.rsplit("/", 1)[-1]
+        purged += len(harness.trash_entries(name))
+        harness.purge_trash(name)
+        rest += (1 if harness.stat(path)[0] == 207 else 0) + len(harness.trash_entries(name))
+    print(
+        f"RUECKBAU modul=files_browse pfade={len(paths)} geloescht={deleted} "
+        f"papierkorb={purged} rest={rest}"
+    )
+    return rest
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _remove_what_this_module_made() -> Iterator[None]:
+    """Through the harness with the app password of the account, never through a tool."""
+    yield
+    url, user, password = (
+        (os.environ.get(name) or "").strip()
+        for name in ("NC_MCP_URL", "NC_MCP_USER", "NC_MCP_APP_PASSWORD")
+    )
+    if not (url and user and password and _MADE):
+        return
+    harness = cw.Harness(cw.LiveEnv(normalize_base_url(url), user, password))
+    try:
+        rest = _remove_files(harness, list(dict.fromkeys(_MADE)))
+    finally:
+        harness.close()
+    assert rest == 0, f"{rest} files of this module are still in the account or its trash bin"
+
 
 #: A word that appears in no file name of a fresh Nextcloud and only inside our content.
 CONTENT_ONLY_WORD = "zwiebelkuchenrezept"
@@ -55,7 +104,7 @@ def _unique_name() -> str:
 
 async def test_an_uploaded_file_is_found_by_name_and_listed(clients: NcClients) -> None:
     name = _unique_name()
-    path = f"/{name}.md"
+    path = _made(f"/{name}.md")
     await files_tools.upload(clients, path=path, content=f"# {name}\nInhalt mit Umlauten: Größe\n")
 
     found = await files_tools.search(clients, query=name)
@@ -77,7 +126,7 @@ async def test_search_matches_names_only_and_not_file_contents(clients: NcClient
     name = _unique_name()
     await files_tools.upload(
         clients,
-        path=f"/{name}.md",
+        path=_made(f"/{name}.md"),
         content=f"Dieses Dokument beschreibt ein {CONTENT_ONLY_WORD} in aller Ausfuehrlichkeit.\n",
     )
 
@@ -93,7 +142,7 @@ async def test_a_truncated_listing_survives_a_restart_of_the_process(clients: Nc
     """SRV-05 on tool level: the handle is the whole state, nothing lives in this process."""
     name = _unique_name()
     for index in range(3):
-        await files_tools.upload(clients, path=f"/{name}-{index}.md", content="x\n")
+        await files_tools.upload(clients, path=_made(f"/{name}-{index}.md"), content="x\n")
 
     first = await files_tools.search(clients, query=name, limit=1)
     assert first["truncated"] is True
@@ -106,7 +155,7 @@ async def test_a_truncated_listing_survives_a_restart_of_the_process(clients: Nc
 
 async def test_listing_a_file_explains_itself(clients: NcClients) -> None:
     name = _unique_name()
-    path = f"/{name}.md"
+    path = _made(f"/{name}.md")
     await files_tools.upload(clients, path=path, content="x\n")
 
     with pytest.raises(ToolError) as excinfo:

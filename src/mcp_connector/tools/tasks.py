@@ -376,12 +376,17 @@ def _resolve_list(lists: list[tasks_client.TaskList], wanted: str) -> tasks_clie
     if not matches:
         available = ", ".join(sorted({_list_name(entry) for entry in lists}))
         raise ToolError(
-            message=f"This account has no task list called {_quoted(wanted)}.",
+            message=_no_list(wanted),
             hint=f"Available task lists: {available}. Pass one of these names as list.",
         )
     candidates = ", ".join(sorted(_candidate(entry) for entry in matches))
+    shown = _quoted(wanted)
     raise ToolError(
-        message=f"{_quoted(wanted)} matches more than one task list.",
+        message=(
+            f"{shown} matches more than one task list."
+            if shown is not None
+            else "The given name matches more than one task list."
+        ),
         hint=f"Pass the key of one of them as list: {candidates}.",
     )
 
@@ -401,11 +406,25 @@ def _candidate(entry: tasks_client.TaskList) -> str:
     return f"{_list_name(entry)} (key {entry.key}, {kind})"
 
 
-def _quoted(value: str) -> str:
-    """Echo a value the caller sent, unless it carries the account id of a list owner."""
-    if tasks_client.SHARED_MARKER in value:
-        return "that name"
-    return repr(value.strip())
+def _quoted(value: str) -> str | None:
+    """A value the caller sent, quoted, or ``None`` when it carries the account id of an owner.
+
+    The rule is :func:`ids.shown_value`, the one place that decides (T-36.1-F-04); a message
+    then says the whole sentence without the value (36.1-11).
+    """
+    return ids.shown_value(value.strip())
+
+
+def _no_list(wanted: str) -> str:
+    shown = _quoted(wanted)
+    if shown is None:
+        return "This account has no task list with the given name."
+    return f"This account has no task list called {shown}."
+
+
+def _not_a_task_id(task_id: str) -> str:
+    shown = _quoted(task_id)
+    return f"{shown} is not a task id." if shown is not None else "The given id is not a task id."
 
 
 async def _search_one(
@@ -591,7 +610,7 @@ async def read_task(clients: NcClients, *, task_id: str) -> dict[str, Any]:
     kind, parts = ids.parse(task_id)
     if kind != "task":
         raise ToolError(
-            message=f"{_quoted(task_id)} is not a task id.",
+            message=_not_a_task_id(task_id),
             hint="Pass an id of the form task:<list>:<object> from a tasks_search hit.",
             reason=REASON_GUARD_TRIPPED,
         )
@@ -677,8 +696,13 @@ async def read_task(clients: NcClients, *, task_id: str) -> dict[str, Any]:
 
 def _unknown_task(task_id: str) -> ToolError:
     """One answer for every id Nextcloud does not hold as a task of a visible list (E9)."""
+    shown = _quoted(task_id)
     return ToolError(
-        message=f"Nextcloud does not know the task {_quoted(task_id)}.",
+        message=(
+            f"Nextcloud does not know the task {shown}."
+            if shown is not None
+            else "Nextcloud does not know the given task."
+        ),
         hint="Call tasks_search to find the task again; its hits carry valid ids.",
         reason=REASON_UNKNOWN_ID,
     )
@@ -862,7 +886,13 @@ def _task_zone(name: str | None) -> ZoneInfo | None:
     try:
         return ZoneInfo(name.strip())
     except (ZoneInfoNotFoundError, ValueError):
-        raise _refused(f"{_quoted(name)} is not a known timezone.", _ZONE_HINT) from None
+        shown = _quoted(name)
+        raise _refused(
+            f"{shown} is not a known timezone."
+            if shown is not None
+            else "The given name is not a known timezone.",
+            _ZONE_HINT,
+        ) from None
 
 
 def _parse_task_time(text: str | None, field: str) -> date | datetime | None:
@@ -937,8 +967,11 @@ def _parse_parent(parent: str | None) -> tuple[str, str]:
         return "", ""
     kind, parts = ids.parse(parent)
     if kind != "task":
+        shown = _quoted(parent)
         raise _refused(
-            f"parent {_quoted(parent)} is not a task id.",
+            f"parent {shown} is not a task id."
+            if shown is not None
+            else "The given parent is not a task id.",
             "Pass an id of the form task:<list>:<object> from a tasks_search hit.",
         )
     list_key, object_name = parts
@@ -1454,8 +1487,11 @@ def _edited(text: str, completed: bool, now: datetime) -> bytes:
 
 
 def _cannot_change(task_id: str, why: str) -> ToolError:
+    plain = ids.shown_plain(task_id)
     return _refused(
-        f"The task {task_id} cannot be changed safely: {why}.",
+        f"The task {plain} cannot be changed safely: {why}."
+        if plain is not None
+        else f"The given task cannot be changed safely: {why}.",
         "Nothing was changed. Fix that task in the Nextcloud Tasks app first.",
     )
 
@@ -1469,7 +1505,7 @@ def _task_key(task_id: str) -> tuple[str, str]:
     kind, parts = ids.parse(task_id)
     if kind != "task":
         raise _refused(
-            f"{_quoted(task_id)} is not a task id.",
+            _not_a_task_id(task_id),
             "Pass an id of the form task:<list>:<object> from tasks_search or tasks_read.",
         )
     list_key, object_name = parts
@@ -1818,8 +1854,12 @@ async def _parent_of_update(clients: NcClients, loaded: _Stored, parent: str) ->
         raise _refused("A task cannot be its own parent.", _OTHER_PARENT_HINT)
     descendants = descendants_post_order(loaded.todo["uid"], entries)
     if any(entry["object_name"] == parent_object for entry in descendants):
+        plain = ids.shown_plain(parent)
         raise _refused(
-            f"The task {parent} is a subtask of {loaded.own_id}, so it cannot become its parent.",
+            f"The task {plain} is a subtask of {loaded.own_id}, so it cannot become its parent."
+            if plain is not None
+            else f"The given parent task is a subtask of {loaded.own_id}, so it cannot become "
+            "its parent.",
             "Pick a task outside of its subtasks as parent.",
         )
     return match["uid"]
@@ -1963,7 +2003,7 @@ def _target_wanted(target: Any) -> str:
         raise _refused("list must name the task list to relocate the task into.", _TARGET_HINT)
     if target.strip().startswith(tasks_client.DECK_PREFIX):
         # A Deck board is never a task list and never asked (E9).
-        raise _refused(f"This account has no task list called {_quoted(target)}.", _TARGET_HINT)
+        raise _refused(_no_list(target), _TARGET_HINT)
     return target
 
 
@@ -1976,7 +2016,7 @@ def _relocation_target(lists: list[tasks_client.TaskList], wanted: str) -> tasks
     """
     if not _list_matches(lists, wanted):
         raise ToolError(
-            message=f"This account has no task list called {_quoted(wanted)}.",
+            message=_no_list(wanted),
             hint=_writable_hint(lists),
         )
     target = _resolve_list(lists, wanted)
@@ -2034,16 +2074,17 @@ def _check_free(
     names, uids = holdings
     hint = "Nothing was relocated. Pick another list, or tidy up the target list first."
     for task_id, object_name, uid in tasks:
+        plain = ids.shown_plain(task_id)
+        task = f"the task {plain}" if plain is not None else "the given task"
         if object_name in names:
             raise _refused(
                 f"The task list {_list_name(target)} already holds an object with the name "
-                f"of the task {task_id}.",
+                f"of {task}.",
                 hint,
             )
         if uid and uid in uids:
             raise _refused(
-                f"The task list {_list_name(target)} already holds a task with the UID of "
-                f"the task {task_id}.",
+                f"The task list {_list_name(target)} already holds a task with the UID of {task}.",
                 hint,
             )
 

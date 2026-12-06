@@ -17,6 +17,11 @@ exports of ``topology.py``::
     .venv/Scripts/python.exe -m pytest tests/integration/test_canary_world.py -m integration -s
 
 Without that environment it skips.
+
+Plan 36-07 adds the ledger kind ``contact`` (a CardDAV card of ``contacts_create``; ``card``
+stays the Deck card), so the harness books one contact as well. The cleanup step of that kind
+is tested without a live setup in ``tests/unit/test_canary_world_contact.py``: a test below
+``tests/integration`` is skipped by the shared conftest whenever ``NC_MCP_URL`` is unset.
 """
 
 import subprocess
@@ -93,6 +98,20 @@ def _book_harness_writes(world: cw.World) -> list[str]:
     )
     assert response.status_code == 201, f"PUT tool task: {response.status_code}"
     world.register_tool_write("task", f"task:{world.task_list_uri}:{task_uid}.ics")
+
+    contact_uid = str(uuid.uuid4())
+    vcard = (
+        "BEGIN:VCARD\r\nVERSION:4.0\r\nPRODID:-//nc-mcp-connector//canary 36-07//EN\r\n"
+        f"UID:{contact_uid}\r\nFN:{stamm}-werkzeug\r\nEND:VCARD\r\n"
+    ).encode()
+    response = harness.request(
+        "PUT",
+        f"{harness.addressbook_home()}contacts/{contact_uid}.vcf",
+        headers={"Content-Type": "text/vcard; charset=utf-8", "If-None-Match": "*"},
+        content=vcard,
+    )
+    assert response.status_code == 201, f"PUT tool contact: {response.status_code}"
+    world.register_tool_write("contact", contact_uid)
 
     posted = harness.ocs_post(f"{cw.TALK_CHAT}/{world.talk_token}", {"message": stamm})
     message = harness.ocs_data(posted, "post chat message")

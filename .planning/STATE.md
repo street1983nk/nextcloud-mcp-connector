@@ -1,34 +1,33 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.8
-milestone_name: Tasks-Bundle und Ordner anlegen (Release 0.8.0)
-status: Awaiting next milestone
-stopped_at: "Phase 35 (Einzelphase, Release 0.9.0 Profile Fields) complete; 0.9.0 im Store"
-last_updated: "2026-11-21T03:30:00.000Z"
-last_activity: 2026-11-21, Phase 35 abgeschlossen; Release 0.9.0 im Store (Tag v0.9.0 auf b70a860f, store-submit Lauf 44854983055 HTTP 201, Katalog 0.9.0), CI auf main 1679c2c5 grün, secure-phase 35 threats_open 0; Antworten auf #53, PR #54, PR #49 gepostet
+milestone: v1.9
+milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
+status: executing
+last_updated: "2026-11-27T05:02:12.963Z"
+last_activity: 2026-11-27, Phase 36 (contacts_create) abgeschlossen, lokal auf main ef89aef2 (kein Push), secure-phase 36 läuft
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 50
-  completed_plans: 50
-  percent: 100
+  total_phases: 4
+  completed_phases: 1
+  total_plans: 41
+  completed_plans: 10
+  percent: 24
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-14)
+See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer.
-**Current focus:** Kein aktiver Milestone. Release 0.9.0 (Phase 35, Einzelphase) steht seit 21.11.2026 im Store. Nächstes Connector-Thema 0.10.0 (PR #54 mit eigenem Schalter); vorher arbeitet der Owner an Findling.
+**Current focus:** Milestone v1.9 (Release 0.10.0): `contacts_create` (#62, wir), `forms_browse` und `forms_create` (#61, PR von Excauboi ausstehend), Kandidat PR #54; Planung 27.11.2026, nichts gebaut.
 
 ## Current Position
 
-Phase: 35 complete (Einzelphase, Release 0.9.0)
+Phase: 36 complete (10/10, main ef89aef2, nicht gepusht); 37 bis 39 geplant
 Plan: keiner
-Status: Awaiting next milestone
-Last activity: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus der eigenen Seiten) lokal fertig, wartet auf Abnahme und Push-Go
+Status: 36 fertig, secure-phase 36 läuft beim unabhängigen Prüfer; 37 Teil A wartet auf Owner-Rückmeldung, Teil B auf den PR (Stichtag 2026-12-11); 38 wartet auf Rebase und vier Befunde; 39 (Release 0.10.0) wartet auf 37 und 38
+Last activity: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
 
 ## Performance Metrics
 

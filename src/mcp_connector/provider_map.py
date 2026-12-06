@@ -20,10 +20,12 @@ is only ever parsed, never fetched. Every URL this module returns is rebuilt fro
 configured base URL, so a manipulated entry cannot point the user (or ChatGPT's citation
 renderer) at another host (threat T-01-68).
 
-The calendar provider is deliberately **not** in the table. Its entry URL addresses a day
-view, not the DAV object name that ``event:<calendarUri>:<objectName>`` needs, so it would
-be an id that no ``fetch`` can resolve. It stays in the ``url`` category until a real
-instance shows a resolvable form.
+The calendar provider is deliberately **not** in the table. Its entry URL is
+``/apps/calendar/edit/<base64 of the DAV path>`` (stable34 and stable35), and the DAV path of
+a calendar another account shared into this one carries ``_shared_by_<account id>``. Such a
+link, and every other ``url`` link that carries the marker raw, percent encoded or inside a
+base64 segment, is replaced by a neutral one: the start page of the Calendar app for the
+calendar provider, the instance root for any other (owner decision q-361-03, D-36.1-03).
 
 A tables hit on a **view** stays in the ``url`` category for the same reason, and it is the
 sharper case, because the two links are indistinguishable at a glance: the tables app builds
@@ -52,6 +54,8 @@ foreign lists. Deck never reaches this provider as a task list, and a link into 
 instead, and the link of such a hit is the start page of the Tasks app (D-32-15).
 """
 
+import base64
+import binascii
 import re
 from collections.abc import Mapping
 from typing import Any
@@ -128,6 +132,21 @@ _TABLES_NODE = re.compile(r"/?(table|view)/([0-9]+)")
 #: with index.php is the one plan 32-02 decided on: it opens the app on 32 and 35 and does not
 #: depend on pretty URLs.
 TASKS_WEB_PREFIX = "/index.php/apps/tasks/"
+
+#: Start page of the Calendar app, the link of a calendar hit whose link names a shared
+#: calendar (q-361-03). Same form as :data:`TASKS_WEB_PREFIX`.
+CALENDAR_START_PREFIX = "/index.php/apps/calendar/"
+
+#: The provider id of the Nextcloud calendar search (EventsSearchProvider::getId).
+_CALENDAR_PROVIDER = "calendar"
+
+#: A link segment longer than this is not base64 decoded, only checked raw and unquoted: the
+#: decode is a guard, and a crafted link must not turn it into work (T-36.1-05-04).
+_MAX_DECODED_SEGMENT = 2048
+
+#: How often a link is unquoted: once for the normal case, twice more for a proxy that
+#: encoded it again.
+_UNQUOTE_ROUNDS = 3
 
 #: The app route of a tasks link: ``/apps/tasks/`` with or without ``/index.php`` before it, and
 #: behind the web root of an instance that lives in a sub path (``/nextcloud/apps/tasks/``).
@@ -207,7 +226,9 @@ def extract_id(
 
     if not url:
         return None
-    return UNKNOWN_KIND, ids.encode_url(url), False
+    # A link that names a shared calendar or list becomes a neutral link, and the id with it:
+    # the url id is the link (q-361-03).
+    return UNKNOWN_KIND, ids.encode_url(public_link(base_url, url, provider_id)), False
 
 
 def hit_url(base_url: str, kind: str, identifier: str, entry: Mapping[str, Any]) -> str:
@@ -217,9 +238,13 @@ def hit_url(base_url: str, kind: str, identifier: str, entry: Mapping[str, Any])
     without a ``resourceUrl`` still gets the canonical ``/f/<fileid>`` route.
     """
     url = absolute_url(base_url, entry.get("resourceUrl"))
-    if kind == "task" and ids.SHARED_BY_MARKER in url:
-        # The deep link of a shared list carries the account id of the sharer (D-32-15).
+    if kind == "task" and _carries_shared_marker(url):
+        # The deep link of a shared list carries the account id of the sharer (D-32-15),
+        # raw or percent encoded.
         return f"{base_url}{TASKS_WEB_PREFIX}"
+    if kind == UNKNOWN_KIND and _carries_shared_marker(url):
+        # The neutral link extract_id put into the id (q-361-03).
+        url = ""
     if url:
         return url
     if kind == "file":
@@ -232,6 +257,86 @@ def hit_url(base_url: str, kind: str, identifier: str, entry: Mapping[str, Any])
     # not a link at all.
     read_kind, parts = ids.parse(identifier)
     return parts[0] if read_kind == UNKNOWN_KIND else base_url
+
+
+def public_link(base_url: str, url: str, provider_id: str = "") -> str:
+    """``url`` itself, or a neutral link if it names a shared collection (q-361-03).
+
+    The neutral link is the start page of the Calendar app for the calendar provider and for
+    a link into the Calendar app, the instance root for everything else. The search, ``fetch``
+    and the hits of ``prepare_context`` take their links from here or from
+    :func:`extract_id`, so a link with ``_shared_by_<account id>`` reaches no answer, also
+    not percent encoded and not inside a base64 segment (D-36.1-03).
+    """
+    if not _carries_shared_marker(url):
+        return url
+    if provider_id == _CALENDAR_PROVIDER or "/apps/calendar/" in unquote(urlsplit(url).path):
+        return f"{base_url}{CALENDAR_START_PREFIX}"
+    return f"{base_url}/"
+
+
+def _carries_shared_marker(url: str) -> bool:
+    """Whether ``url`` carries the marker of a shared collection in any form this server reads.
+
+    Checked are the link raw, the link unquoted (up to :data:`_UNQUOTE_ROUNDS` times), and
+    every path, query and fragment segment that decodes as base64 or base64url to UTF-8, a
+    segment alone or together with the segments after it, because standard base64 carries
+    ``/`` and so spreads over several segments. A segment that does not decode counts as "not
+    carried"; a candidate over :data:`_MAX_DECODED_SEGMENT` characters is not decoded.
+    """
+    if not url:
+        return False
+    views = [url]
+    for _ in range(_UNQUOTE_ROUNDS):
+        unquoted = unquote(views[-1])
+        if unquoted == views[-1]:
+            break
+        views.append(unquoted)
+    if any(ids.SHARED_BY_MARKER in view for view in views):
+        return True
+    for view in views:
+        parts = urlsplit(view)
+        for piece in (parts.path, parts.fragment):
+            if _decodes_to_marker(piece.split("/")):
+                return True
+        if _decodes_to_marker(re.split(r"[&=/]", parts.query)):
+            return True
+    return False
+
+
+def _decodes_to_marker(segments: list[str]) -> bool:
+    """Whether one segment, or the rest of the link from one segment on, decodes to the marker.
+
+    The rest is taken from the end backwards and only while it stays under the length cap, so
+    the work grows with the length of the link and not with its square.
+    """
+    for segment in segments:
+        if len(segment) <= _MAX_DECODED_SEGMENT and _base64_marker(segment):
+            return True
+    tail = ""
+    for segment in reversed(segments):
+        tail = f"{segment}/{tail}" if tail else segment
+        if len(tail) > _MAX_DECODED_SEGMENT:
+            break
+        if "/" in tail and _base64_marker(tail):
+            return True
+    return False
+
+
+def _base64_marker(candidate: str) -> bool:
+    """Whether ``candidate`` decodes as base64 or base64url to a text with the marker."""
+    stripped = candidate.rstrip("=")
+    if len(stripped) < 4 or len(stripped) % 4 == 1:
+        return False
+    padded = stripped + "=" * (-len(stripped) % 4)
+    for altchars in (None, b"-_"):
+        try:
+            text = base64.b64decode(padded, altchars=altchars, validate=True).decode("utf-8")
+        except (binascii.Error, ValueError):
+            continue
+        if ids.SHARED_BY_MARKER in text or ids.SHARED_BY_MARKER in unquote(text):
+            return True
+    return False
 
 
 def file_id(attributes: Mapping[str, Any], url: str) -> str:

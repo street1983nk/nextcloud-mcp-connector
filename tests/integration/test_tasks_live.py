@@ -22,8 +22,9 @@ Everything the run creates is named ``p32live-<stamp>`` and removed by the harne
 module teardown (32-RULES.md section 7): shares withdrawn, every list deleted with
 ``X-NC-CalDAV-No-Trashbin: 1``, the calendar trash bin of both accounts emptied of this run,
 the Deck board deleted, the two TASK-03 accounts and the account of D-32-18 (plan 32-09) deleted
-with ``occ user:delete``. The test group ``p32live<stamp>grp`` of plan 32-10 (members bob and
-alice) loses every share first and is deleted with ``occ group:delete`` after the lists;
+with ``occ user:delete``. The test group ``p32live<stamp>grp`` of plan 32-10 (members: the
+owner of the run and alice) loses every share first and is deleted with ``occ group:delete``
+after the lists;
 ``GRUPPE`` lines before and after show it absent and without a share.
 ``BASELINE`` lines per account (``calendars``, ``calendarobjects`` with and without
 ``deleted_at``, ``calendarsubscriptions``, ``dav_shares``) before and after must be equal.
@@ -49,9 +50,21 @@ and against Nextcloud 35 (``compose.nc35.yml``, containers started, never bootst
 
 Two optional switches of plan 32-10, both unset in CI: ``NC_MCP_TASKS_CAP_SERIES=1`` builds a
 list of bob with 520 open tasks for the cap of 500 (case ``deckel-500``, otherwise
-``entfaellt``), and ``NC_MCP_TASKS_BOB_DISPLAY=<name>`` gives bob that display name for the run
-and puts the old one back before the closing baseline (line ``ANZEIGENAME``), so the scan for
-the owner also covers a display name other than the account id.
+``entfaellt``), and ``NC_MCP_TASKS_BOB_DISPLAY=<name>`` gives the owner of the shared lists that
+display name for the run (the name of the variable stays for compatibility, plan 36.1-12), so
+the scan for the owner also covers a display name other than the account id.
+
+Plan 36.1-12: the shared lists ``rw``, ``ro``, ``grw`` and ``gro`` belong to an account of the
+run, ``p32live<stamp>own``, made with ``occ user:add`` (password through ``OC_PASS`` only). Its
+display name is set right after it is made and before its first web request: Nextcloud 34 names
+a shared list with the display name from a cache of the web server, and a name set with ``occ``
+for a fixed account stays old there for a day (live run 36.1-11, NC34, the fixed account bob).
+The display name of bob is not touched any more (line ``ANZEIGENAME bob unveraendert=ja``).
+After the build a check reads the discovery of alice and compares, for every shared list, the
+suffix of its name with ``owner-displayname`` (lines ``SETUP namenszusatz``); a list whose
+suffix does not fit stops the run with ``SETUP web-cache veraltet liste=<role>``. The owner is
+deleted with ``occ user:delete`` after its shares, lists and trash bin; its ``BASELINE`` lines
+carry the mark ``konto=eigentuemer`` instead of the account id.
 
 Plan 33-10 adds the live proof of the modifying tools ``tasks_complete``, ``tasks_update`` and
 ``tasks_move`` (TMOD-06), called as functions under the same impersonation, so the switch
@@ -64,6 +77,14 @@ object, list or account name, so the evidence can quote it as it stands.
 The env files are only ever loaded with ``set -a``, never read or quoted. Without that
 environment the module skips; with ``NC_MCP_REQUIRE_LIVE=1`` it fails instead (W3 of phase
 31), which is how the CI steps run it.
+
+Plan 36.1-06 adds two cases at the end: ``geteilt-unpaarig-361`` measures with a bracketed
+``NC_MCP_TASKS_BOB_DISPLAY`` (for the live run ``Bärbel) (Probe :)``, the display name of the
+owner of the run since plan 36.1-12) whether the discovery
+delivers ``owner-displayname`` and whether it fits the suffix of the list name (line
+``OWNERDISPLAY familie=aufgabenliste``), and ``fremdname-361`` scans every kept answer with a
+scanner of its own that also decodes percent and base64 (36.1-RULES.md section 9a). Neither
+changes a case above them.
 """
 
 import asyncio
@@ -356,6 +377,9 @@ class Run:
     harness: cw.Harness
     harness_bob: cw.Harness
     bob_display: str = ""
+    #: Plan 36.1-12: the owner of the shared lists, made by the run, and its display name.
+    harness_owner: cw.Harness | None = None
+    owner_display: str = ""
     deck_marker: str = ""
     board_id: str = ""
     card_id: str = ""
@@ -364,7 +388,7 @@ class Run:
     #: The keys of the two shared lists as alice sees them (hashed, D-32-14).
     rw_key: str = ""
     ro_key: str = ""
-    #: The keys of the two lists bob shared with the test group (plan 32-10).
+    #: The keys of the two lists the owner shared with the test group (plan 32-10).
     grw_key: str = ""
     gro_key: str = ""
     #: The serialised text of every answer and every refusal of the run (D-32-06).
@@ -383,6 +407,15 @@ class Run:
         return self.env["bob"]
 
     @property
+    def owner(self) -> str:
+        return OWNER_USER
+
+    @property
+    def owner_h(self) -> cw.Harness:
+        assert self.harness_owner is not None, "the owner of the run is not made yet"
+        return self.harness_owner
+
+    @property
     def expect_app(self) -> bool:
         return self.env["expect_tasks_app"] == "1"
 
@@ -391,11 +424,12 @@ class Run:
 LISTS = {
     "a": ("alice", f"{P}-a", f"{P}-a"),
     "b": ("alice", f"{P}-b", f"{P}-b"),
-    "rw": ("bob", f"{P}-rw", f"{P}-rw"),
-    "ro": ("bob", f"{P}-ro", f"{P}-ro"),
-    # Plan 32-10: two lists of bob, shared with the test group that holds alice.
-    "grw": ("bob", f"{P}-grw", f"{P}-grw"),
-    "gro": ("bob", f"{P}-gro", f"{P}-gro"),
+    # Plan 36.1-12: the shared lists belong to the owner of the run, no longer to bob.
+    "rw": ("owner", f"{P}-rw", f"{P}-rw"),
+    "ro": ("owner", f"{P}-ro", f"{P}-ro"),
+    # Plan 32-10: two lists of the owner, shared with the test group that holds alice.
+    "grw": ("owner", f"{P}-grw", f"{P}-grw"),
+    "gro": ("owner", f"{P}-gro", f"{P}-gro"),
 }
 #: The harness tasks: role -> (list role, title, extra lines).
 TASKS = {
@@ -419,7 +453,11 @@ FRESH, NEVER = f"{P}-frisch", f"{P}-nie"
 #: D-32-18 (plan 32-09): an account with exactly one own task list, which it shares itself.
 OUT_USER = f"p32live{STAMP}aus"
 OUT_LIST = f"{P}-aus"
-#: Plan 32-10: the test group (bob and alice), the cap list of bob and two optional switches.
+#: Plan 36.1-12: the owner of the shared lists rw, ro, grw and gro, an account of this run.
+OWNER_USER = f"p32live{STAMP}own"
+#: The mark of the owner in the protocol (36.1-RULES.md section 6: no account id of an owner).
+OWNER_MARK = "eigentuemer"
+#: Plan 32-10: the test group (the owner and alice), the cap list of bob and two switches.
 GROUP = f"p32live{STAMP}grp"
 CAP_LIST = f"{P}-deckel"
 CAP_TASKS = 520
@@ -452,7 +490,7 @@ def _environment() -> dict[str, str]:
 
 
 def owner_harness(run: Run, role: str) -> cw.Harness:
-    return run.harness if LISTS[role][0] == "alice" else run.harness_bob
+    return run.harness if LISTS[role][0] == "alice" else run.owner_h
 
 
 def list_url(run: Run, role: str) -> str:
@@ -532,42 +570,90 @@ def display_name_of(user: str) -> str:
     return str(info.get("display_name") or info.get("displayname") or "")
 
 
-def set_bob_display(run: "Run", value: str) -> str:
-    """The display name of bob set to ``value``: first with occ, then through OCS as bob.
+def set_owner_display(run: "Run", value: str) -> str:
+    """The display name of the owner set to ``value``: first with occ, then through OCS.
 
-    Returns the way that carried (``occ`` or ``ocs``), empty when neither did.
+    Called right after the account is made and before its first web request (plan 36.1-12):
+    the web server has then never cached a name for it. Returns the way that carried (``occ``
+    or ``ocs``), empty when neither did.
     """
-    cw.occ("user:setting", run.bob, "settings", "display_name", value, check_status=False)
-    if display_name_of(run.bob) == value:
+    cw.occ("user:setting", run.owner, "settings", "display_name", value, check_status=False)
+    if display_name_of(run.owner) == value:
         return "occ"
-    run.harness_bob.request(
+    run.owner_h.request(
         "PUT",
-        f"{run.env['base_url']}/ocs/v2.php/cloud/users/{quote(run.bob, safe='')}",
+        f"{run.env['base_url']}/ocs/v2.php/cloud/users/{quote(run.owner, safe='')}",
         headers={"OCS-APIRequest": "true", "Accept": "application/json"},
         data={"key": "displayname", "value": value},
     )
-    if display_name_of(run.bob) == value:
+    if display_name_of(run.owner) == value:
         return "ocs"
     return ""
+
+
+def _make_owner(run: "Run") -> None:
+    """The owner of the shared lists: made, named, and only then asked over the web."""
+    password = f"{secrets.token_urlsafe(18)}Aa1!"
+    run.env["owner_password"] = password
+    record(f"SETUP eigentuemer occ user:add {add_account(run.owner, password)} konto={OWNER_MARK}")
+    run.accounts.append(run.owner)
+    run.harness_owner = cw.Harness(cw.LiveEnv(run.env["base_url"], run.owner, password))
+    wanted = (os.environ.get(ENV_BOB_DISPLAY) or "").strip()
+    if wanted:
+        way = set_owner_display(run, wanted)
+        record(
+            f"ANZEIGENAME {OWNER_MARK} gesetzt={'ja' if way else 'nein'} weg={way or 'keiner'} "
+            "vor-erster-webanfrage=ja"
+        )
+        assert way, "the display name of the owner of the run could not be set"
+    else:
+        record(f"ANZEIGENAME {OWNER_MARK} gesetzt=nein grund=nicht-angefordert")
+    run.owner_display = display_name_of(run.owner)
+
+
+def _check_name_suffix(run: "Run") -> None:
+    """Every shared list in the discovery of alice ends in `` (<owner-displayname>)``.
+
+    Read with the app password of alice, never through the connector. A suffix that does not
+    fit means the web server still names the owner with an old display name; the run stops
+    with a clear line instead of turning the cases of D-32-17 red (plan 36.1-12).
+    """
+    stale: list[str] = []
+    for role, value in shared_lists_361(run, ("rw", "ro", "grw", "gro")).items():
+        name, owner = value or ("", "")
+        fits = bool(owner) and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
+        record(f"SETUP namenszusatz liste={role} passt={yes_361(fits)}")
+        if not fits:
+            stale.append(role)
+    for role in stale:
+        record(f"SETUP web-cache veraltet liste={role}")
+    if stale:
+        pytest.fail(
+            "the names of the shared lists do not end in owner-displayname "
+            f"({', '.join(stale)}): the web server holds an old display name of the owner",
+            pytrace=False,
+        )
 
 
 def _build(run: Run) -> None:
     """Lists, shares, tasks and the Deck board, all through the harness with app passwords."""
     for argv in (
         ("group:add", GROUP),
-        ("group:adduser", GROUP, run.bob),
+        ("group:adduser", GROUP, run.owner),
         ("group:adduser", GROUP, run.alice),
     ):
         cw.occ(*argv, check_status=False)
     members = set(group_members() or [])
-    both = {run.alice, run.bob} <= members
-    record(f"SETUP gruppe mitglieder={len(members)} alice_und_bob={'ja' if both else 'nein'}")
-    assert both, "the test group does not hold bob and alice"
+    both = {run.alice, run.owner} <= members
+    record(
+        f"SETUP gruppe mitglieder={len(members)} alice_und_{OWNER_MARK}={'ja' if both else 'nein'}"
+    )
+    assert both, "the test group does not hold the owner of the run and alice"
     for role, (_, uri, name) in LISTS.items():
         status = owner_harness(run, role).mk_task_list(uri, name)
         assert status == 201, f"MKCALENDAR {uri}: {status}"
     for role, writable in (("rw", True), ("ro", False)):
-        response = run.harness_bob.request(
+        response = run.owner_h.request(
             "POST",
             list_url(run, role),
             headers={"Content-Type": "application/xml; charset=utf-8"},
@@ -575,7 +661,7 @@ def _build(run: Run) -> None:
         )
         assert response.status_code < 300, f"share {role}: {response.status_code}"
     for role, writable in (("grw", True), ("gro", False)):
-        response = run.harness_bob.request(
+        response = run.owner_h.request(
             "POST",
             list_url(run, role),
             headers={"Content-Type": "application/xml; charset=utf-8"},
@@ -607,6 +693,7 @@ def _build(run: Run) -> None:
     run.ro_key = shared[LISTS["ro"][2]].key
     run.grw_key = shared[LISTS["grw"][2]].key
     run.gro_key = shared[LISTS["gro"][2]].key
+    _check_name_suffix(run)
 
     run.deck_marker = f"dk{uuid.uuid4().hex}"
     run.board_id = run.harness.deck_created("/boards", {"title": f"{P}-deck", "color": "0082c9"})
@@ -663,7 +750,7 @@ def _teardown(run: Run) -> list[str]:
         ("grw", GROUP, "groups"),
         ("gro", GROUP, "groups"),
     ):
-        response = run.harness_bob.request(
+        response = run.owner_h.request(
             "POST",
             list_url(run, role),
             headers={"Content-Type": "application/xml; charset=utf-8"},
@@ -683,20 +770,30 @@ def _teardown(run: Run) -> list[str]:
     if run.board_id:
         run.harness.deck("DELETE", f"/boards/{run.board_id}")
         lines.append(f"RUECKBAU deck board={run.board_id} {run.harness.board_state(run.board_id)}")
-    for label, harness in (("alice", run.harness), ("bob", run.harness_bob)):
+    owners = [("alice", run.harness), ("bob", run.harness_bob)]
+    if run.harness_owner is not None:
+        owners.append((OWNER_MARK, run.harness_owner))
+    for label, harness in owners:
         found, cleared = _purge_calendar_trash(harness)
         lines.append(f"RUECKBAU papierkorb {label} entfernt={cleared}")
         lines.append(f"PAPIERKORB nc{run.version} konto={label} gefunden={found} geleert={cleared}")
     if run.harness_out is not None:
         lines.extend(_teardown_out(run, run.harness_out))
+    owner_rest: list[str] = []
+    if run.harness_owner is not None:
+        owner_rest = [e.uri for e in run.harness_owner.task_lists() if P in e.uri]
+        run.harness_owner.close()
     for uid in (FRESH, NEVER, OUT_USER):
         out = cw.occ("user:delete", uid, check_status=False)
         lines.append(f"RUECKBAU konto {uid} {'geloescht' if 'deleted' in out else 'nicht da'}")
+    out = cw.occ("user:delete", run.owner, check_status=False)
+    lines.append(f"RUECKBAU konto {OWNER_MARK} {'geloescht' if 'deleted' in out else 'nicht da'}")
     if group_members() is not None:
         cw.occ("group:delete", GROUP, check_status=False)
     lines.append(f"RUECKBAU gruppe {'noch da' if group_members() is not None else 'geloescht'}")
     rest = [e.uri for e in run.harness.task_lists() if P in e.name or P in e.uri]
     rest += [e.uri for e in run.harness_bob.task_lists() if P in e.uri]
+    rest += owner_rest
     lines.append(f"RUECKBAU reste listen_mit_kopf={len(rest)}")
     return lines
 
@@ -740,6 +837,11 @@ def _teardown_out(run: Run, harness: cw.Harness) -> list[str]:
     return lines
 
 
+def _shown_account(user: str) -> str:
+    """The account in a protocol line; the owner of the run only as its mark."""
+    return OWNER_MARK if user == OWNER_USER else user
+
+
 @pytest.fixture(scope="module")
 def run() -> Iterator[Run]:
     env = _environment()
@@ -766,25 +868,18 @@ def run() -> Iterator[Run]:
     assert installed == state.expect_app, (
         f"{ENV_EXPECT_TASKS_APP}={env['expect_tasks_app']} but occ app:list says {state.app_state}"
     )
-    users = (state.alice, state.bob, FRESH, NEVER, OUT_USER)
+    users = (state.alice, state.bob, FRESH, NEVER, OUT_USER, OWNER_USER)
     before = {user: baseline_of(user) for user in users}
     for user, value in before.items():
-        record(f"BASELINE nc{state.version} konto={user} {value} phase=vorher")
+        record(f"BASELINE nc{state.version} konto={_shown_account(user)} {value} phase=vorher")
     group_before = group_line(state, "vorher")
     assert group_before == (False, "0"), f"the test group exists before the run: {group_before}"
     exclusion_core.clear_cache()
     capabilities.clear_cache()
     lines: list[str] = []
-    display_before = state.bob_display
-    wanted_display = (os.environ.get(ENV_BOB_DISPLAY) or "").strip()
-    display_way = ""
+    bob_display_before = display_name_of(state.bob)
     try:
-        if wanted_display:
-            display_way = set_bob_display(state, wanted_display)
-            if display_way:
-                state.bob_display = wanted_display
-            else:
-                record("ANZEIGENAME bob gesetzt=nein grund=kein-weg-traegt (Grenze im Beleg)")
+        _make_owner(state)
         _build(state)
         yield state
     finally:
@@ -793,26 +888,21 @@ def run() -> Iterator[Run]:
         finally:
             for line in lines:
                 record(line)
-            if display_way:
-                back = set_bob_display(state, display_before)
-                same = display_name_of(state.bob) == display_before
-                record(
-                    f"ANZEIGENAME bob gesetzt=ja zurueck={'ja' if back else 'nein'} "
-                    f"gleich_vorher={'ja' if same else 'nein'} weg={display_way}"
-                )
-            elif not wanted_display:
-                record("ANZEIGENAME bob gesetzt=nein zurueck=entfaellt gleich_vorher=ja")
+            bob_same = display_name_of(state.bob) == bob_display_before
+            record(f"ANZEIGENAME bob unveraendert={'ja' if bob_same else 'nein'}")
             harness.close()
             harness_bob.close()
             exclusion_core.clear_cache()
     group_after = group_line(state, "nachher")
     assert group_after == (False, "0"), f"the test group is left: {group_after}"
-    if display_way:
-        assert display_name_of(state.bob) == display_before, "the display name of bob is not back"
+    assert bob_same, "the display name of bob changed during the run"
     after = {user: baseline_of(user) for user in users}
     for user, value in after.items():
         same = "ja" if before[user] == value else "nein"
-        record(f"BASELINE nc{state.version} konto={user} {value} phase=nachher gleich={same}")
+        record(
+            f"BASELINE nc{state.version} konto={_shown_account(user)} {value} phase=nachher "
+            f"gleich={same}"
+        )
     assert before == after, f"baseline differs: {before} / {after}"
     assert lines[-1].endswith("listen_mit_kopf=0"), lines[-1]
 
@@ -970,7 +1060,8 @@ async def test_the_measuring_process_holds_no_nextcloud_app_password(
         not held
         and clients.creds.mode == MODE_APPAPI
         and clients.creds.secret == run.env["app_secret"]
-        and clients.creds.secret not in (run.env["alice_password"], run.env["bob_password"])
+        and clients.creds.secret
+        not in (run.env["alice_password"], run.env["bob_password"], run.env["owner_password"])
     )
     record(
         f"KONTROLLE a nc={run.version} nutzer={run.alice} ergebnis={'ok' if ok else 'befund'} | "
@@ -1097,7 +1188,7 @@ async def test_shared_lists_carry_no_owner_and_the_right_flags(run: Run) -> None
 
 
 async def test_a_named_writable_shared_list_is_written_to(run: Run) -> None:
-    before = list_objects(run.bob, LISTS["rw"][1])
+    before = list_objects(run.owner, LISTS["rw"][1])
     with Case(run, "geteilt-rw-mit-list") as case:
         async with measured(case) as clients:
             answer = keep(
@@ -1107,8 +1198,8 @@ async def test_a_named_writable_shared_list_is_written_to(run: Run) -> None:
                 ),
             )
         _, (key, object_name) = ids.parse(str(answer["id"]))
-        got = run.harness_bob.request("GET", f"{list_url(run, 'rw')}{quote(object_name)}")
-        after = list_objects(run.bob, LISTS["rw"][1])
+        got = run.owner_h.request("GET", f"{list_url(run, 'rw')}{quote(object_name)}")
+        after = list_objects(run.owner, LISTS["rw"][1])
         case.expect(key == run.rw_key, f"the id carries the hashed key: {key == run.rw_key}")
         case.expect(
             got.status_code == 200 and f"SUMMARY:{P}-in-rw" in got.text,
@@ -1119,14 +1210,14 @@ async def test_a_named_writable_shared_list_is_written_to(run: Run) -> None:
 
 
 async def test_a_read_only_shared_list_is_refused_before_any_put(run: Run) -> None:
-    before = list_objects(run.bob, LISTS["ro"][1])
+    before = list_objects(run.owner, LISTS["ro"][1])
     with Case(run, "geteilt-ro-vorab") as case:
         async with measured(case) as clients:
             exc = await refusal(
                 run,
                 tasks_tools.create_task(clients, summary=f"{P}-in-ro", list_name=LISTS["ro"][2]),
             )
-        after = list_objects(run.bob, LISTS["ro"][1])
+        after = list_objects(run.owner, LISTS["ro"][1])
         case.expect(exc.reason == REASON_GUARD_TRIPPED, told(exc))
         case.expect("read only" in exc.message, exc.message)
         case.expect(not methods(case.seen, "PUT"), "the hook saw no PUT")
@@ -1137,7 +1228,7 @@ async def test_the_server_refuses_a_put_into_the_read_only_list_as_the_last_word
     run: Run,
 ) -> None:
     """The guard of the bundle is not the only wall: a direct PUT with the app password."""
-    before = list_objects(run.bob, LISTS["ro"][1])
+    before = list_objects(run.owner, LISTS["ro"][1])
     with Case(run, "geteilt-ro-server") as case:
         uid = f"{P}-direkt-{uuid.uuid4().hex[:6]}"
         url = run.harness.task_url(run.ro_key, f"{uid}.ics")
@@ -1147,7 +1238,7 @@ async def test_the_server_refuses_a_put_into_the_read_only_list_as_the_last_word
             headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
             content=cw.todo_ics(uid, f"{P}-direkt"),
         )
-        after = list_objects(run.bob, LISTS["ro"][1])
+        after = list_objects(run.owner, LISTS["ro"][1])
         case.note("harness PUT with the app password of alice, not the connector")
         case.expect(response.status_code in (403, 404), f"PUT {response.status_code}")
         case.expect(before == after, f"calendarobjects vorher={before} nachher={after}")
@@ -1155,7 +1246,7 @@ async def test_the_server_refuses_a_put_into_the_read_only_list_as_the_last_word
 
 async def test_a_parent_in_a_shared_list_does_not_name_the_list(run: Run) -> None:
     """D-32-16: ``parent`` alone is no explicit naming of a shared list."""
-    before = list_objects(run.bob, LISTS["rw"][1])
+    before = list_objects(run.owner, LISTS["rw"][1])
     with Case(run, "d-32-16") as case:
         async with measured(case) as clients:
             exc = await refusal(
@@ -1164,7 +1255,7 @@ async def test_a_parent_in_a_shared_list_does_not_name_the_list(run: Run) -> Non
                     clients, summary=f"{P}-unter", parent=task_id(run, "fremdrw")
                 ),
             )
-        after = list_objects(run.bob, LISTS["rw"][1])
+        after = list_objects(run.owner, LISTS["rw"][1])
         case.expect("shared list" in exc.message, told(exc))
         case.expect(not methods(case.seen, "PUT"), "no PUT")
         case.expect(before == after, f"calendarobjects vorher={before} nachher={after}")
@@ -1344,8 +1435,10 @@ def _out_post(run: Run, body: bytes) -> int:
 
 
 def _names_bob(run: Run, text: str) -> bool:
+    """The id or display name of bob, or of the owner of the shared lists (plan 36.1-12)."""
     folded = text.casefold()
-    return any(name and name.casefold() in folded for name in (run.bob, run.bob_display))
+    names = (run.bob, run.bob_display, run.owner, run.owner_display)
+    return any(name and name.casefold() in folded for name in names)
 
 
 async def _out_refused(run: Run, label: str, **kwargs: Any) -> None:
@@ -1562,7 +1655,7 @@ async def test_d_32_18_an_own_list_shared_with_a_group_is_only_written_when_name
     await _out_written(run, "d-32-18-gruppe-zurueck")
 
 
-# --- plan 32-10: lists bob shared with a group that holds alice -----------------------------
+# --- plan 32-10: lists the owner shared with a group that holds alice ----------------------
 
 
 def _names_group(text: str) -> bool:
@@ -1596,11 +1689,11 @@ async def test_group_shares_into_the_account_carry_no_owner_and_the_right_flags(
 
 
 async def test_without_list_a_group_share_is_offered_by_name_and_key_only(run: Run) -> None:
-    counts = {role: list_objects(run.bob, LISTS[role][1]) for role in ("grw", "gro")}
+    counts = {role: list_objects(run.owner, LISTS[role][1]) for role in ("grw", "gro")}
     with Case(run, "gruppe-rein-ohne-list") as case:
         async with measured(case) as clients:
             exc = await refusal(run, tasks_tools.create_task(clients, summary=f"{P}-gohne"))
-        after = {role: list_objects(run.bob, LISTS[role][1]) for role in ("grw", "gro")}
+        after = {role: list_objects(run.owner, LISTS[role][1]) for role in ("grw", "gro")}
         text = f"{exc.message} {exc.hint}"
         case.expect("more than one task list" in exc.message, told(exc))
         offered = f"{LISTS['grw'][2]} (shared, key {run.grw_key})"
@@ -1613,7 +1706,7 @@ async def test_without_list_a_group_share_is_offered_by_name_and_key_only(run: R
 
 
 async def test_a_named_group_share_with_write_access_is_written_to(run: Run) -> None:
-    before = list_objects(run.bob, LISTS["grw"][1])
+    before = list_objects(run.owner, LISTS["grw"][1])
     with Case(run, "gruppe-rein-rw-mit-list") as case:
         async with measured(case) as clients:
             answer = keep(
@@ -1623,8 +1716,8 @@ async def test_a_named_group_share_with_write_access_is_written_to(run: Run) -> 
                 ),
             )
         _, (key, object_name) = ids.parse(str(answer["id"]))
-        got = run.harness_bob.request("GET", f"{list_url(run, 'grw')}{quote(object_name)}")
-        after = list_objects(run.bob, LISTS["grw"][1])
+        got = run.owner_h.request("GET", f"{list_url(run, 'grw')}{quote(object_name)}")
+        after = list_objects(run.owner, LISTS["grw"][1])
         case.expect(key == run.grw_key, f"the id carries the hashed key: {key == run.grw_key}")
         case.expect(
             got.status_code == 200 and f"SUMMARY:{P}-in-grw" in got.text,
@@ -1639,14 +1732,14 @@ async def test_a_named_group_share_with_write_access_is_written_to(run: Run) -> 
 
 
 async def test_a_read_only_group_share_is_refused_before_any_put(run: Run) -> None:
-    before = list_objects(run.bob, LISTS["gro"][1])
+    before = list_objects(run.owner, LISTS["gro"][1])
     with Case(run, "gruppe-rein-ro-vorab") as case:
         async with measured(case) as clients:
             exc = await refusal(
                 run,
                 tasks_tools.create_task(clients, summary=f"{P}-in-gro", list_name=LISTS["gro"][2]),
             )
-        after = list_objects(run.bob, LISTS["gro"][1])
+        after = list_objects(run.owner, LISTS["gro"][1])
         case.expect(exc.reason == REASON_GUARD_TRIPPED, told(exc))
         case.expect("read only" in exc.message, exc.message)
         case.expect(not methods(case.seen, "PUT"), "the hook saw no PUT")
@@ -1656,7 +1749,7 @@ async def test_a_read_only_group_share_is_refused_before_any_put(run: Run) -> No
 
 async def test_a_parent_in_a_group_share_does_not_name_the_list(run: Run) -> None:
     """D-32-16 for a group share: ``parent`` alone is no explicit naming."""
-    before = list_objects(run.bob, LISTS["grw"][1])
+    before = list_objects(run.owner, LISTS["grw"][1])
     with Case(run, "gruppe-rein-parent") as case:
         async with measured(case) as clients:
             exc = await refusal(
@@ -1665,7 +1758,7 @@ async def test_a_parent_in_a_group_share_does_not_name_the_list(run: Run) -> Non
                     clients, summary=f"{P}-gunter", parent=task_id(run, "gruppeohne")
                 ),
             )
-        after = list_objects(run.bob, LISTS["grw"][1])
+        after = list_objects(run.owner, LISTS["grw"][1])
         case.expect("shared list" in exc.message, told(exc))
         case.expect("list=" in exc.hint, f"hint {exc.hint!r}")
         case.expect(not methods(case.seen, "PUT"), "no PUT")
@@ -1673,7 +1766,7 @@ async def test_a_parent_in_a_group_share_does_not_name_the_list(run: Run) -> Non
 
 
 async def test_fetch_of_a_group_share_task_links_the_start_page_only(run: Run) -> None:
-    """D-32-15 for a group share: the deep link would carry the account id of bob."""
+    """D-32-15 for a group share: the deep link would carry the account id of the owner."""
     identifier = task_id(run, "gruppeohne")
     with Case(run, "gruppe-rein-fetch") as case:
         async with measured(case) as clients:
@@ -1909,7 +2002,7 @@ def list_key(run: Run, role: str) -> str:
 
 
 def owner_of(run: Run, role: str) -> str:
-    return run.alice if LISTS[role][0] == "alice" else run.bob
+    return run.alice if LISTS[role][0] == "alice" else run.owner
 
 
 def app_form(uid: str, title: str, extra: tuple[str, ...] = ()) -> bytes:
@@ -2778,11 +2871,193 @@ async def test_p3310_a_chain_stops_at_the_second_descendant_and_keeps_the_parent
 
 async def test_no_answer_of_the_run_names_the_owner_of_a_shared_list(run: Run) -> None:
     """The serialised text of every answer and refusal, scanned for the owner (runs last)."""
-    names = [run.bob, run.bob_display]
+    names = [run.bob, run.bob_display, run.owner, run.owner_display]
     with Case(run, "keine-kennung") as case:
         text = "\n".join(run.answers).casefold()
         found = [name for name in names if name and name.casefold() in text]
-        case.note(f"{len(run.answers)} answers scanned for the id and the display name of bob")
+        case.note(
+            f"{len(run.answers)} answers scanned for the id and the display name of bob "
+            "and of the owner"
+        )
         case.expect(len(run.answers) >= 15, f"answers kept: {len(run.answers)}")
-        case.expect(not found, f"found {len(found)} of 2 names")
+        case.expect(not found, f"found {len(found)} of {len(names)} names")
         case.expect("_shared_by_" not in text, "no _shared_by_ in any answer")
+
+
+# --- plan 36.1-06: owner-displayname and the scanner of section 9a ------------------------
+
+#: The neutral word of a shared task list (D-36.1-01); a list name never equals it here.
+NEUTRAL_LIST = "a shared task list"
+_SPLIT_361 = re.compile(r"[()\s]+")
+_TOKEN_361 = re.compile(r"[A-Za-z0-9+/=_%.\-]{8,}")
+_COLLECTIONS_361 = " ".join(name for _, _, name in LISTS.values()) + f" {NEUTRAL_LIST} {P}"
+_HOME_PROPFIND_361 = (
+    b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.com/ns">'
+    b"<d:prop><d:displayname/><d:resourcetype/><nc:owner-displayname/></d:prop></d:propfind>"
+)
+
+
+def _unquoted_361(text: str) -> list[str]:
+    views = [text]
+    for _ in range(3):
+        views.append(unquote(views[-1]))
+    return views
+
+
+def _decoded_361(token: str) -> list[str]:
+    """Every run of ``/``-separated pieces of ``token`` that decodes as base64 or base64url."""
+    pieces = token.split("/")[:64]
+    found: list[str] = []
+    for start in range(len(pieces)):
+        for stop in range(start + 1, len(pieces) + 1):
+            candidate = "/".join(pieces[start:stop]).rstrip("=")
+            if len(candidate) < 8 or len(candidate) > 4096:
+                continue
+            padded = candidate + "=" * (-len(candidate) % 4)
+            for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                try:
+                    found.append(decoder(padded).decode("utf-8", errors="ignore"))
+                except ValueError:
+                    continue
+    return found
+
+
+def marks_361(run: Run) -> set[str]:
+    """The account ids of the owner and of bob, their display names in full and in parts, and
+    the share marker (the owner of the shared lists is an account of the run, plan 36.1-12)."""
+    found = {"_shared_by_", run.bob, run.owner}
+    for display in (run.bob_display.strip(), run.owner_display.strip()):
+        if not display:
+            continue
+        found.add(display)
+        for part in _SPLIT_361.split(display):
+            if len(part) >= 3 and part.casefold() not in _COLLECTIONS_361.casefold():
+                found.add(part)
+    return found
+
+
+def leaks_361(text: str, marks: set[str]) -> list[str]:
+    """The marks found in ``text``: raw, percent decoded or inside a base64 piece (36.1 9a)."""
+    views = _unquoted_361(text)
+    for view in list(views):
+        for token in _TOKEN_361.findall(view):
+            for decoded in _decoded_361(token):
+                views.extend(_unquoted_361(decoded))
+    found: list[str] = []
+    for view in views:
+        folded = view.casefold()
+        for mark in marks:
+            if mark and mark.casefold() in folded and mark not in found:
+                found.append(mark)
+    return found
+
+
+def scanner_control_361(run: Run) -> bool:
+    """The scanner finds a planted mark raw and in a base64 link, and nothing in clean text."""
+    marks = marks_361(run)
+    path = f"/remote.php/dav/calendars/x/{LISTS['rw'][1]}_shared_by_{run.owner}/o.ics"
+    link = "https://cloud.invalid/apps/tasks/#/calendars/" + base64.b64encode(
+        path.encode("utf-8")
+    ).decode("ascii")
+    clean = f"{LISTS['rw'][2]}, {NEUTRAL_LIST}, https://cloud.invalid/apps/tasks/"
+    return (
+        bool(leaks_361(f"{LISTS['rw'][2]} ({run.owner_display or run.owner})", marks))
+        and bool(leaks_361(link, marks))
+        and "_shared_by_" not in link
+        and not leaks_361(clean, marks)
+    )
+
+
+def _ok_text_361(entry: Any, tag: str) -> str:
+    for propstat in entry.iter("{DAV:}propstat"):
+        if " 200 " not in (propstat.findtext("{DAV:}status") or ""):
+            continue
+        value = propstat.findtext(f".//{tag}")
+        if value is not None:
+            return value.strip()
+    return ""
+
+
+def shared_lists_361(
+    run: Run, roles: tuple[str, ...] = ("rw", "ro")
+) -> dict[str, tuple[str, str] | None]:
+    """``role -> (display name, owner-displayname)`` of the lists the owner shared with alice.
+
+    Read with the app password of alice and parsed here; the values never reach a line.
+    """
+    response = run.harness.request(
+        "PROPFIND",
+        run.harness.calendar_home(),
+        headers={"Depth": "1", "Content-Type": "application/xml"},
+        content=_HOME_PROPFIND_361,
+    )
+    assert response.status_code == 207, f"PROPFIND calendar home: {response.status_code}"
+    seen: dict[str, tuple[str, str]] = {}
+    for entry in etree.fromstring(response.content).iter("{DAV:}response"):
+        uri = unquote(entry.findtext("{DAV:}href") or "").rstrip("/").rsplit("/", 1)[-1]
+        seen[uri] = (
+            _ok_text_361(entry, "{DAV:}displayname"),
+            _ok_text_361(entry, "{http://nextcloud.com/ns}owner-displayname"),
+        )
+    found: dict[str, tuple[str, str] | None] = {}
+    for role in roles:
+        head = f"{LISTS[role][1]}_shared_by_"
+        matches = [value for uri, value in seen.items() if uri.startswith(head)]
+        found[role] = matches[0] if len(matches) == 1 else None
+    return found
+
+
+async def test_geteilt_unpaarig_361_a_display_name_with_brackets_names_nobody(run: Run) -> None:
+    """ENTSCHEID t-36-f-07: the shared lists lose exactly the display name of their owner."""
+    wanted = (os.environ.get(ENV_BOB_DISPLAY) or "").strip()
+    bracketed = bool(wanted) and any(char in wanted for char in "()")
+    if not bracketed or run.owner_display != wanted:
+        reason = "nicht-gesetzt" if bracketed else "kein-klammer-anzeigename"
+        record(
+            f"AUFGABE geteilt-unpaarig-361 nc={run.version} nutzer={run.alice} status=keine "
+            f"ergebnis=entfaellt grund={reason}"
+        )
+        return
+    marks = marks_361(run)
+    with Case(run, "geteilt-unpaarig-361") as case:
+        for role, value in shared_lists_361(run).items():
+            name, owner = value or ("", "")
+            delivered = bool(owner)
+            fits = delivered and name.endswith(f" ({owner})") and bool(name[: -len(owner) - 3])
+            record(
+                f"OWNERDISPLAY familie=aufgabenliste nc={run.version} "
+                f"geliefert={yes_361(delivered)} passt={yes_361(fits)} | eigentuemer=fremd "
+                f"liste={role}"
+            )
+            case.expect(delivered, f"{role} owner-displayname geliefert")
+            case.expect(fits, f"{role} passt zum zusatz")
+        answer = await search(case, query=P, status="all")
+        names = {
+            str(hit.get("id")): str((hit.get("list") or {}).get("name"))
+            for hit in answer.get("tasks") or []
+            if isinstance(hit, dict) and isinstance(hit.get("list"), dict)
+        }
+        for role in ("fremdrw", "fremdro"):
+            shown = names.get(task_id(run, role))
+            case.expect(shown == LISTS[TASKS[role][0]][2], f"{role} listenname ohne eigentuemer")
+        found = leaks_361(json.dumps(answer, ensure_ascii=False), marks)
+        case.expect(not found, f"scanner funde={len(found)}")
+
+
+def yes_361(value: bool) -> str:
+    return "ja" if value else "nein"
+
+
+async def test_fremdname_361_no_answer_of_the_run_names_bob(run: Run) -> None:
+    """Every kept answer and refusal through the scanner of section 9a (runs last)."""
+    control = scanner_control_361(run)
+    marks = marks_361(run)
+    found = [text for text in run.answers if leaks_361(text, marks)]
+    record(
+        f"AUFGABE fremdname-361 nc={run.version} nutzer={run.alice} status=keine "
+        f"ergebnis={'ok' if control and not found else 'befund'} | antworten={len(run.answers)} "
+        f"mit-konto-id-oder-uri={len(found)} positivkontrolle={yes_361(control)}"
+    )
+    assert control, "the scanner of section 9a does not find a planted mark"
+    assert run.answers, "the run kept no answer"
+    assert not found, f"{len(found)} answers name bob or the owner of the shared lists"

@@ -25,8 +25,8 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
 
 ## Was er kann
 
-- 27 Tools über zehn App-Familien: Dateien, Kalender, Aufgaben (Tasks), Notizen, Deck,
-  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 31, wenn der Admin die optionalen
+- 28 Tools über zehn App-Familien: Dateien, Kalender, Aufgaben (Tasks), Notizen, Deck,
+  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 32, wenn der Admin die optionalen
   Schreib-Tools einschaltet (`files_update`, `tasks_complete`, `tasks_update`, `tasks_move`)
 - OAuth 2.1 nach der MCP-Autorisierungsspezifikation: dynamische Client-Registrierung,
   PKCE S256, zielgebundene Token, Refresh-Rotation mit Wiederverwendungserkennung und
@@ -128,6 +128,7 @@ abweicht.
 | `talk_send` | create-only | Eine Nachricht in ein Gespräch; nie bearbeitet oder gelöscht, instanzweit abschaltbar |
 | `mail_browse` | read | Mail-Konten, ihre Postfächer und Nachrichtenköpfe; strikt lesend |
 | `contacts_search` | read | Kontakte in den Adressbüchern |
+| `contacts_create` | create-only | Ein neuer Kontakt; bestehende Kontakte werden nie geändert |
 | `profile_fields_browse` | read | Felder der App Profile Fields: eigene Werte, für Administratoren Definitionen, Werte eines Kontos und eine exakte Suche; nur verfügbar, wenn der Admin `NC_MCP_PROFILE_FIELDS_READ` aktiviert |
 | `forms_browse` | read | Die Formulare dieses Kontos (die eigenen und die geteilten), ein Formular mit seinen Fragen und Optionen oder ein Fenster seiner Antworten, die Antworten unter ihrer Frage gruppiert; Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu sehen; nur verfügbar, wenn der Admin `NC_MCP_FORMS` aktiviert |
 | `forms_create` | create-only | Ein neues Formular mit seinen Fragen (1 bis 50, in den acht Fragetypen der Forms-App); das Formular startet ungeteilt: sein Besitzer prüft und veröffentlicht es in der Forms-App; nur verfügbar, wenn der Admin `NC_MCP_FORMS` aktiviert |
@@ -158,7 +159,7 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
 ### Optionale Profile-Fields-Integration
 
 - `profile_fields_browse`: ein Tool nur zum Lesen für die Nextcloud-App Profile Fields, ab
-  Werk aus (Opt-in). 27 Tools im Standard, 28 mit eingeschaltetem Schalter.
+  Werk aus (Opt-in). 28 Tools im Standard, 29 mit eingeschaltetem Schalter.
 - Voraussetzung: Die App Profile Fields ist installiert und aktiviert.
 - Schalter: "Allow reading Profile Fields" (`NC_MCP_PROFILE_FIELDS_READ`), wird beim Start
   gelesen. Ein fehlender, ausgeschalteter oder unbekannter Wert lässt das Tool aus.
@@ -188,7 +189,7 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
 ### Optionale Forms-Integration
 
 - `forms_browse` und `forms_create`: ein lesendes und ein nur anlegendes Tool für die
-  Nextcloud-App Forms, ab Werk aus (Opt-in). 27 Tools im Standard, 29 mit eingeschaltetem
+  Nextcloud-App Forms, ab Werk aus (Opt-in). 28 Tools im Standard, 30 mit eingeschaltetem
   Schalter.
 - Voraussetzung: Die App Forms ist installiert und aktiviert.
 - Schalter: "Allow reading and creating forms" (`NC_MCP_FORMS`), wird beim Start gelesen.
@@ -238,7 +239,7 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
 - Bundles und ihre Tools:
   - `calendar`: `calendar_list_events`, `calendar_create_event`
   - `chatgpt`: `search`, `fetch`
-  - `contacts`: `contacts_search`
+  - `contacts`: `contacts_search`, `contacts_create`
   - `context`: `prepare_context`
   - `deck`: `deck_browse`, `deck_create_card`
   - `files`: `files_search`, `files_list`, `files_read`, `files_download`,
