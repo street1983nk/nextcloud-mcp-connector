@@ -12,6 +12,23 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-06
+
+### Behoben
+
+- Die OAuth-Anmeldung bleibt nicht mehr bei "Sign in to continue" stehen. Nachdem Nextcloud
+  meldete, das Fenster könne geschlossen werden, kam die Verbindung bisher nur zustande,
+  wenn der Nutzer den Knopf "Check now" fand; die Übergabeseite hatte keine Aktualisierung
+  und die Warteseite fragte nur in einem Zweig nach. Der Anmeldelink steht jetzt auf der
+  Warteseite, diese fragt bei jedem Aufruf nach, und dieselbe Falle ist aus allen drei
+  Abläufen verschwunden: Zustimmung einer App, Einrichtung im Browser und eigenständiger
+  Token-Tausch. Ein Seitenaufruf ist weiterhin genau eine Anfrage an Nextcloud, und ein
+  liegengelassenes Fenster fragt nach der ersten Minute langsamer nach (#66).
+
+### Geändert
+
+- Aktualisierte Abhängigkeiten des gesperrten Satzes und der CI-Actions (#63, #64).
+
 ## [0.9.1] - 2026-11-26
 
 ### Behoben
