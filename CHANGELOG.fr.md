@@ -87,6 +87,24 @@ dans [CHANGELOG.md](CHANGELOG.md).
   propriétaire ; les résultats de tâches retrouvent le leur sans le propriétaire, comme
   avant.
 
+## [0.9.2] - 2026-12-06
+
+### Corrigé
+
+- La connexion OAuth ne reste plus bloquée sur « Sign in to continue ». Après que Nextcloud
+  annonçait que la fenêtre pouvait être fermée, la connexion n'aboutissait que si
+  l'utilisateur trouvait le bouton « Check now » ; la page de transfert ne portait aucun
+  rafraîchissement et la page d'attente n'interrogeait que dans une seule branche. Le lien
+  de connexion se trouve désormais sur la page d'attente, celle-ci interroge à chaque
+  chargement, et le même piège a disparu des trois parcours : le consentement d'une
+  application, la mise en route dans le navigateur et l'échange de jeton autonome. Un
+  chargement de page reste exactement une requête vers Nextcloud, et une fenêtre laissée
+  ouverte ralentit après la première minute (#66).
+
+### Modifié
+
+- Mises à jour des dépendances de l'ensemble verrouillé et des actions CI (#63, #64).
+
 ## [0.9.1] - 2026-11-26
 
 ### Corrigé
@@ -225,7 +243,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
   voyait jamais (#42). Un test maintient désormais les déclarations identiques à
   la liste dans laquelle le code les lit.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.7.3...v0.8.0
