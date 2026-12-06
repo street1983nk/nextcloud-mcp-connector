@@ -104,7 +104,7 @@ The pages themselves are a quiet single-column card: one navy accent, system fon
 - One self-contained stylesheet, no external asset, no script, no web font, no icon package.
 - A 560 px content column holding one white card on a pale grey page.
 - One accent (ink navy) for the header rule, links, primary button and focus ring.
-- Light only (`color-scheme: light`); no dark mode on the connector's own pages.
+- Two schemes (`color-scheme: light dark`): the light palette unchanged, and a dark variant derived from it, switched by `prefers-color-scheme` alone. Fifteen semantic tokens on `:root`, no colour literal anywhere else in the stylesheet.
 - Three inline stroke icons (warning, cross, check), 20 px, `currentColor`, always beside a word.
 - English only in v1; all copy lives in `exapp/ui/strings.py`.
 
@@ -126,6 +126,27 @@ A restrained cool-neutral palette with a single dark navy accent and three statu
 - **Error Red** (`error-red`): error heading tone, error callout border and text.
 - **Success Green** (`success-green`): success heading tone, success callout border and text.
 - **Warning Amber** on **Warning Wash** (`warning-amber`, `warning-wash`): the warning callout (unverified client, anything that asks the user to slow down).
+
+### Dark variant
+
+Owner decision of 2026-12-06. The dark palette is **derived** from the light one, never borrowed: same roles, same single accent, same icon-plus-colour rule. The tokens live on `:root` and are redefined inside one `@media (prefers-color-scheme: dark)` block in `layout.STYLESHEET`.
+
+| Token | Role | Light | Dark |
+|---|---|---|---|
+| `--bg` | page ground | `#F5F6F7` | `#15181C` |
+| `--surface` | card, secondary button fill | `#FFFFFF` | `#1E232A` |
+| `--fg` | body text | `#1A1A1A` | `#E8EAED` |
+| `--fg-muted` | host, footer, secondary lines | `#5A6270` | `#A6ADB8` |
+| `--hairline` | card border, row separators | `#D5D8DD` | `#39414C` |
+| `--accent` | header rule, links, button border | `#1F3A5F` | `#8FB3DE` |
+| `--accent-fill` | primary button fill | `#1F3A5F` | `#2A3D57` |
+| `--accent-ink` | primary button label | `#FFFFFF` | `#F2F5FA` |
+| `--focus` | the 3 px focus ring | `#1F3A5F` | `#8FB3DE` |
+| `--ink-error` / `--surface-error` | error tone and callout fill | `#B3261E` / `#FFFFFF` | `#EFA6A0` / `#1E232A` |
+| `--ink-success` / `--surface-success` | success tone and callout fill | `#1E6B3A` / `#FFFFFF` | `#86D2A0` / `#1E232A` |
+| `--ink-warning` / `--surface-warning` | warning tone and callout fill | `#8A5A00` / `#FFF8E6` | `#E3BC6B` / `#2C2415` |
+
+Every pair that carries meaning is checked by `tests/unit/test_ui_contrast.py`, which parses the stylesheet and computes WCAG 2.1 ratios in pure Python. The lowest ratio across both schemes is 5.48:1, so text clears AA with margin; the focus ring on dark measures 8.20:1 against the page. `--hairline` is the one documented exemption at 1.43:1 (light) and 1.53:1 (dark): it is the decorative card edge, and the test names it in a `DECORATIVE_BORDERS` set so a new border token cannot slip past the 3:1 table unnoticed.
 
 ### Named Rules
 **The Visibly-Ours Rule.** The connector's own pages never borrow Nextcloud's palette, logo or variables (T-03-23). A user must be able to tell the connector's page from Nextcloud's password prompt at a glance.
@@ -202,4 +223,5 @@ The only page with a granting button. The heading takes initial focus (`tabindex
 - **Don't** use Nextcloud colours, CSS variables, logos or fonts on the connector's own pages (T-03-23).
 - **Don't** add external stylesheets, scripts, fonts or icon packages; the CSP is `default-src 'none'` with a style nonce only.
 - **Don't** add shadows, gradients, a second accent or a nested card.
-- **Don't** add a dark mode by inventing a second palette without an owner decision; the pages are light only today.
+- **Don't** brighten the dark variant by borrowing a Nextcloud blue. The dark accent `#8FB3DE` is derived from our own Ink Navy, and the primary button on dark stays a quiet fill carried by its accent border (T-03-23).
+- **Don't** write a colour literal into a rule. Every colour goes through one of the fifteen tokens, in both schemes, so a new value cannot escape the contrast test.
