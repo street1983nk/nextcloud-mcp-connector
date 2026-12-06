@@ -224,6 +224,65 @@ jobs:
           grep -E 'mcp_connector .*\[enabled\]' exapp-list.txt
       - name: Install locked environment
         run: uv sync --frozen --extra documents
+      - name: Install the Forms app from the app store (T-37-F-07)
+        # The same guard as in job integration, on this topology: the live proof of
+        # forms_browse and forms_create ran only against Nextcloud 34 until now, and the
+        # version window of the app is 32 to 35 (T-37-F-07). A failing store install is a
+        # finding and never a silent skip, so every failure point carries its own titled
+        # error and the enabled list goes into the log with the version of the app.
+        # The brute force protection is switched off for this instance only: the role cases
+        # of the proof produce 403s on purpose and ThrottleFormAccessMiddleware would
+        # otherwise slow the whole run down. The instance is a throw-away container that
+        # listens in the runner network alone, and job integration does the same through
+        # scripts/bootstrap_test_nc.sh.
+        run: |
+          occ() { docker compose -f compose.exapp.yml exec -T --user www-data nextcloud php occ "$@"; }
+          occ status | tee nc-status-forms.txt
+          occ config:system:set auth.bruteforce.protection.enabled --value=false --type=boolean
+          if ! occ app:install forms > forms-install.txt 2>&1; then
+            cat forms-install.txt
+            if ! grep -E 'already installed' forms-install.txt > /dev/null; then
+              version="$(sed -n 's/^ *- versionstring: //p' nc-status-forms.txt)"
+              echo "::error title=Forms is not installable::occ app:install forms failed on Nextcloud ${version}. The live proof of forms_browse and forms_create did not run on 35."
+              exit 1
+            fi
+          fi
+          if ! occ app:enable forms; then
+            echo "::error title=Forms did not enable::occ app:enable forms failed. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+          occ app:list > app-list-forms.txt
+          sed -n '/^Enabled:/,/^Disabled:/p' app-list-forms.txt > apps-enabled-forms.txt
+          if ! grep -E '^  - forms: ' apps-enabled-forms.txt; then
+            echo "::error title=Forms is not in the enabled list::app:list holds no forms entry. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+      - name: Forms live proof of forms_browse and forms_create on Nextcloud 35 (T-37-F-07)
+        # The same proof as in job integration, against 35.0.1. scripts/bootstrap_exapp.sh
+        # writes NC_MCP_TEST_USER and NC_MCP_TEST_APP_PASSWORD and not the two names the
+        # shared live_env fixture reads, so the two are mapped here; without the mapping the
+        # whole proof would skip silently, which is the very gap of T-37-F-07. The container
+        # names of this topology are the defaults of tests/integration/topology.py, so no
+        # NC_MCP_E2E_* export is needed for the throw-away administrator of the role cases.
+        # The step checks its own output for skips and deselections and fails with an
+        # annotation instead of passing over nothing, exactly as the run on 34 does.
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          set -a && . ./.env.exapp && set +a
+          export NC_MCP_USER="$NC_MCP_TEST_USER"
+          export NC_MCP_APP_PASSWORD="$NC_MCP_TEST_APP_PASSWORD"
+          test -n "${NC_MCP_URL}"
+          if ! uv run pytest tests/integration/test_forms_live.py -m integration \
+              > forms-live-35.txt 2>&1; then
+            cat forms-live-35.txt
+            exit 1
+          fi
+          cat forms-live-35.txt
+          if grep -E '[0-9]+ (skipped|deselected)' forms-live-35.txt > /dev/null; then
+            echo "::error title=Forms live proof incomplete::pytest skipped or deselected a test of the live proof on Nextcloud 35."
+            exit 1
+          fi
       - name: Install the Tasks app and restart Nextcloud (D-32-11)
         # The second run of D-32-11 needs the Tasks app: its search provider is the link of
         # TASK-09. It comes from the app store here and never from the bootstrap, whose fixed
@@ -384,8 +443,11 @@ jobs:
         # nothing (the check of the Profile Fields step below). The job-wide suite runs
         # without this file (--deselect), so this step is its only run. No extra -q: addopts already
         # carries one and a second would suppress the summary line the check reads.
+        # NC_MCP_E2E_NEXTCLOUD names the container of this topology, so the throw-away
+        # administrator of the role cases (T-37-33) reaches occ in the right Nextcloud.
         env:
           PYTHONUTF8: "1"
+          NC_MCP_E2E_NEXTCLOUD: nc-mcp-test
         run: |
           set -a && . ./.env.test && set +a
           test -n "${NC_MCP_URL}"
