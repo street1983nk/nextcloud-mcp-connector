@@ -41,6 +41,7 @@ from typing import Any
 
 import httpx
 
+from ... import ids
 from ...errors import REASON_PERMISSION_DENIED, ToolError
 from ..credentials import Credentials
 from . import ocs
@@ -391,11 +392,22 @@ def _unfinished_form(form_id: int, title: str, stored: int, total: int) -> ToolE
 
     The form cannot be removed from here (this server holds no DELETE at all), so the message
     names what is left behind and the hint says who can finish or clear it.
+
+    The title is the caller's own text, so it goes through the echo rule (ids.shown_plain,
+    T-36.1-F-04): a title naming a share would otherwise carry the owner's account id into
+    this message. Without it the form is still named by its id, which is what the reader
+    needs to find it.
     """
+    shown_title = ids.shown_plain(title)
     return ToolError(
         message=(
-            f'Creating the form {form_id} ("{title}") stopped with '
+            f'Creating the form {form_id} ("{shown_title}") stopped with '
             f"{stored} of {total} questions stored completely."
+            if shown_title is not None
+            else (
+                f"Creating the form {form_id} stopped with "
+                f"{stored} of {total} questions stored completely."
+            )
         ),
         hint=(
             "Open the Forms app in Nextcloud to finish or remove the form by hand; "

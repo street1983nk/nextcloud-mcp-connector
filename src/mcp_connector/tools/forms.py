@@ -183,10 +183,19 @@ async def create(
     question_count = len(_form_questions(form))
     edit_hash = form.get("hash")
     if not isinstance(edit_hash, str) or not edit_hash:
+        # The title is the caller's own text, so it goes through the echo rule
+        # (ids.shown_plain, T-36.1-F-04): a title naming a share would otherwise carry the
+        # owner's account id into this message.
+        shown_title = ids.shown_plain(title)
         raise ToolError(
             message=(
-                f'The form {form.get("id")} ("{title}") is created, but Nextcloud reported '
-                "no hash for its edit link."
+                f'The form {form.get("id")} ("{shown_title}") is created, but Nextcloud '
+                "reported no hash for its edit link."
+                if shown_title is not None
+                else (
+                    f"The form {form.get('id')} is created, but Nextcloud reported no hash "
+                    "for its edit link."
+                )
             ),
             hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
         )
@@ -442,10 +451,15 @@ def _specs(questions: Sequence[Mapping[str, Any]]) -> list[QuestionSpec]:
         spec = _spec(item, position)
         if spec.name:
             if spec.name in by_name:
+                # The name is the caller's own text and goes through the echo rule
+                # (T-36.1-F-04), like every other value this family quotes.
+                shown_name = ids.shown_value(spec.name)
+                first = by_name[spec.name]
                 raise ToolError(
                     message=(
-                        f"Question {position} repeats the name {spec.name!r} of question "
-                        f"{by_name[spec.name]}."
+                        f"Question {position} repeats the name {shown_name} of question {first}."
+                        if shown_name is not None
+                        else f"Question {position} repeats the name of question {first}."
                     ),
                     hint="Give each question a name of its own, or leave name out.",
                 )
