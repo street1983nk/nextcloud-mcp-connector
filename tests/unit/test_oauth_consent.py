@@ -494,6 +494,13 @@ def opened(
 
 
 def test_the_first_page_hands_the_user_over_to_nextcloud(store: OAuthStore) -> None:
+    """Der Uebergabe-Link bleibt, aber die Seite wartet jetzt zugleich.
+
+    Vorher stand hier ``poll.call_count == 0`` mit der Begruendung, die Uebergabeseite
+    reiche nur weiter. Genau das war der Befund aus issue 66: sie reichte weiter und
+    blieb dann stehen, weil ohne Poll und ohne Refresh nichts weiterging. Die Aussage
+    dieses Tests ist der Link; der Poll gehoert seit dem Fix dazu.
+    """
     provider = make(store)
     register(provider)
     client, _flow_id, target = opened(provider)
@@ -503,11 +510,10 @@ def test_the_first_page_hands_the_user_over_to_nextcloud(store: OAuthStore) -> N
         response = client.get(target)
 
     assert response.status_code == 200
-    assert poll.call_count == 0, "the handoff page polls nothing, it only hands over"
+    assert poll.call_count == 1, "ein Seitenaufruf ist ein Poll (T-03-34)"
     assert f'href="{LOGIN_URL}"' in response.text
     assert 'rel="noopener noreferrer"' in response.text
     assert strings.SIGNIN_CTA in response.text
-    assert CLIENT_NAME in response.text
 
 
 def test_the_waiting_page_polls_exactly_once_per_load(store: OAuthStore) -> None:
@@ -2520,7 +2526,9 @@ def test_the_consent_surface_uses_the_injected_target_and_not_the_environment(
     assert f'href="{injected_link}"' in accepted.text
     assert environment_link not in refused.text
     assert waiting.status_code == 200
-    assert injected_poll.call_count == 1
+    # Drei Aufrufe, drei Polls: seit issue 66 pollt jeder Aufruf dieser Seite, nicht nur
+    # der mit step=wait. Die Aussage des Tests ist die Zieltreue, nicht die Zahl.
+    assert injected_poll.call_count == 3
     assert environment_poll.call_count == 0
 
 
@@ -2822,3 +2830,95 @@ def test_split_horizon_authorization_stores_and_polls_the_internal_origin(
         assert init.call_count == poll.call_count == 1
         assert len(respx.calls) == 2
         assert poll.calls[0].request.content == f"token={POLL_TOKEN}".encode()
+
+
+# --- Issue 66: der Ablauf darf nicht auf die Anmeldeseite warten -------------------------
+#
+# Gemeldet am 06.12.2026 und ueber die echte Kette nachgestellt: nach dem Nextcloud-Login
+# bewegte sich die erste Seite nicht, weil nur die Warteseite einen Refresh traegt und der
+# Poll allein im step=wait-Zweig lief. Nextcloud sagt in seinem eigenen Fenster "you can
+# close this window", also hoerten Leute genau dort auf, ohne Token.
+
+
+def test_the_redirect_target_waits_and_polls_right_away(store: OAuthStore) -> None:
+    """Issue 66: das Ziel der Weiterleitung pollt sofort, ohne Klick auf "Check now"."""
+    provider = make(store)
+    register(provider)
+    client, _flow_id, target = opened(provider)
+
+    assert f"{ui_consent.STEP_PARAM}={ui_consent.STEP_WAIT}" in target, (
+        "die Weiterleitung muss den Warteschritt mitfuehren, sonst pollt der Refresh nie"
+    )
+
+    with respx.mock:
+        poll = respx.post(POLL_URL).mock(return_value=httpx.Response(404))
+        response = client.get(target)
+
+    assert response.status_code == 200
+    assert poll.call_count == 1, "ein Seitenaufruf ist ein Poll (T-03-34)"
+    assert '<meta http-equiv="refresh"' in response.text
+
+
+def test_the_waiting_page_keeps_the_sign_in_link_and_says_to_come_back(
+    store: OAuthStore,
+) -> None:
+    """Issue 66: der Anmeldelink bleibt sichtbar, und die Seite sagt, was noch fehlt."""
+    provider = make(store)
+    register(provider)
+    client, _flow_id, target = opened(provider)
+
+    with respx.mock:
+        respx.post(POLL_URL).mock(return_value=httpx.Response(404))
+        response = client.get(target)
+
+    assert f'href="{LOGIN_URL}"' in response.text, "der Link darf nicht verschwinden"
+    assert strings.SIGNIN_CTA in response.text
+    assert strings.WAIT_COME_BACK in response.text
+    assert CLIENT_NAME in response.text, "wer fragt, gehoert auf die erste Seite"
+
+
+def test_a_url_without_the_step_polls_as_well(store: OAuthStore) -> None:
+    """Issue 66, zweiter Befund: ohne step refreshte die Seite endlos, ohne zu pollen."""
+    provider = make(store)
+    register(provider)
+    client, flow_id, _target = opened(provider)
+
+    with respx.mock:
+        poll = respx.post(POLL_URL).mock(return_value=httpx.Response(404))
+        response = client.get(consent_url(flow_id))
+
+    assert response.status_code == 200
+    assert poll.call_count == 1, "auch ohne den Parameter muss ein Aufruf ein Poll sein"
+
+
+def test_the_signed_in_user_reaches_consent_without_pressing_anything(
+    store: OAuthStore,
+) -> None:
+    """Issue 66: ist der Login fertig, fuehrt der naechste Refresh zur Zustimmung."""
+    provider = make(store)
+    register(provider)
+    client, _flow_id, target = opened(provider)
+
+    with respx.mock:
+        respx.post(POLL_URL).mock(return_value=httpx.Response(200, json=poll_body()))
+        respx.get(ACCOUNT_URL).mock(return_value=httpx.Response(200, json=account_body()))
+        response = client.get(target)
+
+    assert response.status_code == 200
+    assert strings.CONSENT_APPROVE in response.text, (
+        "nach erfolgreichem Login gehoert die Zustimmungsseite auf denselben Aufruf"
+    )
+
+
+def test_the_refresh_slows_down_after_the_first_minute() -> None:
+    """Issue 66: die Staffelung haelt die Poll-Last unter dem heutigen schlechtesten Fall.
+
+    Ohne sie wuerde ein liegengelassenes Fenster 20 Minuten lang alle 3 Sekunden pollen
+    (etwa 400 Anfragen); heute pollt ein nicht fortgesetzter Flow gar nicht.
+    """
+    frisch = ui_consent.refresh_seconds_for(remaining_s=ui_consent.FLOW_LIFETIME_S - 10)
+    spaeter = ui_consent.refresh_seconds_for(remaining_s=ui_consent.FLOW_LIFETIME_S - 300)
+
+    assert frisch == ui_consent.REFRESH_SECONDS
+    assert spaeter > frisch, "nach der ersten Minute seltener"
+    assert spaeter == ui_consent.REFRESH_SECONDS_LATER

@@ -129,12 +129,23 @@ def app_with(store: OAuthStore) -> Starlette:
 
 
 def start_a_flow(client: TestClient) -> str:
-    """Run the POST that opens a sign in and return the flow id it created."""
+    """Run the POST that opens a sign in and return the flow id it created.
+
+    Seit issue 66 antwortet der Start mit einem 303 auf die Warteseite statt mit einer
+    eigenen Uebergabeseite: die Warteseite pollt und laedt sich selbst neu, der Ablauf
+    bleibt also nicht stehen. Die Flow-Kennung steht darum in der Adresse, nicht mehr im
+    Formular einer gerenderten Seite. Dem Redirect wird hier bewusst NICHT gefolgt,
+    sonst pollte jeder Testaufbau schon beim Start.
+    """
     respx.post(INIT_URL).mock(return_value=httpx.Response(200, json=start_body()))
-    response = client.post(connect.CONNECT_PATH, data={connect.ACTION_FIELD: connect.ACTION_START})
-    assert response.status_code == 200, response.text
-    match = re.search(rf'name="{connect.FLOW_PARAM}" value="([A-Za-z0-9_-]+)"', response.text)
-    assert match is not None, response.text
+    response = client.post(
+        connect.CONNECT_PATH,
+        data={connect.ACTION_FIELD: connect.ACTION_START},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303, response.text
+    match = re.search(rf"{connect.FLOW_PARAM}=([A-Za-z0-9_-]+)", response.headers["location"])
+    assert match is not None, response.headers["location"]
     return match.group(1)
 
 
@@ -213,15 +224,28 @@ def test_the_start_opens_one_flow_and_links_to_nextcloud_in_a_new_window(
     client: TestClient,
 ) -> None:
     init = respx.post(INIT_URL).mock(return_value=httpx.Response(200, json=start_body()))
+    poll = respx.post(POLL_URL).mock(return_value=httpx.Response(404))
 
-    response = client.post(connect.CONNECT_PATH, data={connect.ACTION_FIELD: connect.ACTION_START})
+    # Seit issue 66 fuehrt der Start auf die Warteseite, die pollt und sich selbst neu
+    # laedt; der Anmeldelink steht dort. Vorher endete der Start auf einer Seite ohne
+    # Refresh, und der Ablauf blieb nach dem Nextcloud-Login stehen.
+    redirect = client.post(
+        connect.CONNECT_PATH,
+        data={connect.ACTION_FIELD: connect.ACTION_START},
+        follow_redirects=False,
+    )
+    assert redirect.status_code == 303
+    response = client.get(redirect.headers["location"])
 
     assert init.call_count == 1
+    assert poll.call_count == 1, "ein Seitenaufruf ist ein Poll (T-03-34)"
     assert response.status_code == 200
+    assert '<meta http-equiv="refresh"' in response.text
     assert LOGIN_URL in response.text
     assert 'target="_blank"' in response.text
     assert 'rel="noopener noreferrer"' in response.text
     assert strings.SIGNIN_CTA in response.text
+    assert strings.WAIT_COME_BACK in response.text
 
 
 @respx.mock
@@ -231,7 +255,11 @@ def test_the_start_sends_the_prefixed_onboarding_name_as_the_user_agent(
     """T-03-37: the entry in "Devices and sessions" has to say where it came from."""
     init = respx.post(INIT_URL).mock(return_value=httpx.Response(200, json=start_body()))
 
-    client.post(connect.CONNECT_PATH, data={connect.ACTION_FIELD: connect.ACTION_START})
+    client.post(
+        connect.CONNECT_PATH,
+        data={connect.ACTION_FIELD: connect.ACTION_START},
+        follow_redirects=False,
+    )
 
     assert init.calls[0].request.headers["user-agent"].startswith(loginflow.AGENT_PREFIX)
 
@@ -633,12 +661,16 @@ def test_a_flood_of_successful_starts_ends_in_429(store: OAuthStore) -> None:
 
     statuses = [
         client.post(
-            connect.CONNECT_PATH, data={connect.ACTION_FIELD: connect.ACTION_START}
+            connect.CONNECT_PATH,
+            data={connect.ACTION_FIELD: connect.ACTION_START},
+            follow_redirects=False,
         ).status_code
         for _ in range(throttle_module.FLOW_LIMIT + 3)
     ]
 
-    assert statuses[: throttle_module.FLOW_LIMIT] == [200] * throttle_module.FLOW_LIMIT
+    # Ein geglueckter Start antwortet seit issue 66 mit 303 auf die Warteseite; gezaehlt
+    # wird er wie vorher, das ist der Punkt dieses Tests (CR-02).
+    assert statuses[: throttle_module.FLOW_LIMIT] == [303] * throttle_module.FLOW_LIMIT
     assert set(statuses[throttle_module.FLOW_LIMIT :]) == {429}
     assert init.call_count == throttle_module.FLOW_LIMIT, (
         "a throttled request must not reach Nextcloud at all"
@@ -1027,9 +1059,13 @@ def test_the_onboarding_opens_its_flow_at_the_injected_target(store: OAuthStore)
         return_value=httpx.Response(200, json=start_body(f"{injected}/custom/poll"))
     )
 
-    response = client.post(connect.CONNECT_PATH, data={connect.ACTION_FIELD: connect.ACTION_START})
+    response = client.post(
+        connect.CONNECT_PATH,
+        data={connect.ACTION_FIELD: connect.ACTION_START},
+        follow_redirects=False,
+    )
 
-    assert response.status_code == 200, response.text
+    assert response.status_code == 303, response.text
     assert (injected_init.call_count, environment_init.call_count) == (1, 0)
 
 

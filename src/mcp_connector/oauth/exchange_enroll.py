@@ -30,15 +30,23 @@ import secrets
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from starlette.datastructures import FormData
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 from .. import config
 from ..errors import ToolError
-from ..exapp.responses import BodyTooLarge, BodyUnreadable, bounded_body, form_or_none, with_body
+from ..exapp.responses import (
+    NO_STORE,
+    BodyTooLarge,
+    BodyUnreadable,
+    bounded_body,
+    form_or_none,
+    with_body,
+)
 from ..exapp.ui import errors
 from ..exapp.ui.exchange import (
     ACTION_FIELD,
@@ -52,7 +60,6 @@ from ..exapp.ui.exchange import (
     TOKEN_PARAM,
     Binding,
     bound_page,
-    handoff_page,
     identity_page,
     invitation_page,
     waiting_page,
@@ -208,6 +215,9 @@ async def begin_enrollment(
             resource="",
             poll_token=started.poll_token,
             poll_url=started.poll_url,
+            # Wie im Onboarding: der Anmeldelink gehoert in die Zeile, damit die
+            # Warteseite ihn zeigen kann, ohne ihn durch den Browser zu reichen.
+            login_url=started.login_url,
             now=now,
         )
     except Exception:
@@ -519,7 +529,13 @@ def exchange_routes(
         started = await begin_enrollment(store, nextcloud=nextcloud)
         if started.outcome != ENROLL_STARTED:
             return _generic("the enrollment could not be started", env)
-        return handoff_page(started.login_url, started.flow_id, env=env)
+        # Weiter auf die Warteseite statt auf eine eigene Uebergabeseite (issue 66):
+        # sie pollt und laedt sich selbst neu, der Ablauf bleibt also nicht stehen.
+        return RedirectResponse(
+            f"{ENROLL_PATH}?{urlencode({FLOW_PARAM: started.flow_id})}",
+            status_code=303,
+            headers=dict(NO_STORE),
+        )
 
     async def _revoke(form: FormData, store: OAuthStore) -> Response:
         """End one binding, through the one revocation path of this deployment (T-04-35).
@@ -591,7 +607,21 @@ def exchange_routes(
 
         result = await complete_enrollment(store, flow_id, nextcloud=nextcloud, env=env)
         if result.outcome == ENROLL_PENDING:
-            return waiting_page(flow_id, env=env)
+            zeile = None
+            try:
+                zeile = await store.load_flow(flow_id)
+            except Exception:
+                # Der Link ist Beiwerk: faellt das Lesen aus, zeigt die Seite eben
+                # keinen, statt den ganzen Ablauf an einer Nebensache scheitern zu lassen.
+                logger.exception("the sign in link of an enrollment could not be read")
+            return waiting_page(
+                flow_id,
+                login_url=zeile.login_url if zeile else "",
+                remaining_s=(
+                    max(0.0, float(zeile.expires_at - int(time.time()))) if zeile else None
+                ),
+                env=env,
+            )
         if result.outcome == ENROLL_SIGNED_IN:
             return await _confirm(request, store, flow_id, result.account_id)
         if result.outcome == ENROLL_PAUSED:
