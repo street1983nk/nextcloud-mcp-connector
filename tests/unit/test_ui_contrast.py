@@ -294,7 +294,8 @@ def test_the_dark_variant_costs_no_asset_and_no_script() -> None:
     assert "://" not in layout.STYLESHEET
     assert "@import" not in layout.STYLESHEET
     assert "url(" not in layout.STYLESHEET
-    document = layout.page("Dark", [layout.paragraph("One block.")]).body.decode("utf-8")
+    page = layout.page("Dark", [layout.paragraph("One block.")])
+    document = bytes(page.body).decode("utf-8")
     assert document.count("<style nonce=") == 1
     assert "<link" not in document
     assert "<script" not in document
