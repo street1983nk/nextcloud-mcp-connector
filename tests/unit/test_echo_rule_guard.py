@@ -1116,6 +1116,13 @@ SANCTIONED: dict[tuple[str, str, str], str] = {
     ("exapp/ui/layout.py", "_local", "target"): "a link of the settings page",
     # Values that are checked or come from the code before the message quotes them.
     ("ids.py", "_join", "kind"): "the id kind, a literal of the code (file, note, event, ...)",
+    ("nextcloud/clients/forms.py", "list_forms", "kind"): (
+        "two literals of the code, 'shared' or 'owned', chosen by a bool parameter"
+    ),
+    ("tools/forms.py", "_options", "kind"): (
+        "_spec refuses a type outside TYPES before it calls this, so the value is one of "
+        "the eight literals of the code"
+    ),
     ("nextcloud/clients/dav.py", "build_fileids_body", "fileid"): "caller checks _FILEID first",
     ("nextcloud/clients/dav.py", "find_by_fileid", "fileid"): "build_fileid_body: digits only",
     ("nextcloud/clients/dav.py", "paths_of_fileids", "fileid"): "caller checks _FILEID first",

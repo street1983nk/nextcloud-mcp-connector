@@ -20,6 +20,45 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   eigene Adressbuch `contacts` des Kontos, sonst in dessen einziges eigenes Adressbuch, wenn
   es niemand sonst sieht; in ein geteiltes Adressbuch nur, wenn es genannt wird, in ein
   generiertes nie. 28 Tools im Standard. Gewünscht in #62.
+- `forms_browse` und `forms_create`: zwei optionale Tools für die Nextcloud-App Forms, ab
+  Werk aus hinter einem Schalter. `forms_browse` listet die Formulare des verbundenen Kontos,
+  liest ein Formular mit seinen Fragen und Optionen oder blättert durch die Antworten eines
+  Formulars; Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu sehen.
+  `forms_create` legt ein Formular mit 1 bis 50 Fragen in den acht Fragetypen der App an und
+  antwortet mit dem Bearbeitungslink des Formulars. 28 Tools im Standard, 30 mit
+  eingeschaltetem Schalter (#61).
+- Der Schalter "Allow reading and creating forms" (`NC_MCP_FORMS`) steht unter
+  Administrationseinstellungen, Sicherheit, MCP Connector und ist als Umgebungsvariable
+  deklariert, damit eine Installation aus dem App Store die beiden Tools einschalten kann.
+  Eine Änderung wirkt, nachdem die App einmal deaktiviert und wieder aktiviert wurde.
+- Die beiden Tools teilen, exportieren oder veröffentlichen kein Formular und ändern oder
+  löschen kein bestehendes Formular, keine bestehenden Fragen und keine bestehenden
+  Antworten; `forms_create` schreibt über die eine PATCH-Stelle der Codebasis in das
+  gerade angelegte Formular und seine Fragen. Ein angelegtes Formular startet ungeteilt;
+  sein Besitzer prüft und
+  veröffentlicht es in der Forms-App. Ein Timeout von `forms_create` heißt nicht, dass
+  nichts angelegt wurde: `forms_browse` listet, was da ist, bevor der Aufruf wiederholt
+  wird.
+- Antworten sind personenbezogene Daten der Menschen, die das Formular ausgefüllt haben. Wer
+  sie sehen darf, entscheidet Forms mit den Berechtigungen des verbundenen Kontos. Das
+  Audit-Log hält von einem `forms_browse`-Aufruf die Parameternamen `form_id`, `submissions`,
+  `limit` und `offset` fest und von einem `forms_create`-Aufruf keinen Parameter (#61).
+- Die CI installiert Forms aus dem App Store und beweist die beiden Tools live über die
+  Toolschicht im Job `integration`: die acht Fragetypen in ihrer Reihenfolge, ein
+  Dropdown mit 196 Optionen in einer Anfrage, arabischer Text mit Anführungszeichen, einem
+  Komma und einem Zeilenumbruch unverändert im Roundtrip, und ein sauberer
+  Berechtigungsfehler für ein Konto ohne das Recht, Ergebnisse zu sehen.
+- Fehlt die App Forms, sagen es die beiden Tools und nennen den Schritt, der das behebt.
+- Ein Serverfehler auf die erste Anfrage von `forms_create` (507 eingeschlossen) meldet, dass
+  das Ergebnis unbekannt ist; `forms_browse` zeigt, ob das Formular existiert, bevor der
+  Aufruf wiederholt wird (#61).
+- `forms_create` setzt nur Titel und Beschreibung des Formulars sowie `isRequired` und
+  `name` seiner Fragen und prüft, dass das neue Formular weder für alle Nutzer geöffnet noch
+  ihnen angezeigt wird (#61).
+- Steuerzeichen außer Zeilenumbruch und Tabulator werden abgelehnt; ein Fragename hat
+  höchstens 1024 Zeichen (#61).
+- Die Forms-Tools brauchen Forms mit API v3; eine Antwortzeile ohne ihre Frage wird als
+  Fehler gemeldet (#61).
 
 ### Geändert
 

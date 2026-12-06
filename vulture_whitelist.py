@@ -51,6 +51,11 @@ tasks_move
 # off and the registration are covered by tests/unit/test_profile_fields_tools.py.
 profile_fields_browse
 
+# The same shape for the two Forms tools of issue 61 (server/opt_forms.py): registered only
+# behind NC_MCP_FORMS, covered by tests/unit/test_exapp_forms_switch.py.
+forms_browse
+forms_create
+
 # --- Tool logic ahead of its registration (plan 31-02, dissolved in plan 31-03) ---------
 # Empty on purpose: plan 31-02 parked create_folder here, because the tool logic was written
 # and tested one plan before its registration. Plan 31-03 registered files_create_folder,

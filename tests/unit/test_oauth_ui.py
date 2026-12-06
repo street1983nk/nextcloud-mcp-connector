@@ -369,17 +369,19 @@ def test_a_page_carries_either_its_own_refresh_or_a_target_and_never_both() -> N
 
 def test_the_stylesheet_carries_the_focus_ring_and_never_removes_one() -> None:
     assert ":focus-visible" in layout.STYLESHEET
-    assert "outline: 3px solid #1F3A5F" in layout.STYLESHEET
+    assert "outline: 3px solid var(--focus)" in layout.STYLESHEET
     assert "outline-offset: 2px" in layout.STYLESHEET
     assert "outline: none" not in layout.STYLESHEET
     assert "outline:none" not in layout.STYLESHEET
 
 
-def test_the_stylesheet_keeps_the_touch_target_and_the_light_palette() -> None:
+def test_the_stylesheet_keeps_the_touch_target_and_follows_both_schemes() -> None:
     assert "min-height: 44px" in layout.STYLESHEET
     assert "max-width: 560px" in layout.STYLESHEET
-    assert "color-scheme: light" in layout.STYLESHEET
-    assert "prefers-color-scheme" not in layout.STYLESHEET
+    assert "color-scheme: light dark" in layout.STYLESHEET
+    assert "@media (prefers-color-scheme: dark)" in layout.STYLESHEET
+    # The scheme switch is instant by design: a page of this flow has no moving part, and
+    # a fade between two palettes would be one.
     assert "animation" not in layout.STYLESHEET
     assert "transition" not in layout.STYLESHEET
 

@@ -54,6 +54,7 @@ SWITCH_WORDING = {
     "files_update": "text files",
     "tasks_update": "tasks",
     "profile_fields_read": "Profile Fields",
+    "forms": "create forms",
 }
 
 #: The keys that are about connecting an assistant app, the group the description counts
@@ -207,7 +208,7 @@ def test_the_description_check_can_go_red() -> None:
 
 
 def test_a_new_field_without_wording_goes_red(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Counter check: an eleventh switch without a sentence is reported."""
+    """Counter check: a new switch without a sentence is reported."""
     extended = [*field_ids(), "calendar_update"]
     monkeypatch.setattr(
         admin_settings,

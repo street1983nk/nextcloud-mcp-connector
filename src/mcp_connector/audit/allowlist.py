@@ -49,6 +49,11 @@ FORBIDDEN_PARAMS: frozenset[str] = frozenset(
 #: stay out, because they exist to name an account or a profile value, and ``level`` already
 #: says which kind of read it was.
 #:
+#: ``forms_browse`` (issue 61) records the four shape names of its read and nothing else.
+#: ``forms_create`` records no parameter name at all: ``title``, ``description`` and
+#: ``questions`` are content, and content never enters an entry (D-06). An explicit empty
+#: set and not a missing entry, because the empty set is the decision.
+#:
 #: The name has to be spelled in capitals, and that is not taste:
 #: ``tests/contract/test_no_destructive_calls.py:635`` takes ``target.id.isupper()`` as the
 #: only exemption from the ban on module level mutable state (D-20), so a lowercase
@@ -70,6 +75,8 @@ PARAM_ALLOWLIST: Mapping[str, frozenset[str]] = {
     "files_upload": frozenset(
         {"chunk_index", "content_type", "final", "path", "total_bytes", "upload_id"}
     ),
+    "forms_browse": frozenset({"form_id", "submissions", "limit", "offset"}),
+    "forms_create": frozenset(),
     "mail_browse": frozenset({"account_id", "cursor", "filter", "level", "limit", "mailbox_id"}),
     "notes_create": frozenset({"category"}),
     "notes_read": frozenset({"note_id"}),

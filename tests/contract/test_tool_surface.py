@@ -95,9 +95,16 @@ EXPECTED_TOOLS = {
 # generic CalDAV writer. Two different sixes stood here before, and only the number of tools
 # moved: the count of PUT call sites in the source did not. EXPECTED_PUT_CALLS is seven since
 # plan 33-03, and the seventh is the overwriting PUT of clients/tasks.py, not a create.
-# Phase 36 adds contacts_create as the eighth create-only tool: a new card with a new UID
-# under If-None-Match, a second call is a second contact (D-36-02). Its PUT is the eighth
-# call site, carddav.put_new_card (plan 36-04).
+# Eight since issue 61: forms_create is the second optional create tool and hangs on
+# NC_MCP_FORMS. It added no PUT either, so the PUT count above does not move: its one PATCH
+# addresses the form that same call just created, pinned behaviourally in
+# tests/unit/test_forms_client.py:311 (test_every_patch_targets_an_id_this_call_created).
+# The static pin over the syntax tree lands with the no-destructive gate of Task 5
+# (test_the_one_patch_of_the_code_lives_in_create_form).
+# Nine since phase 36, which adds contacts_create: a new card with a new UID under
+# If-None-Match, a second call is a second contact (D-36-02). That one does move the PUT
+# count, because its PUT is a call site of its own, carddav.put_new_card (plan 36-04), which
+# is why EXPECTED_PUT_CALLS in tests/contract/test_no_destructive_calls.py stands at eight.
 CREATE_TOOLS = {
     "files_upload",
     "calendar_create_event",
@@ -107,6 +114,7 @@ CREATE_TOOLS = {
     "talk_send",
     "tasks_create",
     "contacts_create",
+    "forms_create",
 }
 
 # The one write that is a no-op the second time (E5, FOLD-03): the folder is there after the
@@ -910,11 +918,12 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
 
 @pytest.mark.anyio
 async def test_every_tool_carries_honest_annotations() -> None:
-    """D-16 over the whole registry: eight create-only tools and one idempotent create tool.
+    """D-16 over the whole registry: nine create-only tools and one idempotent create tool.
 
     The write count did **not** move in phase 10 (Mail is a family with one tool, and that
-    tool reads) and moved by one in phase 32 (``tasks_create``) and by one in phase 36
-    (``contacts_create``). The assertion below compares
+    tool reads) and moved by one in phase 32 (``tasks_create``), once more with issue 61
+    (``forms_create``, optional behind ``NC_MCP_FORMS``) and once more in phase 36
+    (``contacts_create``, part of the default). The assertion below compares
     against the frozen ``CREATE_TOOLS`` as well as the literal, so either change is a decision
     and not a drift.
     """
@@ -922,8 +931,10 @@ async def test_every_tool_carries_honest_annotations() -> None:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
     assert set(tools) == EXPECTED_TOOLS, "the curated set is frozen (D-03 to D-09)"
-    assert CREATE_TOOLS < EXPECTED_TOOLS, "every write tool must be part of the curated set"
-    assert len(CREATE_TOOLS) == 8, "the create-only tools are eight; a folder is not a ninth"
+    assert CREATE_TOOLS - OPTIONAL_TOOLS.keys() < EXPECTED_TOOLS, (
+        "every write tool that does not hang on a switch is part of the curated set"
+    )
+    assert len(CREATE_TOOLS) == 9, "the create-only tools are nine; a folder is not a tenth"
     assert IDEMPOTENT_CREATE_TOOLS < EXPECTED_TOOLS, (
         "the idempotent create tool must be part of the curated set"
     )
@@ -1487,7 +1498,7 @@ def test_a_documented_tool_count_is_the_current_one_or_says_which_run_it_is_from
     current = len(EXPECTED_TOOLS)
     unexplained: list[str] = []
 
-    for page in [*sorted(DOCS.glob("*.md")), README]:
+    for page in [*sorted(DOCS.glob("*.md")), *READMES]:
         text = page.read_text(encoding="utf-8")
         explained = holder in text
         for number, line in _counted_tools(text):
@@ -1501,8 +1512,15 @@ def test_a_documented_tool_count_is_the_current_one_or_says_which_run_it_is_from
 
 
 def _counted_tools(text: str) -> Iterator[tuple[int, str]]:
-    """Every place a page names a number of tools, with the line it stands in."""
-    counts = re.compile(r"tools=(\d+)|(\d+)\s+tools\b")
+    """Every place a page names a number of tools, with the line it stands in.
+
+    The three words, because the three READMEs are one statement in three languages: an
+    English page says "28 tools", the German one "28 Tools" and the French one
+    "28 outils". Until 2026-12-06 this pattern knew the English word only, so the German
+    and the French count could go stale while the gate stayed green, which is exactly what
+    happened when contacts_create joined the default.
+    """
+    counts = re.compile(r"tools=(\d+)|(\d+)\s+(?:tools|Tools|outils)\b")
     for line in text.splitlines():
         for match in counts.finditer(line):
             yield int(match.group(1) or match.group(2)), line

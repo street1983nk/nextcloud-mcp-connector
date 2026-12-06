@@ -18,6 +18,10 @@ optional" the day it appears.
 tool that only reads. It registers in ``server/opt_profile_fields.py`` and not in a bundle,
 and it stood outside this list at first, which is the gap of phase 33 once more: no gate
 of this folder saw it.
+
+Issue 61 adds ``forms_browse`` and ``forms_create`` behind ``NC_MCP_FORMS``, one switch for
+one family of two tools: a reader and the one create of the Forms app. They register in
+``server/opt_forms.py``, the same way as the reader above.
 """
 
 import functools
@@ -37,6 +41,8 @@ OPTIONAL_TOOLS: dict[str, str] = {
     "tasks_update": "NC_MCP_TASKS_UPDATE",
     "tasks_move": "NC_MCP_TASKS_UPDATE",
     "profile_fields_browse": "NC_MCP_PROFILE_FIELDS_READ",
+    "forms_browse": "NC_MCP_FORMS",
+    "forms_create": "NC_MCP_FORMS",
 }
 
 #: The variable of the modifying task tools (D-33-01). Named here as well as through

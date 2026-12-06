@@ -75,6 +75,12 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   l'assemblage privé de blocs de Nextcloud et refusent tout de même une destination existante
 - Mail est strictement en lecture seule : aucun envoi, aucun brouillon, aucun déplacement,
   aucun marquage, aucune suppression, aucun téléchargement de pièce jointe
+- Les formulaires restent là où leur propriétaire les a mis : les outils Forms ne partagent
+  ni n'exportent de formulaire, ne modifient ni ne suppriment de formulaire, de question ou
+  de réponse existante (une création écrit via l'unique site de PATCH de la base de code,
+  dans le formulaire et les questions qu'elle vient de créer), et un formulaire créé
+  commence non partagé : son propriétaire le vérifie
+  et le publie dans l'application Forms (`NC_MCP_FORMS`, désactivé par défaut)
 - Aucun accès administrateur : le serveur agit comme un utilisateur et hérite exactement de
   ses droits
 - Aucune recherche plein texte dans le contenu des fichiers tant qu'une application de
@@ -127,6 +133,8 @@ qu'un nom ou un niveau diverge.
 | `contacts_search` | read | Des contacts dans les carnets d'adresses |
 | `contacts_create` | create-only | Un nouveau contact ; les contacts existants ne sont jamais modifiés |
 | `profile_fields_browse` | read | Les champs de l'application Profile Fields : les valeurs du compte connecté et, pour les administrateurs, les définitions, les valeurs d'un compte et une recherche exacte ; disponible seulement si l'admin active `NC_MCP_PROFILE_FIELDS_READ` |
+| `forms_browse` | read | Les formulaires de ce compte (les siens et ceux partagés avec lui), un formulaire avec ses questions et ses options, ou une fenêtre de ses réponses, les réponses regroupées sous leur question ; lire les réponses exige le droit de voir les résultats du formulaire ; disponible seulement si l'admin active `NC_MCP_FORMS` |
+| `forms_create` | create-only | Un nouveau formulaire avec ses questions (1 à 50, dans les huit types de questions de l'application Forms) ; le formulaire commence non partagé : son propriétaire le vérifie et le publie dans l'application Forms ; disponible seulement si l'admin active `NC_MCP_FORMS` |
 | `unified_search` | read | La recherche unifiée de Nextcloud à travers les fournisseurs, en respectant les permissions |
 | `prepare_context` | read | Fichiers, notes, cartes, la semaine d'événements à venir, les conversations Talk en attente et les courriels non lus en un appel |
 | `search` | read | Point d'entrée de recherche compatible OpenAI, délègue à la recherche unifiée |
@@ -186,6 +194,46 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   [tests/integration/test_profile_fields_live.py](tests/integration/test_profile_fields_live.py).
   Non mesuré sur Nextcloud 35 : l'App Store ne propose pour 35 qu'une version nightly de
   l'application.
+
+### Intégration Forms facultative
+
+- `forms_browse` et `forms_create` : un outil en lecture seule et un outil en création seule
+  pour l'application Nextcloud Forms, désactivés par défaut (opt-in). 28 outils par défaut,
+  30 avec le commutateur activé.
+- Prérequis : l'application Forms est installée et activée.
+- Commutateur : « Allow reading and creating forms » (`NC_MCP_FORMS`), lu au démarrage. Une
+  valeur absente, désactivée ou inconnue laisse les outils désactivés.
+  - Installation depuis l'App Store : cocher la case dans Paramètres d'administration,
+    Sécurité, MCP Connector, ou exécuter
+    `occ app_api:app:config:set mcp_connector forms --value on` (avec `--update-only` dès que
+    la clé existe). Un changement prend effet une fois l'application désactivée puis
+    réactivée.
+  - Tout autre mode : définir `NC_MCP_FORMS=on` dans l'environnement du serveur et le
+    redémarrer.
+- Ce qu'ils font : `forms_browse` liste les formulaires de ce compte (les siens et ceux
+  partagés avec lui, la dernière modification d'abord), lit un formulaire avec ses questions
+  et ses options ou fait défiler les réponses d'un formulaire ; lire les réponses exige le
+  droit de voir les résultats du formulaire. `forms_create` crée un formulaire avec 1 à 50
+  questions dans les huit types de questions de l'application et répond avec le lien de
+  modification du formulaire.
+- Ce qu'ils ne font pas : aucun partage, aucun export, aucune publication, et aucune
+  modification ou suppression d'un formulaire, d'une question ou d'une réponse existante ;
+  une création écrit via l'unique site de PATCH de la base de code, dans le formulaire et
+  les questions qu'elle vient de créer. Un
+  formulaire créé commence non partagé : son propriétaire le vérifie et le publie dans
+  l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
+  créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
+- Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
+  peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté ; le
+  connecteur n'ajoute aucune règle propre ([docs/privacy.md](docs/privacy.md)).
+- Le journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et
+  `offset` d'un appel `forms_browse`, et aucun paramètre d'un appel `forms_create` : tout ce
+  que la création reçoit est du contenu.
+- `forms` n'est pas un nom de bundle : `NC_MCP_DISABLED_TOOLS` ne commute pas ces outils, et
+  ce nom y arrête le serveur au démarrage comme tout nom inconnu.
+- Mesuré sur Nextcloud 34 avec Forms 5.4.5 ; la CI prouve les deux outils via la couche
+  d'outils,
+  [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Désactiver des bundles d'outils
 

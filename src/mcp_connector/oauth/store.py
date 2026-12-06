@@ -299,6 +299,12 @@ CREATE TABLE IF NOT EXISTS flows (
   resource TEXT NOT NULL,
   poll_token_enc BLOB NOT NULL,
   poll_url TEXT,
+  -- Die Login-Flow-v2-Adresse dieses Flows, wie Nextcloud sie beim Start genannt hat.
+  -- Sie gehoert zum Flow, damit die Warteseite den Anmeldelink zeigen kann, ohne ihn
+  -- durch den Browser zu reichen: ein Wert aus der URL muesste erst geprueft werden
+  -- (WR-07), ein Wert aus dieser Spalte kam nie aus einer fremden Hand. Leer in Zeilen,
+  -- die vor der Spalte geschrieben wurden; die Seite zeigt dann keinen Link.
+  login_url TEXT NOT NULL DEFAULT '',
   expires_at INTEGER NOT NULL
 );
 
@@ -416,6 +422,8 @@ class FlowRow:
     resource: str
     poll_token: str
     poll_url: str
+    #: Die Anmeldeadresse dieses Flows; leer bei Zeilen aus der Zeit vor der Spalte.
+    login_url: str
     expires_at: int
 
     def __repr__(self) -> str:
@@ -690,6 +698,7 @@ class OAuthStore:
         resource: str,
         poll_token: str,
         poll_url: str,
+        login_url: str = "",
         now: int | None = None,
     ) -> None:
         """Remember a pending authorization while Nextcloud runs the login."""
@@ -700,8 +709,9 @@ class OAuthStore:
             _purge_expired_rows(conn, moment)
             conn.execute(
                 "INSERT INTO flows (flow_id, client_id, redirect_uri, redirect_uri_explicit, "
-                "code_challenge, state, scopes, resource, poll_token_enc, expires_at, poll_url) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "code_challenge, state, scopes, resource, poll_token_enc, expires_at, "
+                "poll_url, login_url) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     flow_id,
                     client_id,
@@ -714,6 +724,7 @@ class OAuthStore:
                     blob,
                     moment + FLOW_TTL,
                     poll_url,
+                    login_url,
                 ),
             )
 
@@ -726,7 +737,8 @@ class OAuthStore:
         def work(conn: sqlite3.Connection) -> FlowRow | None:
             row = conn.execute(
                 "SELECT flow_id, client_id, redirect_uri, redirect_uri_explicit, code_challenge, "
-                "state, scopes, resource, poll_token_enc, expires_at, poll_url FROM flows "
+                "state, scopes, resource, poll_token_enc, expires_at, poll_url, login_url "
+                "FROM flows "
                 "WHERE flow_id = ? AND expires_at > ?",
                 (flow_id, moment),
             ).fetchone()
@@ -745,6 +757,7 @@ class OAuthStore:
                 poll_token=decrypt(self._key, row[8], aad=row[0]).decode("utf-8"),
                 expires_at=row[9],
                 poll_url=row[10],
+                login_url=row[11] or "",
             )
 
         return await self._read(work)
@@ -2098,6 +2111,11 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
     if "poll_url" not in columns:
         # No endpoint can be recovered for existing flows; load_flow refuses them.
         conn.execute("ALTER TABLE flows ADD COLUMN poll_url TEXT")
+    if "login_url" not in columns:
+        # Leer und nicht NULL: eine aeltere Zeile hat keinen Link, und die Warteseite
+        # zeigt dann eben keinen. Nichts wird nachgetragen, weil die Adresse zu einem
+        # Flow gehoert, der laengst laeuft.
+        conn.execute("ALTER TABLE flows ADD COLUMN login_url TEXT NOT NULL DEFAULT ''")
     columns = {row[1] for row in conn.execute("PRAGMA table_info(auth_codes)")}
     if "redirect_uri_explicit" not in columns:
         conn.execute(

@@ -152,3 +152,36 @@ Held by `tests/unit/test_profile_fields_tools.py` and
 Nextcloud (34, Profile Fields 4.0.0), the search included, is measured by
 `tests/integration/test_profile_fields_live.py`, which runs in CI only. Not
 measured on Nextcloud 35.
+
+## 11. Forms: two opt-in tools, and submissions as personal data
+
+`forms_browse` and `forms_create` work on the Forms app. Both are off by
+default and register only with `NC_MCP_FORMS=on`, set as a deploy variable or
+with the box "Allow reading and creating forms" under Administration settings,
+Security, MCP Connector. A change takes effect after the app was disabled and
+enabled again.
+
+- What they reach: `forms_browse` lists the forms of the connected account
+  (its own and the shared ones), reads one form with its questions and
+  options, or pages through the submissions of one form; reading submissions
+  needs the right to see the results of the form. `forms_create` creates one
+  form with its questions. Both run with the permissions of the connected
+  account and add no rule of their own.
+- What they leave alone: no sharing, no export, no publishing, and no
+  editing or deleting of an existing form, question or submission; a create
+  writes through the one PATCH site in the code base, into the form and the
+  questions it has just created. A created form starts unshared; its owner
+  reviews and publishes it in the Forms app.
+- Whose data moves here: a submission is the answer of the person who filled
+  the form in, personal data and untrusted text at the same time. With the
+  switch on it reaches the assistant like any other read result, and from a
+  hosted assistant it leaves for that assistant's provider (privacy.md spells
+  this out).
+- The audit log (section 7) records at most the parameter names `form_id`,
+  `submissions`, `limit` and `offset` of a `forms_browse` call, and no
+  parameter of a `forms_create` call: everything the create takes is content.
+
+Held by `tests/unit/test_forms_tools.py` and
+`tests/contract/test_audit_surface.py`. The behaviour against a running
+Nextcloud (34, Forms 5.4.5) is measured by
+`tests/integration/test_forms_live.py`, which runs in CI only.

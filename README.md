@@ -62,6 +62,11 @@ You bring the model, and no content leaves your server.
   destination
 - Mail is strictly read only: no sending, no draft, no move, no flag, no delete, and no
   attachment download
+- Forms stay where their owner put them: the Forms tools share or export no form, edit or
+  delete no existing form, question or submission (a create writes through the one PATCH
+  site in the code base, into the form and the questions it has just created), and a
+  created form starts unshared: its owner reviews and publishes it in the Forms app
+  (`NC_MCP_FORMS`, off by default)
 - No admin access: the server acts as one user and inherits exactly that user's permissions
 - No full text search inside file contents unless a search app such as Findling is installed
 
@@ -109,6 +114,8 @@ hand: a contract test reads the live registry and fails if a name or a level dis
 | `contacts_search` | read | Address book contacts |
 | `contacts_create` | create-only | A new contact; existing contacts are never changed |
 | `profile_fields_browse` | read | Fields of the Profile Fields app: own values, and for administrators definitions, values of one account and an exact search; available only when the admin enables `NC_MCP_PROFILE_FIELDS_READ` |
+| `forms_browse` | read | The forms of this account (its own and the shared ones), one form with its questions and options, or one window of its submissions with the answers grouped under their questions; reading submissions needs the right to see the results of the form; available only when the admin enables `NC_MCP_FORMS` |
+| `forms_create` | create-only | A new form with its questions (1 to 50, in the eight question types of the Forms app); the form starts unshared: its owner reviews and publishes it in the Forms app; available only when the admin enables `NC_MCP_FORMS` |
 | `unified_search` | read | The Nextcloud unified search across providers, permission aware |
 | `prepare_context` | read | Files, notes, cards, the next week of events, waiting Talk conversations and unread mail counts in one call |
 | `search` | read | OpenAI compatible search entry point, delegates to unified search |
@@ -161,6 +168,40 @@ missing app is answered in one sentence, never with an empty result.
 - Measured in CI on Nextcloud 34 against the store release of the app (4.0.0),
   [tests/integration/test_profile_fields_live.py](tests/integration/test_profile_fields_live.py).
   Not measured on Nextcloud 35: the app store carries only a nightly of the app for 35.
+
+### Optional Forms integration
+
+- `forms_browse` and `forms_create`: one read-only and one create-only tool for the
+  Nextcloud app Forms, off by default (opt-in). 28 tools by default, 30 with the switch on.
+- Needs the Forms app, installed and enabled.
+- Switch: "Allow reading and creating forms" (`NC_MCP_FORMS`), read at start. A missing, off
+  or unrecognized value leaves the tools off.
+  - Installed from the app store: tick the box under Administration settings, Security, MCP
+    Connector, or run `occ app_api:app:config:set mcp_connector forms --value on` (with
+    `--update-only` once the key exists). A change takes effect after you disable and enable
+    this app again.
+  - Every other mode: set `NC_MCP_FORMS=on` in the environment of the server and restart it.
+- What they do: `forms_browse` lists the forms of this account (its own and the shared ones,
+  newest change first), reads one form with its questions and options, or pages through the
+  submissions of one form; reading submissions needs the right to see the results of the
+  form. `forms_create` creates one form with 1 to 50 questions in the eight question types
+  of the app and answers with the edit link of the form.
+- What they do not: no sharing, no export, no publishing, and no editing or deleting of an
+  existing form, question or submission; a create writes through the one PATCH site in the
+  code base, into the form and the questions it has just created. A created form starts
+  unshared: its owner reviews and publishes
+  it in the Forms app. A timeout of `forms_create` does not mean nothing was created:
+  `forms_browse` lists what is there before the call is repeated.
+- Submissions are personal data of the people who answered the form. Who may see them is
+  decided by Forms with the permissions of the connected account; the connector adds no rule
+  of its own ([docs/privacy.md](docs/privacy.md)).
+- The audit log records the parameter names `form_id`, `submissions`, `limit` and `offset`
+  of a `forms_browse` call and no parameter of a `forms_create` call: everything the create
+  takes is content.
+- `forms` is not a bundle name: `NC_MCP_DISABLED_TOOLS` does not switch these tools, and
+  naming it there stops the server at start like any unknown name.
+- Measured on Nextcloud 34 with Forms 5.4.5; CI proves both tools live through the tool
+  layer, [tests/integration/test_forms_live.py](tests/integration/test_forms_live.py).
 
 ## Switching tool bundles off
 

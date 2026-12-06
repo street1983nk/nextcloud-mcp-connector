@@ -82,8 +82,17 @@ def test_positive_control_the_same_suite_leaks_without_the_hook(
     assert SECRET in output
 
 
-def test_every_form_is_known_to_the_redaction() -> None:
-    import conftest  # the module under test, loaded by pytest from tests/
+def test_every_form_is_known_to_the_redaction(request: pytest.FixtureRequest) -> None:
+    # The module under test is the conftest pytest itself loaded for this run, taken from the
+    # plugin manager and not imported a second time. A plain ``import conftest`` cannot work
+    # here: this project runs with ``--import-mode=importlib`` (pyproject.toml), so tests/ is
+    # never put on the module path, and importing it by file would test a second copy rather
+    # than the hook that is actually redacting this run.
+    conftest = next(
+        plugin
+        for plugin in request.config.pluginmanager.get_plugins()
+        if getattr(plugin, "__file__", None) == str(CONFTEST)
+    )
 
     env = {"NC_MCP_TEST_PASSWORD": SECRET, "NC_MCP_TEST_USER": USER, "NC_MCP_PORT": "8081"}
     forms = conftest.secret_values(env)

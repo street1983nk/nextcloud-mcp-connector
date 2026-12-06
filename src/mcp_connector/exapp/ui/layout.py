@@ -18,6 +18,17 @@ Nextcloud teaches the user that a Nextcloud looking page can come from somewhere
 that is the one lesson this flow must never teach: the password prompt is always
 Nextcloud's own page, and ours must be visibly ours.
 
+Since the owner decision of 2026-12-06 the pages come in two schemes, and the colours live
+in custom properties on ``:root`` so that a scheme is defined in exactly one place instead
+of in twenty one rules. The dark palette is DERIVED from our own ink navy ``#1F3A5F``, a
+lighter navy on a cool neutral ground; it does not borrow a Nextcloud blue, because the
+rule above holds in both schemes and a dark variant is precisely where somebody reaches for
+a familiar blue. ``color-scheme: light dark`` is declared as well, and not just the media
+query: without it a browser keeps form controls, scrollbars and the canvas on their light
+defaults, so a dark page would carry a bright strip down its side. The dark variant costs
+no new route and no new asset either, because it is a media query inside the same nonce
+bound block (D-38), and it needs no script, so the policy above stays exactly as it is.
+
 Every value that reaches the document goes through :func:`_escape`, at the single point
 where the template writes it. The client name goes through :func:`client_name` first:
 it arrives from a dynamic client registration, which is open in the shipped state (D-35),
@@ -115,31 +126,90 @@ ROW_MONO = "mono"
 
 _ROW_LINES = frozenset({ROW_MUTED, ROW_MONO})
 
-#: One block, one nonce, no external asset. The tokens are the ones of 03-UI-SPEC.md:
-#: four type sizes, two weights, spacing in multiples of four, 44px as the smallest
-#: interactive height, 560px of content width, and a focus ring that is never removed.
+#: Lebensdauer eines Login-Flows (``oauth.store.FLOW_TTL``), hier als Zahl, damit diese
+#: Schicht nichts aus dem OAuth-Teil importieren muss. Ein Test haelt beide zusammen.
+FLOW_LIFETIME_S = 1200
+
+#: Der schnelle Takt der Warteseiten: jemand hat gerade geklickt und soll das Ergebnis
+#: sofort sehen. Jeder Seitenaufruf ist genau ein Poll bei Nextcloud (T-03-34).
+REFRESH_SECONDS = 3
+
+#: Der Takt danach. Seit die Warteseite direkt nach dem Start steht, pollt auch ein
+#: liegengelassenes Fenster; mit drei Sekunden waeren das ueber die zwanzig Minuten eines
+#: Flows etwa 400 Anfragen. Gestaffelt sind es etwa 134.
+REFRESH_SECONDS_LATER = 10
+
+#: Wie lange der schnelle Takt gilt.
+FAST_REFRESH_WINDOW_S = 60
+
+
+def refresh_seconds_for(*, remaining_s: float | None) -> int:
+    """Der Takt einer Warteseite, abgeleitet aus der Restlaufzeit des Flows.
+
+    Reine Funktion: in der ersten Minute eines Flows der schnelle Takt, danach der
+    langsame. Ein unbekannter oder unplausibler Wert bekommt den langsamen Takt, weil die
+    Seite dann im Zweifel weniger Last erzeugt.
+    """
+    if remaining_s is None or remaining_s <= 0 or remaining_s > FLOW_LIFETIME_S:
+        return REFRESH_SECONDS_LATER
+    verbraucht = FLOW_LIFETIME_S - remaining_s
+    return REFRESH_SECONDS if verbraucht < FAST_REFRESH_WINDOW_S else REFRESH_SECONDS_LATER
+
+
+def meta_refresh(seconds: int = REFRESH_SECONDS) -> str:
+    """Die ganze Automatik einer Warteseite, als ein Tag ohne Ziel.
+
+    Ohne URL laedt der Browser die Adresse neu, auf der er steht, und die traegt die
+    Flow-Kennung bereits. Darum braucht keine dieser Seiten ein Skript, und darum kann
+    keine von ihnen zu einer fremden Adresse ueberredet werden (T-03-32).
+    """
+    return f'<meta http-equiv="refresh" content="{int(seconds)}">'
+
+
+#: One block, one nonce, no external asset, and now two palettes in it. The tokens are the
+#: ones of 03-UI-SPEC.md: four type sizes, two weights, spacing in multiples of four, 44px
+#: as the smallest interactive height, 560px of content width, and a focus ring that is
+#: never removed. Every colour of every rule below is a ``var(--token)`` reference, so the
+#: two ``:root`` blocks are the only place a colour is chosen.
 STYLESHEET = """
-:root { color-scheme: light; }
+:root {
+  color-scheme: light dark;
+  --bg: #F5F6F7;
+  --surface: #FFFFFF;
+  --fg: #1A1A1A;
+  --fg-muted: #5A6270;
+  --hairline: #D5D8DD;
+  --accent: #1F3A5F;
+  --accent-fill: #1F3A5F;
+  --accent-ink: #FFFFFF;
+  --focus: #1F3A5F;
+  --ink-error: #B3261E;
+  --surface-error: #FFFFFF;
+  --ink-success: #1E6B3A;
+  --surface-success: #FFFFFF;
+  --ink-warning: #8A5A00;
+  --surface-warning: #FFF8E6;
+}
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0;
   padding: 24px 16px;
-  background: #F5F6F7;
-  color: #1A1A1A;
+  background: var(--bg);
+  color: var(--fg);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   font-weight: 400;
   line-height: 1.5;
 }
 header, main, footer { max-width: 560px; margin-left: auto; margin-right: auto; }
-header { border-bottom: 2px solid #1F3A5F; padding-bottom: 8px; }
+header { border-bottom: 2px solid var(--accent); padding-bottom: 8px; }
 .wordmark { font-size: 14px; font-weight: 600; }
-.host { font-size: 14px; font-weight: 400; color: #5A6270; }
+.host { font-size: 14px; font-weight: 400; color: var(--fg-muted); }
 main { margin-top: 48px; }
 footer { margin-top: 32px; }
 .card {
-  background: #FFFFFF;
-  border: 1px solid #D5D8DD;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
   border-radius: 8px;
   padding: 24px;
 }
@@ -152,24 +222,24 @@ h1 {
   line-height: 1.2;
   margin: 0 0 24px;
 }
-h1.tone-error { color: #B3261E; }
-h1.tone-success { color: #1E6B3A; }
+h1.tone-error { color: var(--ink-error); }
+h1.tone-success { color: var(--ink-success); }
 h2 { font-size: 20px; font-weight: 600; line-height: 1.2; margin: 32px 0 16px; }
 p { margin: 0 0 16px; }
 p:last-child { margin-bottom: 0; }
-.muted { color: #5A6270; font-size: 14px; }
+.muted { color: var(--fg-muted); font-size: 14px; }
 .mono {
   font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   font-size: 14px;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
-a { color: #1F3A5F; }
+a { color: var(--accent); }
 ul { margin: 0 0 16px; padding-left: 24px; }
 li { margin-bottom: 8px; }
 ul.rows { list-style: none; padding-left: 0; }
 li.row {
-  border-top: 1px solid #D5D8DD;
+  border-top: 1px solid var(--hairline);
   padding: 16px 0;
   display: flex;
   gap: 16px;
@@ -187,13 +257,25 @@ dd { margin: 4px 0 0; }
   gap: 8px;
   margin: 32px 0;
   padding: 16px;
-  border: 1px solid #D5D8DD;
+  border: 1px solid var(--hairline);
   border-radius: 8px;
 }
 .callout-title { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
-.callout-warning { background: #FFF8E6; border-color: #8A5A00; color: #8A5A00; }
-.callout-error { background: #FFFFFF; border-color: #B3261E; color: #B3261E; }
-.callout-success { background: #FFFFFF; border-color: #1E6B3A; color: #1E6B3A; }
+.callout-warning {
+  background: var(--surface-warning);
+  border-color: var(--ink-warning);
+  color: var(--ink-warning);
+}
+.callout-error {
+  background: var(--surface-error);
+  border-color: var(--ink-error);
+  color: var(--ink-error);
+}
+.callout-success {
+  background: var(--surface-success);
+  border-color: var(--ink-success);
+  color: var(--ink-success);
+}
 .actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
 button {
   font-family: inherit;
@@ -202,20 +284,20 @@ button {
   min-height: 44px;
   min-width: 44px;
   padding: 8px 24px;
-  border: 1px solid #1F3A5F;
+  border: 1px solid var(--accent);
   border-radius: 8px;
   cursor: pointer;
 }
-.btn-primary { background: #1F3A5F; color: #FFFFFF; }
-.btn-secondary { background: #FFFFFF; color: #1F3A5F; }
+.btn-primary { background: var(--accent-fill); color: var(--accent-ink); }
+.btn-secondary { background: var(--surface); color: var(--accent); }
 .action { margin-top: 32px; margin-bottom: 0; }
 .action a { display: inline-block; min-height: 44px; padding: 8px 0; }
 /* ``.action a`` above sets a horizontal padding of zero, and it is more specific than a
    single class, so the button look of an outbound link needs the same specificity. */
 .action .btn-link,
 .btn-link {
-  background: #1F3A5F;
-  color: #FFFFFF;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
   border-radius: 8px;
   font-weight: 600;
   padding: 8px 24px;
@@ -224,8 +306,27 @@ button {
   align-items: center;
 }
 .status { font-weight: 600; }
-:focus-visible { outline: 3px solid #1F3A5F; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (min-width: 600px) { body { padding: 64px 24px; } }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181C;
+    --surface: #1E232A;
+    --fg: #E8EAED;
+    --fg-muted: #A6ADB8;
+    --hairline: #39414C;
+    --accent: #8FB3DE;
+    --accent-fill: #2A3D57;
+    --accent-ink: #F2F5FA;
+    --focus: #8FB3DE;
+    --ink-error: #EFA6A0;
+    --surface-error: #1E232A;
+    --ink-success: #86D2A0;
+    --surface-success: #1E232A;
+    --ink-warning: #E3BC6B;
+    --surface-warning: #2C2415;
+  }
+}
 """
 
 

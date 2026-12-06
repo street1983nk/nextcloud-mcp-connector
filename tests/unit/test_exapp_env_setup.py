@@ -2492,6 +2492,10 @@ def test_every_variable_the_code_reads_is_declared_in_the_manifest(
     ``NC_MCP_PROFILE_FIELDS_READ`` joined before its first release (0.9.0): the tool came
     with a variable only, and this gate held its absence, so a store installation could
     not have switched ``profile_fields_browse`` on.
+
+    ``NC_MCP_FORMS`` joins before its first release (issue 61) for the same reason: the two
+    Forms tools came with a variable only, and without this declaration a store installation
+    could not have switched them on.
     """
     declared = {
         (variable.findtext("name") or "").strip()
@@ -2509,6 +2513,7 @@ def test_every_variable_the_code_reads_is_declared_in_the_manifest(
         config.ENV_FILES_UPDATE,
         config.ENV_TASKS_UPDATE,
         config.ENV_PROFILE_FIELDS_READ,
+        config.ENV_FORMS,
         config.ENV_DISABLED_TOOLS,
         config.ENV_AUDIT_LOG,
         config.ENV_AUDIT_RETENTION_DAYS,

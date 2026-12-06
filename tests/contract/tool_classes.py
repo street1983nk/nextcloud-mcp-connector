@@ -147,6 +147,15 @@ UNAFFECTED: dict[str, str] = {
         "Answers field definitions and profile values of accounts from the Profile Fields "
         "routes and takes no file argument (tools/profile_fields.py:68-75, :82, :104-121, :146)."
     ),
+    "forms_browse": (
+        "Answers the form list, one form with its question texts and options, or one page of "
+        "submissions as the answer texts Forms sent, and takes no file argument "
+        "(tools/forms.py:106-137, :231-271, :324-344)."
+    ),
+    "forms_create": (
+        "Answers the id, title and question count of its own form plus the edit link of that "
+        "form, and takes no file argument (tools/forms.py:139-191)."
+    ),
 }
 
 # The shortest reason the freeze accepts: long enough that "n/a" or "safe" cannot pass.

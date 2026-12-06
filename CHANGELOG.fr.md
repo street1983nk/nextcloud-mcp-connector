@@ -21,6 +21,45 @@ dans [CHANGELOG.md](CHANGELOG.md).
   carnet d'adresses `contacts` du compte, sinon dans le seul carnet d'adresses propre du
   compte si personne d'autre ne le voit ; dans un carnet partagé seulement s'il est nommé,
   jamais dans un carnet généré. 28 outils par défaut. Demandé dans #62.
+- `forms_browse` et `forms_create` : deux outils facultatifs pour l'application Nextcloud
+  Forms, désactivés par défaut derrière un commutateur. `forms_browse` liste les formulaires
+  du compte connecté, lit un formulaire avec ses questions et ses options ou fait défiler les
+  réponses d'un formulaire ; lire les réponses exige le droit de voir les résultats du
+  formulaire. `forms_create` crée un formulaire avec 1 à 50 questions dans les huit types de
+  questions de l'application et répond avec le lien de modification du formulaire. 28 outils
+  par défaut, 30 avec le commutateur activé (#61).
+- Le commutateur « Allow reading and creating forms » (`NC_MCP_FORMS`) figure dans Paramètres
+  d'administration, Sécurité, MCP Connector et est déclaré comme variable d'environnement,
+  pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement
+  prend effet une fois l'application désactivée puis réactivée.
+- Les deux outils ne partagent, n'exportent ni ne publient de formulaire et ne modifient ni
+  ne suppriment de formulaire, de question ou de réponse existante ; `forms_create` écrit
+  via l'unique site de PATCH de la base de code, dans le formulaire et les questions qu'il
+  vient de créer. Un
+  formulaire créé commence non partagé ; son propriétaire le vérifie et le publie dans
+  l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
+  créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
+- Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
+  peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté. Le
+  journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et
+  `offset` d'un appel `forms_browse`, et aucun paramètre d'un appel `forms_create` (#61).
+- La CI installe Forms depuis l'App Store et prouve les deux outils via la couche d'outils
+  dans le job `integration` : les huit types de questions dans leur
+  ordre, une liste déroulante de 196 options en une seule requête, du texte arabe avec
+  guillemets, une virgule et un saut de ligne inchangés en aller-retour, et une erreur de
+  permission nette pour un compte sans le droit de voir les résultats.
+- Si l'application Forms est absente, les deux outils le signalent et indiquent l'étape qui
+  y remédie.
+- Une erreur serveur sur la première requête de `forms_create` (507 compris) indique que le
+  résultat est inconnu ; `forms_browse` montre si le formulaire existe avant de répéter
+  l'appel (#61).
+- `forms_create` ne définit que le titre et la description du formulaire ainsi que
+  `isRequired` et `name` de ses questions, et vérifie que le nouveau formulaire n'est ni
+  ouvert à tous les utilisateurs ni affiché pour eux (#61).
+- Les caractères de contrôle autres que le saut de ligne et la tabulation sont refusés ; le
+  nom d'une question compte au plus 1024 caractères (#61).
+- Les outils Forms exigent Forms avec l'API v3 ; une ligne de réponse sans sa question est
+  signalée comme une erreur (#61).
 
 ### Modifié
 

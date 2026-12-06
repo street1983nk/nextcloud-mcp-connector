@@ -184,7 +184,7 @@ def test_the_integration_job_proves_profile_fields_after_its_suite() -> None:
     """
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     steps = _steps(_job(workflow, "integration"))
-    suite = [i for i, step in enumerate(steps) if step.endswith("uv run pytest -m integration")]
+    suite = [i for i, step in enumerate(steps) if "uv run pytest -m integration" in step]
     install = [i for i, step in enumerate(steps) if "app:install profile_fields" in step]
     measured = [i for i, step in enumerate(steps) if "test_profile_fields_live.py" in step]
     assert len(suite) == len(install) == len(measured) == 1, (suite, install, measured)
@@ -207,6 +207,73 @@ def test_the_integration_job_proves_profile_fields_after_its_suite() -> None:
     )
     assert "PROFILE-FIELDS search without switch: private value admin=" in live
     assert "(skipped|deselected)" in step
+
+
+def test_the_integration_job_installs_the_forms_app_before_the_suite() -> None:
+    """The live proof of ``forms_browse`` and ``forms_create`` needs the Forms app installed.
+
+    ``tests/integration/test_forms_live.py`` runs in its own proof step below, and the
+    job-wide suite runs without it (the deselect is pinned here: the proof may not run
+    twice), so the app has to be there before either measures anything. The guard step is
+    also pinned as the FIRST install attempt: the bootstrap script below it installs the
+    app as its fallback, and a guard that runs second only ever meets "already installed".
+    The step this test
+    pins is the CI guard in the shape of the Profile Fields one (issue 61): a failing
+    install, enable or listing is a finding and never a silent skip, so each failure point
+    carries its own titled error and the step logs the version of record the suite measured.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = _steps(_job(workflow, "integration"))
+    install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+    suite = [i for i, step in enumerate(steps) if "uv run pytest -m integration" in step]
+    bootstrap = [i for i, step in enumerate(steps) if "bootstrap_test_nc.sh" in step]
+    assert len(install) == len(suite) == len(bootstrap) == 1, (install, suite, bootstrap)
+    assert install[0] < suite[0], "the Forms app is installed before the suite measures it"
+    assert install[0] < bootstrap[0], "the guard step is the first install attempt"
+    assert "--deselect tests/integration/test_forms_live.py" in steps[suite[0]]
+    installing = steps[install[0]]
+    assert "::error title=Forms is not installable::" in installing
+    assert "::error title=Forms did not enable::" in installing
+    assert "::error title=Forms is not in the enabled list::" in installing
+    assert "grep -E '^  - forms: '" in installing, "the version of the app in the log"
+
+
+def test_the_forms_live_proof_step_fails_when_the_tests_skip() -> None:
+    """A green badge must mean executed tests (issue 61).
+
+    The shared conftest turns a run without ``NC_MCP_URL`` into green skips and the
+    scaffolding helpers of the file skip on a permission refusal, so the proof runs its
+    own step and that step refuses a run that skipped or deselected anything: the
+    skip-or-deselect check of the Profile Fields step, with its titled error. The step
+    checks the connection first itself, because the conftest would skip without it.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = _steps(_job(workflow, "integration"))
+    proof = [
+        i
+        for i, step in enumerate(steps)
+        if "uv run pytest tests/integration/test_forms_live.py" in step
+    ]
+    install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+    sync = [i for i, step in enumerate(steps) if "uv sync --frozen" in step]
+    assert len(proof) == len(install) == len(sync) == 1, (proof, install, sync)
+    assert install[0] < proof[0], "the app is installed before the proof measures it"
+    assert sync[0] < proof[0], "the locked environment exists before the proof step"
+    proven = steps[proof[0]]
+    assert 'test -n "${NC_MCP_URL}"' in proven
+    assert "grep -E '[0-9]+ (skipped|deselected)'" in proven
+    assert "::error title=Forms live proof incomplete::" in proven
+
+
+def test_the_bootstrap_installs_the_forms_app_like_the_other_apps() -> None:
+    """The other half of the same wiring: the bootstrap script carries ``ensure_app forms``.
+
+    It is what gives local runs and the CI bootstrap the app the live proof creates its
+    forms against; without the line the suite meets a Nextcloud without Forms and the proof
+    fails on the app-missing error instead of measuring the tools.
+    """
+    bootstrap = (ROOT / "scripts" / "bootstrap_test_nc.sh").read_text(encoding="utf-8")
+    assert "\nensure_app forms\n" in bootstrap
 
 
 def test_the_exapp_topology_stays_on_34_0_3_by_default() -> None:

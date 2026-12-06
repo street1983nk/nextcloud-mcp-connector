@@ -51,6 +51,7 @@ ENV_FILES_ROOT = "NC_MCP_FILES_ROOT"
 ENV_FILES_UPDATE = "NC_MCP_FILES_UPDATE"
 ENV_TASKS_UPDATE = "NC_MCP_TASKS_UPDATE"
 ENV_PROFILE_FIELDS_READ = "NC_MCP_PROFILE_FIELDS_READ"
+ENV_FORMS = "NC_MCP_FORMS"
 # Comma separated tool bundle names whose tools are not registered (issue #15).
 ENV_DISABLED_TOOLS = "NC_MCP_DISABLED_TOOLS"
 
@@ -773,6 +774,32 @@ def profile_fields_read_enabled(env: Mapping[str, str] | None = None) -> bool:
     if not value or value in _FALSE_VALUES:
         return False
     logger.warning("%s is invalid; Profile Fields stays disabled.", ENV_PROFILE_FIELDS_READ)
+    return False
+
+
+def forms_enabled(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the Forms tools are available at all (issue 61).
+
+    The direction of :func:`files_update_enabled`, and read the same way: once, when the
+    tools register. The shipped state is off, so an unset, blank or unrecognised value keeps
+    ``forms_browse`` and ``forms_create`` disabled; only an explicitly understood true value
+    enables them. A value nobody understands is named by its field, never quoted.
+    """
+    source = os.environ if env is None else env
+    value = (source.get(ENV_FORMS) or "").strip().lower()
+    if not value:
+        return False
+    if value in _TRUE_VALUES:
+        return True
+    if value in _FALSE_VALUES:
+        return False
+    logger.warning(
+        "%s is neither on nor off, so forms_browse and forms_create stay disabled "
+        "(understood are %s and %s).",
+        ENV_FORMS,
+        ", ".join(sorted(_TRUE_VALUES)),
+        ", ".join(sorted(_FALSE_VALUES)),
+    )
     return False
 
 

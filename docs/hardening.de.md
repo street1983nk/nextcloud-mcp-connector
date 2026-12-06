@@ -164,3 +164,41 @@ Gehalten von `tests/unit/test_profile_fields_tools.py` und
 Nextcloud (34, Profile Fields 4.0.0), die Suche eingeschlossen, misst
 `tests/integration/test_profile_fields_live.py`, und dieser Test läuft nur
 in der CI. Auf Nextcloud 35 nicht gemessen.
+
+## 11. Forms: zwei Opt-in-Werkzeuge und Antworten als personenbezogene Daten
+
+`forms_browse` und `forms_create` arbeiten auf der App Forms. Beide sind
+standardmäßig aus und werden nur mit `NC_MCP_FORMS=on` registriert, gesetzt
+als Deploy-Variable oder über das Kästchen "Allow reading and creating
+forms" unter Administrationseinstellungen, Sicherheit, MCP Connector. Eine
+Änderung wirkt, nachdem die App einmal deaktiviert und wieder aktiviert
+wurde.
+
+- Was sie erreichen: `forms_browse` listet die Formulare des verbundenen
+  Kontos (die eigenen und die geteilten), liest ein Formular mit seinen
+  Fragen und Optionen oder blättert durch die Antworten eines Formulars;
+  Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu
+  sehen. `forms_create` legt ein Formular mit seinen Fragen an. Beide
+  handeln mit den Berechtigungen des verbundenen Kontos und fügen keine
+  eigene Regel hinzu.
+- Was sie in Ruhe lassen: kein Teilen, kein Export, kein Veröffentlichen und
+  kein Bearbeiten oder Löschen eines bestehenden Formulars, bestehender
+  Fragen oder bestehender Antworten; ein Anlegen schreibt über die eine
+  PATCH-Stelle der Codebasis in das gerade angelegte Formular und seine
+  Fragen. Ein angelegtes Formular startet ungeteilt; sein Besitzer prüft und
+  veröffentlicht es in der Forms-App.
+- Wessen Daten hier wandern: eine Antwort ist die Angabe der Person, die das
+  Formular ausgefüllt hat, personenbezogene Daten und unvertrauenswürdiger
+  Text zugleich. Bei eingeschaltetem Schalter erreicht sie den Assistenten
+  wie jedes andere Leseergebnis, und bei einem gehosteten Assistenten
+  verlässt sie den Server Richtung Anbieter dieses Assistenten (privacy.md
+  führt das aus).
+- Das Audit-Log (Abschnitt 7) hält von einem `forms_browse`-Aufruf höchstens
+  die Parameternamen `form_id`, `submissions`, `limit` und `offset` fest und
+  von einem `forms_create`-Aufruf keinen Parameter: alles, was das Anlegen
+  entgegennimmt, ist Inhalt.
+
+Gehalten von `tests/unit/test_forms_tools.py` und
+`tests/contract/test_audit_surface.py`. Das Verhalten gegen eine laufende
+Nextcloud (34, Forms 5.4.5) misst `tests/integration/test_forms_live.py`,
+und dieser Test läuft nur in der CI.
