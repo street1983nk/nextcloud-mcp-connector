@@ -30,6 +30,10 @@ build/
 # The OAuth store of the --manual development mode: encrypted app passwords and token
 # hashes of whoever authorized against a local Nextcloud (config.DEV_STORAGE_DIR).
 .nc-mcp-dev-storage/
+# The documents scripts/ui_scheme_evidence.py renders before it shoots them. Every render
+# carries a fresh style nonce, so a committed copy would differ after every run; the
+# screenshots next to them are the evidence, and the script rebuilds the documents.
+docs/evidence/*/*.html
 
 # Impeccable: per-developer hook settings, never commit
 .impeccable/config.local.json

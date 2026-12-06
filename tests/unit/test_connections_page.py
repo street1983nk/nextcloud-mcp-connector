@@ -587,7 +587,7 @@ def test_the_row_list_is_the_one_new_primitive_of_the_stylesheet() -> None:
     assert "ul.rows" in layout.STYLESHEET
     assert "li.row" in layout.STYLESHEET
     assert ".row-title" in layout.STYLESHEET
-    assert "border-top: 1px solid #D5D8DD" in layout.STYLESHEET
+    assert "border-top: 1px solid var(--hairline)" in layout.STYLESHEET
     assert layout.STYLESHEET.count("#") == len(re.findall(r"#[0-9A-F]{6}", layout.STYLESHEET))
 
 

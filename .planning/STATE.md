@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-14)
 Phase: 35 complete (Einzelphase, Release 0.9.0)
 Plan: keiner
 Status: Awaiting next milestone
-Last activity: 2026-11-21, Phase 35 abgeschlossen, 0.9.0 im Store
+Last activity: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus der eigenen Seiten) lokal fertig, wartet auf Abnahme und Push-Go
 
 ## Performance Metrics
 
@@ -909,6 +909,7 @@ Items acknowledged and deferred at milestone close on 2026-11-14 (v1.8):
 
 | Date | Task | Commits | Directory |
 |------|------|---------|-----------|
+| 2026-12-06 | Dunkelmodus der eigenen HTML-Seiten: `layout.STYLESHEET` auf 15 semantische Token umgestellt, `color-scheme: light dark`, eine `prefers-color-scheme: dark`-Variante, kein Farbliteral mehr in einer Regel. Palette abgeleitet, nicht geliehen (dunkler Akzent #8FB3DE aus Ink Navy, T-03-23). Kontraste als Unit-Test gerechnet, niedrigster Wert hell 5,48:1 und dunkel 6,99:1, Hairline als benannte Ausnahme. 90 Playwright-Aufnahmen (15 Seiten x hell/dunkel x 360/600/1280). Helle Darstellung unverändert, per Test auf die ausgelieferten Werte gepinnt. DESIGN.md auf ihrem eigenen Branch `docs/design-context` nachgezogen (5a662b00), Owner-Entscheid vom 06.12. NUR LOKAL auf feat/261206-ui-dark-mode, kein Push. | 13410739, 01857083 | .planning/quick/261206-l23-dunkelmodus-fuer-die-eigenen-html-seiten/ |
 | 2026-11-26 | Issue 60 (LDAP/AD, Login per E-Mail): DAV-Homes, systemtags-Home, Admin-Vergleich, Kalender-/Kontakt-Home nutzen die gespeicherte Konto-ID (`Credentials.account_id`/`account`), Basic bleibt beim Login-Namen; Impersonation mit principal; Cache-Keys um die ID erweitert; Legacy/Passthrough/stdio unverändert. Mutation 31/37 rot, 8349 passed. NUR LOKAL, Grundlage 0.9.1, Integration/Live offen. | fbbab53a, 6ee89ea5, 7bfb19e7 | .planning/quick/261126-i60-issue-60-konto-id-in-dav-pfaden/ |
 | 2026-11-18 | Livetest PR #49 (NC 34.0.3, Profile Fields 4.0.0) ergab Text-/Dokufehler: Admin-Formular-Einleitung zählt jetzt zehn Felder und alle fünf Schalter, Ort überall mit Sicherheit/Security/Sécurité, deutscher Nextcloud-Begriff Administrationseinstellungen (l10n geprüft), oauth-setup.md mit allen zehn Feldern, Screenshot admin-settings.png neu; Wahrheitstest test_docs_admin_form_truth.py (19), Gegenprobe rot/grün, 8312 passed; im Squash-Merge von PR #49. | 8bc2aaa2, 920f42ee, 4e68000a, 8556cec3 (Squash 66ffa30d) | .planning/quick/261118-ryx-admin-formular-und-doku-auf-10-felder-br/ |
 | 2026-10-22 | Issue #31: files_update folgt dem aufgelösten Admin-Schalter (Server-Import nach _resolved_env, NC_MCP_FILES_UPDATE als zweiter Schlüssel nach os.environ); Regressionstests im frischen Interpreter, Gegenprobe rot/grün, alle Gates grün; Release 0.6.1. | 9c3422d | .planning/quick/261022-vg2-fix-issue-31-files-update-admin-setting/ |
