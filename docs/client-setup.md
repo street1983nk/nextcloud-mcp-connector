@@ -354,9 +354,13 @@ What happens after you enter it:
 3. It opens a browser window. What you see there is **Nextcloud's own sign in page** on your
    own instance, with your own login and your own second factor. This connector never asks
    for your password and has no input field for one.
-4. After the sign in you get one page from the connector that names the client, your account
-   and what the connection may do, with an "Approve access" and a "Deny access" button.
-5. Approving sends the browser back to the client, which is connected from then on.
+4. While the sign in runs, the connector shows a waiting page that names the client and
+   carries the sign in link; it checks by itself every few seconds. Nextcloud will tell you
+   in its own window that you can close it: come back to the connector page, because the
+   connection is only finished after the next step.
+5. The connector then shows one page that names the client, your account and what the
+   connection may do, with an "Approve access" and a "Deny access" button.
+6. Approving sends the browser back to the client, which is connected from then on.
 
 The connection appears under **Settings, Security, Devices and sessions** with the name of
 the client, prefixed by `MCP Connector:`. Ending it there ends it immediately, and so does

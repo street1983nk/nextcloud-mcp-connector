@@ -35,6 +35,7 @@ import logging
 import secrets
 import time
 from collections.abc import Awaitable, Callable, Mapping
+from urllib.parse import urlencode
 
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
@@ -50,7 +51,6 @@ from ..exapp.ui.connect import (
     CONNECT_PATH,
     FLOW_PARAM,
     WAIT_PATH,
-    handoff_page,
     invitation_page,
     result_page,
     waiting_page,
@@ -227,12 +227,23 @@ async def _start(
             resource="",
             poll_token=started.poll_token,
             poll_url=started.poll_url,
+            # Der Anmeldelink gehoert in die Zeile: die Warteseite zeigt ihn dann, ohne
+            # dass er durch den Browser laufen und dort geprueft werden muss (WR-07).
+            login_url=started.login_url,
         )
     except Exception:
         logger.exception("the login flow could not be written to the store")
         return _generic("the flow record could not be written", env)
 
-    return handoff_page(started.login_url, flow_id, env=env)
+    # Weiter auf die Warteseite statt auf eine eigene Uebergabeseite (issue 66): diese
+    # pollt und laedt sich selbst neu, der Ablauf bleibt also nicht stehen, wenn Nextcloud
+    # im anderen Fenster sagt, man koenne es schliessen. Ein Redirect und keine gerenderte
+    # Antwort, damit ein Reload den POST nicht wiederholt, wie bei ``_cancel``.
+    return RedirectResponse(
+        f"{WAIT_PATH}?{urlencode({FLOW_PARAM: flow_id})}",
+        status_code=303,
+        headers=dict(NO_STORE),
+    )
 
 
 async def _cancel(flow_id: str, store: StoreProvider, env: Mapping[str, str] | None) -> Response:
@@ -290,7 +301,12 @@ async def _wait(
 
     result = await loginflow.poll_once(row.poll_token, row.poll_url, target=nextcloud)
     if result.outcome == loginflow.POLL_PENDING:
-        return waiting_page(flow_id, env=env)
+        return waiting_page(
+            flow_id,
+            login_url=row.login_url,
+            remaining_s=max(0.0, float(row.expires_at - _now())),
+            env=env,
+        )
     if result.outcome != loginflow.POLL_DONE or result.credentials is None:
         return _generic("the login flow poll failed", env)
 

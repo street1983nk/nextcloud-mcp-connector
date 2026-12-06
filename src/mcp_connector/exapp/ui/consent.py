@@ -60,7 +60,6 @@ __all__ = [
     "consent_url",
     "denied_page",
     "empty_page",
-    "handoff_page",
     "meta_refresh",
     "wait_path",
     "waiting_page",
@@ -98,11 +97,6 @@ LOGIN_PARAM = "login"
 STEP_PARAM = "step"
 STEP_WAIT = "wait"
 
-#: The pace of the waiting screen (03-UI-SPEC.md, S2). One poll per load, so this number is
-#: also the load a running sign in puts on Nextcloud: one request every three seconds, for
-#: at most the twenty minutes a flow lives.
-REFRESH_SECONDS = 3
-
 #: Which of the two buttons was pressed. Both are submit buttons of one form, so the name
 #: of the field is the same and only the value differs (03-UI-SPEC.md, S3).
 DECISION_PARAM = "decision"
@@ -122,18 +116,22 @@ def consent_url(public_base: str, flow_id: str, login_url: str) -> str:
     sees: HaRP strips the prefix, so a redirect to ``/authorize/consent`` would send the
     browser to the root of the Nextcloud domain, where this app is not.
     """
-    query = urlencode({FLOW_PARAM: flow_id, LOGIN_PARAM: login_url})
+    # Der Warteschritt gehoert in die Weiterleitung (issue 66): ohne ihn landet der
+    # Browser auf einer Seite, die nicht pollt, und der Ablauf steht still, bis jemand
+    # "Check now" findet. Der Meta-Refresh laedt dieselbe Adresse neu und behaelt ihn
+    # dadurch, ohne dass die Seite ein Ziel braucht.
+    query = urlencode({FLOW_PARAM: flow_id, LOGIN_PARAM: login_url, STEP_PARAM: STEP_WAIT})
     return f"{public_base}{CONSENT_PATH}?{query}"
 
 
-def meta_refresh(seconds: int = REFRESH_SECONDS) -> str:
-    """The whole automation of the waiting screen, as one tag without a target.
-
-    Without a URL the browser reloads the address it is on, which already carries the flow
-    id and the step. That is why this page needs no script, and why it cannot be talked
-    into reloading somewhere else.
-    """
-    return f'<meta http-equiv="refresh" content="{int(seconds)}">'
+# Takt und Refresh-Tag stehen in ``layout``: alle drei Warteseiten dieser Anwendung
+# brauchen dieselbe Staffelung, und drei Kopien derselben Zahl waeren drei Orte, an denen
+# sie auseinanderlaufen kann. Die Namen bleiben hier sichtbar, weil Tests sie hier lesen.
+FLOW_LIFETIME_S = layout.FLOW_LIFETIME_S
+REFRESH_SECONDS = layout.REFRESH_SECONDS
+REFRESH_SECONDS_LATER = layout.REFRESH_SECONDS_LATER
+refresh_seconds_for = layout.refresh_seconds_for
+meta_refresh = layout.meta_refresh
 
 
 def empty_page(*, env: Mapping[str, str] | None = None) -> Response:
@@ -146,37 +144,51 @@ def empty_page(*, env: Mapping[str, str] | None = None) -> Response:
     )
 
 
-def handoff_page(
-    client_name: str,
-    login_url: str,
+def waiting_page(
     flow_id: str,
     *,
+    client_name: str = "",
+    login_url: str = "",
+    remaining_s: float | None = None,
     env: Mapping[str, str] | None = None,
 ) -> Response:
-    """S1: who is asking, and the one link that leaves this application."""
-    name = layout.client_name(client_name)
-    return layout.page(
-        strings.SIGNIN_TITLE,
-        [
-            layout.paragraph(strings.SIGNIN_BODY.format(client=name, host=_host(env))),
-            layout.external_action(strings.SIGNIN_CTA, login_url),
-            _onwards(flow_id, env),
-        ],
-        env=env,
+    """S2: the refreshing screen. Every load of it is exactly one poll at Nextcloud.
+
+    Seit issue 66 ist das auch der Ort des Anmeldelinks, und damit die einzige Seite
+    dieses Schritts. Der Link verschwindet nicht nach drei Sekunden, weil die Seite sich
+    auf dieselbe Adresse neu laedt und ihn jedes Mal mitrendert; genau das war der Grund,
+    ihn urspruenglich auf eine Seite ohne Refresh zu legen.
+
+    ``remaining_s`` ist die Restlaufzeit des Flows und bestimmt den Takt
+    (:func:`refresh_seconds_for`); ohne Angabe gilt der langsame Takt.
+    """
+    teile: list[str] = [layout.status_line(strings.WAIT_STATUS.format(host=_host(env)))]
+    if client_name:
+        # Wer fragt, stand auf der fruehenen eigenen Anmeldeseite; diese Seite hat sie
+        # ersetzt, also gehoert die Angabe hierher und nicht erst auf die Zustimmung.
+        teile.append(
+            layout.paragraph(
+                strings.SIGNIN_BODY.format(client=layout.client_name(client_name), host=_host(env))
+            )
+        )
+    teile.append(layout.paragraph(strings.WAIT_BODY))
+    teile.append(layout.paragraph(strings.WAIT_COME_BACK))
+    if login_url:
+        # Der Link steht NACH den beiden Absaetzen, nicht zwischen ihnen: ``.action``
+        # traegt bewusst ``margin-bottom: 0``, weil der Block auf den anderen Seiten das
+        # letzte Element ist. Mit Text darunter klebte er daran.
+        teile.append(layout.external_action(strings.SIGNIN_CTA, login_url))
+    teile.append(_onwards(flow_id, env))
+    takt = (
+        refresh_seconds_for(remaining_s=remaining_s)
+        if remaining_s is not None
+        else REFRESH_SECONDS_LATER
     )
-
-
-def waiting_page(flow_id: str, *, env: Mapping[str, str] | None = None) -> Response:
-    """S2: the refreshing screen. Every load of it is exactly one poll at Nextcloud."""
     return layout.page(
         strings.WAIT_TITLE,
-        [
-            layout.status_line(strings.WAIT_STATUS.format(host=_host(env))),
-            layout.paragraph(strings.WAIT_BODY),
-            _onwards(flow_id, env),
-        ],
+        teile,
         env=env,
-        head_extra=meta_refresh(),
+        head_extra=meta_refresh(takt),
     )
 
 

@@ -115,6 +115,46 @@ ROW_MONO = "mono"
 
 _ROW_LINES = frozenset({ROW_MUTED, ROW_MONO})
 
+#: Lebensdauer eines Login-Flows (``oauth.store.FLOW_TTL``), hier als Zahl, damit diese
+#: Schicht nichts aus dem OAuth-Teil importieren muss. Ein Test haelt beide zusammen.
+FLOW_LIFETIME_S = 1200
+
+#: Der schnelle Takt der Warteseiten: jemand hat gerade geklickt und soll das Ergebnis
+#: sofort sehen. Jeder Seitenaufruf ist genau ein Poll bei Nextcloud (T-03-34).
+REFRESH_SECONDS = 3
+
+#: Der Takt danach. Seit die Warteseite direkt nach dem Start steht, pollt auch ein
+#: liegengelassenes Fenster; mit drei Sekunden waeren das ueber die zwanzig Minuten eines
+#: Flows etwa 400 Anfragen. Gestaffelt sind es etwa 134.
+REFRESH_SECONDS_LATER = 10
+
+#: Wie lange der schnelle Takt gilt.
+FAST_REFRESH_WINDOW_S = 60
+
+
+def refresh_seconds_for(*, remaining_s: float | None) -> int:
+    """Der Takt einer Warteseite, abgeleitet aus der Restlaufzeit des Flows.
+
+    Reine Funktion: in der ersten Minute eines Flows der schnelle Takt, danach der
+    langsame. Ein unbekannter oder unplausibler Wert bekommt den langsamen Takt, weil die
+    Seite dann im Zweifel weniger Last erzeugt.
+    """
+    if remaining_s is None or remaining_s <= 0 or remaining_s > FLOW_LIFETIME_S:
+        return REFRESH_SECONDS_LATER
+    verbraucht = FLOW_LIFETIME_S - remaining_s
+    return REFRESH_SECONDS if verbraucht < FAST_REFRESH_WINDOW_S else REFRESH_SECONDS_LATER
+
+
+def meta_refresh(seconds: int = REFRESH_SECONDS) -> str:
+    """Die ganze Automatik einer Warteseite, als ein Tag ohne Ziel.
+
+    Ohne URL laedt der Browser die Adresse neu, auf der er steht, und die traegt die
+    Flow-Kennung bereits. Darum braucht keine dieser Seiten ein Skript, und darum kann
+    keine von ihnen zu einer fremden Adresse ueberredet werden (T-03-32).
+    """
+    return f'<meta http-equiv="refresh" content="{int(seconds)}">'
+
+
 #: One block, one nonce, no external asset. The tokens are the ones of 03-UI-SPEC.md:
 #: four type sizes, two weights, spacing in multiples of four, 44px as the smallest
 #: interactive height, 560px of content width, and a focus ring that is never removed.

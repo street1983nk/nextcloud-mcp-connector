@@ -801,8 +801,14 @@ def test_the_sign_in_and_consent_texts_name_the_nextcloud() -> None:
         config.ENV_URL: "https://cloud.example.com",
         config.ENV_PUBLIC_URL: PUBLIC_URL,
     }
-    handoff = ui_consent.handoff_page(
-        "ChatGPT", "https://cloud.example.com/login/v2/flow/abc", "flow-1", env=env
+    # Seit issue 66 gibt es keine eigene Anmeldeseite mehr: die Warteseite traegt den
+    # Link, den Namen des Clients und den Hinweis zum Zurueckkommen.
+    handoff = ui_consent.waiting_page(
+        "flow-1",
+        client_name="ChatGPT",
+        login_url="https://cloud.example.com/login/v2/flow/abc",
+        remaining_s=1190,
+        env=env,
     )
     consent = ui_consent.consent_page(
         "ChatGPT",

@@ -574,12 +574,22 @@ def normalized(body: str) -> str:
 
 
 def started_flow(client: TestClient) -> str:
+    """Start an enrollment and return its flow id.
+
+    Seit issue 66 antwortet der Start mit einem 303 auf die Warteseite: die pollt und
+    laedt sich selbst neu, der Ablauf bleibt also nicht stehen, wenn Nextcloud im anderen
+    Fenster das Schliessen anbietet. Dem Redirect wird hier nicht gefolgt, sonst pollte
+    jeder Aufbau schon beim Start.
+    """
     response = client.post(
-        ui_exchange.ENROLL_PATH, data={ui_exchange.ACTION_FIELD: ui_exchange.ACTION_START}
+        ui_exchange.ENROLL_PATH,
+        data={ui_exchange.ACTION_FIELD: ui_exchange.ACTION_START},
+        follow_redirects=False,
     )
-    assert response.status_code == 200
-    assert LOGIN_URL in response.text
-    return flow_id_of(response.text)
+    assert response.status_code == 303, response.text
+    match = re.search(rf"{ui_exchange.FLOW_PARAM}=([A-Za-z0-9_-]+)", response.headers["location"])
+    assert match is not None, response.headers["location"]
+    return match.group(1)
 
 
 def test_the_read_and_the_start_have_their_two_throttle_classes() -> None:

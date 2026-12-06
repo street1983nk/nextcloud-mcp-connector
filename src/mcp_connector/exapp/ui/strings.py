@@ -172,6 +172,7 @@ __all__ = [
     "SWITCH_TURN_OFF",
     "SWITCH_TURN_ON",
     "WAIT_BODY",
+    "WAIT_COME_BACK",
     "WAIT_STATUS",
     "WAIT_TITLE",
     "WORDMARK",
@@ -212,6 +213,13 @@ WAIT_STATUS = "Waiting for your sign in at {host}."
 WAIT_BODY = (
     "Finish the sign in in the other window. This page checks every few seconds and "
     "continues on its own as soon as you are signed in."
+)
+
+# Nextcloud tells people on its own page that they can close the window, and some read
+# that as the end of the whole thing (issue 66). This line is the answer to that page.
+WAIT_COME_BACK = (
+    "When Nextcloud says you can close its window, come back here: the connection is only "
+    "finished after you press Approve access."
 )
 
 # --- Secondary actions, shared across the screens ----------------------------------------

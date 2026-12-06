@@ -54,7 +54,6 @@ __all__ = [
     "TOKEN_PARAM",
     "Binding",
     "bound_page",
-    "handoff_page",
     "identity_page",
     "invitation_page",
     "waiting_page",
@@ -134,40 +133,36 @@ def invitation_page(
     return layout.page(strings.EXCHANGE_TITLE, blocks, env=env, status_code=status_code)
 
 
-def handoff_page(login_url: str, flow_id: str, *, env: Mapping[str, str] | None = None) -> Response:
-    """The sign in Nextcloud just opened, in a window of its own.
-
-    The only page of this surface that links out of the application, and the only one that
-    shows the sign in link at all: the waiting screen behind it refreshes itself, and a
-    link that disappears three seconds after it appeared is worse than one a user reaches
-    again through "Start over".
-    """
-    return layout.page(
-        strings.CONNECT_HANDOFF_TITLE.format(host=_host(env)),
-        [
-            layout.paragraph(strings.CONNECT_HANDOFF_BODY),
-            layout.external_action(strings.SIGNIN_CTA, login_url),
-            _onwards(flow_id, env),
-        ],
-        env=env,
-    )
-
-
-def waiting_page(flow_id: str, *, env: Mapping[str, str] | None = None) -> Response:
+def waiting_page(
+    flow_id: str,
+    *,
+    login_url: str = "",
+    remaining_s: float | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Response:
     """The refreshing screen. Every load of it is exactly one poll at Nextcloud.
 
     The refresh tag carries no target, so the browser reloads the address it is on, which
     already carries the flow id; the id never stands in the readable text.
+
+    Seit issue 66 traegt diese Seite den Anmeldelink, und es gibt keine eigene
+    Uebergabeseite mehr davor: die hatte keinen Refresh, also blieb der Ablauf stehen,
+    sobald Nextcloud im anderen Fenster das Schliessen anbot. ``login_url`` stammt aus
+    der Flow-Zeile, nie aus der Adresse im Browser (WR-07).
     """
+    teile: list[str] = [
+        layout.status_line(strings.WAIT_STATUS.format(host=_host(env))),
+        layout.paragraph(strings.EXCHANGE_WAIT_BODY),
+        layout.paragraph(strings.WAIT_COME_BACK),
+    ]
+    if login_url:
+        teile.append(layout.external_action(strings.SIGNIN_CTA, login_url))
+    teile.append(_onwards(flow_id, env))
     return layout.page(
         strings.CONNECT_WAIT_TITLE,
-        [
-            layout.status_line(strings.WAIT_STATUS.format(host=_host(env))),
-            layout.paragraph(strings.EXCHANGE_WAIT_BODY),
-            _onwards(flow_id, env),
-        ],
+        teile,
         env=env,
-        head_extra=_meta_refresh(),
+        head_extra=_meta_refresh(layout.refresh_seconds_for(remaining_s=remaining_s)),
     )
 
 
