@@ -23,7 +23,8 @@ ENTSCHEID Q-37-04-nachtrag antwort=Positivliste title, description am Formular u
 # am 07.12.2026 auf main (Squash 01186995). Teil B der Phase 37 ist damit nicht mehr nötig:
 # geprüft wurde der gemergte Code im Audit vom 06.12. plus Nachzug. Offen ist nur Teil A.
 
-# NOCH OFFEN, blockiert 37-03 und 37-04: die beiden Messfreigaben. Entwurf mit Empfehlung
-# steht in raw/37-01-owner-fragen.md. Ohne diese Zeilen startet kein Docker-Block.
-# FREIGABE messung-nc34 antwort=<...> datum=<...>
-# FREIGABE messung-nc35 antwort=<...> datum=<...>
+# Antworten des Owners am 07.12.2026, Checkpoint 37-01 Task 3 (AskUserQuestion, zwei Fragen).
+# Entwurf mit Empfehlung und Begründung stand in raw/37-01-owner-fragen.md.
+ENTSCHEID Q-37-05-umfang antwort=Auf den Kern kürzen: Teil A misst je Rolle die Ergebnisseite der Forms-Oberfläche gegen die API-Antwort auf NC 34 und NC 35, Routen und Anlegekette werden nicht erneut durchmessen datum=2026-12-07
+FREIGABE messung-nc34 antwort=Beide frei, Forms bleibt nach der Messung installiert datum=2026-12-07
+FREIGABE messung-nc35 antwort=Beide frei, Forms bleibt nach der Messung installiert datum=2026-12-07
