@@ -398,3 +398,102 @@ def test_live_takes_the_arguments_the_plan_names() -> None:
     # Counter-check: an instance this plan never measures is refused by the parser itself.
     with pytest.raises(SystemExit):
         parser.parse_args(["live", "--instance", "nc33", "--env-file", "x", "--out", "y"])
+
+
+# --- the readers of the run (plan 37-02, task 2) ------------------------------------------------
+
+
+def test_submissions_of_reads_rows_and_the_total() -> None:
+    rows, total = measure.submissions_of(
+        {"submissions": [{"id": 1}, {"id": 2}], "filteredSubmissionsCount": 7}
+    )
+    assert (rows, total) == (2, 7)
+    # Counter-check: an answer without the envelope fields is no measurement of a total.
+    assert measure.submissions_of({"questions": []}) == (0, None)
+    assert measure.submissions_of([{"id": 1}]) == (1, None)
+
+
+def test_forms_of_keeps_our_labels_and_counts_the_foreign_ones() -> None:
+    labels, foreign = measure.forms_of(
+        [
+            {"id": 3, "title": "p37-F2-aa11"},
+            {"id": 4, "title": "p37-F1-bb22"},
+            {"id": 5, "title": "Mitarbeiterbefragung"},
+        ]
+    )
+    assert labels == ("F1", "F2")
+    assert foreign == 1
+    # Counter-check: a refusal has no list at all, and that is not an empty list of ours.
+    assert measure.forms_of(None) == ((), 0)
+
+
+def test_last_fields_takes_the_last_matching_line_of_a_protocol() -> None:
+    text = "\n".join(
+        [
+            "BASELINE nc34 phase=vorher forms=1 konten=0",
+            "BASELINE nc34 phase=nachher forms=6 konten=6",
+            "BASELINE nc34 phase=vorher forms=2 konten=0",
+            "FORMSEINSTELLUNG key=allowPermitAll wert=standard",
+        ]
+    )
+    assert measure.last_fields(text, "BASELINE", phase="vorher")["forms"] == "2"
+    assert measure.last_fields(text, "FORMSEINSTELLUNG", key="allowPermitAll")["wert"] == "standard"
+    # Counter-check: a marker that is not in the text answers with nothing.
+    assert measure.last_fields(text, "MATRIX") == {}
+
+
+def test_baseline_before_is_the_state_in_front_of_the_build() -> None:
+    text = "BASELINE nc35 phase=vorher forms=0 fragen=0 konten=0 gruppe=nein app=5.4.4"
+    before = measure.baseline_before(text)
+    assert before["forms"] == "0"
+    assert before["app"] == "5.4.4"
+    assert "phase" not in before
+    # Counter-check: a protocol without a line in front of the build has no baseline.
+    assert measure.baseline_before("BASELINE nc35 phase=nachher forms=0") == {}
+
+
+def test_the_build_covers_every_question_type_and_every_role() -> None:
+    assert tuple(question.kind for question in measure.F1_QUESTIONS) == measure.QUESTION_TYPES
+    with_options = {question.kind for question in measure.F1_QUESTIONS if question.options}
+    assert with_options == set(measure.CHOICE_TYPES)
+    shared_with = {share[2] for share in measure.BUILD_SHARES}
+    for role in ("res", "sub", "subself"):
+        assert measure.ROLE_ACCOUNTS[role] in shared_with, role
+    assert measure.GROUP in shared_with
+    # Counter-check: the two roles without a share of their own are not in the table.
+    assert measure.ROLE_ACCOUNTS["foreign"] not in shared_with
+    assert measure.ROLE_ACCOUNTS["admin"] not in shared_with
+
+
+def test_setup_pairs_are_the_fixture_keys_and_nothing_else() -> None:
+    assert set(measure.setup_pairs("F2")) == {"access"}
+    assert set(measure.setup_pairs("F3")) == {"access"}
+    assert set(measure.setup_pairs("F5")) == {"isAnonymous"}
+    assert measure.setup_pairs("F4")["expires"] < 0 + 2**31
+    # Counter-check: F1 is the plain shared form and gets no state key at all.
+    assert measure.setup_pairs("F1") == {}
+
+
+def test_cell_forms_measures_the_list_routes_once_and_the_probe_on_f1() -> None:
+    assert measure.cell_forms("forms_shared") == (measure.FORM_ANY,)
+    assert measure.cell_forms("submission") == ("F1",)
+    assert measure.cell_forms("submissions") == measure.FORMS
+    # Counter-check: every route of the matrix has a form list, and none of them is empty.
+    for route in measure.MEASURED_ROUTES:
+        assert measure.cell_forms(route)
+
+
+def test_teardown_and_scan_are_reachable_from_the_command_line() -> None:
+    parser = measure.build_parser()
+    args = parser.parse_args(
+        ["teardown", "--instance", "nc35", "--env-file", ".env.nc35", "--out", "o.txt"]
+    )
+    assert args.command == "teardown"
+    assert args.instance == "nc35"
+    scanned = parser.parse_args(["scan", "--env-file", ".env.exapp", "raw/37-03.txt"])
+    assert scanned.files == [Path("raw/37-03.txt")]
+    compared = parser.parse_args(["compare", "--file", "v.txt", "--out", "o.txt"])
+    assert compared.file == Path("v.txt")
+    # Counter-check: the parser refuses a subcommand this program does not have.
+    with pytest.raises(SystemExit):
+        parser.parse_args(["absent", "--instance", "nc34"])

@@ -53,15 +53,23 @@ that is the job of the executing plan (37-RULES.md section 5).
 """
 
 import argparse
+import asyncio
+import base64
 import importlib.util
 import json
 import re
+import secrets
 import sys
+import time
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+
+import httpx
+
+from mcp_connector.nextcloud.credentials import MODE_APPAPI, MODE_BASIC, Credentials
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SPIKE_FILE = REPO_ROOT / "scripts" / "tasks_spike.py"
@@ -109,7 +117,6 @@ FORMS = ("F1", "F2", "F3", "F4", "F5")
 FORM_ANY = "-"
 FORMS_APP = "forms"
 FORMS_BASE = "/ocs/v2.php/apps/forms/api/v3"
-CAPABILITIES_ROUTE = "/ocs/v2.php/cloud/capabilities"
 #: Without this header Forms answers 412 "CSRF check failed" (docs/API_v3.md).
 OCS_HEADERS = {"OCS-APIRequest": "true", "Accept": "application/json"}
 JSON_HEADERS = {**OCS_HEADERS, "Content-Type": "application/json"}
@@ -606,6 +613,1146 @@ def candidate_ips(inspect_output: str) -> tuple[str, ...]:
     return tuple(found)
 
 
+# --- protocol files of earlier runs --------------------------------------------------------------
+
+
+def last_fields(text: str, marker: str, **must: str) -> dict[str, str]:
+    """The ``key=value`` fields of the last line that starts with ``marker`` and matches ``must``.
+
+    A later invocation of this program cannot remember what an earlier one measured, so the
+    protocol file is the memory: the baseline before the build and the admin settings of
+    Forms are read back out of it instead of being passed in by hand.
+    """
+    found: dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.startswith(marker):
+            continue
+        fields = dict(_FIELD.findall(line))
+        if all(fields.get(key) == value for key, value in must.items()):
+            found = fields
+    return found
+
+
+def baseline_before(text: str) -> dict[str, str]:
+    """The numbers of the last ``BASELINE ... phase=vorher`` line of a protocol file."""
+    fields = last_fields(text, "BASELINE", phase="vorher")
+    return {key: value for key, value in fields.items() if key != "phase"}
+
+
+def forms_of(data: Any) -> tuple[tuple[str, ...], int]:
+    """The labels of our own forms in a list answer, and how many foreign ones it carried.
+
+    Only the label of a title this program wrote is kept; a form of the instance that is not
+    ours is counted, never named and never compared against the hypothesis.
+    """
+    labels: list[str] = []
+    foreign = 0
+    for entry in data if isinstance(data, list) else []:
+        title = str(entry.get("title", "")) if isinstance(entry, Mapping) else ""
+        label = label_of_title(title)
+        if label is None:
+            foreign += 1
+        else:
+            labels.append(label)
+    return tuple(sorted(labels)), foreign
+
+
+def submissions_of(data: Any) -> tuple[int, int | None]:
+    """The rows and the ``filteredSubmissionsCount`` of a submissions answer."""
+    if isinstance(data, Mapping):
+        rows = data.get("submissions")
+        total = data.get("filteredSubmissionsCount")
+        return (
+            len(rows) if isinstance(rows, list) else 0,
+            total if isinstance(total, int) else None,
+        )
+    if isinstance(data, list):
+        return len(data), None
+    return 0, None
+
+
+# --- the state of one invocation -----------------------------------------------------------------
+
+
+@dataclass
+class FormRef:
+    """One form of the data build: label, id, hash, its questions and its answers.
+
+    The hash opens the results page of Forms and is therefore treated like a token: it goes
+    into the file under ``--scratch`` and never into a protocol.
+    """
+
+    label: str
+    form_id: int
+    form_hash: str
+    questions: dict[str, int] = field(default_factory=dict)
+    submissions: dict[str, int] = field(default_factory=dict)
+    markers: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class Run:
+    """Everything one invocation carries: the target, the credentials it minted, the cells."""
+
+    target: Target
+    env: Mapping[str, str]
+    out: Path
+    scratch: Path | None
+    forms_version: str
+    passwords: dict[str, str] = field(default_factory=dict)
+    tokens: dict[str, str] = field(default_factory=dict)
+    refs: dict[str, FormRef] = field(default_factory=dict)
+    basic: dict[tuple[str, str, str], Observation] = field(default_factory=dict)
+    findings: list[str] = field(default_factory=list)
+
+
+# --- the gates of 37-RULES section 5 -------------------------------------------------------------
+
+
+def gates(target: Target) -> None:
+    """The docker gate and the RAM gate, in that order, before anything is read.
+
+    This program starts and stops nothing, that is the job of the executing plan. It only
+    refuses to measure next to a foreign run, with too little free memory, or when the
+    instance it should read is not up.
+    """
+    lines = spike.container_lines()
+    own = own_containers(lines, target.prefixes)
+    spike.note(
+        f"DOCKER ziel={target.container} laeuft={spike.yes_no(target.container in own)} "
+        f"eigene={len(own)}"
+    )
+    if target.container not in own:
+        raise spike.RunFailed(
+            f"{target.container} is not running; the executing plan starts the topology, "
+            "this program never does"
+        )
+    spike.ram_gate(own)
+
+
+# --- the instance: app state, settings, accounts, baseline ---------------------------------------
+
+#: The two admin settings of Forms the data build depends on: without them F2 and F3 cannot
+#: be permitted to all accounts at all (``getSharedForms`` checks both).
+FORMS_SETTINGS = ("allowPermitAll", "allowShowToAll")
+#: The names an environment file may use for the password of the administrator. Without one
+#: of them the role ``admin`` is measured under impersonation only.
+ADMIN_PASSWORD_KEYS = ("NC_MCP_ADMIN_PASSWORD", "NC_ADMIN_PASSWORD", "ADMIN_PASSWORD")
+#: The counted tables of the baseline, in the order the PHP snippet prints them.
+BASELINE_KEYS = ("forms", "fragen", "optionen", "einreichungen", "antworten", "freigaben")
+
+PHP_BASELINE = (
+    spike._PHP_BOOT
+    + r"""
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$tables = ['forms_v2_forms', 'forms_v2_questions', 'forms_v2_options',
+    'forms_v2_submissions', 'forms_v2_answers', 'forms_v2_shares'];
+$counts = [];
+foreach ($tables as $table) {
+    if (!$db->tableExists($table)) {
+        echo "fehlt\n";
+        exit(0);
+    }
+    $qb = $db->getQueryBuilder();
+    $qb->select($qb->func()->count('*', 'n'))->from($table);
+    $counts[] = (int)$qb->executeQuery()->fetchOne();
+}
+echo implode(' ', $counts), "\n";
+"""
+)
+
+
+def forms_state(container: str) -> str:
+    """The Forms app as ``occ app:list`` sees it: a version, ``aus-<version>`` or ``fehlt``."""
+    data = spike._json_or_text(spike.occ(container, "app:list", "--output=json", check=False))
+    if not isinstance(data, dict):
+        raise spike.RunFailed("occ app:list --output=json returned no JSON object")
+    enabled = data.get("enabled") or {}
+    disabled = data.get("disabled") or {}
+    if FORMS_APP in enabled:
+        return str(enabled[FORMS_APP])
+    if FORMS_APP in disabled:
+        return f"aus-{disabled[FORMS_APP]}"
+    return "fehlt"
+
+
+def forms_setting(container: str, key: str) -> str:
+    """One admin setting of Forms as ``occ`` prints it; an empty answer is ``standard``."""
+    value = spike.occ(container, "config:app:get", FORMS_APP, key, check=False)
+    return spike._one_line(value) or "standard"
+
+
+def set_forms_setting(container: str, key: str, value: str) -> None:
+    """One admin setting of Forms, or its removal when the value is ``standard`` again."""
+    if value == "standard":
+        spike.occ(container, "config:app:delete", FORMS_APP, key, check=False)
+    else:
+        spike.occ(container, "config:app:set", FORMS_APP, key, "--value", value, check=False)
+    spike.note(f"FORMSEINSTELLUNG key={key} gesetzt={value}")
+
+
+def existing_accounts(container: str) -> frozenset[str]:
+    """The user ids the instance knows, from ``occ user:list``."""
+    data = spike._json_or_text(spike.occ(container, "user:list", "--output=json", check=False))
+    return frozenset(data) if isinstance(data, dict) else frozenset()
+
+
+def existing_groups(container: str) -> frozenset[str]:
+    """The group ids the instance knows, from ``occ group:list``."""
+    data = spike._json_or_text(spike.occ(container, "group:list", "--output=json", check=False))
+    return frozenset(data) if isinstance(data, dict) else frozenset()
+
+
+def baseline(run: "Run", phase: str) -> dict[str, str]:
+    """One ``BASELINE`` line: the Forms rows of the whole instance, our accounts, our group.
+
+    Read inside the container through PHP, because a count over the tables is the only
+    number that also sees what no API of ours would list. An instance without Forms counts
+    nothing and says ``forms=fehlt``.
+    """
+    target = run.target
+    raw = spike.php(target.container, PHP_BASELINE).split()
+    if raw[:1] == ["fehlt"]:
+        values = dict.fromkeys(BASELINE_KEYS, "fehlt")
+    elif len(raw) == len(BASELINE_KEYS) and all(part.isdigit() for part in raw):
+        values = dict(zip(BASELINE_KEYS, raw, strict=True))
+    else:
+        raise spike.RunFailed(f"the baseline could not be read: {raw[:8]}")
+    known = existing_accounts(target.container)
+    accounts = sum(1 for account in TEST_ACCOUNTS if account in known)
+    group = GROUP in existing_groups(target.container)
+    app = forms_state(target.container)
+    fields = " ".join(f"{key}={values[key]}" for key in BASELINE_KEYS)
+    spike.note(
+        f"BASELINE {target.name} phase={phase} {fields} konten={accounts} "
+        f"gruppe={spike.yes_no(group)} app={app}"
+    )
+    return {**values, "konten": str(accounts), "gruppe": spike.yes_no(group), "app": app}
+
+
+# --- credentials: Basic per account, and the impersonation of the connector ----------------------
+
+
+def basic_creds(base: str, account: str, token: str) -> Credentials:
+    """Basic auth with the app password of one account, the way the account itself speaks."""
+    return Credentials(base_url=base, user=account, secret=token, mode=MODE_BASIC)
+
+
+def appapi_creds(env: Mapping[str, str], base: str, user: str) -> Credentials:
+    """Impersonation of ``user``, the way the connector speaks; ``APP_SECRET`` is the secret."""
+    secret = env.get("APP_SECRET", "")
+    if not secret:
+        raise spike.RunFailed("the environment file names no APP_SECRET")
+    spike.remember_secret(
+        f"APPAPI_TOKEN_{user}", base64.b64encode(f"{user}:{secret}".encode()).decode()
+    )
+    return Credentials(
+        base_url=base,
+        user=user,
+        secret=secret,
+        mode=MODE_APPAPI,
+        app_id=env.get("APP_ID", ""),
+        app_version=env.get("APP_VERSION", ""),
+        aa_version=env.get("AA_VERSION", ""),
+    )
+
+
+def owner_creds(run: "Run") -> Credentials:
+    """The owner of the five forms, in Basic mode. Every build step runs as this account."""
+    account = ROLE_ACCOUNTS[ROLE_OWNER]
+    token = run.tokens.get(account, "")
+    if not token:
+        raise spike.RunFailed(f"no app password for {account}; one is minted per invocation")
+    return basic_creds(run.target.base_url, account, token)
+
+
+def creds_for(run: "Run", role: str, mode: str) -> Credentials | None:
+    """The credentials of one role in one mode, or ``None`` when this run cannot speak as it."""
+    account = ROLE_ACCOUNTS[role]
+    if mode == MODE_APPAPI_NAME:
+        return appapi_creds(run.env, run.target.base_url, account)
+    token = run.tokens.get(account, "")
+    return basic_creds(run.target.base_url, account, token) if token else None
+
+
+async def app_password(run: "Run", client: httpx.AsyncClient, account: str, password: str) -> str:
+    """An app password of ``account``; the login password never becomes a command argument.
+
+    ``occ user:auth-tokens:add --name`` is broken on some versions (measured in phase 25), so
+    the fallback asks Nextcloud itself, with the login password in the Basic header of one
+    loopback request. Both ways register the token with the secret scan.
+    """
+    try:
+        return spike.new_app_password(run.target.container, account, password, f"APP_{account}")
+    except spike.RunFailed:
+        spike.note(f"BEFUND occ user:auth-tokens:add konto={account} ergebnis=fehlgeschlagen")
+    response = await client.get(
+        f"{run.target.base_url}/ocs/v2.php/core/getapppassword",
+        headers=dict(OCS_HEADERS),
+        auth=(account, password),
+    )
+    _, data = parse_envelope(response.content)
+    token = str(data.get("apppassword", "")) if isinstance(data, Mapping) else ""
+    if len(token) < 20:
+        raise spike.RunFailed(f"no app password for {account}: HTTP {response.status_code}")
+    spike.remember_secret(f"APP_{account}", token)
+    spike.note(f"APPKENNWORT konto={account} weg=ocs status={response.status_code}")
+    return token
+
+
+async def ensure_credentials(run: "Run", client: httpx.AsyncClient) -> None:
+    """The accounts of the matrix, the group, and a fresh app password for every one of them.
+
+    Idempotent on purpose, and that is what makes the steps runnable one at a time: a later
+    invocation cannot know the password an earlier one made up, so every invocation sets a
+    new one. Every password and every token is registered with the secret scan; the clear
+    values live in memory and, for the browser of plans 37-03 and 37-04, in one file under
+    ``--scratch`` that the executing plan deletes at its end.
+    """
+    if run.tokens:
+        return
+    target = run.target
+    known = existing_accounts(target.container)
+    for role, account in ROLE_ACCOUNTS.items():
+        if role == ROLE_ADMIN:
+            continue
+        password = f"{PREFIX}-{secrets.token_urlsafe(18)}"
+        spike.remember_secret(f"PW_{account}", password)
+        if account in known:
+            spike.occ_pw(
+                target.container, password, "user:resetpassword", account, "--password-from-env"
+            )
+            state = "passwort-neu"
+        else:
+            spike.occ_pw(target.container, password, "user:add", "--password-from-env", account)
+            state = "neu"
+        run.passwords[account] = password
+        run.tokens[account] = await app_password(run, client, account, password)
+        spike.note(f"KONTO {account} rolle={role} zustand={state} appkennwort=ja")
+    if GROUP not in existing_groups(target.container):
+        spike.occ(target.container, "group:add", GROUP, check=False)
+    member = ROLE_ACCOUNTS["grp"]
+    spike.occ(target.container, "group:adduser", GROUP, member, check=False)
+    spike.note(f"GRUPPE {GROUP} mitglied={member}")
+    admin = ROLE_ACCOUNTS[ROLE_ADMIN]
+    given = next((run.env[key] for key in ADMIN_PASSWORD_KEYS if run.env.get(key)), "")
+    if given:
+        spike.remember_secret("PW_admin", given)
+        run.tokens[admin] = await app_password(run, client, admin, given)
+        spike.note(f"KONTO {admin} rolle={ROLE_ADMIN} zustand=vorhanden appkennwort=ja")
+    else:
+        spike.note(f"KONTO {admin} rolle={ROLE_ADMIN} zustand=vorhanden appkennwort=nein")
+
+
+# --- one request, one answer ---------------------------------------------------------------------
+
+MODE_BASIC_NAME = "basic"
+MODE_APPAPI_NAME = "appapi"
+THROTTLE_HEADER = "X-Nextcloud-Bruteforce-Throttled"
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """One measured answer: HTTP status, OCS statuscode, payload, throttle header."""
+
+    status: int
+    code: int | None
+    data: Any
+    throttled: str
+
+
+def read_url(target: Target, route: str, **fields: object) -> str:
+    """One read route of ``READ_ROUTES``, as a full URL of this instance."""
+    return f"{target.base_url}{FORMS_BASE}{READ_ROUTES[route].format(**fields)}"
+
+
+def setup_url(target: Target, route: str, **fields: object) -> str:
+    """One route of the data build; every caller is the owner or the answering account."""
+    return f"{target.base_url}{FORMS_BASE}{SETUP_ROUTES[route].format(**fields)}"
+
+
+def teardown_url(target: Target, route: str, **fields: object) -> str:
+    """One route of the teardown, which removes what the build made."""
+    return f"{target.base_url}{FORMS_BASE}{TEARDOWN_ROUTES[route].format(**fields)}"
+
+
+async def ask(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    method: str,
+    url: str,
+    *,
+    body: Any = None,
+) -> Answer:
+    """One Forms request, built here: own headers, own body, own envelope reader (R9).
+
+    An answer that is not JSON is not counted as an empty result: it keeps its HTTP status
+    and says so, because a login page with status 200 would otherwise pose as "no data".
+    """
+    headers = dict(JSON_HEADERS if body is not None else OCS_HEADERS)
+    response = await client.request(method, url, headers=headers, json=body, auth=creds.auth())
+    code: int | None = None
+    data: Any = None
+    if response.text.lstrip().startswith("{"):
+        code, data = parse_envelope(response.content)
+    else:
+        spike.note(
+            f"ANTWORT inhalt=kein-json status={response.status_code} bytes={len(response.content)}"
+        )
+    return Answer(response.status_code, code, data, response.headers.get(THROTTLE_HEADER, ""))
+
+
+# --- the throttle of the instance ----------------------------------------------------------------
+
+
+def reset_throttle(run: "Run") -> None:
+    """The brute force counter of every source address this run could have raised.
+
+    Every refused form access is counted per source address (pitfall 5), and behind Caddy
+    that address is the gateway of the container network, not the host. A measurement never
+    leaves a throttled instance behind (37-RULES section 5).
+    """
+    target = run.target
+    guard = spike.occ(
+        target.container, "config:system:get", "auth.bruteforce.protection.enabled", check=False
+    )
+    state = spike._one_line(guard) or "standard"
+    spike.note(f"BRUTEFORCE schutz={state}")
+    if state in ("false", "0", "no"):
+        spike.note("BRUTEFORCE reset=nicht-noetig")
+        return
+    inspect = spike.docker(
+        "inspect",
+        "--format",
+        "{{range .NetworkSettings.Networks}}{{.Gateway}} {{.IPAddress}} {{end}}",
+        target.container,
+        check=False,
+    )
+    for address in candidate_ips(inspect):
+        spike.occ(target.container, "security:bruteforce:reset", address, check=False)
+        spike.note(f"BRUTEFORCE reset ip={address}")
+
+
+# --- the data build ------------------------------------------------------------------------------
+
+#: The option texts of a choice question. They are markers, like every text this run plants.
+CHOICE_OPTIONS = (f"{PREFIX}-a", f"{PREFIX}-b")
+#: F1 carries all eight question types of the Forms family, built out of that very list so
+#: the fixture cannot silently fall behind it. Only ``short`` is required, so one answer is
+#: enough to submit; ``file`` is never answered, that would need an upload.
+F1_QUESTIONS = tuple(
+    QuestionSpec(
+        kind=kind,
+        required=kind == "short",
+        options=CHOICE_OPTIONS if kind in CHOICE_TYPES else (),
+    )
+    for kind in QUESTION_TYPES
+)
+#: F2 to F5 only need something that can be answered.
+PLAIN_QUESTIONS = (QuestionSpec(kind="short", required=True),)
+#: Which form gets which questions.
+FORM_QUESTIONS = {
+    "F1": F1_QUESTIONS,
+    "F2": PLAIN_QUESTIONS,
+    "F3": PLAIN_QUESTIONS,
+    "F4": PLAIN_QUESTIONS,
+    "F5": PLAIN_QUESTIONS,
+}
+#: The shares of the build: form, share type (0 user, 1 group), who, which rights.
+BUILD_SHARES = (
+    ("F1", 0, ROLE_ACCOUNTS["res"], ("submit", "results")),
+    ("F1", 0, ROLE_ACCOUNTS["sub"], ("submit",)),
+    ("F1", 0, ROLE_ACCOUNTS["subself"], ("submit",)),
+    ("F1", 1, GROUP, ("submit", "results")),
+    ("F4", 0, ROLE_ACCOUNTS["res"], ("submit", "results")),
+    ("F4", 0, ROLE_ACCOUNTS["sub"], ("submit",)),
+    ("F5", 0, ROLE_ACCOUNTS["subself"], ("submit",)),
+)
+#: Who answers which form: F1 three times, F2 once by its owner, F5 once anonymously.
+BUILD_ANSWERS = (
+    ("F1", ROLE_OWNER),
+    ("F1", "subself"),
+    ("F1", "res"),
+    ("F2", ROLE_OWNER),
+    ("F5", "subself"),
+)
+
+
+def setup_pairs(label: str) -> dict[str, Any]:
+    """The state keys only the data build needs: publication, expiry, anonymity.
+
+    These are exactly the keys the connector may never send. Here they are the fixture of
+    the measurement, they run as the owner of a form this program created seconds earlier,
+    and ``form_pairs`` stays closed, so no measuring step can reach them by accident.
+    """
+    if label == "F2":
+        return {"access": {"permitAllUsers": True, "showToAllUsers": False}}  # test setup as owner
+    if label == "F3":
+        return {"access": {"permitAllUsers": True, "showToAllUsers": True}}  # test setup as owner
+    if label == "F4":
+        return {"expires": int(time.time()) - 86400}
+    if label == "F5":
+        return {"isAnonymous": True}
+    return {}
+
+
+def expect(answer: Answer, what: str, allowed: Sequence[int] = (200, 201)) -> None:
+    """Every build step is checked: a half built fixture would falsify every later cell."""
+    if answer.status not in allowed:
+        raise spike.RunFailed(f"{what} answered HTTP {answer.status} (ocs {answer.code})")
+
+
+async def build_form(
+    run: "Run", client: httpx.AsyncClient, owner: Credentials, label: str
+) -> FormRef:
+    """One form of the build, as its owner: empty form, title, questions, options.
+
+    The label travels in the title, so a later invocation finds F1 to F5 again without any
+    state on disk. The number of requests is held against ``create_request_count``: that is
+    the positive control of pitfall 8, measured instead of assumed.
+    """
+    questions = FORM_QUESTIONS[label]
+    target = run.target
+    made = await ask(client, owner, "POST", setup_url(target, "new_form"))
+    expect(made, f"POST forms for {label}")
+    requests = 1
+    payload = made.data if isinstance(made.data, Mapping) else {}
+    ref = FormRef(label, int(payload.get("id", 0)), str(payload.get("hash", "")))
+    if not ref.form_id:
+        raise spike.RunFailed(f"the new form {label} came back without an id")
+    title = f"{PREFIX}-{label}-{secrets.token_hex(3)}"
+    named = await ask(
+        client,
+        owner,
+        "PATCH",
+        setup_url(target, "patch_form", form_id=ref.form_id),
+        body=patch_body(form_pairs(title=title, description=f"{PREFIX} {label}")),
+    )
+    expect(named, f"PATCH forms/{label}")
+    requests += 1
+    for number, question in enumerate(questions, start=1):
+        created = await ask(
+            client,
+            owner,
+            "POST",
+            setup_url(target, "new_question", form_id=ref.form_id),
+            body={"type": question.kind, "text": f"{PREFIX}-{label}-q{number}"},
+        )
+        expect(created, f"POST questions {question.kind} on {label}")
+        requests += 1
+        made_question = created.data if isinstance(created.data, Mapping) else {}
+        question_id = int(made_question.get("id", 0))
+        ref.questions.setdefault(question.kind, question_id)
+        if question.required:
+            required = await ask(
+                client,
+                owner,
+                "PATCH",
+                setup_url(target, "patch_question", form_id=ref.form_id, question_id=question_id),
+                body=patch_body(question_pairs(is_required=True)),
+            )
+            expect(required, f"PATCH question {question.kind} on {label}")
+            requests += 1
+        if question.options:
+            options = await ask(
+                client,
+                owner,
+                "POST",
+                setup_url(target, "new_options", form_id=ref.form_id, question_id=question_id),
+                body={"optionTexts": list(question.options)},
+            )
+            expect(options, f"POST options {question.kind} on {label}")
+            requests += 1
+    wanted = create_request_count(questions)
+    spike.note(
+        f"ANLEGEN form={label} id={ref.form_id} fragen={len(questions)} "
+        f"anfragen={requests} erwartet={wanted} gleich={spike.yes_no(requests == wanted)}"
+    )
+    if requests != wanted:
+        raise spike.RunFailed(f"the chain of {label} took {requests} requests, not {wanted}")
+    return ref
+
+
+async def share_form(
+    run: "Run",
+    client: httpx.AsyncClient,
+    owner: Credentials,
+    ref: FormRef,
+    share_type: int,
+    share_with: str,
+    rights: Sequence[str],
+) -> None:
+    """One share of the data build, sent as the owner of that form.  # test setup as owner"""
+    answer = await ask(
+        client,
+        owner,
+        "POST",
+        setup_url(run.target, "new_share", form_id=ref.form_id),
+        body={"shareType": share_type, "shareWith": share_with, "permissions": list(rights)},
+    )
+    expect(answer, f"share of {ref.label} with {share_with}")
+    spike.note(
+        f"FREIGABE form={ref.label} typ={share_type} wer={share_with} "
+        f"rechte={'+'.join(rights)} status={answer.status}"
+    )
+
+
+async def answer_form(run: "Run", client: httpx.AsyncClient, ref: FormRef, role: str) -> None:
+    """One submission of ``role``, whose only answer is a random marker.
+
+    The marker is registered with the secret scan, so even an accidental print is redacted.
+    A counter-check later reads "does this account see that answer: yes/no" and never the
+    text itself.
+    """
+    creds = creds_for(run, role, MODE_BASIC_NAME)
+    question = ref.questions.get("short", 0)
+    if creds is None or not question:
+        raise spike.RunFailed(f"no way to answer {ref.label} as {role}")
+    marker = f"{PREFIX}-{secrets.token_hex(4)}"
+    spike.remember_secret(f"MARKER_{ref.label}_{role}", marker)
+    answer = await ask(
+        client,
+        creds,
+        "POST",
+        setup_url(run.target, "new_submission", form_id=ref.form_id),
+        body={"answers": {str(question): [marker]}},
+    )
+    expect(answer, f"submission of {role} on {ref.label}")
+    ref.markers[role] = marker
+    spike.note(f"EINREICHUNG form={ref.label} rolle={role} status={answer.status} marker=gesetzt")
+
+
+async def read_questions(
+    run: "Run", client: httpx.AsyncClient, owner: Credentials, ref: FormRef
+) -> None:
+    """The question ids of a form of an earlier invocation, read as its owner."""
+    answer = await ask(client, owner, "GET", read_url(run.target, "questions", form_id=ref.form_id))
+    for entry in answer.data if isinstance(answer.data, list) else []:
+        if isinstance(entry, Mapping):
+            ref.questions.setdefault(str(entry.get("type", "")), int(entry.get("id", 0)))
+    spike.note(f"FRAGEN form={ref.label} gelesen={len(ref.questions)} status={answer.status}")
+
+
+async def read_submission_ids(
+    run: "Run", client: httpx.AsyncClient, owner: Credentials, ref: FormRef
+) -> None:
+    """The submission id per role, read as the owner. Ids only, never a text."""
+    answer = await ask(
+        client,
+        owner,
+        "GET",
+        read_url(run.target, "submissions", form_id=ref.form_id, limit=MATRIX_LIMIT, offset=0),
+    )
+    rows = answer.data.get("submissions") if isinstance(answer.data, Mapping) else []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping):
+            continue
+        account = str(row.get("userId", ""))
+        role = next((name for name, uid in ROLE_ACCOUNTS.items() if uid == account), "")
+        if role:
+            ref.submissions[role] = int(row.get("id", 0))
+    spike.note(
+        f"EINREICHUNGEN form={ref.label} zeilen={len(rows) if isinstance(rows, list) else 0} "
+        f"zugeordnet={len(ref.submissions)}"
+    )
+
+
+async def owned_labels(
+    run: "Run", client: httpx.AsyncClient, owner: Credentials
+) -> dict[str, FormRef]:
+    """The forms of this plan the owner still has, by label. Foreign forms are ignored."""
+    answer = await ask(client, owner, "GET", read_url(run.target, "forms_owned"))
+    refs: dict[str, FormRef] = {}
+    for entry in answer.data if isinstance(answer.data, list) else []:
+        if not isinstance(entry, Mapping):
+            continue
+        label = label_of_title(str(entry.get("title", "")))
+        if label:
+            refs[label] = FormRef(label, int(entry.get("id", 0)), str(entry.get("hash", "")))
+    return refs
+
+
+async def drop_forms(run: "Run", client: httpx.AsyncClient, owner: Credentials) -> int:
+    """Every form of this plan, deleted as its owner.
+
+    The harness may delete, the tools of the connector may not: this file lives under
+    scripts/ (R6), outside src/, and touches no destructive gate.
+    """
+    removed = 0
+    for ref in (await owned_labels(run, client, owner)).values():
+        answer = await ask(
+            client, owner, "DELETE", teardown_url(run.target, "drop_form", form_id=ref.form_id)
+        )
+        removed += 1 if answer.status in (200, 204) else 0
+        spike.note(f"RUECKBAU form={ref.label} id={ref.form_id} status={answer.status}")
+    return removed
+
+
+def write_accounts(run: "Run") -> None:
+    """The login passwords of the ``f-*`` accounts, for the browser of plans 37-03 and 37-04.
+
+    Scratch only, and the executing plan deletes the file at its end (``TOKENDATEIEN
+    geloescht=ja``). The protocol gets the count and nothing else.
+    """
+    if run.scratch is None:
+        spike.note("KONTEN datei=keine grund=ohne-scratch")
+        return
+    run.scratch.mkdir(parents=True, exist_ok=True)
+    path = run.scratch / f"{PREFIX}-konten-{run.target.name}.txt"
+    lines = [f"konto={name} passwort={run.passwords[name]}" for name in sorted(run.passwords)]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    spike.note(f"KONTEN datei=scratch anzahl={len(lines)} admin=env")
+
+
+async def setup(run: "Run", client: httpx.AsyncClient) -> None:
+    """The accounts, the group and the five forms of 37-RESEARCH.md, built as their owner.
+
+    The step refuses to run next to its own leftovers: a second F1 would make every count of
+    the matrix ambiguous. If it breaks halfway it removes what it already made and puts the
+    two admin settings back, so the next attempt starts clean.
+    """
+    await ensure_credentials(run, client)
+    owner = owner_creds(run)
+    left = await owned_labels(run, client, owner)
+    spike.note(f"SETUP vorhandene={len(left)}")
+    if left:
+        raise spike.RunFailed(
+            f"{len(left)} form(s) with the prefix {PREFIX} are still there; run teardown first"
+        )
+    settings_before = {key: forms_setting(run.target.container, key) for key in FORMS_SETTINGS}
+    for key, value in settings_before.items():
+        spike.note(f"FORMSEINSTELLUNG key={key} wert={value} phase=vorher")
+    try:
+        for key, value in settings_before.items():
+            if value != "yes":
+                set_forms_setting(run.target.container, key, "yes")
+        for label in FORMS:
+            run.refs[label] = await build_form(run, client, owner, label)
+        for label, share_type, share_with, rights in BUILD_SHARES:
+            await share_form(run, client, owner, run.refs[label], share_type, share_with, rights)
+        for label in FORMS:
+            pairs = setup_pairs(label)
+            if not pairs:
+                continue
+            answer = await ask(
+                client,
+                owner,
+                "PATCH",
+                setup_url(run.target, "patch_form", form_id=run.refs[label].form_id),
+                body=patch_body(pairs),
+            )
+            expect(answer, f"state keys of {label}")
+            spike.note(
+                f"ZUSTAND form={label} schluessel={'+'.join(sorted(pairs))} status={answer.status}"
+            )
+        for label, role in BUILD_ANSWERS:
+            await answer_form(run, client, run.refs[label], role)
+        for label in FORMS:
+            await read_submission_ids(run, client, owner, run.refs[label])
+    except BaseException:
+        spike.note("AUFGERAEUMT schritt=setup teilabbruch=ja")
+        await drop_forms(run, client, owner)
+        for key, value in settings_before.items():
+            set_forms_setting(run.target.container, key, value)
+        raise
+    write_accounts(run)
+    spike.note(
+        f"SETUP formulare={len(run.refs)} freigaben={len(BUILD_SHARES)} "
+        f"einreichungen={len(BUILD_ANSWERS)}"
+    )
+    spike.note("AUFGERAEUMT schritt=setup offen=teardown")
+
+
+async def ensure_refs(run: "Run", client: httpx.AsyncClient) -> None:
+    """The five forms of an earlier invocation, found again by the label in their title."""
+    if run.refs:
+        return
+    await ensure_credentials(run, client)
+    owner = owner_creds(run)
+    run.refs = await owned_labels(run, client, owner)
+    missing = [label for label in FORMS if label not in run.refs]
+    if missing:
+        raise spike.RunFailed(f"the forms {missing} are missing; run the step setup first")
+    await read_questions(run, client, owner, run.refs["F1"])
+    await read_submission_ids(run, client, owner, run.refs["F1"])
+
+
+# --- the matrix ----------------------------------------------------------------------------------
+
+
+def cell_url(run: "Run", route: str, form: str) -> str | None:
+    """The URL of one cell, or ``None`` when this run has no id for it."""
+    target = run.target
+    if route in ("forms_owned", "forms_shared"):
+        return read_url(target, route)
+    ref = run.refs.get(form)
+    if ref is None:
+        return None
+    if route == "form":
+        return read_url(target, route, form_id=ref.form_id)
+    if route == "submissions":
+        return read_url(target, route, form_id=ref.form_id, limit=MATRIX_LIMIT, offset=0)
+    probe = run.refs["F1"].submissions.get(ROLE_OWNER)
+    if probe is None:
+        return None
+    return read_url(target, "submission", form_id=ref.form_id, submission_id=probe)
+
+
+def cell_forms(route: str) -> tuple[str, ...]:
+    """Which forms one route is measured on."""
+    if route in ("forms_owned", "forms_shared"):
+        return (FORM_ANY,)
+    if route == "submission":
+        return ("F1",)
+    return FORMS
+
+
+def check_list_fields(role: str, data: Any) -> None:
+    """The two list fields of F1 against the hypothesis of pitfall 2.
+
+    ``getPartialFormArray`` hangs ``results`` on the rights of an account that submitted
+    itself, and ``submissionCount`` then counts only its own answers. A reader who takes
+    that list as "may see all answers" is told something false, so both fields are measured
+    here and never passed on anywhere.
+    """
+    wanted = EXPECTED_LIST_FIELDS.get(("F1", role))
+    if wanted is None:
+        return
+    for entry in data if isinstance(data, list) else []:
+        if not isinstance(entry, Mapping):
+            continue
+        if label_of_title(str(entry.get("title", ""))) != "F1":
+            continue
+        rights = frozenset(
+            str(name) for name in entry.get("permissions", []) or [] if isinstance(name, str)
+        )
+        raw = entry.get("submissionCount")
+        count = raw if isinstance(raw, int) else None
+        same = rights == wanted.permissions and count == wanted.submission_count
+        hoped = wanted.submission_count
+        spike.note(
+            f"LISTENFELDER rolle={role} rechte={'+'.join(sorted(rights)) or '-'} "
+            f"rechte_erwartet={'+'.join(sorted(wanted.permissions))} "
+            f"zahl={'fehlt' if count is None else count} "
+            f"zahl_erwartet={'fehlt' if hoped is None else hoped} "
+            f"gleich={spike.yes_no(same)}"
+        )
+
+
+async def measure_cell(
+    run: "Run", client: httpx.AsyncClient, route: str, form: str, role: str, mode: str
+) -> Observation | None:
+    """One cell: read it, count it, hold it against the hypothesis, write one line."""
+    expected = EXPECTED_MATRIX[(route, form, role)]
+    creds = creds_for(run, role, mode)
+    url = cell_url(run, route, form)
+    if creds is None or url is None:
+        spike.note(
+            f"MATRIX {run.target.name} forms={run.forms_version} modus={mode} route={route} "
+            f"form={form} rolle={role} status=-1 grund=kein-zugang"
+        )
+        return None
+    answer = await ask(client, creds, "GET", url)
+    if route in ("forms_owned", "forms_shared"):
+        labels, foreign = forms_of(answer.data)
+        observed = Observation(answer.status, len(labels), labels)
+        if foreign:
+            spike.note(f"LISTE route={route} rolle={role} fremde={foreign}")
+        if route == "forms_shared" or role == ROLE_OWNER:
+            check_list_fields(role, answer.data)
+    elif route == "submissions":
+        rows, total = submissions_of(answer.data)
+        observed = Observation(answer.status, rows, (), total)
+        # Every read of this measurement sends a limit, as the connector does; the rows one
+        # page may hold follow from that limit, not from the total of the hypothesis.
+        expected = Expectation(
+            expected.status,
+            submissions_page_expectation(expected.count, MATRIX_LIMIT),
+            expected.forms,
+        )
+    else:
+        observed = Observation(answer.status, 1 if answer.status == 200 else 0)
+    verdict = compare_cell(expected, observed)
+    spike.note(
+        cell_line(
+            run.target.name,
+            run.forms_version,
+            mode,
+            route,
+            form,
+            role,
+            answer.status,
+            observed.count,
+            verdict,
+        )
+    )
+    if answer.throttled:
+        spike.note(f"DROSSEL route={route} form={form} rolle={role} header=gesetzt")
+    if observed.total is not None and observed.total != expected.count:
+        spike.note(
+            f"GESAMTZAHL route={route} form={form} rolle={role} gemeldet={observed.total} "
+            f"erwartet={expected.count}"
+        )
+    foreign_marker = run.refs[form].markers.get(ROLE_OWNER) if form in run.refs else None
+    if route == "submissions" and role != ROLE_OWNER and foreign_marker:
+        spike.note(
+            f"MARKER route={route} form={form} rolle={role} "
+            f"fremder_marker={marker_hit(answer.data, foreign_marker)}"
+        )
+    if verdict == VERDICT_MORE:
+        finding = (
+            f"SICHERHEITSBEFUND matrix modus={mode} route={route} form={form} rolle={role} "
+            f"status={answer.status} anzahl={observed.count} "
+            f"erwartet={expected.status}/{expected.count}"
+        )
+        spike.note(finding)
+        run.findings.append(finding)
+    return observed
+
+
+def compare_parity(run: "Run", route: str, form: str, role: str, observed: Observation) -> None:
+    """One cell under impersonation against the same cell as the account itself."""
+    basic = run.basic.get((route, form, role))
+    if basic is None:
+        spike.note(
+            f"PARITAET route={route} form={form} rolle={role} basic=fehlt "
+            f"appapi={observed.status}/{observed.count}"
+        )
+        return
+    same = basic.status == observed.status and basic.count == observed.count
+    spike.note(
+        f"PARITAET route={route} form={form} rolle={role} basic={basic.status}/{basic.count} "
+        f"appapi={observed.status}/{observed.count} gleich={spike.yes_no(same)}"
+    )
+
+
+async def measure_matrix(run: "Run", client: httpx.AsyncClient, mode: str) -> None:
+    """Every cell of the hypothesis in one mode, the owner first as the positive control.
+
+    A refusal of another role proves nothing while the owner does not get data on the same
+    route, so a failing positive control stops the step instead of filling the protocol with
+    worthless 403s. The step resets the throttle counter afterwards, in every case.
+    """
+    step = "matrix" if mode == MODE_BASIC_NAME else "impersonation"
+    try:
+        for route in MEASURED_ROUTES:
+            for form in cell_forms(route):
+                for role in ROLES:
+                    if mode == MODE_APPAPI_NAME and (route, form, role) not in run.basic:
+                        first = await measure_cell(run, client, route, form, role, MODE_BASIC_NAME)
+                        if first is not None:
+                            run.basic[(route, form, role)] = first
+                    observed = await measure_cell(run, client, route, form, role, mode)
+                    if observed is None:
+                        continue
+                    if mode == MODE_BASIC_NAME:
+                        run.basic[(route, form, role)] = observed
+                    else:
+                        compare_parity(run, route, form, role, observed)
+                    if role == ROLE_OWNER and observed.status != 200:
+                        raise spike.RunFailed(
+                            f"the positive control failed: the owner got {observed.status} on "
+                            f"{route}/{form}; a refusal of another role proves nothing then"
+                        )
+    finally:
+        reset_throttle(run)
+        spike.note(f"AUFGERAEUMT schritt={step} ja")
+
+
+# --- the results page of the surface -------------------------------------------------------------
+
+
+def results_ui(run: "Run") -> None:
+    """The comparison file: one row per form and role, with the number the API handed over.
+
+    Plans 37-03 and 37-04 open every URL as that account and replace ``seite=?`` with what
+    the page shows; ``compare`` then turns the filled file into ``OBERFLAECHE`` lines. The
+    URL carries the form hash, so the file stays in the scratch directory and the protocol
+    only counts the rows. The step reads nothing itself: it needs the step ``matrix`` of the
+    same call, which is where the API numbers come from.
+    """
+    if run.scratch is None:
+        raise spike.RunFailed("the step results-ui needs --scratch")
+    if not run.basic:
+        raise spike.RunFailed("the step results-ui needs the step matrix in the same call")
+    run.scratch.mkdir(parents=True, exist_ok=True)
+    path = run.scratch / f"{PREFIX}-vergleich-{run.target.name}.txt"
+    lines = [
+        f"KOPF instanz={run.target.name} forms={run.forms_version}",
+        "# Per row: replace seite=? with the number of answers the results page of that",
+        "# account shows, or with seite=keine when it shows no results page at all.",
+    ]
+    for label in FORMS:
+        ref = run.refs.get(label)
+        if ref is None:
+            continue
+        page = f"{run.target.base_url}/index.php/apps/{FORMS_APP}/{ref.form_hash}/results"
+        for role in ROLES:
+            api = run.basic.get(("submissions", label, role))
+            if api is None:
+                continue
+            lines.append(
+                f"{COMPARE_MARKER} form={label} rolle={role} api={api.status}/{api.count} "
+                f"seite=? url={page}"
+            )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    rows = sum(1 for line in lines if line.startswith(COMPARE_MARKER))
+    spike.note(f"RESULTS-UI zeilen={rows} formulare={len(run.refs)} datei=scratch")
+
+
+def compare(path: Path) -> int:
+    """The filled comparison file against the API numbers and against the hypothesis.
+
+    Exit code 2 when the API handed an account more than its results page shows: that is the
+    finding of 37-RULES section 11, and it stops the phase instead of ending up in a table.
+    """
+    text = path.read_text(encoding="utf-8")
+    head = last_fields(text, "KOPF")
+    instance = head.get("instanz", "-")
+    version = head.get("forms", "-")
+    rows = 0
+    open_rows = 0
+    findings = 0
+    for line in text.splitlines():
+        if not line.startswith(COMPARE_MARKER):
+            continue
+        row = parse_compare_line(line)
+        if row is None:
+            open_rows += 1
+            continue
+        rows += 1
+        verdict = compare_ui(row.api, row.page)
+        spike.note(ui_cell_line(instance, version, row.form, row.role, row.api, row.page, verdict))
+        wanted = ui_expectation(row.form, row.role)
+        spike.note(
+            f"HYPOTHESE form={row.form} rolle={row.role} "
+            f"seite_erwartet={'keine' if wanted is None else wanted} "
+            f"seite={'keine' if row.page is None else row.page} "
+            f"gleich={spike.yes_no(wanted == row.page)}"
+        )
+        if verdict == VERDICT_MORE:
+            findings += 1
+            spike.note(
+                f"SICHERHEITSBEFUND oberflaeche form={row.form} rolle={row.role} "
+                f"api={row.api.status}/{row.api.count} "
+                f"seite={'keine' if row.page is None else row.page}"
+            )
+    spike.note(f"OBERFLAECHE zeilen={rows} offen={open_rows} befunde={findings}")
+    return 2 if findings else 0
+
+
+# --- the two runs: live and teardown -------------------------------------------------------------
+
+
+async def live(
+    target: Target, env: Mapping[str, str], steps: Sequence[str], out: Path, scratch: Path | None
+) -> int:
+    """The steps of one measurement, in the order the call names them."""
+    unknown = [step for step in steps if step not in STEPS]
+    if unknown:
+        raise spike.RunFailed(f"unknown steps {unknown}; known are {list(STEPS)}")
+    gates(target)
+    state = forms_state(target.container)
+    spike.note(f"FORMS vorher={state} instanz={target.name}")
+    if state == "fehlt" or state.startswith("aus-"):
+        raise spike.RunFailed(
+            f"Forms is not enabled on {target.name} ({state}); the executing plan installs it"
+        )
+    run = Run(target=target, env=env, out=out, scratch=scratch, forms_version=state)
+    changing = [step for step in steps if step in STATE_STEPS]
+    spike.note(f"FORMS version={state}")
+    spike.note(f"SCHRITTE anzahl={len(steps)} zustandsaendernd={len(changing)}")
+    async with spike.new_client() as client:
+        for step in steps:
+            spike.section(f"{step} {target.name}")
+            spike.note(f"SCHRITT {step} rueckbau={STEP_CLEANUP[step]}")
+            if step == "baseline":
+                baseline(run, "vorher")
+            elif step == "setup":
+                await setup(run, client)
+            elif step == "matrix":
+                await ensure_refs(run, client)
+                await measure_matrix(run, client, MODE_BASIC_NAME)
+            elif step == "impersonation":
+                await ensure_refs(run, client)
+                await measure_matrix(run, client, MODE_APPAPI_NAME)
+            else:
+                results_ui(run)
+    if run.findings:
+        spike.note(f"SICHERHEITSBEFUNDE anzahl={len(run.findings)}")
+        return 2
+    return 0
+
+
+async def teardown(target: Target, env: Mapping[str, str], out: Path, scratch: Path | None) -> int:
+    """Forms, accounts and group back to the state the baseline of the run recorded.
+
+    The admin settings of Forms are read back out of the protocol file of the run, which is
+    the only memory a later invocation has. The Forms app itself stays installed: the owner
+    approved that on 2026-12-07, and the ``FORMS`` lines say so.
+    """
+    gates(target)
+    state = forms_state(target.container)
+    run = Run(target=target, env=env, out=out, scratch=scratch, forms_version=state)
+    text = run.out.read_text(encoding="utf-8") if run.out.is_file() else ""
+    before = baseline_before(text)
+    spike.note(f"FORMS nachher={state} vorher={before.get('app', 'unbekannt')}")
+    if ROLE_ACCOUNTS[ROLE_OWNER] in existing_accounts(target.container):
+        async with spike.new_client() as client:
+            await ensure_credentials(run, client)
+            removed = await drop_forms(run, client, owner_creds(run))
+            spike.note(f"RUECKBAU formulare_entfernt={removed}")
+    for key in FORMS_SETTINGS:
+        wanted = last_fields(text, "FORMSEINSTELLUNG", key=key, phase="vorher").get("wert", "")
+        if wanted:
+            set_forms_setting(target.container, key, wanted)
+        else:
+            spike.note(f"FORMSEINSTELLUNG key={key} rueckbau=offen grund=keine-vorher-zeile")
+    for account in TEST_ACCOUNTS:
+        spike.occ(target.container, "user:delete", account, check=False)
+        spike.note(f"RUECKBAU konto_entfernt={account}")
+    spike.occ(target.container, "group:delete", GROUP, check=False)
+    spike.note(f"RUECKBAU gruppe_entfernt={GROUP}")
+    reset_throttle(run)
+    after = baseline(run, "nachher")
+    spike.note("AUFGERAEUMT schritt=teardown ja")
+    if not before:
+        spike.note("BASELINE gleich=unbekannt grund=keine-vorher-zeile")
+        return 0
+    differs = [
+        key
+        for key in after
+        if key != "app" and before.get(key) is not None and before[key] != after[key]
+    ]
+    spike.note(f"BASELINE gleich={spike.yes_no(not differs)} abweichend={','.join(differs) or '-'}")
+    return 1 if differs else 0
+
+
+# --- the secret scan -----------------------------------------------------------------------------
+
+
+def scan(env_files: Sequence[Path], files: Sequence[Path]) -> int:
+    """Every value of the environment files, and its first 12 chars, against every line.
+
+    Only the name of the variable and the place are printed, never a value. A hit is an
+    error: the file must not be committed the way it is.
+    """
+    wanted: dict[str, str] = {}
+    for env_file in env_files:
+        for name, value in spike.read_env_file(env_file).items():
+            if not value.strip():
+                continue
+            wanted[f"{env_file.name}:{name}"] = value
+            if len(value) > 12:
+                wanted[f"{env_file.name}:{name}[:12]"] = value[:12]
+    texts = {path.name: path.read_text(encoding="utf-8") for path in files}
+    findings = spike.scan_for_secrets(texts, wanted)
+    for finding in findings:
+        print(f"TREFFER {finding}")
+    print(f"scan: {len(findings)} hit(s) in {len(files)} file(s)")
+    return 1 if findings else 0
+
+
 # --- command line --------------------------------------------------------------------------------
 
 
@@ -630,3 +1777,43 @@ def build_parser() -> argparse.ArgumentParser:
     scanner.add_argument("--env-file", type=Path, action="append", default=[])
     scanner.add_argument("files", type=Path, nargs="+")
     return parser
+
+
+# --- main ----------------------------------------------------------------------------------------
+
+
+def _env(path: Path) -> dict[str, str]:
+    """The environment file, loaded and registered with the secret scan. Never printed."""
+    env = spike.read_env_file(path)
+    spike.remember_env_secrets(env)
+    return env
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "scan":
+        return scan(args.env_file, args.files)
+    header = f"# forms_measure.py {args.command} {spike.now_stamp()}"
+    code = 0
+    try:
+        if args.command == "compare":
+            code = compare(args.file)
+        else:
+            target = TARGETS[args.instance]
+            env = _env(args.env_file)
+            if args.command == "teardown":
+                code = asyncio.run(teardown(target, env, args.out, args.scratch))
+            else:
+                steps = [step.strip() for step in args.steps.split(",") if step.strip()]
+                code = asyncio.run(live(target, env, steps, args.out, args.scratch))
+    except spike.RunFailed as failure:
+        spike.note(f"ABBRUCH {failure}")
+        code = 1
+    finally:
+        spike.write_protocol(args.out, header)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
