@@ -1,0 +1,21 @@
+# Rauchproben des Messprogramms, Plan 37-02, 2026-12-07. Kein Live-Lauf, kein Docker.
+# Jede Probe ist ein echter Aufruf von scripts/forms_measure.py mit erfundenen Zahlen.
+
+## Probe 1: gefüllte Vergleichsdatei ohne Befund, Exit 0
+OBERFLAECHE nc34 forms=5.4.4 form=F1 rolle=owner api=200/3 seite=3 urteil=GLEICH
+HYPOTHESE form=F1 rolle=owner seite_erwartet=3 seite=3 gleich=ja
+OBERFLAECHE nc34 forms=5.4.4 form=F1 rolle=subself api=200/1 seite=1 urteil=GLEICH
+HYPOTHESE form=F1 rolle=subself seite_erwartet=1 seite=1 gleich=ja
+OBERFLAECHE nc34 forms=5.4.4 form=F1 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F1 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE zeilen=3 offen=1 befunde=0
+
+## Probe 2: gepflanzter Befund (API sieht mehr als die Seite), Exit 2
+OBERFLAECHE nc34 forms=5.4.4 form=F1 rolle=subself api=200/3 seite=1 urteil=MEHR_SICHT
+SICHERHEITSBEFUND oberflaeche form=F1 rolle=subself api=200/3 seite=1
+OBERFLAECHE nc34 forms=5.4.4 form=F1 rolle=sub api=200/0 seite=keine urteil=MEHR_SICHT
+SICHERHEITSBEFUND oberflaeche form=F1 rolle=sub api=200/0 seite=keine
+OBERFLAECHE zeilen=2 offen=0 befunde=2
+
+## Probe 3: fehlende Env-Datei, Abbruch mit Protokollzeile, Exit 1
+ABBRUCH <pfad>/gibt-es-nicht.env is not there; the owner runs scripts/bootstrap_exapp.sh --nc35
