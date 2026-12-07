@@ -1,0 +1,29 @@
+# Owner-Entscheide und Freigaben der Phase 37. Eine Zeile je Antwort, wörtlich.
+# Format: ENTSCHEID <id> antwort=<...> datum=<YYYY-MM-DD>
+#         FREIGABE <schritt> antwort=<...> datum=<YYYY-MM-DD>
+# Quelle jeder Zeile steht als Kommentar darüber. Nichts hier wird nachträglich geändert.
+
+# Quelle: .planning/OWNER-ENTSCHEIDE-v1.9.md, Commit b81e9f04, Owner-Runde vom 27.11.2026.
+# Von dieser Sitzung aus der Datei übernommen, nicht neu erfragt (die Antworten lagen vor).
+ENTSCHEID Q-37-01 antwort=ja, Forms ohne eigenen Admin-Schalter, abschaltbar nur über das Bundle forms (E-v1.9-04) datum=2026-11-27
+ENTSCHEID Q-37-02 antwort=so, Stichtag Forms-PR 2026-12-11; kommt er nicht, geht 0.10.0 nur mit contacts_create und Forms in 0.11.0 datum=2026-11-27
+ENTSCHEID Q-37-03 antwort=ja, Datei-Antworten von Forms gegen kein-ki prüfen wie Tables-Linkzellen (D-28-14) datum=2026-11-27
+ENTSCHEID Q-37-04 antwort=ja, PATCH nur mit Positivliste title, description, isRequired und Zähl-Pin EXPECTED_PATCH_CALLS datum=2026-11-27
+
+# Nachtrag zu Q-37-04. Quelle: Owner-Kommentar im Pull Request #65 vom 30.11.2026, wörtlich
+# "The one PATCH accepts only title/description on the form and isRequired/name on questions".
+# Der gelieferte Code führt QUESTION_PATCH_KEYS = {isRequired, name}, also einen Schlüssel mehr
+# als der Entscheid vom 27.11. Im Sicherheitsvertrag steht das als T-37-F-05 (CLOSED, niedrig,
+# sachlich eng: name ist der technische Name genau der Frage aus demselben Aufruf).
+# 37-05 und 37-07 prüfen gegen DIESE Fassung, nicht gegen die vom 27.11.
+ENTSCHEID Q-37-04-nachtrag antwort=Positivliste title, description am Formular und isRequired, name an der Frage datum=2026-11-30
+
+# Lage zu Q-37-02 am 07.12.2026: der Stichtag ist gegenstandslos geworden. Der Forms-PR #65 kam
+# am 30.11.2026 und ist gemergt (aa163e0e), der Sicherheitsvertrag dazu ist mit Pull Request #73
+# am 07.12.2026 auf main (Squash 01186995). Teil B der Phase 37 ist damit nicht mehr nötig:
+# geprüft wurde der gemergte Code im Audit vom 06.12. plus Nachzug. Offen ist nur Teil A.
+
+# NOCH OFFEN, blockiert 37-03 und 37-04: die beiden Messfreigaben. Entwurf mit Empfehlung
+# steht in raw/37-01-owner-fragen.md. Ohne diese Zeilen startet kein Docker-Block.
+# FREIGABE messung-nc34 antwort=<...> datum=<...>
+# FREIGABE messung-nc35 antwort=<...> datum=<...>
