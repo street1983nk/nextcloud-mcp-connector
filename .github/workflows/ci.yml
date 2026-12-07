@@ -224,6 +224,104 @@ jobs:
           grep -E 'mcp_connector .*\[enabled\]' exapp-list.txt
       - name: Install locked environment
         run: uv sync --frozen --extra documents
+      - name: Install the Forms app from the app store (T-37-F-07)
+        # The same guard as in job integration, on this topology: the live proof of
+        # forms_browse and forms_create ran only against Nextcloud 34 until now, and the
+        # version window of the app is 32 to 35 (T-37-F-07). A failing store install is a
+        # finding and never a silent skip, so every failure point carries its own titled
+        # error and the enabled list goes into the log with the version of the app.
+        # The brute force protection is switched off for this instance only: the role cases
+        # of the proof produce 403s on purpose and ThrottleFormAccessMiddleware would
+        # otherwise slow the whole run down. The instance is a throw-away container that
+        # listens in the runner network alone, and job integration does the same through
+        # scripts/bootstrap_test_nc.sh.
+        run: |
+          occ() { docker compose -f compose.exapp.yml exec -T --user www-data nextcloud php occ "$@"; }
+          occ status | tee nc-status-forms.txt
+          occ config:system:set auth.bruteforce.protection.enabled --value=false --type=boolean
+          if ! occ app:install forms > forms-install.txt 2>&1; then
+            cat forms-install.txt
+            if ! grep -E 'already installed' forms-install.txt > /dev/null; then
+              version="$(sed -n 's/^ *- versionstring: //p' nc-status-forms.txt)"
+              echo "::error title=Forms is not installable::occ app:install forms failed on Nextcloud ${version}. The live proof of forms_browse and forms_create did not run on 35."
+              exit 1
+            fi
+          fi
+          if ! occ app:enable forms; then
+            echo "::error title=Forms did not enable::occ app:enable forms failed. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+          occ app:list > app-list-forms.txt
+          sed -n '/^Enabled:/,/^Disabled:/p' app-list-forms.txt > apps-enabled-forms.txt
+          if ! grep -E '^  - forms: ' apps-enabled-forms.txt; then
+            echo "::error title=Forms is not in the enabled list::app:list holds no forms entry. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+      - name: The Forms install is visible to the web workers (pitfall 8)
+        # Measured on run 47732991210: the first of the nine cases of the proof below failed
+        # with AppMissingError while the other eight passed, on the same Forms 5.4.5 that had
+        # been green twenty minutes earlier on run 47731340606. The install had worked, the
+        # answer had not caught up: a PHP process keeps the old app truth until it is
+        # replaced (pitfall 8, measured on 32 in plan 32-02, which is why the Tasks step
+        # below restarts Nextcloud), so a worker started before the install answers
+        # /cloud/capabilities without a forms section, require_app refuses, and every test
+        # fixture clears the capabilities cache, so the refusal lands in whichever case runs
+        # first.
+        # The workers are therefore replaced and the endpoint is asked until it carries the
+        # section the gate reads. A timeout is a finding with its own title, never a skip.
+        run: |
+          set -a && . ./.env.exapp && set +a
+          docker compose -f compose.exapp.yml restart nextcloud
+          ready=""
+          for _ in $(seq 1 60); do
+            if curl -sf "${NC_MCP_URL}/status.php" > status-forms.json                 && grep -E '"installed": ?true' status-forms.json > /dev/null; then
+              ready="yes"
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "${ready}" ]; then
+            echo "::error title=Nextcloud did not come back::status.php stayed silent after the restart that follows the Forms install. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+          seen=""
+          for _ in $(seq 1 30); do
+            if curl -sf -u "${NC_MCP_TEST_USER}:${NC_MCP_TEST_APP_PASSWORD}"                 -H 'OCS-APIRequest: true' -H 'Accept: application/json'                 "${NC_MCP_URL}/ocs/v2.php/cloud/capabilities" > caps-forms.json                 && uv run python scripts/capability_gate.py caps-forms.json forms v3; then
+              seen="yes"
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "${seen}" ]; then
+            echo "::error title=Forms is installed but not advertised::/cloud/capabilities carries no forms section with apiVersion v3 after the restart. The live proof of forms_browse and forms_create did not run on 35."
+            exit 1
+          fi
+      - name: Forms live proof of forms_browse and forms_create on Nextcloud 35 (T-37-F-07)
+        # The same proof as in job integration, against 35.0.1. scripts/bootstrap_exapp.sh
+        # writes NC_MCP_TEST_USER and NC_MCP_TEST_APP_PASSWORD and not the two names the
+        # shared live_env fixture reads, so the two are mapped here; without the mapping the
+        # whole proof would skip silently, which is the very gap of T-37-F-07. The container
+        # names of this topology are the defaults of tests/integration/topology.py, so no
+        # NC_MCP_E2E_* export is needed for the throw-away administrator of the role cases.
+        # The step checks its own output for skips and deselections and fails with an
+        # annotation instead of passing over nothing, exactly as the run on 34 does.
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          set -a && . ./.env.exapp && set +a
+          export NC_MCP_USER="$NC_MCP_TEST_USER"
+          export NC_MCP_APP_PASSWORD="$NC_MCP_TEST_APP_PASSWORD"
+          test -n "${NC_MCP_URL}"
+          if ! uv run pytest tests/integration/test_forms_live.py -m integration \
+              > forms-live-35.txt 2>&1; then
+            cat forms-live-35.txt
+            exit 1
+          fi
+          cat forms-live-35.txt
+          if grep -E '[0-9]+ (skipped|deselected)' forms-live-35.txt > /dev/null; then
+            echo "::error title=Forms live proof incomplete::pytest skipped or deselected a test of the live proof on Nextcloud 35."
+            exit 1
+          fi
       - name: Install the Tasks app and restart Nextcloud (D-32-11)
         # The second run of D-32-11 needs the Tasks app: its search provider is the link of
         # TASK-09. It comes from the app store here and never from the bootstrap, whose fixed
@@ -376,6 +474,29 @@ jobs:
         run: bash scripts/bootstrap_test_nc.sh
       - name: Install locked environment
         run: uv sync --frozen --extra documents
+      - name: The Forms install is visible to the web workers (pitfall 8)
+        # The same gate as in job canary-nc35, where the race was measured (run 47732991210),
+        # and deliberately without the restart: on this topology the Forms install runs
+        # before the bootstrap step of this job, which installs four more apps and creates
+        # the accounts over occ, so a restart in front of it would have to be waited out
+        # twice for a race this job has never shown. What it gets is the reading half: if
+        # /cloud/capabilities ever answers without a forms section, this step says so with
+        # its own title instead of leaving an AppMissingError inside pytest to look like a
+        # product fault.
+        run: |
+          set -a && . ./.env.test && set +a
+          seen=""
+          for _ in $(seq 1 30); do
+            if curl -sf -u "${NC_MCP_USER}:${NC_MCP_APP_PASSWORD}"                 -H 'OCS-APIRequest: true' -H 'Accept: application/json'                 "${NC_MCP_URL}/ocs/v2.php/cloud/capabilities" > caps-forms.json                 && uv run python scripts/capability_gate.py caps-forms.json forms v3; then
+              seen="yes"
+              break
+            fi
+            sleep 2
+          done
+          if [ -z "${seen}" ]; then
+            echo "::error title=Forms is installed but not advertised::/cloud/capabilities carries no forms section with apiVersion v3. The live proof of forms_browse and forms_create did not run."
+            exit 1
+          fi
       - name: Forms live proof of forms_browse and forms_create (issue 61)
         # The proof runs its own step so that a green badge always means executed tests:
         # the shared conftest turns a run without NC_MCP_URL into green skips, and the
@@ -384,8 +505,11 @@ jobs:
         # nothing (the check of the Profile Fields step below). The job-wide suite runs
         # without this file (--deselect), so this step is its only run. No extra -q: addopts already
         # carries one and a second would suppress the summary line the check reads.
+        # NC_MCP_E2E_NEXTCLOUD names the container of this topology, so the throw-away
+        # administrator of the role cases (T-37-33) reaches occ in the right Nextcloud.
         env:
           PYTHONUTF8: "1"
+          NC_MCP_E2E_NEXTCLOUD: nc-mcp-test
         run: |
           set -a && . ./.env.test && set +a
           test -n "${NC_MCP_URL}"

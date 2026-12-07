@@ -973,6 +973,67 @@ async def test_a_created_form_without_a_hash_is_named_by_id_and_title(clients: N
     assert excinfo.value.hint
 
 
+@pytest.mark.anyio
+async def test_a_title_that_names_a_share_is_not_quoted_back(clients: NcClients) -> None:
+    """The echo rule over a free text, not only over an addressing value (T-37-F-01).
+
+    A title is the caller's own text, so a caller can write the share marker into it and read
+    its own value back. That alone is no leak, but the rule of this server is that no message
+    repeats a value carrying the marker, and three messages of this family did until the
+    security audit of phase 37 measured them. The form is still named by its id, which is
+    what a reader needs in order to find it.
+    """
+    title = "Umfrage personal_shared_by_victimaccount"
+    final = fixture("forms_form.json")
+    del final["ocs"]["data"]["hash"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.post(FORMS_URL).mock(
+            return_value=httpx.Response(
+                201, json=envelope({"id": FORM_ID, "title": "", "questions": []}, statuscode=201)
+            )
+        )
+        mock.patch(FORM_URL).mock(return_value=httpx.Response(200, json=envelope(FORM_ID)))
+        mock.post(f"{FORM_URL}/questions").mock(
+            return_value=httpx.Response(
+                201,
+                json=envelope(
+                    {"id": 11, "type": "short", "text": "Indicator value", "options": []},
+                    statuscode=201,
+                ),
+            )
+        )
+        mock.get(FORM_URL).mock(return_value=httpx.Response(200, json=final))
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(clients, title=title, description="", questions=ONE_QUESTION)
+
+    assert "victimaccount" not in excinfo.value.message
+    assert "_shared_by_" not in excinfo.value.message
+    assert f"The form {FORM_ID} is created" in excinfo.value.message
+
+
+@pytest.mark.anyio
+async def test_a_question_name_that_names_a_share_is_not_quoted_back(clients: NcClients) -> None:
+    """The same rule on the duplicate name refusal, which quoted the name with repr."""
+    marked = "personal_shared_by_victimaccount"
+    questions = [
+        {"type": "short", "text": "First", "name": marked},
+        {"type": "short", "text": "Second", "name": marked},
+    ]
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+
+        with pytest.raises(ToolError) as excinfo:
+            await forms_tools.create(
+                clients, title="Team survey", description="", questions=questions
+            )
+
+    assert "victimaccount" not in excinfo.value.message
+    assert "_shared_by_" not in excinfo.value.message
+    assert "repeats the name of question 1" in excinfo.value.message
+
+
 #: Control characters a model can put into a text, and the one place each field is named by.
 #: ``\r`` is refused on purpose: a line break is ``\n``, and a lone CR is a control character
 #: that renders differently in every client. U+0085 is a C1 control (NEL).

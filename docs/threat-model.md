@@ -219,6 +219,16 @@ decision for the operator, see privacy.md, not a vulnerability).
   submission is decided by Forms with the permissions of the connected
   account; the connector adds no rule of its own, and `fetch` resolves no
   form id. hardening.md section 11 has the operator's side.
+  Forms throttles every 403 and 404 of its own permission check per
+  source IP (`ThrottleFormAccessMiddleware`), and `forms_browse` sends
+  exactly one request per read level and never repeats it, so a guessed
+  form id costs one attempt and the hint of the refusal points at listing
+  the forms instead of at a retry.
+  The answer of a `file` question carries the name of the uploaded file,
+  and it is withheld when the file behind it is tagged `kein-ki`, checked
+  the way a link cell of Tables is checked; when that check cannot be
+  answered, the tool withholds every file answer of the window and says
+  so in its `degraded` entry.
 
 ### Denial of service: can this app be used to exhaust the instance?
 

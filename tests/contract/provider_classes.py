@@ -53,6 +53,7 @@ NO_FILE: dict[str, str] = {
     "users": "Names an account of the instance and links to its profile.",
     "mail": "Names an IMAP message, which is mail data and not a Nextcloud file.",
     "calendar": "Names an event by its summary; an ATTACH link is not part of the hit.",
+    "forms": "Names a form by its title and links to /apps/forms/<hash>, with no attributes.",
     "contacts": "Names a contact of an address book and links to the contacts app.",
     "tasks": "Names a task by its summary and links to the tasks app.",
     "search-deck-card-board": "Names a Deck card or board; attachments are not part of the hit.",

@@ -43,12 +43,15 @@ Run it with::
 
 import asyncio
 import os
+import secrets
+import subprocess
 import uuid
-from collections.abc import AsyncIterator
-from typing import Any
+from collections.abc import AsyncIterator, Sequence
+from typing import Any, NoReturn
 
 import httpx
 import pytest
+import topology
 
 from mcp_connector.config import normalize_base_url
 from mcp_connector.errors import REASON_PERMISSION_DENIED, ToolError
@@ -184,6 +187,111 @@ async def _submit(clients: NcClients, form_id: int, answers: dict[str, list[str]
         if exc.reason != REASON_PERMISSION_DENIED:
             raise
         pytest.skip(f"this account may not answer the form {form_id} ({exc})")
+
+
+async def _share_with(
+    clients: NcClients, form_id: int, uid: str, *, permissions: Sequence[str]
+) -> int:
+    """Test scaffolding only: share one form with one account, and return the share id.
+
+    The connector holds no share route at all (D-37-01) and never will, so this POST lives
+    here, outside ``src/``, like the opening and the submission above. ``shareType`` 0 is
+    ``IShare::TYPE_USER``, the only type that takes extra permissions
+    (``ShareApiController::validatePermissions``); ``["submit"]`` is the default of the app
+    and ``["submit", "results"]`` adds the right to see the results of the form.
+
+    A 403 is a skip with its reason, as for every other scaffolding call: an account that
+    may not share its own form says nothing about the connector. The share id is read and
+    asserted, because without it the case below was never built. ``uid`` reaches no log line.
+    """
+    response = await clients.client.post(
+        ocs.ocs_url(clients.creds, f"{forms_client.FORMS_PREFIX}/{form_id}/shares"),
+        json={"shareType": 0, "shareWith": uid, "permissions": list(permissions)},
+        headers={**ocs.OCS_HEADERS, "Content-Type": "application/json"},
+        auth=httpx.BasicAuth(clients.creds.user, clients.creds.secret),
+    )
+    try:
+        data = ocs.parse_ocs(response, what=f"the test-only share of the form {form_id}")
+    except ToolError as exc:
+        if exc.reason != REASON_PERMISSION_DENIED:
+            raise
+        pytest.skip(f"this account may not share its own form ({exc})")
+    share_id = data.get("id") if isinstance(data, dict) else None
+    assert isinstance(share_id, int), f"the share of form {form_id} carries no id"
+    return share_id
+
+
+def _skip_or_fail(reason: str) -> NoReturn:
+    """Skip without a live setup; fail when the run demands one (``NC_MCP_REQUIRE_LIVE``)."""
+    if (os.environ.get("NC_MCP_REQUIRE_LIVE") or "").strip() == "1":
+        pytest.fail(f"NC_MCP_REQUIRE_LIVE=1 but {reason}", pytrace=False)
+    pytest.skip(reason)
+
+
+def _occ(*argv: str, check: bool = True, password: str | None = None) -> str:
+    """One ``occ`` call in the Nextcloud container of this topology (test harness only).
+
+    A password is handed over through the environment of ``docker exec`` and never through
+    an argv, so it cannot show up in a process list or in a protocol line.
+    """
+    environment = {**os.environ}
+    extra: list[str] = []
+    if password is not None:
+        environment["OC_PASS"] = password
+        extra = ["-e", "OC_PASS"]
+    finished = subprocess.run(  # noqa: S603 - fixed argv, test harness
+        [  # noqa: S607
+            "docker",
+            "exec",
+            *extra,
+            "-u",
+            "www-data",
+            topology.NC_CONTAINER,
+            "php",
+            "occ",
+            *argv,
+        ],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    output = ((finished.stdout or "") + (finished.stderr or "")).replace("\r", "").strip()
+    if check and finished.returncode != 0:
+        raise AssertionError(f"occ {argv[0]} failed: {output[:300]}")
+    return output
+
+
+@pytest.fixture
+async def admin_account(live_env: dict[str, str | None]) -> AsyncIterator[NcClients]:
+    """An administrator of this run only, for the role case "admin without a share".
+
+    The account is created and deleted through ``occ`` in the container of this topology
+    (the pattern of ``test_exclusion_check_live.py``): a random password that only ever
+    travels in the environment of ``docker exec``, the group ``admin``, and a delete in the
+    ``finally`` that is read back. A docker or a container that cannot be reached is a skip
+    with its reason, and a failure under ``NC_MCP_REQUIRE_LIVE``, so the CI step says that
+    the case did not run instead of going green over it.
+    """
+    base_url = live_env["base_url"]
+    if not base_url:
+        pytest.skip("no test Nextcloud configured")
+    uid = f"fadm{uuid.uuid4().hex[:8]}"
+    password = f"Fadm-{secrets.token_urlsafe(24)}-7z"
+    try:
+        _occ("user:add", "--password-from-env", uid, password=password)
+    except (OSError, subprocess.SubprocessError) as exc:
+        _skip_or_fail(f"docker or the container {topology.NC_CONTAINER} is not reachable ({exc})")
+    try:
+        _occ("group:adduser", "admin", uid)
+        capabilities.clear_cache()
+        clients = _clients(str(base_url), uid, password)
+        async with clients.client:
+            yield clients
+    finally:
+        _occ("user:delete", uid, check=False)
+        assert uid not in _occ("user:list", check=False), "the throw-away administrator is gone"
 
 
 def _option_id(form: dict[str, Any], question_id: int, option_text: str) -> int:
@@ -457,3 +565,129 @@ async def test_checkbox_answers_arrive_as_a_list(alice: NcClients, bob: NcClient
     window = await forms_tools.browse(alice, form_id=form_id, submissions=True, limit=10, offset=0)
     answers = window["submissions"][0]["answers"]
     assert answers == {str(question_id): ["Training, visits", "Credit"]}
+
+
+async def test_a_share_with_the_results_right_reads_the_window_of_the_owner(
+    alice: NcClients, bob: NcClients
+) -> None:
+    """Share plus the results right: bob's window is field for field the owner's window.
+
+    The parity statement of T-37-33 as an equality of two answers. Only alice submits, so a
+    window bob could explain through a submission of his own does not exist here: without
+    the ``results`` permission ``canSeeResults`` of the app would be false for him.
+    The owner's window is read first and carries the answer, which is the positive control:
+    without it two empty windows would be equal as well and prove nothing.
+    """
+    created = await forms_tools.create(
+        alice,
+        title=f"Shared with results {RUN}",
+        description="",
+        questions=[{"type": "short", "text": "Value with results"}],
+    )
+    form_id = int(created["form"]["id"])
+    ids = await _question_ids(alice, form_id)
+    marker_id = str(ids["Value with results"])
+    marker = f"from-alice-results-{RUN}"
+
+    share_id = await _share_with(alice, form_id, bob.creds.user, permissions=("submit", "results"))
+    assert share_id > 0
+    await _submit(alice, form_id, {marker_id: [marker]})
+
+    owner_window = await forms_tools.browse(
+        alice, form_id=form_id, submissions=True, limit=10, offset=0
+    )
+    assert owner_window["total"] == 1
+    assert owner_window["submissions"][0]["answers"] == {marker_id: [marker]}
+    submitter = owner_window["submissions"][0]["user"]
+    assert isinstance(submitter, str), "the window names who submitted"
+    assert submitter, "the name of the submitter is not empty"
+
+    bob_window = await forms_tools.browse(
+        bob, form_id=form_id, submissions=True, limit=10, offset=0
+    )
+    assert bob_window == owner_window
+    assert bob_window["submissions"][0]["answers"] == {marker_id: [marker]}
+
+
+async def test_a_share_without_the_results_right_reads_the_form_and_not_the_answers(
+    alice: NcClients, bob: NcClients
+) -> None:
+    """Share with ``submit`` only: the form level answers bob, the submissions refuse him.
+
+    bob deliberately does not submit: one submission of his own makes ``canSeeResults`` true
+    (``FormsService::canSeeResults``) and the case would measure the wrong thing. Two
+    positive controls carry it: the owner's window holds the answer, and bob really reads
+    the form level, so the share works and the refusal is about the answers alone.
+    """
+    created = await forms_tools.create(
+        alice,
+        title=f"Shared without results {RUN}",
+        description="",
+        questions=[{"type": "short", "text": "Value without results"}],
+    )
+    form_id = int(created["form"]["id"])
+    ids = await _question_ids(alice, form_id)
+    marker_id = str(ids["Value without results"])
+    marker = f"from-alice-submit-{RUN}"
+
+    share_id = await _share_with(alice, form_id, bob.creds.user, permissions=("submit",))
+    assert share_id > 0
+    await _submit(alice, form_id, {marker_id: [marker]})
+
+    owner_window = await forms_tools.browse(
+        alice, form_id=form_id, submissions=True, limit=10, offset=0
+    )
+    assert owner_window["total"] == 1
+    assert owner_window["submissions"][0]["answers"] == {marker_id: [marker]}
+
+    shared_form = await forms_tools.browse(
+        bob, form_id=form_id, submissions=False, limit=10, offset=0
+    )
+    assert int(shared_form["form"]["id"]) == form_id
+
+    with pytest.raises(ToolError) as caught:
+        await forms_tools.browse(bob, form_id=form_id, submissions=True, limit=10, offset=0)
+    assert caught.value.reason == REASON_PERMISSION_DENIED
+
+
+async def test_an_administrator_without_a_share_reads_neither_the_answers_nor_the_form_in_its_list(
+    alice: NcClients, admin_account: NcClients
+) -> None:
+    """An administrator of the instance is not a reader of a form nobody shared with them.
+
+    The form is alice's alone: no share, not opened to anyone. The administrator asks for
+    the submissions and gets the permission refusal, and their own form list does not carry
+    the id of that form. Two positive controls: the owner's window holds the answer, and the
+    administrator's list answers at all, so the refusal is a decision of Forms and not a
+    broken account.
+    """
+    created = await forms_tools.create(
+        alice,
+        title=f"Only for alice, admin case {RUN}",
+        description="",
+        questions=[{"type": "short", "text": "Value for the admin case"}],
+    )
+    form_id = int(created["form"]["id"])
+    ids = await _question_ids(alice, form_id)
+    marker_id = str(ids["Value for the admin case"])
+    marker = f"from-alice-admin-{RUN}"
+
+    await _submit(alice, form_id, {marker_id: [marker]})
+    owner_window = await forms_tools.browse(
+        alice, form_id=form_id, submissions=True, limit=10, offset=0
+    )
+    assert owner_window["total"] == 1
+    assert owner_window["submissions"][0]["answers"] == {marker_id: [marker]}
+
+    listed = await forms_tools.browse(
+        admin_account, form_id=None, submissions=False, limit=10, offset=0
+    )
+    assert isinstance(listed["forms"], list)
+    assert listed["count"] == len(listed["forms"])
+    assert form_id not in [entry["id"] for entry in listed["forms"]]
+
+    with pytest.raises(ToolError) as caught:
+        await forms_tools.browse(
+            admin_account, form_id=form_id, submissions=True, limit=10, offset=0
+        )
+    assert caught.value.reason == REASON_PERMISSION_DENIED

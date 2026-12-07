@@ -276,6 +276,64 @@ def test_the_bootstrap_installs_the_forms_app_like_the_other_apps() -> None:
     assert "\nensure_app forms\n" in bootstrap
 
 
+FORMS_LIVE = "tests/integration/test_forms_live.py"
+
+
+def test_the_canary_job_runs_the_forms_live_proof_on_nextcloud_35() -> None:
+    """The Forms proof also measures Nextcloud 35, with the skip lock of the 34 run (T-37-F-07).
+
+    The version window of the app is 32 to 35, and until this step the proof only ever ran
+    against 34. The connection file of this topology (``.env.exapp``) writes
+    ``NC_MCP_TEST_USER`` and ``NC_MCP_TEST_APP_PASSWORD`` and not the two names the shared
+    ``live_env`` fixture reads, so without the mapping of those two names the proof would
+    skip silently here, which is exactly the gap this step closes. The container names of
+    this topology are the defaults of ``topology.py``, so the job sets no
+    ``NC_MCP_E2E_NEXTCLOUD``.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = _steps(_job(workflow, "canary-nc35"))
+    proof = [i for i, step in enumerate(steps) if FORMS_LIVE in step]
+    assert len(proof) == 1, "exactly one step of job canary-nc35 runs the forms live proof"
+    proven = steps[proof[0]]
+    assert "set -a && . ./.env.exapp && set +a" in proven
+    assert 'export NC_MCP_USER="$NC_MCP_TEST_USER"' in proven
+    assert 'export NC_MCP_APP_PASSWORD="$NC_MCP_TEST_APP_PASSWORD"' in proven
+    assert 'test -n "${NC_MCP_URL}"' in proven
+    assert "grep -E '[0-9]+ (skipped|deselected)'" in proven
+    assert "::error title=Forms live proof incomplete::" in proven
+    assert "NC_MCP_E2E_NEXTCLOUD" not in proven, "the defaults of this topology already fit"
+
+
+def test_the_canary_job_installs_forms_before_the_proof_and_names_every_failure() -> None:
+    """The install guard of the 35 run carries the three titled errors of the 34 run.
+
+    The same shape as in job ``integration``: not installable, not enabled, not in the
+    enabled list, each with its own annotation, so a store install that fails is a finding
+    and never a silent skip. The job ``integration`` keeps its single run of the proof and
+    names the container of its own topology, which the throw-away administrator of the role
+    cases reaches ``occ`` through.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    canary = _steps(_job(workflow, "canary-nc35"))
+    install = [i for i, step in enumerate(canary) if "app:install forms" in step]
+    proof = [i for i, step in enumerate(canary) if FORMS_LIVE in step]
+    assert len(install) == len(proof) == 1, (install, proof)
+    assert install[0] < proof[0], "the app is installed before the proof measures it"
+    installing = canary[install[0]]
+    assert "::error title=Forms is not installable::" in installing
+    assert "::error title=Forms did not enable::" in installing
+    assert "::error title=Forms is not in the enabled list::" in installing
+    assert "grep -E '^  - forms: '" in installing, "the version of the app in the log"
+    assert "auth.bruteforce.protection.enabled" in installing, "the role cases produce 403s"
+
+    integration = _steps(_job(workflow, "integration"))
+    runs = [i for i, step in enumerate(integration) if FORMS_LIVE in step and "pytest" in step]
+    assert len(runs) == 2, "the proof step plus the deselect of the job-wide suite"
+    proven = [step for step in integration if f"uv run pytest {FORMS_LIVE}" in step]
+    assert len(proven) == 1
+    assert "NC_MCP_E2E_NEXTCLOUD: nc-mcp-test" in proven[0]
+
+
 def test_the_exapp_topology_stays_on_34_0_3_by_default() -> None:
     """Without an override compose.exapp.yml still starts Nextcloud 34.0.3.
 
@@ -284,3 +342,56 @@ def test_the_exapp_topology_stays_on_34_0_3_by_default() -> None:
     """
     compose = (ROOT / "compose.exapp.yml").read_text(encoding="utf-8")
     assert "${NC_EXAPP_NEXTCLOUD_IMAGE:-nextcloud:34.0.3-apache}" in compose
+
+
+def test_both_jobs_check_that_forms_is_advertised_before_the_proof_runs() -> None:
+    """The capability gate stands between the install and the proof, in both jobs.
+
+    Measured on run 47732991210: the install had worked and the first of the nine cases
+    still failed with ``AppMissingError``, because a PHP worker that started before the
+    install answers ``/cloud/capabilities`` without a forms section (pitfall 8) and every
+    fixture of the proof clears the capabilities cache. Job ``canary-nc35``, where this was
+    measured, replaces the workers and then polls; job ``integration`` only polls, which is
+    deliberate and carried by the test below.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for job, env_file in (("canary-nc35", ".env.exapp"), ("integration", ".env.test")):
+        steps = _steps(_job(workflow, job))
+        gates = [i for i, step in enumerate(steps) if "capability_gate.py" in step]
+        proof = [i for i, step in enumerate(steps) if f"uv run pytest {FORMS_LIVE}" in step]
+        install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+        assert len(gates) == 1, f"exactly one capability gate in job {job}"
+        assert len(proof) == 1, (job, proof)
+        assert len(install) == 1, (job, install)
+        assert install[0] < gates[0] < proof[0], f"install, then gate, then proof in {job}"
+        gate = steps[gates[0]]
+        assert f"set -a && . ./{env_file} && set +a" in gate
+        assert "capability_gate.py caps-forms.json forms v3" in gate
+        assert "::error title=Forms is installed but not advertised::" in gate
+        assert "/ocs/v2.php/cloud/capabilities" in gate
+        assert "OCS-APIRequest: true" in gate
+
+
+def test_only_the_canary_job_replaces_the_workers_for_the_forms_gate() -> None:
+    """The restart stands where the race was measured, and the asymmetry is on purpose.
+
+    On the topology of job ``integration`` the Forms install runs before
+    ``scripts/bootstrap_test_nc.sh``, which installs four more apps and creates the accounts
+    over ``occ``; a restart in front of that would have to be waited out twice for a race
+    this job has never shown. So the reading half runs in both jobs and the restart in one,
+    and a later run that moves the restart has to move this test with it.
+
+    The comment of that step names the bootstrap step in words and not by its file name on
+    purpose: ``test_the_integration_job_installs_the_forms_app_before_the_suite`` counts the
+    steps that mention the script, and a second mention would make it see two bootstraps.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    canary = _steps(_job(workflow, "canary-nc35"))
+    gate = next(step for step in canary if "capability_gate.py" in step)
+    assert "docker compose -f compose.exapp.yml restart nextcloud" in gate
+    assert "::error title=Nextcloud did not come back::" in gate
+    assert "status.php" in gate, "the restart is waited out before the endpoint is asked"
+
+    integration = _steps(_job(workflow, "integration"))
+    integration_gate = next(step for step in integration if "capability_gate.py" in step)
+    assert "restart nextcloud" not in integration_gate

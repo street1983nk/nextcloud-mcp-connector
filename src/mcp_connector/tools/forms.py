@@ -19,6 +19,15 @@ the string of that integer rather than as an error, and a missing state is answe
 means no expiry and is answered as ``null``, and ``submitted`` is the submission timestamp.
 Both go out as ISO 8601 in UTC, the same format the other tools of this server produce.
 
+**One screen, on the answers of a ``file`` question.** A ``file`` question stores the name
+of the uploaded file as its answer text and the id of that file beside it; the content of
+the file never flows through this server, the name does. ``kein-ki`` therefore decides about
+that name through the file behind the id, exactly as it decides a link cell of Tables
+(D-28-14): a withheld answer text is answered as ``null``, which is what an unanswered
+question is anyway, so a withheld answer and an empty one cannot be told apart. A check that
+cannot be answered withholds every file answer of the window and says so once in
+``degraded``. The file id itself reaches no answer, before or after the screen.
+
 **Nothing is filtered, added or reordered beyond the projections below.** Who may see which
 submission is decided by Forms, and an answer row whose question was deleted later stays
 under its own id instead of breaking the page. Several rows of one question (checkboxes)
@@ -41,15 +50,20 @@ client (:mod:`mcp_connector.nextcloud.clients.forms`) has no code for any of it.
 """
 
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+
+import httpx
 
 from .. import ids
 from ..errors import ToolError
 from ..nextcloud import NcClients, capabilities
+from ..nextcloud.clients import dav
 from ..nextcloud.clients import forms as forms_client
 from ..nextcloud.clients.forms import QuestionSpec
+from . import withhold
 
 APP = "forms"
 
@@ -183,10 +197,19 @@ async def create(
     question_count = len(_form_questions(form))
     edit_hash = form.get("hash")
     if not isinstance(edit_hash, str) or not edit_hash:
+        # The title is the caller's own text, so it goes through the echo rule
+        # (ids.shown_plain, T-36.1-F-04): a title naming a share would otherwise carry the
+        # owner's account id into this message.
+        shown_title = ids.shown_plain(title)
         raise ToolError(
             message=(
-                f'The form {form.get("id")} ("{title}") is created, but Nextcloud reported '
-                "no hash for its edit link."
+                f'The form {form.get("id")} ("{shown_title}") is created, but Nextcloud '
+                "reported no hash for its edit link."
+                if shown_title is not None
+                else (
+                    f"The form {form.get('id')} is created, but Nextcloud reported no hash "
+                    "for its edit link."
+                )
             ),
             hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
         )
@@ -337,8 +360,10 @@ async def _submissions(
         )
     raw_submissions = _members(listed, "submissions")
     questions = _members(carried, "questions")
+    screened = await screen_file_answers(clients, raw_submissions, questions)
+    raw_submissions = screened.submissions
     end = offset + len(raw_submissions)
-    return {
+    answer: dict[str, Any] = {
         "form_id": form_id,
         "total": counted,
         "offset": offset,
@@ -353,6 +378,154 @@ async def _submissions(
         ],
         "submissions": [_submission(item) for item in raw_submissions],
     }
+    if screened.unavailable:
+        answer["degraded"] = [withhold.degraded_entry("source")]
+    return answer
+
+
+#: The question type whose answer text is the name of an uploaded file.
+_FILE_TYPE = "file"
+
+
+@dataclass(frozen=True, slots=True)
+class FileAnswerScreenResult:
+    """The submissions of one window after the ``kein-ki`` screen, decided once.
+
+    ``submissions`` are the raw rows with the text of every withheld file answer set to
+    ``None``, which is what an unanswered question carries anyway, so a withheld answer and
+    an empty one cannot be told apart. ``unavailable`` says that the check could not be
+    answered and every file answer was withheld for that reason, so the caller adds its one
+    ``degraded`` entry.
+    """
+
+    submissions: list[dict[str, Any]]
+    unavailable: bool
+
+
+async def screen_file_answers(
+    clients: NcClients,
+    submissions: list[dict[str, Any]],
+    questions: list[dict[str, Any]],
+) -> FileAnswerScreenResult:
+    """Withhold every answer of a ``file`` question whose file is tagged ``kein-ki``.
+
+    A ``file`` question carries the name of the uploaded file in its answer text and the id
+    of that file in ``fileId``; the content of the file never flows through this server. The
+    tag therefore decides about the name through the file behind the id, the same way a
+    link cell of Tables is decided (``tables.screen_links``, D-28-14), in the same order of
+    states:
+
+    *   no answer of a ``file`` question in the window: nothing is asked, not one request;
+    *   ``untagged``: every answer stays as it came;
+    *   ``unverifiable``: every file answer is withheld, and ``unavailable`` is set;
+    *   ``active`` without a tagged folder: the file id alone decides;
+    *   ``active`` with a tagged folder: the readable ids are resolved into paths with one
+        ``dav.paths_of_fileids`` call. An id that does not resolve is withheld, and a
+        failing lookup withholds every file answer like ``unverifiable`` does;
+    *   an id that is not a positive whole number cannot be read and is withheld while
+        anything is tagged (fail-closed, D-28-21).
+
+    The type of the question is the only reliable word on whether a row is a file answer,
+    so a row is file-bearing when its ``questionId`` belongs to a question of type
+    ``file`` in this very window.
+    """
+    file_questions = {
+        str(question.get("id"))
+        for question in questions
+        if _usable_id(question.get("id")) and str(question.get("type") or "").strip() == _FILE_TYPE
+    }
+    found: dict[tuple[int, int], str] = {}
+    for index, submission in enumerate(submissions):
+        rows = submission.get("answers")
+        if not isinstance(rows, list):
+            continue
+        for row_index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            question = row.get("questionId")
+            if not _usable_id(question) or str(question) not in file_questions:
+                continue
+            found[(index, row_index)] = _answer_fileid(row.get("fileId"))
+    if not found:
+        return FileAnswerScreenResult(submissions, unavailable=False)
+
+    scope = await clients.exclusion.scope(clients)
+    if scope.state == "untagged":
+        return FileAnswerScreenResult(submissions, unavailable=False)
+    if scope.state == "unverifiable":
+        return FileAnswerScreenResult(_blank_answers(submissions, found), unavailable=True)
+
+    resolved: dict[str, str] = {}
+    if scope.has_folders:
+        ask = sorted({fileid for fileid in found.values() if fileid})
+        if ask:
+            try:
+                resolved = await dav.paths_of_fileids(clients.client, clients.creds, ask)
+            except (ToolError, httpx.HTTPError, ValueError):
+                return FileAnswerScreenResult(_blank_answers(submissions, found), unavailable=True)
+
+    hidden: set[tuple[int, int]] = set()
+    for position, fileid in found.items():
+        if not fileid:
+            hidden.add(position)
+            continue
+        path: str | None = None
+        if scope.has_folders:
+            path = resolved.get(fileid)
+            if path is None:
+                hidden.add(position)
+                continue
+        if scope.excludes(path=path, fileid=fileid):
+            hidden.add(position)
+    return FileAnswerScreenResult(_blank_answers(submissions, hidden), unavailable=False)
+
+
+def _usable_id(value: Any) -> bool:
+    """Whether an id of this API can stand for a question at all: a number or a string."""
+    return not isinstance(value, bool) and isinstance(value, (int, str))
+
+
+def _answer_fileid(value: Any) -> str:
+    """The file id of a file answer as a string of digits, ``""`` when it cannot be read.
+
+    Forms sends the id as a whole number and ``null`` for an answer without a file. Anything
+    that is not a positive whole number (``null``, ``0``, a negative, a bool, a word) cannot
+    be read, and the caller withholds such an answer rather than passing it.
+    """
+    if isinstance(value, bool):
+        return ""
+    if isinstance(value, int):
+        return str(value) if value > 0 else ""
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdigit() and int(text) > 0:
+            return str(int(text))
+    return ""
+
+
+def _blank_answers(
+    submissions: list[dict[str, Any]], positions: Collection[tuple[int, int]]
+) -> list[dict[str, Any]]:
+    """The submissions with the answer text at ``positions`` (submission, row) set to ``None``."""
+    if not positions:
+        return submissions
+    hide: dict[int, set[int]] = {}
+    for index, row_index in positions:
+        hide.setdefault(index, set()).add(row_index)
+    blanked: list[dict[str, Any]] = []
+    for index, submission in enumerate(submissions):
+        rows_hidden = hide.get(index)
+        if not rows_hidden:
+            blanked.append(submission)
+            continue
+        rows = submission.get("answers")
+        copied = dict(submission)
+        copied["answers"] = [
+            {**row, "text": None} if row_index in rows_hidden and isinstance(row, dict) else row
+            for row_index, row in enumerate(rows if isinstance(rows, list) else [])
+        ]
+        blanked.append(copied)
+    return blanked
 
 
 def _submission(raw: dict[str, Any]) -> dict[str, Any]:
@@ -442,10 +615,15 @@ def _specs(questions: Sequence[Mapping[str, Any]]) -> list[QuestionSpec]:
         spec = _spec(item, position)
         if spec.name:
             if spec.name in by_name:
+                # The name is the caller's own text and goes through the echo rule
+                # (T-36.1-F-04), like every other value this family quotes.
+                shown_name = ids.shown_value(spec.name)
+                first = by_name[spec.name]
                 raise ToolError(
                     message=(
-                        f"Question {position} repeats the name {spec.name!r} of question "
-                        f"{by_name[spec.name]}."
+                        f"Question {position} repeats the name {shown_name} of question {first}."
+                        if shown_name is not None
+                        else f"Question {position} repeats the name of question {first}."
                     ),
                     hint="Give each question a name of its own, or leave name out.",
                 )
