@@ -342,3 +342,56 @@ def test_the_exapp_topology_stays_on_34_0_3_by_default() -> None:
     """
     compose = (ROOT / "compose.exapp.yml").read_text(encoding="utf-8")
     assert "${NC_EXAPP_NEXTCLOUD_IMAGE:-nextcloud:34.0.3-apache}" in compose
+
+
+def test_both_jobs_check_that_forms_is_advertised_before_the_proof_runs() -> None:
+    """The capability gate stands between the install and the proof, in both jobs.
+
+    Measured on run 47732991210: the install had worked and the first of the nine cases
+    still failed with ``AppMissingError``, because a PHP worker that started before the
+    install answers ``/cloud/capabilities`` without a forms section (pitfall 8) and every
+    fixture of the proof clears the capabilities cache. Job ``canary-nc35``, where this was
+    measured, replaces the workers and then polls; job ``integration`` only polls, which is
+    deliberate and carried by the test below.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for job, env_file in (("canary-nc35", ".env.exapp"), ("integration", ".env.test")):
+        steps = _steps(_job(workflow, job))
+        gates = [i for i, step in enumerate(steps) if "capability_gate.py" in step]
+        proof = [i for i, step in enumerate(steps) if f"uv run pytest {FORMS_LIVE}" in step]
+        install = [i for i, step in enumerate(steps) if "app:install forms" in step]
+        assert len(gates) == 1, f"exactly one capability gate in job {job}"
+        assert len(proof) == 1, (job, proof)
+        assert len(install) == 1, (job, install)
+        assert install[0] < gates[0] < proof[0], f"install, then gate, then proof in {job}"
+        gate = steps[gates[0]]
+        assert f"set -a && . ./{env_file} && set +a" in gate
+        assert "capability_gate.py caps-forms.json forms v3" in gate
+        assert "::error title=Forms is installed but not advertised::" in gate
+        assert "/ocs/v2.php/cloud/capabilities" in gate
+        assert "OCS-APIRequest: true" in gate
+
+
+def test_only_the_canary_job_replaces_the_workers_for_the_forms_gate() -> None:
+    """The restart stands where the race was measured, and the asymmetry is on purpose.
+
+    On the topology of job ``integration`` the Forms install runs before
+    ``scripts/bootstrap_test_nc.sh``, which installs four more apps and creates the accounts
+    over ``occ``; a restart in front of that would have to be waited out twice for a race
+    this job has never shown. So the reading half runs in both jobs and the restart in one,
+    and a later run that moves the restart has to move this test with it.
+
+    The comment of that step names the bootstrap step in words and not by its file name on
+    purpose: ``test_the_integration_job_installs_the_forms_app_before_the_suite`` counts the
+    steps that mention the script, and a second mention would make it see two bootstraps.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    canary = _steps(_job(workflow, "canary-nc35"))
+    gate = next(step for step in canary if "capability_gate.py" in step)
+    assert "docker compose -f compose.exapp.yml restart nextcloud" in gate
+    assert "::error title=Nextcloud did not come back::" in gate
+    assert "status.php" in gate, "the restart is waited out before the endpoint is asked"
+
+    integration = _steps(_job(workflow, "integration"))
+    integration_gate = next(step for step in integration if "capability_gate.py" in step)
+    assert "restart nextcloud" not in integration_gate
