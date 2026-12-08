@@ -43,7 +43,6 @@ __all__ = [
     "FLOW_PARAM",
     "REFRESH_SECONDS",
     "WAIT_PATH",
-    "handoff_page",
     "invitation_page",
     "meta_refresh",
     "result_page",
@@ -100,36 +99,38 @@ def invitation_page(*, env: Mapping[str, str] | None = None) -> Response:
     )
 
 
-def handoff_page(login_url: str, flow_id: str, *, env: Mapping[str, str] | None = None) -> Response:
-    """S1 with the sign in Nextcloud just opened, in a window of its own.
+def waiting_page(
+    flow_id: str,
+    *,
+    login_url: str = "",
+    remaining_s: float | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Response:
+    """S2: the refreshing screen. Every load of it is exactly one poll at Nextcloud.
 
-    This is the only page of the phase that links out of the application, and the only one
-    that shows the sign in link at all: the waiting screen behind it refreshes itself, and a
-    link that disappears three seconds after it appeared is worse than one a user reaches
-    again through "Start over".
+    Seit issue 66 traegt diese Seite auch den Anmeldelink, und es gibt keine eigene
+    Uebergabeseite mehr davor. Die alte Begruendung, ein Link duerfe nicht nach drei
+    Sekunden verschwinden, traegt nicht mehr: die Seite laedt sich selbst neu und rendert
+    ihn jedes Mal mit. Ohne diese Aenderung blieb der Ablauf stehen, nachdem Nextcloud im
+    anderen Fenster gesagt hatte, man koenne es schliessen.
+
+    ``login_url`` kommt aus der Flow-Zeile und damit von Nextcloud selbst, nie aus der
+    Adresse im Browser: ein Wert von dort muesste erst geprueft werden (WR-07).
     """
-    return layout.page(
-        strings.CONNECT_HANDOFF_TITLE.format(host=_host(env)),
-        [
-            layout.paragraph(strings.CONNECT_HANDOFF_BODY),
-            layout.external_action(strings.SIGNIN_CTA, login_url),
-            _onwards(flow_id, env),
-        ],
-        env=env,
-    )
-
-
-def waiting_page(flow_id: str, *, env: Mapping[str, str] | None = None) -> Response:
-    """S2: the refreshing screen. Every load of it is exactly one poll at Nextcloud."""
+    teile: list[str] = [
+        layout.status_line(strings.WAIT_STATUS.format(host=_host(env))),
+        layout.paragraph(strings.CONNECT_WAIT_BODY),
+        layout.paragraph(strings.WAIT_COME_BACK),
+    ]
+    if login_url:
+        # Nach den Absaetzen, weil ``.action`` bewusst ohne unteren Abstand auskommt.
+        teile.append(layout.external_action(strings.SIGNIN_CTA, login_url))
+    teile.append(_onwards(flow_id, env))
     return layout.page(
         strings.CONNECT_WAIT_TITLE,
-        [
-            layout.status_line(strings.WAIT_STATUS.format(host=_host(env))),
-            layout.paragraph(strings.CONNECT_WAIT_BODY),
-            _onwards(flow_id, env),
-        ],
+        teile,
         env=env,
-        head_extra=meta_refresh(),
+        head_extra=meta_refresh(layout.refresh_seconds_for(remaining_s=remaining_s)),
     )
 
 

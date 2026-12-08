@@ -97,7 +97,7 @@ def every_page() -> list[Response]:
     return [
         exchange.invitation_page(env=ENV),
         exchange.invitation_page(result=exchange.RESULT_REVOKED, env=ENV),
-        exchange.handoff_page(LOGIN_URL, FLOW_ID, env=ENV),
+        exchange.waiting_page(FLOW_ID, login_url=LOGIN_URL, remaining_s=1190, env=ENV),
         exchange.waiting_page(FLOW_ID, env=ENV),
         exchange.identity_page("/oidc/start", {"flow": FLOW_ID, "confirm": "tok"}, env=ENV),
         exchange.bound_page(binding(), user="Alice Example", env=ENV),
@@ -186,8 +186,9 @@ def test_the_results_of_a_revocation_are_their_own_callouts() -> None:
 # --- the handoff and the waiting screen ------------------------------------------------------
 
 
-def test_the_handoff_page_carries_the_sign_in_link_in_its_own_window() -> None:
-    document = parse(exchange.handoff_page(LOGIN_URL, FLOW_ID, env=ENV))
+def test_the_waiting_page_carries_the_sign_in_link_in_its_own_window() -> None:
+    """Seit issue 66 traegt die Warteseite den Link; die eigene Seite davor entfiel."""
+    document = parse(exchange.waiting_page(FLOW_ID, login_url=LOGIN_URL, remaining_s=1190, env=ENV))
 
     assert LOGIN_URL in document.values_of("href")
     anchors = [(name, value) for tag, name, value in document.attributes if tag == "a" and value]
@@ -196,14 +197,24 @@ def test_the_handoff_page_carries_the_sign_in_link_in_its_own_window() -> None:
 
 
 def test_the_waiting_page_refreshes_itself() -> None:
-    response = exchange.waiting_page(FLOW_ID, env=ENV)
-    assert '<meta http-equiv="refresh" content="3">' in body(response)
+    """Der Takt staffelt sich seit issue 66 nach dem Alter des Flows.
+
+    In der ersten Minute drei Sekunden, danach zehn; ohne bekannte Restlaufzeit der
+    langsame Takt, weil die Seite dann im Zweifel weniger Last erzeugt.
+    """
+    frisch = exchange.waiting_page(FLOW_ID, remaining_s=1190, env=ENV)
+    spaeter = exchange.waiting_page(FLOW_ID, remaining_s=600, env=ENV)
+    ohne_angabe = exchange.waiting_page(FLOW_ID, env=ENV)
+
+    assert '<meta http-equiv="refresh" content="3">' in body(frisch)
+    assert '<meta http-equiv="refresh" content="10">' in body(spaeter)
+    assert '<meta http-equiv="refresh" content="10">' in body(ohne_angabe)
 
 
 def test_the_flow_id_stands_in_the_address_and_never_in_the_text() -> None:
     for response in (
         exchange.waiting_page(FLOW_ID, env=ENV),
-        exchange.handoff_page(LOGIN_URL, FLOW_ID, env=ENV),
+        exchange.waiting_page(FLOW_ID, login_url=LOGIN_URL, remaining_s=1190, env=ENV),
     ):
         document = parse(response)
         assert FLOW_ID not in document.text

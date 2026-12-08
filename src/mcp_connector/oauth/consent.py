@@ -86,13 +86,10 @@ from ..exapp.ui.consent import (
     DECISION_PARAM,
     FLOW_PARAM,
     LOGIN_PARAM,
-    STEP_PARAM,
-    STEP_WAIT,
     connected_page,
     consent_page,
     denied_page,
     empty_page,
-    handoff_page,
     waiting_page,
 )
 from ..nextcloud.target import NextcloudTarget
@@ -383,17 +380,24 @@ async def _screen(
             env,
         )
 
-    if params.get(STEP_PARAM) != STEP_WAIT:
-        link = _sign_in_link(params.get(LOGIN_PARAM) or "", nextcloud, env)
-        if link:
-            return handoff_page(_name(client), link, flow_id, env=env)
-        # No usable link, so the honest page is the one that keeps asking: the sign in may
-        # already be running in another window.
-        return waiting_page(flow_id, env=env)
+    # Issue 66: jeder Aufruf dieser Seite ist ein Poll, nicht erst der nach einem Klick
+    # auf "Check now". Vorher lief der Poll allein im step=wait-Zweig, und die Seite ohne
+    # den Parameter stand entweder still (mit Link, ohne Refresh) oder refreshte endlos,
+    # ohne jemals zu pollen. Beide Faelle wurden am 06.12.2026 in Prod-Topologie
+    # nachgestellt. Ein Aufruf bleibt genau ein Poll, die Drosselung von T-03-34 also
+    # unveraendert; der Takt der Seite staffelt sich jetzt nach dem Alter des Flows.
+    link = _sign_in_link(params.get(LOGIN_PARAM) or "", nextcloud, env)
+    verbleibend = max(0.0, float(row.expires_at - _now()))
 
     result = await loginflow.poll_once(row.poll_token, row.poll_url, target=nextcloud)
     if result.outcome == loginflow.POLL_PENDING:
-        return waiting_page(flow_id, env=env)
+        return waiting_page(
+            flow_id,
+            client_name=_name(client),
+            login_url=link,
+            remaining_s=verbleibend,
+            env=env,
+        )
     if result.outcome != loginflow.POLL_DONE or result.credentials is None:
         return _generic("the login flow poll failed", env)
 

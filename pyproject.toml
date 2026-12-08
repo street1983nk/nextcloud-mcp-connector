@@ -1,6 +1,6 @@
 [project]
 name = "nextcloud-mcp-connector"
-version = "0.9.1"
+version = "0.9.2"
 description = "Curated MCP server for Nextcloud: files, calendar, notes, deck and contacts as read-first tools"
 requires-python = ">=3.13"
 license = "AGPL-3.0-or-later"
@@ -16,7 +16,7 @@ dependencies = [
     "cryptography>=50,<51",
     # oauth/oidc.py validates ID tokens with PyJWT directly; already locked through mcp.
     "pyjwt[crypto]>=2.14,<3",
-    "httpx>=0.28,<0.29",
+    "httpx>=0.28,<0.30",
     "lxml>=6.1,<7",
     "icalendar>=7.2,<8",
     "vobject>=0.9.9,<1",

@@ -11,6 +11,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-06
+
+### Fixed
+
+- The OAuth sign in no longer stops at "Sign in to continue". After Nextcloud said the
+  window could be closed, the connection only finished if the user found the "Check now"
+  button; the handover page carried no refresh and the waiting page polled in one branch
+  only. The sign in link now lives on the waiting page, that page polls on every load, and
+  the same trap is gone from all three flows: the consent of an app, the browser onboarding
+  and the standalone token exchange. A page load is still exactly one request to Nextcloud,
+  and an abandoned window slows itself down after the first minute (#66).
+
+### Changed
+
+- Dependency updates of the locked set and of the CI actions (#63, #64).
+
 ## [0.9.1] - 2026-11-26
 
 ### Fixed
@@ -1185,7 +1201,8 @@ First release, submitted to the Nextcloud App Store.
   never sees more than that user sees in the web interface.
 - A privacy and data flow description, see [docs/privacy.md](docs/privacy.md).
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.7.3...v0.8.0
