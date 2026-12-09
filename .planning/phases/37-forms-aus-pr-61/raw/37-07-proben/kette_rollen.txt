@@ -1,0 +1,171 @@
+"""Kettenprobe (option-a): was zeigt forms_browse jeder Rolle ueber die INSTALLIERTE ExApp?
+
+Runde 1 (option-b) hat dieselben 36 Zellen je Instanz im Prozess gemessen, mit
+App-Kennwort und mit AppAPI-Impersonation. Diese Probe fuehrt sie ueber den Weg des
+ausgelieferten Produkts: OAuth gegen die registrierte ExApp, Aufruf per MCP, also
+Caddy -> HaRP -> Container. Damit schliesst sie die Luecke, die Runde 1 benannt hat.
+
+Gibt niemals ein Kennwort, einen Hash oder einen Antworttext aus; Antworten landen in
+Dateien ausserhalb des Repos und werden nur gezaehlt.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+P37 = Path(os.environ["P37"])
+INSTANZ = os.environ["INSTANZ"]
+REPO = Path(os.environ["REPO"])
+BASIS_EXAPP = os.environ["BASIS_EXAPP"]
+NC_URL = os.environ["NC_URL"]
+
+ROLLE_VON_KONTO = {
+    "f-owner": "owner", "f-res": "res", "f-sub": "sub",
+    "f-subself": "subself", "f-grp-member": "grp", "f-foreign": "foreign",
+}
+ROLLEN = ("owner", "res", "sub", "subself", "grp", "foreign")
+
+# Erwartung je (Formular, Rolle), woertlich aus der Probe von Runde 1 uebernommen,
+# damit der Fallsatz identisch ist und der Vergleich etwas bedeutet.
+ERWARTET_SUBMISSIONS = {
+    "F1": {"owner": 3, "res": 3, "sub": None, "subself": 1, "grp": 3, "foreign": None},
+    "F2": {"owner": 1, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F3": {"owner": 0, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F4": {"owner": 0, "res": 0, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F5": {"owner": 1, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+}
+ERWARTET_LISTE = {"owner": 5, "res": 3, "sub": 2, "subself": 3, "grp": 2, "foreign": 1}
+
+CHAIN = REPO / "scripts" / "tasks_chain_evidence.py"
+
+
+def konten() -> dict[str, tuple[str, str]]:
+    out: dict[str, tuple[str, str]] = {}
+    pfad = P37 / f"p37-konten-{INSTANZ}.txt"
+    for line in pfad.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^konto=(\S+)\s+passwort=(\S+)", line)
+        if m and m[1] in ROLLE_VON_KONTO:
+            out[ROLLE_VON_KONTO[m[1]]] = (m[1], m[2])
+    return out
+
+
+def formular_ids() -> dict[str, int]:
+    gesetzt = os.environ.get("IDS", "").strip()
+    if not gesetzt:
+        raise SystemExit("IDS fehlt: IDS=F1=..,F2=.. aus dem Protokoll DIESES Laufs setzen")
+    paare = dict(teil.split("=", 1) for teil in gesetzt.split(","))
+    return {k: int(v) for k, v in paare.items()}
+
+
+def lauf(argv: list[str], umgebung: dict[str, str]) -> tuple[int, str]:
+    fertig = subprocess.run(
+        ["uv", "run", "--no-sync", "python", str(CHAIN), *argv],
+        cwd=str(REPO), env={**os.environ, **umgebung},
+        capture_output=True, text=True, timeout=300,
+    )
+    return fertig.returncode, (fertig.stdout + fertig.stderr).strip()
+
+
+def rollen_umgebung(konto: str, kennwort: str) -> dict[str, str]:
+    """Das Kettenskript liest das Konto aus der Prozessumgebung, nicht aus einer Datei."""
+    return {
+        "NC_MCP_EXAPP_BASE": BASIS_EXAPP,
+        "NC_MCP_URL": NC_URL,
+        "NC_MCP_TEST_USER": konto,
+        "NC_MCP_TEST_PASSWORD": kennwort,
+    }
+
+
+def zelle(tok: Path, fall: str, argumente: dict, antwortdatei: Path) -> tuple[str, int | None]:
+    code, ausgabe = lauf(
+        ["call", "--token-file", str(tok), "--tool", "forms_browse",
+         "--args", json.dumps(argumente), "--out", str(antwortdatei),
+         "--case", fall, "--label", "KETTE"],
+        {},
+    )
+    niedrig = ausgabe.lower()
+    if code != 0 or "fehler=transport" in niedrig:
+        return "fehler", None
+    if "fehler=ja" in niedrig:
+        art = "verweigert" if any(
+            n in niedrig for n in ("403", "not allowed", "permission", "nicht erlaubt")
+        ) else "fehler"
+        return art, None
+    try:
+        nutzlast = json.loads(antwortdatei.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "unlesbar", None
+    if argumente.get("submissions"):
+        return "ok", len(nutzlast.get("submissions", []))
+    posten = nutzlast.get("forms", nutzlast.get("items", []))
+    return "ok", len(posten)
+
+
+def main() -> int:
+    k = konten()
+    ids = formular_ids()
+    gleich = 0
+    zellen = 0
+    befunde = 0
+    werte: dict[str, str] = {}
+    print(f"KETTENPROBE instanz={INSTANZ} rollen={len(k)} formulare={len(ids)} pfad=kette")
+
+    for rolle in ROLLEN:
+        konto, kennwort = k[rolle]
+        tok = P37 / f"tok-{INSTANZ}-{rolle}.json"
+        code, ausgabe = lauf(["connect", "--token-file", str(tok)], rollen_umgebung(konto, kennwort))
+        erste = ausgabe.splitlines()[0] if ausgabe else ""
+        if code != 0:
+            print(f"KETTE verbindung rolle={rolle} ergebnis=fehler | {erste[:160]}")
+            return 2
+        print(f"KETTE verbindung rolle={rolle} ergebnis=ok")
+
+        antwort = P37 / f"ans-{INSTANZ}-{rolle}.json"
+        art, anzahl = zelle(tok, f"liste-{rolle}", {"limit": 200, "offset": 0}, antwort)
+        erwartet = ERWARTET_LISTE[rolle]
+        passt = art == "ok" and anzahl == erwartet
+        mehr = art == "ok" and anzahl is not None and anzahl > erwartet
+        zellen += 1
+        gleich += passt
+        befunde += mehr
+        werte[f"liste/{rolle}"] = f"{art}/{anzahl}"
+        print(
+            f"LIVEVERGLEICH instanz={INSTANZ} route=liste rolle={rolle} pfad=kette "
+            f"status={art} anzahl={anzahl} erwartet={erwartet} "
+            f"gleich={'ja' if passt else 'nein'}" + (" MEHR_SICHT=ja" if mehr else "")
+        )
+        for form in ("F1", "F2", "F3", "F4", "F5"):
+            art2, anzahl2 = zelle(
+                tok, f"{form}-{rolle}",
+                {"form_id": ids[form], "submissions": True, "limit": 200, "offset": 0},
+                antwort,
+            )
+            soll = ERWARTET_SUBMISSIONS[form][rolle]
+            if soll is None:
+                passt2 = art2 == "verweigert"
+                mehr2 = art2 == "ok"
+            else:
+                passt2 = art2 == "ok" and anzahl2 == soll
+                mehr2 = art2 == "ok" and anzahl2 is not None and anzahl2 > soll
+            zellen += 1
+            gleich += passt2
+            befunde += mehr2
+            werte[f"{form}/{rolle}"] = f"{art2}/{anzahl2}"
+            print(
+                f"LIVEVERGLEICH instanz={INSTANZ} route=submissions form={form} rolle={rolle} "
+                f"pfad=kette status={art2} anzahl={anzahl2} "
+                f"erwartet={'verweigert' if soll is None else soll} "
+                f"gleich={'ja' if passt2 else 'nein'}" + (" MEHR_SICHT=ja" if mehr2 else "")
+            )
+    print(f"KETTENPROBE instanz={INSTANZ} zellen={zellen} gleich={gleich} sicherheitsbefunde={befunde}")
+    (P37 / f"kette-werte-{INSTANZ}.json").write_text(
+        json.dumps(werte, sort_keys=True, indent=1), encoding="utf-8"
+    )
+    return 0 if befunde == 0 and gleich == zellen else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

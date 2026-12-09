@@ -5,100 +5,306 @@ HINWEIS pr65 ist gemergt, der PR-Head ist damit origin/main 01186995
 TOR docker fremde=0 ram_frei_kib=6359748 tor_kib=4194304 platte_frei_gib=68 urteil=gruen
 BERICHTIGT kettenpfad: tasks_chain_evidence.py liest die vier Werte direkt aus os.environ, NICHT aus einer Datei.
 # Es braucht also KEINE Env-Datei je Rolle, nur eine Prozessumgebung je Rolle. Die Vorab-Zeile
-# war eine Annahme, bevor ich _environment() gelesen hatte; sie ist hiermit korrigiert.
-
-# ==============================================================================
-# NC 34: WEG ZUR INSTALLIERTEN KETTE (vier Anlaeufe, drei Fallen)
-# ==============================================================================
-AUSGANGSLAGE nc34 exapp_registriert=ja version=0.9.1 container=KEINER endpunkt=404 urteil=kette-kaputt
-FALLE-1 bootstrap meldet Ready, baut und registriert aber nur, was fehlt; der Endpunkt blieb 404
-FALLE-2 occ app_api:app:list sagte [enabled], das Nextcloud-Log sagte 'ExApp with appId mcp_connector is disabled',
-        HaRP sagte 'No such ExApp enabled: mcp_connector'. Drei Quellen, zwei Aussagen.
-URSACHE 401 beim Image-Pull ueber HaRP: der Daemon harp_proxy_docker haelt noch den HP_SHARED_KEY von November,
-        der HaRP-Container laeuft mit dem Schluessel aus .env.exapp vom 06.12. Das ist Falle 1 der eigenen Notiz
-        feedback_connector_testaufbau_fallen. FOLGE: die installierte Kette auf nc34 war seit dem 06.12. unbenutzbar.
-NICHT GEMACHT: den Daemon neu registrieren. Daran haengt findling_backend 1.7.1 einer FREMDEN Sitzung
-        ('daemon contains 1 ExApps'). Fremden Zustand nicht angefasst (37-RULES Abschnitt 5).
-STATTDESSEN zweiter Daemon harp_docker_3708a mit dem aktuellen Schluessel, aus einer Scratchpad-Kopie des
-        Bootstraps mit GENAU ZWEI geaenderten Zeilen (Daemon-Name, und cd auf die Worktree-Wurzel, weil die
-        Kopie sonst ihr Repo im Scratchpad sucht). Kein Repo-Skript geaendert.
-EXAPP vorher image=127.0.0.1:5000/mcp_connector:0.9.1 rueckweg_tag=0.9.1-vor3708a gepusht=ja
-EXAPP nachher image=127.0.0.1:5000/mcp_connector:0.9.1 quelle=main-01186995 daemon=harp_docker_3708a
-EXAPP container=nc_app_mcp_connector zustand=healthy endpunkt=401-ohne-oauth urteil=kette-lebt
-SRC-GLEICHHEIT git diff origin/main...HEAD -- src/ appinfo/ Dockerfile deploy/ = leer, das Image ist der ausgelieferte Stand
-
-# ==============================================================================
-# ZWEI NEUE BEFUNDE ZUM SCHALTER (beide nur ueber die installierte Kette sichtbar)
-# ==============================================================================
-BEFUND-A schalter_weg=appapi-config NICHT umgebungsvariable. Im Container steht genau eine NC_MCP_-Variable
-        (NC_MCP_PUBLIC_URL); files_update, profile_fields_read, tasks_update und forms stehen als ExApp-Config
-        in Nextcloud und werden zur Laufzeit ueber /ocs/v2.php/apps/app_api/api/v1/ex-app/config/get-values geholt.
-BEFUND-B schalter_greift_erst_nach_neustart: mit gesetztem forms=1 zeigte die Kette weiter 28 Werkzeuge ohne forms;
-        nach docker restart nc_app_mcp_connector zeigte sie 30 Werkzeuge MIT forms_browse und forms_create.
-        Fuer einen Administrator heisst das: Schalter setzen genuegt nicht, die App muss neu starten.
-WERKZEUGE vorher=28 forms=nein / nachher=30 forms_browse=ja forms_create=ja
-
-# ==============================================================================
-# NC 34: DIE 36 ZELLEN UEBER DIE INSTALLIERTE KETTE
-# ==============================================================================
-AUFBAU F1=28 F2=29 F3=30 F4=31 F5=32 konten=6 freigaben=7 einreichungen=5
-FALLSATZ woertlich aus der Probe von Runde 1 (raw/37-07-proben/probe_live_roles.txt): 6 Rollen mal
-        (1 Liste + 5 submissions) = 36 Zellen, gleiche Erwartungstabellen, damit der Vergleich etwas bedeutet.
-KETTENPROBE instanz=nc34 rollen=6 formulare=5 pfad=kette
-KETTE verbindung rolle=owner ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=owner pfad=kette status=ok anzahl=5 erwartet=5 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=owner pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
-KETTE verbindung rolle=res ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=res pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-KETTE verbindung rolle=sub ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=sub pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-KETTE verbindung rolle=subself ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=subself pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=subself pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-KETTE verbindung rolle=grp ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=grp pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=grp pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-KETTE verbindung rolle=foreign ergebnis=ok
-LIVEVERGLEICH instanz=nc34 route=liste rolle=foreign pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
-KETTENPROBE instanz=nc34 zellen=36 gleich=36 sicherheitsbefunde=0
-ZAEHLUNG nc34 zellen=36 gleich=36 ungleich=0 mehr_sicht=0 sicherheitsbefunde=0 verbindungen_oauth=6 ok=15 verweigert=21
-GEHEIMNIS-SCAN ueber dieses Protokoll: 0 Treffer auf passwort/password/secret/32-hex
-
-# ==============================================================================
-# NC 34: RUECKBAU
-# ==============================================================================
-BASELINE nc34 phase=vorher  forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
-BASELINE nc34 phase=nachher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
-BASELINE gleich=ja (von Hand verglichen; das Programm sagt 'unbekannt', weil Aufbau und Rueckbau zwei Aufrufe waren)
-RUECKBAU konten_entfernt=6 gruppe_entfernt=f-grp formulare=0
-BRUTEFORCE schutz=false reset=nicht-noetig
-FORMS vorher=5.4.5 nachher=5.4.5 gleich=ja
-VERWAISTE FORMULARE keine. Die Lehre von Runde 1 (nach dem Loeschen von Konten einmal cron.php) traegt:
+# war eine Annahme, bevor ich _environment() gelesen hatte; sie ist hiermit korrigiert.
+
+
+
+# ==============================================================================
+
+# NC 34: WEG ZUR INSTALLIERTEN KETTE (vier Anlaeufe, drei Fallen)
+
+# ==============================================================================
+
+AUSGANGSLAGE nc34 exapp_registriert=ja version=0.9.1 container=KEINER endpunkt=404 urteil=kette-kaputt
+
+FALLE-1 bootstrap meldet Ready, baut und registriert aber nur, was fehlt; der Endpunkt blieb 404
+
+FALLE-2 occ app_api:app:list sagte [enabled], das Nextcloud-Log sagte 'ExApp with appId mcp_connector is disabled',
+
+        HaRP sagte 'No such ExApp enabled: mcp_connector'. Drei Quellen, zwei Aussagen.
+
+URSACHE 401 beim Image-Pull ueber HaRP: der Daemon harp_proxy_docker haelt noch den HP_SHARED_KEY von November,
+
+        der HaRP-Container laeuft mit dem Schluessel aus .env.exapp vom 06.12. Das ist Falle 1 der eigenen Notiz
+
+        feedback_connector_testaufbau_fallen. FOLGE: die installierte Kette auf nc34 war seit dem 06.12. unbenutzbar.
+
+NICHT GEMACHT: den Daemon neu registrieren. Daran haengt findling_backend 1.7.1 einer FREMDEN Sitzung
+
+        ('daemon contains 1 ExApps'). Fremden Zustand nicht angefasst (37-RULES Abschnitt 5).
+
+STATTDESSEN zweiter Daemon harp_docker_3708a mit dem aktuellen Schluessel, aus einer Scratchpad-Kopie des
+
+        Bootstraps mit GENAU ZWEI geaenderten Zeilen (Daemon-Name, und cd auf die Worktree-Wurzel, weil die
+
+        Kopie sonst ihr Repo im Scratchpad sucht). Kein Repo-Skript geaendert.
+
+EXAPP vorher image=127.0.0.1:5000/mcp_connector:0.9.1 rueckweg_tag=0.9.1-vor3708a gepusht=ja
+
+EXAPP nachher image=127.0.0.1:5000/mcp_connector:0.9.1 quelle=main-01186995 daemon=harp_docker_3708a
+
+EXAPP container=nc_app_mcp_connector zustand=healthy endpunkt=401-ohne-oauth urteil=kette-lebt
+
+SRC-GLEICHHEIT git diff origin/main...HEAD -- src/ appinfo/ Dockerfile deploy/ = leer, das Image ist der ausgelieferte Stand
+
+
+
+# ==============================================================================
+
+# ZWEI NEUE BEFUNDE ZUM SCHALTER (beide nur ueber die installierte Kette sichtbar)
+
+# ==============================================================================
+
+BEFUND-A schalter_weg=appapi-config NICHT umgebungsvariable. Im Container steht genau eine NC_MCP_-Variable
+
+        (NC_MCP_PUBLIC_URL); files_update, profile_fields_read, tasks_update und forms stehen als ExApp-Config
+
+        in Nextcloud und werden zur Laufzeit ueber /ocs/v2.php/apps/app_api/api/v1/ex-app/config/get-values geholt.
+
+BEFUND-B schalter_greift_erst_nach_neustart: mit gesetztem forms=1 zeigte die Kette weiter 28 Werkzeuge ohne forms;
+
+        nach docker restart nc_app_mcp_connector zeigte sie 30 Werkzeuge MIT forms_browse und forms_create.
+
+        Fuer einen Administrator heisst das: Schalter setzen genuegt nicht, die App muss neu starten.
+
+WERKZEUGE vorher=28 forms=nein / nachher=30 forms_browse=ja forms_create=ja
+
+
+
+# ==============================================================================
+
+# NC 34: DIE 36 ZELLEN UEBER DIE INSTALLIERTE KETTE
+
+# ==============================================================================
+
+AUFBAU F1=28 F2=29 F3=30 F4=31 F5=32 konten=6 freigaben=7 einreichungen=5
+
+FALLSATZ woertlich aus der Probe von Runde 1 (raw/37-07-proben/probe_live_roles.txt): 6 Rollen mal
+
+        (1 Liste + 5 submissions) = 36 Zellen, gleiche Erwartungstabellen, damit der Vergleich etwas bedeutet.
+
+KETTENPROBE instanz=nc34 rollen=6 formulare=5 pfad=kette
+
+KETTE verbindung rolle=owner ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=owner pfad=kette status=ok anzahl=5 erwartet=5 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=owner pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+
+KETTE verbindung rolle=res ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=res pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+KETTE verbindung rolle=sub ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=sub pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+KETTE verbindung rolle=subself ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=subself pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=subself pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+KETTE verbindung rolle=grp ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=grp pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=grp pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+KETTE verbindung rolle=foreign ergebnis=ok
+
+LIVEVERGLEICH instanz=nc34 route=liste rolle=foreign pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F1 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F2 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F3 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F4 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+LIVEVERGLEICH instanz=nc34 route=submissions form=F5 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+
+KETTENPROBE instanz=nc34 zellen=36 gleich=36 sicherheitsbefunde=0
+
+ZAEHLUNG nc34 zellen=36 gleich=36 ungleich=0 mehr_sicht=0 sicherheitsbefunde=0 verbindungen_oauth=6 ok=15 verweigert=21
+
+GEHEIMNIS-SCAN ueber dieses Protokoll: 0 Treffer auf passwort/password/secret/32-hex
+
+
+
+# ==============================================================================
+
+# NC 34: RUECKBAU
+
+# ==============================================================================
+
+BASELINE nc34 phase=vorher  forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+
+BASELINE nc34 phase=nachher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+
+BASELINE gleich=ja (von Hand verglichen; das Programm sagt 'unbekannt', weil Aufbau und Rueckbau zwei Aufrufe waren)
+
+RUECKBAU konten_entfernt=6 gruppe_entfernt=f-grp formulare=0
+
+BRUTEFORCE schutz=false reset=nicht-noetig
+
+FORMS vorher=5.4.5 nachher=5.4.5 gleich=ja
+
+VERWAISTE FORMULARE keine. Die Lehre von Runde 1 (nach dem Loeschen von Konten einmal cron.php) traegt:
+
         die Grundlinie war schon vor dem Aufbau leer.
+
+# ==============================================================================
+# NC 35: WEG ZUR INSTALLIERTEN KETTE (drei Anlaeufe, drei andere Fallen)
+# ==============================================================================
+AUSGANGSLAGE nc35 exapp_registriert=ja version=0.9.1 container=KEINER endpunkt=503 urteil=kette-kaputt
+KEIN SCHLUESSELVERSATZ auf nc35: der Schluessel im laufenden nc35-harp ist Zeichen fuer Zeichen der aus .env.nc35.
+        Deshalb musste hier KEIN zweiter Daemon her, und der Daemon haelt auf nc35 ohnehin nur unsere App.
+FALLE-3 Greenmail war nicht mitgestartet: der Bootstrap bricht bei den Mail-Fixtures mit
+        'greenmail did not answer on greenmail:3143' ab. Nachgestartet.
+FALLE-4 Push in die lokale Registry schlug fehl (connection refused auf 127.0.0.1:5000), weil die Registry
+        zum 34er-Stapel gehoert und gestoppt war. compose.nc35.yml sagt das selbst (Zeilen 23 bis 25):
+        nc35 hat BEWUSST keine eigene Registry und nutzt die, die der 34er-Stapel auf dem Host veroeffentlicht.
+        Nur die Registry gestartet, keine zweite Nextcloud; die serielle Regel bleibt gewahrt.
+FALLE-5 wie auf nc34: 'Ready' ohne Container, weil der Bootstrap die bestehende Registrierung ueberspringt.
+        Erst Abmelden und neu registrieren legte den Container an.
+CONTAINERNAME beide Topologien nutzen nc_app_mcp_connector. Der Container der 34er-Registrierung musste
+        weichen (docker rm, nicht erzwungen, Instanz gestoppt), damit nc35 seinen eigenen anlegen kann.
+EXAPP nachher instanz=nc35 container=nc_app_mcp_connector zustand=healthy endpunkt=401-ohne-oauth daemon=harp_proxy_docker
+WERKZEUGE nc35 vorher=28 forms=nein / nachher=30 forms_browse=ja forms_create=ja (wieder erst nach Neustart)
+
+# ==============================================================================
+# NC 35: DIE 36 ZELLEN UEBER DIE INSTALLIERTE KETTE
+# ==============================================================================
+AUFBAU F1=30 F2=31 F3=32 F4=33 F5=34 konten=6 freigaben=7 einreichungen=5
+KETTENPROBE instanz=nc35 rollen=6 formulare=5 pfad=kette
+KETTE verbindung rolle=owner ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=owner pfad=kette status=ok anzahl=5 erwartet=5 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=owner pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=owner pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=owner pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+KETTE verbindung rolle=res ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=res pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=res pfad=kette status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=res pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+KETTE verbindung rolle=sub ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=sub pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=sub pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+KETTE verbindung rolle=subself ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=subself pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=subself pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=subself pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+KETTE verbindung rolle=grp ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=grp pfad=kette status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=grp pfad=kette status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=grp pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+KETTE verbindung rolle=foreign ergebnis=ok
+LIVEVERGLEICH instanz=nc35 route=liste rolle=foreign pfad=kette status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F1 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F2 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F3 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F4 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH instanz=nc35 route=submissions form=F5 rolle=foreign pfad=kette status=verweigert anzahl=None erwartet=verweigert gleich=ja
+KETTENPROBE instanz=nc35 zellen=36 gleich=36 sicherheitsbefunde=0
+ZAEHLUNG nc35 zellen=36 gleich=36 ungleich=0 mehr_sicht=0 sicherheitsbefunde=0 verbindungen_oauth=6
+GEHEIMNIS-SCAN ueber dieses Protokoll: 0 Treffer
+
+# ==============================================================================
+# VERGLEICH DER INSTANZEN UND GEGENPROBEN
+# ==============================================================================
+PARITAET-KETTE nc34 gegen nc35: 36 Schluessel identisch, 0 abweichende Zellen, ZEICHENGLEICH.
+        Damit gilt fuer den Kettenpfad dasselbe wie in Runde 1 fuer die anderen zwei Pfade.
+GEGENPROBE-SCHALTER nc34: Config forms geloescht, App neu gestartet -> 28 Werkzeuge, kein forms_*.
+GEGENPROBE-SCHALTER nc35: dasselbe, 28 Werkzeuge, kein forms_*.
+        Der Schalter ist also das einzige, was die zwei Werkzeuge zeigt; fail-closed auch ueber die Kette belegt.
+
+# ==============================================================================
+# RUECKBAU UND ENDZUSTAND DER MASCHINE
+# ==============================================================================
+BASELINE nc35 phase=vorher  forms=0 ... konten=0 gruppe=nein app=5.4.5
+BASELINE nc35 phase=nachher forms=0 ... konten=0 gruppe=nein app=5.4.5   gleich=ja (von Hand verglichen)
+BRUTEFORCE nc35 reset=nicht-noetig
+FORMS nc34 vorher=5.4.5 nachher=5.4.5 / nc35 vorher=5.4.5 nachher=5.4.5 gleich=ja
+SCHALTER forms auf BEIDEN Instanzen wieder im Auslieferungszustand (Config entfernt, also aus).
+DOCKER ende eigene=0 (docker ps leer)
+
+ZUSAMMENFASSUNG live head=01186995 pfad=kette gleich=72 ungleich=0 sicherheitsbefunde=0 instanzen=nc34,nc35
+FORM-07 vollbelegt=ja grund=installierte-exapp-kette-gemessen-auf-beiden-instanzen
+
+# ==============================================================================
+# WAS SICH AN DEN INSTANZEN GEAENDERT HAT, UND WAS DER OWNER WISSEN MUSS
+# ==============================================================================
+ABWEICHUNG-1 nc34 traegt die ExApp jetzt auf dem NEUEN Daemon harp_docker_3708a statt auf harp_proxy_docker.
+        Der alte Daemon ist unberuehrt und traegt weiter findling_backend. Rueckweg: Image-Tag
+        0.9.1-vor3708a liegt in der Registry, ein Bootstrap-Lauf stellt die alte Lage her.
+        BEWUSST NICHT zurueckgebaut: der Zustand vorher war KAPUTT (seit 06.12., 401 beim Pull).
+        Zurueckstellen hiesse, die Kette absichtlich wieder zu brechen. Owner entscheidet.
+ABWEICHUNG-2 nc35 hat eine frische Registrierung auf demselben Daemon; APP_SECRET ist dabei neu erzeugt,
+        weil der Worktree keine .env.nc35 hatte. Die Datei des Hauptrepos ist unberuehrt, enthaelt aber
+        jetzt ein veraltetes APP_SECRET fuer nc35. Dasselbe gilt fuer .env.exapp und nc34.
+        FOLGE FUER SPAETERE LAEUFE: die Env-Dateien im Hauptrepo zuerst auffrischen oder neu bootstrappen.
+ABWEICHUNG-3 der ExApp-Container heisst in beiden Topologien gleich. Wer nc34 wieder braucht, muss den
+        Container der nc35-Registrierung entfernen und nc34 neu registrieren. Das ist Bauart, kein Fehler.
+NICHT ANGEFASST: findling_backend, der Daemon harp_proxy_docker auf nc34, fremde Container, Volumes.
+        Kein down, kein down -v, kein volume rm, kein erzwungenes rm.
+SCRATCHPAD Kennwortdateien (p37-konten-*, tok*, ans*, configs-nc34) werden am Ende geloescht: TOKENDATEIEN geloescht=ja
