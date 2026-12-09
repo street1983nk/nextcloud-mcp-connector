@@ -2,7 +2,9 @@
 
 **Ergebnis: auch auf NC 35 zeigt die Ergebnisseite von Forms genau das, was die API demselben
 Konto gibt.** 30 von 30 Zellen `urteil=GLEICH`, `OBERFLAECHE zeilen=30 offen=0 befunde=0`,
-`compare` Exit 0. Damit ist T-37-F-04 für beide unterstützten Linien beantwortet. Keine Rolle
+`compare` Exit 0. Damit ist T-37-33 für beide unterstützten Linien beantwortet.
+**Korrektur vom 09.12.2026:** hier stand T-37-F-04, das ist ein Prozessbefund und schließt
+nur per Owner-Entscheid; gemeint war die Sachfrage der Rechteparität. Keine Rolle
 sah mehr als die Hypothese erlaubt: `MEHR_SICHT` 0, `SICHERHEITSBEFUND` 0.
 
 **Zweites Ergebnis: NC 34 und NC 35 sind Zelle für Zelle deckungsgleich.** `VERGLEICH

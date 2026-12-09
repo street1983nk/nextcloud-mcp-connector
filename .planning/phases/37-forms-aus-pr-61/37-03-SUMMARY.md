@@ -2,7 +2,10 @@
 
 **Ergebnis: die Ergebnisseite von Forms zeigt genau das, was die API demselben Konto gibt.**
 30 von 30 Zellen `urteil=GLEICH`, `OBERFLAECHE zeilen=30 offen=0 befunde=0`, Exit 0. Damit ist
-T-37-F-04 für NC 34 beantwortet. Keine Rolle sah in irgendeiner Zelle mehr als die Hypothese
+T-37-33 für NC 34 beantwortet (Rechteparität je Rolle gegen die eigene Referenz).
+**Korrektur vom 09.12.2026:** hier stand T-37-F-04. Das ist zu weit gegriffen, denn jener
+Eintrag ist ein Prozessbefund (Phase nie über GSD ausgeführt, Review und Merge in einer Hand)
+und schließt nach eigenem Wortlaut nur per Owner-Entscheid. Keine Rolle sah in irgendeiner Zelle mehr als die Hypothese
 erlaubt: `MEHR_SICHT` ist in beiden Forms-Linien 0, `SICHERHEITSBEFUND` 0.
 
 Rohprotokoll: `raw/37-03-messungen-nc34.txt` (856 Zeilen, Geheimnis-Scan Exit 0).
