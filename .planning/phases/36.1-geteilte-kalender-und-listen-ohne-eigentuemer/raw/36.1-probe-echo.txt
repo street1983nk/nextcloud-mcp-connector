@@ -1,0 +1,67 @@
+"""Eigene Probe (R9) zu T-36.1-F-04 und T-36.1-F-05, unabhaengig von den Tests der Umsetzung.
+
+F-04: liegt die Echo-Regel an EINER Stelle? Geprueft am Verhalten, nicht am Quelltext:
+      ids.shown_value wird ersetzt, und beide Huellen muessen dem folgen.
+F-05: faellt eine vom Aufrufer kodierte Marke auf? Jede Form einzeln, mit Positivkontrolle.
+"""
+
+import base64
+import urllib.parse as up
+
+from mcp_connector import ids
+from mcp_connector.tools import contacts, tasks
+
+MARKE = "_shared_by_"
+HARMLOS = "Projekt Hafen"
+befunde = 0
+
+
+def zeile(s: str) -> None:
+    print(s)
+
+
+# ---- F-04: eine Stelle, am Verhalten belegt -------------------------------------------
+echt = ids.shown_value
+rufe: list[str] = []
+ids.shown_value = lambda v: (rufe.append(str(v)), "<ERSETZT>")[1]  # type: ignore[assignment]
+try:
+    a = tasks._quoted("x")
+    b = contacts._quoted("y")
+finally:
+    ids.shown_value = echt  # type: ignore[assignment]
+eine_stelle = a == "<ERSETZT>" and b == "<ERSETZT>" and rufe == ["x", "y"]
+befunde += 0 if eine_stelle else 1
+zeile(f"F-04 huellen_folgen_der_regel={'ja' if eine_stelle else 'NEIN'} "
+      f"tasks={a!r} contacts={b!r} aufrufe={rufe}")
+
+# Gegenprobe zur Probe: ohne Ersetzung quoten beide normal
+zeile(f"F-04 gegenprobe tasks={tasks._quoted(HARMLOS)!r} contacts={contacts._quoted(HARMLOS)!r}")
+
+# ---- F-05: kodierte Formen ------------------------------------------------------------
+roh = f"kalender_{MARKE}alice"
+formen = {
+    "roh": roh,
+    "prozent_1x": up.quote(roh, safe=""),
+    "prozent_2x": up.quote(up.quote(roh, safe=""), safe=""),
+    "grossschreibung": roh.upper(),
+    "gemischt": f"kalender_{'_Shared_By_'}alice",
+    "base64": base64.b64encode(roh.encode()).decode(),
+    "base64url": base64.urlsafe_b64encode(roh.encode()).decode(),
+    "base64_in_pfad": "/remote.php/dav/" + base64.b64encode(roh.encode()).decode(),
+}
+for name, wert in formen.items():
+    ergebnis = ids.shown_value(wert)
+    erkannt = ergebnis is None
+    befunde += 0 if erkannt else 1
+    zeile(f"F-05 form={name} erkannt={'ja' if erkannt else 'NEIN'} rueckgabe={'None' if erkannt else 'zitiert'}")
+
+# Positivkontrolle: harmlose Werte MUESSEN zitiert werden, sonst prueft die Probe nichts
+kontrollen = {"harmlos": HARMLOS, "zahl": 42, "leer": "", "aehnlich": "shared_with_bob"}
+for name, wert in kontrollen.items():
+    ergebnis = ids.shown_value(wert)
+    ok = ergebnis is not None
+    befunde += 0 if ok else 1
+    zeile(f"KONTROLLE {name}={wert!r} zitiert={'ja' if ok else 'NEIN'} rueckgabe={ergebnis!r}")
+
+zeile(f"PROBE befunde={befunde} urteil={'beide-geschlossen' if befunde == 0 else 'NACHARBEIT'}")
+raise SystemExit(0 if befunde == 0 else 2)
