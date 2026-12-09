@@ -504,3 +504,33 @@ SCAN protokoll_und_freigaben=4-treffer ursache=app-id-ist-app-name echte_geheimn
 # Die fuenf Proben-Quelltexte schlagen aus demselben Grund an (ihre Importe). Gegen die
 # ECHTEN Geheimnisse geprueft, Volltext und erste zwoelf Zeichen:
 SCAN proben gegen=APP_SECRET,HP_SHARED_KEY treffer=0 dateien=5
+
+== klaerung der zwei befunde, 09.12. ==
+# BEFUND A, verwaiste Formulare: GEKLAERT, KEIN FEHLER VON FORMS.
+# Forms hat lib/Listener/UserDeletedListener.php, registriert in AppInfo/Application.php
+# auf UserDeletedEvent. Der Listener loescht nichts selbst, er legt einen Hintergrundjob
+# an (UserDeletedJob, Kommentar im Quelltext: "Set a Cron-Job to delete the Users
+# Forms"). Auf einer Docker-Testinstanz laeuft kein Cron, also bleibt der Job liegen.
+# REPRODUZIERT UND GEGENGEPROBT auf nc35 mit einem frischen Konto probe37:
+KLAERUNG a schritt=vor-loeschen forms=1
+KLAERUNG a schritt=nach-occ-user-delete forms=1 geraeumt=nein
+KLAERUNG a schritt=nach-einem-cron-lauf forms=0 geraeumt=ja
+KLAERUNG a urteil=erwartetes-verhalten job=UserDeletedJob braucht=cron
+# LEHRE FUER KUENFTIGE TEARDOWNS: nach dem Loeschen von Testkonten einmal cron.php
+# laufen lassen, statt in die Datenbank zu greifen. Mein Abraeumen per DB in diesem
+# Plan war wirksam, aber vermeidbar.
+# BEFUND B, Provider-Freeze-Test rot: GEKLAERT, ECHTER MANGEL, NICHT IN DIESER PHASE.
+# tests/contract/provider_classes.py verlangt im eigenen Kopftext, dass JEDER Provider,
+# den das Projekt getroffen hat, genau eine Klasse mit Begruendung hat, und der
+# Live-Test wird rot bei jeder Id, die die Tabelle nicht kennt (Muster D-28-04).
+# profile_fields.directory IST dem Projekt bekannt: tests/integration/
+# test_profile_fields_live.py fuehrt ihn als SEARCH_PROVIDER mit dem Kommentar
+# "ProfileFieldSearchProvider::getId of profile_fields 4.0.0" und prueft sein
+# Verhalten. In der Tabelle fehlt er trotzdem. Das Gate arbeitet also korrekt.
+KLAERUNG b tabelle_kennt=21-ids fehlt=profile_fields.directory gate=korrekt-rot
+KLAERUNG b urteil=echter-mangel herkunft=phase-35-profile-fields
+# FERTIGER VORSCHLAG, eine Zeile in NO_FILE (Mindestlaenge der Begruendung ist 20):
+#   "profile_fields.directory": "Names a profile field of an account and links to its
+#   profile; the hit carries no file reference."
+# NICHT GESETZT: die Zeile aendert tests/ einer FREMDEN Phase und macht die sechs Gates
+# faellig. Owner entscheidet, ob sie hier oder in einem eigenen Vorgang kommt.

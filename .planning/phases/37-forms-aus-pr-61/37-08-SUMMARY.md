@@ -49,8 +49,8 @@ Instanzen `BASELINE gleich=nein`: auf NC 34 blieben 12 Formulare mit 21 Fragen, 
 Gemessen und nicht geraten: alle gehörten `f-owner`, und dieses Konto existierte nicht mehr.
 Die Formulare stammten aus den Integrationstests, die der `teardown` nicht kennt; er räumt F1
 bis F5 und dann die Konten. **Beobachtet: `occ user:delete` hat die Formulare des Kontos nicht
-mitgenommen.** Ob ein Hintergrundjob sie später räumt, ist nicht geprüft; der Zustand direkt
-danach waren verwaiste Zeilen. Abgeräumt wurde gezielt, nur Zeilen zu Formularen nicht mehr
+mitgenommen.** Am 09.12. nachgeklärt und damit entschärft, siehe den letzten Abschnitt: Forms
+räumt sie über einen Hintergrundjob, der einen Cron-Lauf braucht. Abgeräumt wurde gezielt, nur Zeilen zu Formularen nicht mehr
 existierender Konten, zulässig weil die Grundlinie vorher in allen sechs Zählern 0 war.
 Danach auf beiden Instanzen wieder `BASELINE gleich=ja`.
 
@@ -114,3 +114,32 @@ nicht, weil #65 gemergt ist und 37-06 nie lief. Geprüft wurde deshalb der gemer
   Forms-API-Seite der Seiten und Kappung (A6).
 - Der Neustartschutz war während dieses Laufs nicht gesetzt. Der Lauf ist durchgekommen, aber
   das war Glück, nicht Vorsorge.
+
+## Klärung der zwei Befunde, 09.12.2026
+
+**A, verwaiste Formulare: kein Fehler von Forms.** Forms hat
+`lib/Listener/UserDeletedListener.php`, auf `UserDeletedEvent` registriert. Der Listener
+löscht nichts selbst, er legt einen Hintergrundjob an; der Quelltext sagt es wörtlich, "Set a
+Cron-Job to delete the Users Forms". Auf einer Docker-Testinstanz läuft kein Cron, also bleibt
+der Job liegen und mit ihm die Formulare.
+
+Reproduziert und gegengeprobt auf NC 35 mit einem frischen Konto: vor dem Löschen ein
+Formular, nach `occ user:delete` weiterhin eines, nach **einem** Lauf von `cron.php` keines.
+Damit ist beides belegt, das Verhalten und seine Ursache.
+
+**Lehre für künftige Teardowns:** nach dem Löschen von Testkonten einmal `cron.php` laufen
+lassen, statt in die Datenbank zu greifen. Mein Abräumen per DB war wirksam, aber vermeidbar,
+und der Weg über die App ist der richtige.
+
+**B, Provider-Freeze-Test: echter Mangel, aber nicht aus dieser Phase.**
+`tests/contract/provider_classes.py` verlangt in ihrem eigenen Kopftext, dass jeder Provider,
+den das Projekt getroffen hat, genau eine Klasse mit einem Satz Begründung trägt, und der
+Live-Test wird rot bei jeder Id, die die Tabelle nicht kennt. `profile_fields.directory` ist
+dem Projekt bekannt: `tests/integration/test_profile_fields_live.py` führt ihn als
+`SEARCH_PROVIDER` mit dem Kommentar "ProfileFieldSearchProvider::getId of profile_fields
+4.0.0" und prüft sein Verhalten. In der Tabelle fehlt er. Das Gate arbeitet also genau wie
+vorgesehen, und die Lücke stammt aus Phase 35.
+
+Der Vorschlag steht fertig im Protokoll: eine Zeile in `NO_FILE`, weil ein Profilfeld keine
+Datei nennt. **Nicht gesetzt**, weil sie `tests/` einer fremden Phase ändert und die sechs
+Gates fällig macht. Das gehört in einen eigenen Vorgang oder in einen Owner-Entscheid.
