@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.9
 milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
 status: executing
-last_updated: "2026-12-09T09:30:00.000Z"
-last_activity: 2026-12-09, Phase 37 (Forms) abgeschlossen und secure-phase 37 gelaufen, threats_open 0; 12 Commits auf plan/forms-37, nicht gepusht
+last_updated: "2026-12-09T12:10:00.000Z"
+last_activity: 2026-12-09, Phasen 36.1 und 37 abgehakt und drei PRs gemergt (#77 Phase 37 mit option-a, #78 Provider-Register, #79 Buchführung 36.1)
 progress:
   total_phases: 5
-  completed_phases: 2
-  total_plans: 49
-  completed_plans: 20
-  percent: 41
+  completed_phases: 3
+  total_plans: 54
+  completed_plans: 33
+  percent: 61
 ---
 
 # Project State
@@ -24,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 37 complete (10 von 12 Plänen, 37-06 und 37-09 gegenstandslos; Branch plan/forms-37, 12 Commits, nicht gepusht). 36 complete (10/10, main ef89aef2, nicht gepusht); 36.1, 38 und 39 geplant
+Phase: 37 complete (10 von 12 Plänen, 37-06 und 37-09 gegenstandslos), auf `main` mit PR #77. 36 complete (10/10) und 36.1 complete (13/13), beide auf `main`; 38 und 39 geplant
 Plan: keiner
-Status: 37 fertig und threat-secure (74 Einträge, 64 CLOSED, 10 ENTFALLEN, 0 OPEN, status partial). Teil A komplett gefahren, 37-07 als Differenzrunde und 37-08 als Live-Validierung (144 von 144 Zellen gleich, kein Sicherheitsbefund); 37-06 und 37-09 gegenstandslos, weil PR #65 am 02.12.2026 gemergt wurde. Die installierte ExApp-Kette ist am 09.12.2026 in Runde 2 (`option-a`) nachgemessen: 72 von 72 Zellen gleich auf NC 34 und NC 35, beide zeichengleich, FORM-07 damit vollständig belegt. Offen bleibt nur die Admin-Parität ohne Admin-App-Kennwort. Nebenbefund: die Kette war auf beiden Instanzen unbenutzbar (HaRP-Schlüssel des Daemons älter als der des Containers), und ein gesetzter Schalter greift erst nach einem Neustart der App. 36 fertig, secure-phase 36 lief beim unabhängigen Prüfer; 36.1 geplant; 38 wartet auf Rebase und vier Befunde; 39 (Release 0.10.0) wartet auf 36.1 und 38
-Last activity: 2026-12-09, /gsd:secure-phase 37 in der Hauptsitzung gelaufen: Register maschinell nachgezählt statt abgeschrieben, zwei veraltete Sign-Off-Zeilen berichtigt, Prüfspur fortgeschrieben, ROADMAP und STATE abgehakt. Davor: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
+Status: 37 fertig und threat-secure (74 Einträge, 65 CLOSED, 9 ENTFALLEN, 0 OPEN, status partial; T-37-35 schloss mit Runde 2). Teil A komplett gefahren, 37-07 als Differenzrunde und 37-08 als Live-Validierung (144 von 144 Zellen gleich, kein Sicherheitsbefund); 37-06 und 37-09 gegenstandslos, weil PR #65 am 02.12.2026 gemergt wurde. Die installierte ExApp-Kette ist am 09.12.2026 in Runde 2 (`option-a`) nachgemessen: 72 von 72 Zellen gleich auf NC 34 und NC 35, beide zeichengleich, FORM-07 damit vollständig belegt. Offen bleibt nur die Admin-Parität ohne Admin-App-Kennwort. Nebenbefund: die Kette war auf beiden Instanzen unbenutzbar (HaRP-Schlüssel des Daemons älter als der des Containers), und ein gesetzter Schalter greift erst nach einem Neustart der App. 36 fertig, secure-phase durch (`status: closed`); 36.1 fertig seit 28.11.2026 und am 09.12. in der Buchführung nachgezogen, 13 Pläne, SHARE-01 bis SHARE-03 belegt. 38 hängt an seinem eigenen Tor: 38-01 fragt Q-38-01, ob PR #54 in 0.10.0 mitreist, und #54 ist offen (Stand 08.12. aktualisiert). 39 (Release 0.10.0) wartet auf 38
+Last activity: 2026-12-09, drei PRs gemergt (a245e5d2, 8b2a8317, aefff9ed). Davor /gsd:secure-phase 37 in der Hauptsitzung: Register maschinell nachgezählt statt abgeschrieben, zwei veraltete Sign-Off-Zeilen berichtigt, Prüfspur fortgeschrieben, ROADMAP und STATE abgehakt. Davor: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
 
 ## Performance Metrics
 
@@ -931,8 +931,8 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Stand 2026-12-09: 12 Commits auf plan/forms-37 liegen nur lokal, Arbeitsbaum leer, kein PR. Push nur nach Owner-Entscheid
-- Offen beim Owner, aus Phase 37: (1) erledigt, Branch gepusht und PR #77 angelegt, (2) Neustartschutz NoAutoRebootWithLoggedOnUsers (braucht Admin-PowerShell; der 37-08-Lauf lief ohne ihn durch, das war Glück), (3) Admin-App-Kennwort in .env.exapp, sonst bleibt die Admin-Parität offen, (4) option-a nachholen, wenn die installierte ExApp-Kette belegt sein soll, (5) die eine Zeile in tests/contract/provider_classes.py setzen, die den Provider-Freeze-Test mit installierten Profile Fields grün macht (Befund aus Phase 35, fertiger Einzeiler in raw/37-08-live.txt)
+- Stand 2026-12-09 nach den Merges: `main` = `aefff9ed`, nichts liegt mehr unveröffentlicht. Die Zweige plan/forms-37, fix/provider-classes-profile-fields und docs/roadmap-361-nachzug sind gemergt und könnten aufgeräumt werden (Owner entscheidet)
+- Offen beim Owner: (1) Q-38-01, ob PR #54 in 0.10.0 mitreist, sonst kann Phase 38 nicht anfangen, (2) Neustartschutz NoAutoRebootWithLoggedOnUsers (braucht Admin-PowerShell; der 37-08-Lauf lief ohne ihn durch, das war Glück), (3) Admin-App-Kennwort in .env.exapp, sonst bleibt die Admin-Parität offen, (4) option-a nachholen, wenn die installierte ExApp-Kette belegt sein soll, (5) die eine Zeile in tests/contract/provider_classes.py setzen, die den Provider-Freeze-Test mit installierten Profile Fields grün macht (Befund aus Phase 35, fertiger Einzeiler in raw/37-08-live.txt)
 - Lehre für Teardowns aus Phase 37: nach dem Löschen von Testkonten einmal cron.php laufen lassen, nicht in die Datenbank greifen. Der UserDeletedListener von Forms räumt über einen Hintergrundjob, reproduziert auf nc35
 - Lokaler Stand v1.8: die Abschluss-Commits von v1.8 und die vier Doku-Commits davor (e614dc7 bis 442fc83) liegen nur lokal auf plan/v1.8-tasks-080; Push nur nach Owner-Entscheid
 - Nächster Milestone mit /gsd:new-milestone (Kandidaten in PROJECT.md, Next Milestone Goals); vorgemerkt: Tag-Alias `no-ai` neben `kein-ki` als eigene Phase, vorher die Schreibweise beim Owner erfragen
