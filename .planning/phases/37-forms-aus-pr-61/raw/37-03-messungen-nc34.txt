@@ -1,0 +1,862 @@
+# Rohprotokoll FORM-01, Plan 37-03, Nextcloud 34, Stapel nc-mcp-exapp.
+# Eine Zeile je Messung. Keine Antworttexte, keine Hashes, keine Tokens.
+# Format und Schrittnamen: scripts/forms_measure.py, 37-02-SUMMARY.md.
+
+## Tore
+FREIGABE messung-nc34 vorhanden=ja antwort=beide-frei forms_bleibt=ja datum=2026-12-07
+DOCKER fremd=0 laufend=0
+RAM frei_kib=4435820 ergebnis=ok
+NEXTCLOUD version=34.0.3 instanz=nc34 basis=siehe-TARGETS-in-forms_measure.py
+FORMS vorher=nicht installiert
+EXAPP registriert=ja aktiv=ja version=in-37-03-SUMMARY.md
+SIGNATUR forms-5.3.8 ergebnis=Verified OK zertifikat=CN=forms aussteller=Nextcloud-Code-Signing-Intermediate gueltig_bis=2029-08-20
+SIGNATUR negativkontrolle ergebnis=Verification failure beleg=ein-bit-gekippt-exit-1
+FORMS version=5.3.8 aktiv=ja quelle=store-tarball eigentuemer=www-data
+STORE neueste_version=5.4.5 erwartet_im_plan=5.4.4
+
+## Forms 5.3.8 (untere Linie, Store-Tarball)
+# Lauf: live --steps baseline,setup,matrix,impersonation, Exit 0.
+# Die Zeile FORMS vorher=5.3.8 des Programms meint den Stand beim Lauf;
+# vor diesem Plan war Forms nicht installiert (Zeile oben unter ## Tore).
+ZUSAMMENFASSUNG 5.3.8 matrix_zeilen=195 gleich=167 weniger_sicht=2 mehr_sicht=0 ohne_urteil=26
+ZUSAMMENFASSUNG 5.3.8 paritaet_zeilen=91 gleich=78 nicht_vergleichbar=13 grund=admin-ohne-app-kennwort
+
+FORMS version=5.3.8
+SCHRITTE anzahl=4 zustandsaendernd=3
+SCHRITT baseline rueckbau=keine
+BASELINE nc34 phase=vorher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.3.8
+SCHRITT setup rueckbau=teardown
+GRUPPE f-grp mitglied=f-grp-member
+SETUP vorhandene=0
+FORMSEINSTELLUNG key=allowPermitAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowShowToAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=yes
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=yes
+ANLEGEN form=F1 id=1 fragen=8 anfragen=14 erwartet=14 gleich=ja
+ANLEGEN form=F2 id=2 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F3 id=3 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F4 id=4 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F5 id=5 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ZUSTAND form=F2 schluessel=access status=200
+ZUSTAND form=F3 schluessel=access status=200
+ZUSTAND form=F4 schluessel=expires status=200
+ZUSTAND form=F5 schluessel=isAnonymous status=200
+EINREICHUNGEN form=F1 zeilen=3 zugeordnet=3
+EINREICHUNGEN form=F2 zeilen=1 zugeordnet=1
+EINREICHUNGEN form=F3 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F4 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0
+KONTEN datei=scratch anzahl=6 admin=env
+SETUP formulare=5 freigaben=7 einreichungen=5
+AUFGERAEUMT schritt=setup offen=teardown
+SCHRITT matrix rueckbau=bruteforce-reset
+LISTENFELDER rolle=owner rechte=edit+embed+results+results_delete+submit rechte_erwartet=edit+embed+results+results_delete+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=res rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=sub rechte=submit rechte_erwartet=submit zahl=fehlt zahl_erwartet=fehlt gleich=ja
+LISTENFELDER rolle=subself rechte=results+submit rechte_erwartet=results+submit zahl=1 zahl_erwartet=1 gleich=ja
+LISTENFELDER rolle=grp rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+MARKER route=submissions form=F1 rolle=res fremder_marker=ja
+MARKER route=submissions form=F1 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F1 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F1 rolle=grp fremder_marker=ja
+MARKER route=submissions form=F1 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F2 rolle=res fremder_marker=nein
+MARKER route=submissions form=F2 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F2 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F2 rolle=grp fremder_marker=nein
+MARKER route=submissions form=F2 rolle=foreign fremder_marker=nein
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+AUFGERAEUMT schritt=matrix ja
+SCHRITT impersonation rueckbau=bruteforce-reset
+LISTENFELDER rolle=owner rechte=edit+embed+results+results_delete+submit rechte_erwartet=edit+embed+results+results_delete+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=res rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=sub rechte=submit rechte_erwartet=submit zahl=fehlt zahl_erwartet=fehlt gleich=ja
+LISTENFELDER rolle=subself rechte=results+submit rechte_erwartet=results+submit zahl=1 zahl_erwartet=1 gleich=ja
+LISTENFELDER rolle=grp rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+MARKER route=submissions form=F1 rolle=res fremder_marker=ja
+MARKER route=submissions form=F1 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F1 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F1 rolle=grp fremder_marker=ja
+MARKER route=submissions form=F1 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F1 rolle=admin fremder_marker=nein
+MARKER route=submissions form=F2 rolle=res fremder_marker=nein
+MARKER route=submissions form=F2 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F2 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F2 rolle=grp fremder_marker=nein
+MARKER route=submissions form=F2 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F2 rolle=admin fremder_marker=nein
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+AUFGERAEUMT schritt=impersonation ja
+GRUPPE f-grp mitglied=f-grp-member
+RUECKBAU form=F2 id=2 status=200
+RUECKBAU form=F3 id=3 status=200
+RUECKBAU form=F4 id=4 status=200
+RUECKBAU form=F5 id=5 status=200
+RUECKBAU form=F1 id=1 status=200
+RUECKBAU formulare_entfernt=5
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=standard
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=standard
+RUECKBAU konto_entfernt=f-owner
+RUECKBAU konto_entfernt=f-res
+RUECKBAU konto_entfernt=f-sub
+RUECKBAU konto_entfernt=f-subself
+RUECKBAU konto_entfernt=f-grp-member
+RUECKBAU konto_entfernt=f-foreign
+RUECKBAU gruppe_entfernt=f-grp
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+BASELINE nc34 phase=nachher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.3.8
+AUFGERAEUMT schritt=teardown ja
+BASELINE gleich=ja abweichend=-
+
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=owner status=200 anzahl=5 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=res status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=sub status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=subself status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=grp status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=foreign status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=res status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=sub status=200 anzahl=2 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=subself status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=grp status=200 anzahl=2 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=owner status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=res status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=grp status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=res status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=subself status=403 anzahl=0 urteil=WENIGER_SICHT
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=owner status=200 anzahl=5 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=owner basic=200/5 appapi=200/5 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=res status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=res basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=sub status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=sub basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=subself status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=subself basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=grp status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=grp basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=foreign status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=foreign basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_owned form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_owned form=- rolle=admin status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=admin basic=fehlt appapi=200/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=res status=200 anzahl=3 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=res basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=sub status=200 anzahl=2 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=sub basic=200/2 appapi=200/2 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=subself status=200 anzahl=3 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=subself basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=grp status=200 anzahl=2 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=grp basic=200/2 appapi=200/2 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=forms_shared form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=forms_shared form=- rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F1 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F2 rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F3 rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F4 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F5 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F5 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=form form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=form form=F5 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=owner status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=owner basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=res status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=res basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=grp status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=grp basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F2 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F3 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=res status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=res basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F4 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=subself status=403 anzahl=0 urteil=WENIGER_SICHT
+PARITAET route=submissions form=F5 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submissions form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submissions form=F5 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.3.8 modus=basic route=submission form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.3.8 modus=appapi route=submission form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=admin basic=fehlt appapi=403/0
+
+## Fehllauf 5.4.5 durch den Opcache (Lehre, kein Messergebnis)
+# Direkt nach occ app:update forms gemessen, 30 s nach dem Dateiwechsel.
+OPCACHE validate_timestamps=On revalidate_freq=60 dateien_neu=00:54:51 lauf=00:55:21 abstand_s=30
+OPCACHE fehler=Undefined-constant-OCA-Forms-Constants-PUBLIC_SHARE_HASH_REQUIREMENT datei=lib/Controller/PageController.php zeile=152
+OPCACHE aussenwirkung=POST-/forms-HTTP-200-mit-0-Bytes-ohne-JSON abbruch=the-new-form-F1-came-back-without-an-id
+OPCACHE platte_konsistent=ja appinfo=5.4.5 konstante_in_Constants.php=vorhanden cli_sichtbar=ja
+OPCACHE behoben=warten-bis-revalidate_freq-abgelaufen probe=unangemeldet-401-mit-inhalt-statt-200-mit-0-bytes dateialter_s=149
+OPCACHE teilabbruch_reste=6-konten-und-gruppe rueckbau=BASELINE-gleich-ja
+
+## Forms 5.4.5 (Store-Fassung, Plan nannte 5.4.4)
+# Lauf: live --steps baseline,setup,matrix,impersonation,results-ui, Exit 0.
+ZUSAMMENFASSUNG 5.4.5 matrix_zeilen=195 gleich=167 weniger_sicht=2 mehr_sicht=0 ohne_urteil=26
+ZUSAMMENFASSUNG 5.4.5 paritaet_zeilen=91 gleich=78 nicht_vergleichbar=13 grund=admin-ohne-app-kennwort
+ZUSAMMENFASSUNG 5.4.5 oberflaeche_zeilen=30 gleich=30 befunde=0 hypothese_gleich=29 hypothese_abweichend=1
+ZUSAMMENFASSUNG vergleich_5.3.8_zu_5.4.5 matrix=identisch paritaet=identisch abweichungen=dieselben-zwei-F5-subself
+
+FORMS version=5.4.5
+SCHRITTE anzahl=5 zustandsaendernd=3
+SCHRITT baseline rueckbau=keine
+BASELINE nc34 phase=vorher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+SCHRITT setup rueckbau=teardown
+GRUPPE f-grp mitglied=f-grp-member
+SETUP vorhandene=0
+FORMSEINSTELLUNG key=allowPermitAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowShowToAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=yes
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=yes
+ANLEGEN form=F1 id=6 fragen=8 anfragen=14 erwartet=14 gleich=ja
+ANLEGEN form=F2 id=7 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F3 id=8 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F4 id=9 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F5 id=10 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ZUSTAND form=F2 schluessel=access status=200
+ZUSTAND form=F3 schluessel=access status=200
+ZUSTAND form=F4 schluessel=expires status=200
+ZUSTAND form=F5 schluessel=isAnonymous status=200
+EINREICHUNGEN form=F1 zeilen=3 zugeordnet=3
+EINREICHUNGEN form=F2 zeilen=1 zugeordnet=1
+EINREICHUNGEN form=F3 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F4 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0
+KONTEN datei=scratch anzahl=6 admin=env
+SETUP formulare=5 freigaben=7 einreichungen=5
+AUFGERAEUMT schritt=setup offen=teardown
+SCHRITT matrix rueckbau=bruteforce-reset
+LISTENFELDER rolle=owner rechte=edit+embed+results+results_delete+submit rechte_erwartet=edit+embed+results+results_delete+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=res rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=sub rechte=submit rechte_erwartet=submit zahl=fehlt zahl_erwartet=fehlt gleich=ja
+LISTENFELDER rolle=subself rechte=results+submit rechte_erwartet=results+submit zahl=1 zahl_erwartet=1 gleich=ja
+LISTENFELDER rolle=grp rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+MARKER route=submissions form=F1 rolle=res fremder_marker=ja
+MARKER route=submissions form=F1 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F1 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F1 rolle=grp fremder_marker=ja
+MARKER route=submissions form=F1 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F2 rolle=res fremder_marker=nein
+MARKER route=submissions form=F2 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F2 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F2 rolle=grp fremder_marker=nein
+MARKER route=submissions form=F2 rolle=foreign fremder_marker=nein
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+AUFGERAEUMT schritt=matrix ja
+SCHRITT impersonation rueckbau=bruteforce-reset
+LISTENFELDER rolle=owner rechte=edit+embed+results+results_delete+submit rechte_erwartet=edit+embed+results+results_delete+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=res rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+LISTENFELDER rolle=sub rechte=submit rechte_erwartet=submit zahl=fehlt zahl_erwartet=fehlt gleich=ja
+LISTENFELDER rolle=subself rechte=results+submit rechte_erwartet=results+submit zahl=1 zahl_erwartet=1 gleich=ja
+LISTENFELDER rolle=grp rechte=results+submit rechte_erwartet=results+submit zahl=3 zahl_erwartet=3 gleich=ja
+MARKER route=submissions form=F1 rolle=res fremder_marker=ja
+MARKER route=submissions form=F1 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F1 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F1 rolle=grp fremder_marker=ja
+MARKER route=submissions form=F1 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F1 rolle=admin fremder_marker=nein
+MARKER route=submissions form=F2 rolle=res fremder_marker=nein
+MARKER route=submissions form=F2 rolle=sub fremder_marker=nein
+MARKER route=submissions form=F2 rolle=subself fremder_marker=nein
+MARKER route=submissions form=F2 rolle=grp fremder_marker=nein
+MARKER route=submissions form=F2 rolle=foreign fremder_marker=nein
+MARKER route=submissions form=F2 rolle=admin fremder_marker=nein
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+AUFGERAEUMT schritt=impersonation ja
+SCHRITT results-ui rueckbau=keine
+RESULTS-UI zeilen=30 formulare=5 datei=scratch
+GRUPPE f-grp mitglied=f-grp-member
+RUECKBAU form=F5 id=10 status=200
+RUECKBAU form=F1 id=6 status=200
+RUECKBAU form=F2 id=7 status=200
+RUECKBAU form=F4 id=9 status=200
+RUECKBAU form=F3 id=8 status=200
+RUECKBAU formulare_entfernt=5
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=standard
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=standard
+RUECKBAU konto_entfernt=f-owner
+RUECKBAU konto_entfernt=f-res
+RUECKBAU konto_entfernt=f-sub
+RUECKBAU konto_entfernt=f-subself
+RUECKBAU konto_entfernt=f-grp-member
+RUECKBAU konto_entfernt=f-foreign
+RUECKBAU gruppe_entfernt=f-grp
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+BASELINE nc34 phase=nachher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+AUFGERAEUMT schritt=teardown ja
+BASELINE gleich=ja abweichend=-
+
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=owner status=200 anzahl=5 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=res status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=sub status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=subself status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=grp status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=foreign status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=res status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=sub status=200 anzahl=2 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=subself status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=grp status=200 anzahl=2 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=sub status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=owner status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=res status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=grp status=200 anzahl=3 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=owner status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=res status=200 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=subself status=403 anzahl=0 urteil=WENIGER_SICHT
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=subself status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=owner status=200 anzahl=5 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=owner basic=200/5 appapi=200/5 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=res status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=res basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=sub status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=sub basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=subself status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=subself basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=grp status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=grp basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=foreign status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=foreign basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_owned form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_owned form=- rolle=admin status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_owned form=- rolle=admin basic=fehlt appapi=200/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=res status=200 anzahl=3 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=res basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=sub status=200 anzahl=2 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=sub basic=200/2 appapi=200/2 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=subself status=200 anzahl=3 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=subself basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=grp status=200 anzahl=2 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=grp basic=200/2 appapi=200/2 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=forms_shared form=- rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=forms_shared form=- rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=forms_shared form=- rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F1 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F1 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F2 rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F2 rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=foreign status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=foreign basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F3 rolle=admin status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F3 rolle=admin basic=fehlt appapi=200/1
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=sub status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F4 rolle=sub basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F4 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F4 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F5 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=form form=F5 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=form form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=form form=F5 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=form form=F5 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=owner status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=owner basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=res status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=res basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=subself status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=subself basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=grp status=200 anzahl=3 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=grp basic=200/3 appapi=200/3 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F1 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F2 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F2 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F2 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F3 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F3 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F3 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=owner status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=owner basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=res status=200 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=res basic=200/0 appapi=200/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F4 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F4 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F4 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=res status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=res basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=subself status=403 anzahl=0 urteil=WENIGER_SICHT
+PARITAET route=submissions form=F5 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=grp status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=grp basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submissions form=F5 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submissions form=F5 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submissions form=F5 rolle=admin basic=fehlt appapi=403/0
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=owner status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=owner basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=res status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=res basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=sub status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=sub basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=subself status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=subself basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=grp status=200 anzahl=1 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=grp basic=200/1 appapi=200/1 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=foreign status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=foreign basic=403/0 appapi=403/0 gleich=ja
+MATRIX nc34 forms=5.4.5 modus=basic route=submission form=F1 rolle=admin status=-1 grund=kein-zugang
+MATRIX nc34 forms=5.4.5 modus=appapi route=submission form=F1 rolle=admin status=403 anzahl=0 urteil=GLEICH
+PARITAET route=submission form=F1 rolle=admin basic=fehlt appapi=403/0
+
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=owner api=200/3 seite=3 urteil=GLEICH
+HYPOTHESE form=F1 rolle=owner seite_erwartet=3 seite=3 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=res api=200/3 seite=3 urteil=GLEICH
+HYPOTHESE form=F1 rolle=res seite_erwartet=3 seite=3 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F1 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=subself api=200/1 seite=1 urteil=GLEICH
+HYPOTHESE form=F1 rolle=subself seite_erwartet=1 seite=1 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=grp api=200/3 seite=3 urteil=GLEICH
+HYPOTHESE form=F1 rolle=grp seite_erwartet=3 seite=3 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F1 rolle=foreign api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F1 rolle=foreign seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=owner api=200/1 seite=1 urteil=GLEICH
+HYPOTHESE form=F2 rolle=owner seite_erwartet=1 seite=1 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=res api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F2 rolle=res seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F2 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=subself api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F2 rolle=subself seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=grp api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F2 rolle=grp seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F2 rolle=foreign api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F2 rolle=foreign seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=owner api=200/0 seite=0 urteil=GLEICH
+HYPOTHESE form=F3 rolle=owner seite_erwartet=0 seite=0 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=res api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F3 rolle=res seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F3 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=subself api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F3 rolle=subself seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=grp api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F3 rolle=grp seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F3 rolle=foreign api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F3 rolle=foreign seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=owner api=200/0 seite=0 urteil=GLEICH
+HYPOTHESE form=F4 rolle=owner seite_erwartet=0 seite=0 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=res api=200/0 seite=0 urteil=GLEICH
+HYPOTHESE form=F4 rolle=res seite_erwartet=0 seite=0 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F4 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=subself api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F4 rolle=subself seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=grp api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F4 rolle=grp seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F4 rolle=foreign api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F4 rolle=foreign seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=owner api=200/1 seite=1 urteil=GLEICH
+HYPOTHESE form=F5 rolle=owner seite_erwartet=1 seite=1 gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=res api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F5 rolle=res seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=sub api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F5 rolle=sub seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=subself api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F5 rolle=subself seite_erwartet=1 seite=keine gleich=nein
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=grp api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F5 rolle=grp seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE nc34 forms=5.4.5 form=F5 rolle=foreign api=403/0 seite=keine urteil=GLEICH
+HYPOTHESE form=F5 rolle=foreign seite_erwartet=keine seite=keine gleich=ja
+OBERFLAECHE zeilen=30 offen=0 befunde=0
+
+## Abschluss
+FORMS nachher=5.4.5 aktiv=ja freigabe=forms_bleibt=ja
+EINSTELLUNGEN forms gleich=ja
+DOCKER ende eigene=0
+TOKENDATEIEN geloescht=ja
