@@ -4,8 +4,9 @@
 sondern auch als lesbare Matrix, und die Review-Checkliste ist als Owner-Entwurf fertig. Der
 Sicherheitsvertrag der Phase ist auf den Stand der Ausführung gebracht.
 
-**Ein Punkt braucht den Owner, bevor die Phase abgehakt wird**, siehe Abschnitt "Die
-Abweichung, die entschieden werden muss".
+**Die zwei offenen Einträge des Sicherheitsvertrags sind am 09.12.2026 vom Owner entschieden**,
+siehe den letzten Abschnitt. `threats_open` steht damit auf 0 und die Phase ist nicht mehr
+angehalten.
 
 ## Was entstand
 
@@ -132,3 +133,24 @@ Dash-Prüfung über beide neuen Dokumente: 0 Treffer.
   Referenzmatrix) sind weiter sinnvoll und können gegen den gemergten Code laufen.
 - **Die größte offene Messlücke** ist der Zustand "Forms nicht installiert". Er ist die
   Grundlage des Hinweistexts von FORM-02 und auf keiner der beiden Instanzen erhoben.
+
+## Owner-Entscheide vom 09.12.2026
+
+Beide offenen Einträge sind entschieden, der Vertrag steht jetzt auf `status: partial` und
+`threats_open: 0`, bei 74 Einträgen 61 CLOSED, 13 ENTFALLEN (alle aus Teil B) und 0 OPEN.
+
+- **T-37-F-04: zweiteilig geschlossen.** Die Artefakt-Hälfte gilt als nachgezogen, mit den
+  Belegen dieser Nacht. Die nicht herstellbare Hälfte, der nicht unabhängige Review von Pull
+  Request #65, ist als ausdrücklich akzeptiertes Risiko **AR-37-02** mit Datum eingetragen.
+  Der Eintrag ist damit geteilt und beide Teile sind benannt, statt die Zeile glatt zu
+  schließen.
+- **T-37-F-08: akzeptiertes Risiko AR-37-03**, fail-closed bleibt bewusst, damit eine wirklich
+  fehlende App nicht verschleiert wird.
+
+**Eine Folgeaufgabe bleibt, und sie konnte hier nicht erledigt werden:** der Entscheid zu
+T-37-F-08 sieht einen erklärenden Satz in der Doku vor. Teil A darf `docs/` nicht anfassen
+(37-RULES Abschnitt 4, der Diffbeweis muss leer bleiben), deshalb gehört der Satz in 37-12
+oder einen eigenen Commit außerhalb von Teil A. Das steht als Folgeaufgabe in AR-37-03 und im
+Beleg von T-37-F-08, damit es nicht verloren geht.
+
+Mit diesen Entscheiden sind die Prüfzeilen aller drei Tasks grün.
