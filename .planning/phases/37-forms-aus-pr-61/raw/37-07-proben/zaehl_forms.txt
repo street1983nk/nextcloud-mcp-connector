@@ -1,0 +1,32 @@
+"""Die sechs Forms-Zaehler der Instanz, plus unsere Konten und die Gruppe."""
+import importlib.util, sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector-worktrees/forms-37")
+spec = importlib.util.spec_from_file_location("tasks_spike", REPO / "scripts" / "tasks_spike.py")
+spike = importlib.util.module_from_spec(spec)
+sys.modules["tasks_spike"] = spike
+spec.loader.exec_module(spike)
+CONTAINER = sys.argv[1]
+
+SNIPPET = spike._PHP_BOOT + r"""
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$tabellen = ['forms_v2_forms', 'forms_v2_questions', 'forms_v2_options',
+             'forms_v2_submissions', 'forms_v2_answers', 'forms_v2_shares'];
+$namen = ['forms', 'fragen', 'optionen', 'einreichungen', 'antworten', 'freigaben'];
+$teile = [];
+foreach ($tabellen as $i => $t) {
+    $qb = $db->getQueryBuilder();
+    $qb->select($qb->func()->count('*', 'n'))->from($t);
+    $teile[] = $namen[$i] . '=' . (int)$qb->executeQuery()->fetchOne();
+}
+$um = \OCP\Server::get(\OCP\IUserManager::class);
+$unsere = 0;
+foreach (['f-owner','f-res','f-sub','f-subself','f-grp-member','f-foreign'] as $u) {
+    if ($um->userExists($u)) { $unsere++; }
+}
+$gm = \OCP\Server::get(\OCP\IGroupManager::class);
+echo 'BASELINE ' . implode(' ', $teile) . ' konten=' . $unsere
+   . ' gruppe=' . ($gm->groupExists('f-grp') ? 'ja' : 'nein') . "\n";
+"""
+print(spike.php(CONTAINER, SNIPPET))

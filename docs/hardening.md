@@ -101,6 +101,15 @@ assistant receives the excerpts its tools fetch. If that is not acceptable
 for your data, run a local model; the connector cannot make a remote model
 local.
 
+One exception, and it holds no content: the connector remembers for 60
+seconds, per account, which apps and features your Nextcloud reports, so
+that a short burst of tool calls does not ask the same question again. This
+becomes visible right after an administrator installs an app: a tool called
+within that minute can still answer that the app is not installed. Waiting a
+minute is enough. The snapshot is kept deliberately even when an optional app
+is missing from it, because retrying would hide an app that is genuinely
+absent.
+
 ## 9. Before production: try to break in
 
 Run these once, as a second user and as the connected user, and keep the

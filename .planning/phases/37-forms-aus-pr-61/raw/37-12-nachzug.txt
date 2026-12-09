@@ -1,0 +1,36 @@
+# Abschluss der Teil-B-Plaene 37-09 bis 37-12. Belege, keine Geheimnisse.
+
+## 37-10 Budget: Task 1 erfuellt, Tasks 2 und 3 entfallen
+# Gemessen am ausgelieferten Stand, nicht an einem alten CI-Lauf.
+BUDGET stand=01186995 alle_schalter=25899 budget=26000 rest=101 werkzeuge=35 exit=0
+BUDGET standard=19549 werkzeuge=28 groesstes=files_upload/1377 forms_create=1305 decke=1400
+BUDGET urteil=gruen neuverankerung=nicht-noetig checkpoint_budget_e1=entfaellt
+# Weil das Gate gruen ist, braucht es keine Owner-Bestaetigung E-v1.9-03 und keinen
+# Neuverankerungs-Commit. Die Decke 1400 bleibt unberuehrt.
+
+## 37-11 Merge: Tasks 1 und 2 gegenstandslos, Task 3 erfuellt
+MERGE pr=65 zustand=MERGED am=2026-12-02T06:21:23Z merge_commit=aa163e0e
+MERGE nachpruefung origin_main=01186995 geprueft_in_37_07_und_37_08=01186995 gleich=ja
+# Der Merge ist am 02.12. durch den Owner erfolgt, lange vor dieser Sitzung. Eine
+# Merge-Freigabe einzuholen ist damit gegenstandslos. Die Nachpruefung, die Task 3
+# verlangt, ist aber sinnvoll und positiv: genau der Stand, der statisch (37-07) und
+# live (37-08) geprueft wurde, liegt auf origin/main.
+
+## 37-09 Review-Entwurf: gegenstandslos
+# Der Plan wollte Befunde als Entwurf an den Owner geben, der sie am offenen PR postet,
+# und danach die Antwort des Beitragenden abwarten. Es gibt keinen offenen PR mehr.
+# Die Befunde dieser Sitzung stehen in 37-07-SUMMARY.md und 37-08-SUMMARY.md; keiner ist
+# ein Muss-Befund am Forms-Code, und keiner braucht eine Antwort des Beitragenden.
+ENTFAELLT plan=37-09 grund=pr-gemergt-kein-offener-kommentarweg
+ENTFAELLT plan=37-11 tasks=1,2 grund=merge-am-02.12-erfolgt
+
+## 37-12 Nachzug
+# docs/threat-model.md: der Fremdtext-Absatz und der Schreibweg von forms_create sind
+# bereits vollstaendig, nachgezogen im Audit (T-37-F-03 CLOSED, Commit 730c3337). Dieser
+# Plan hat daran NICHTS geaendert, weil nichts fehlte. Der einzige Doku-Nachzug dieser
+# Sitzung betraf die Haltezeit der Capabilities und steht in docs/hardening.md (AR-37-03).
+NACHZUG threat_model geaendert=nein grund=bereits-vollstaendig beleg=T-37-F-03-closed
+NACHZUG hardening geaendert=ja commit=1b1e86b8 grund=AR-37-03
+# Sicherheitsvertrag: fuenf Zeilen nachgezogen, die zu 37-07 und 37-08 gehoeren.
+VERTRAG umgestellt=T-37-31,T-37-32,T-37-37 ergaenzt=T-37-33 praezisiert=T-37-35
+VERTRAG stand=74-eintraege closed=64 entfallen=10 open=0

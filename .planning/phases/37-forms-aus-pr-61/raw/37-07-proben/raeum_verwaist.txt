@@ -1,0 +1,72 @@
+"""Raeumt die verwaisten Forms-Zeilen eines geloeschten Testkontos ab.
+
+Die Grundlinie dieser Instanz war vor dem Lauf in allen sechs Forms-Zaehlern 0
+(BASELINE phase=vorher im Protokoll), also stammt jede Zeile aus diesem Lauf.
+Geloescht wird nur, was zu Formularen eines NICHT mehr existierenden Kontos gehoert.
+"""
+import importlib.util, sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector-worktrees/forms-37")
+spec = importlib.util.spec_from_file_location("tasks_spike", REPO / "scripts" / "tasks_spike.py")
+spike = importlib.util.module_from_spec(spec)
+sys.modules["tasks_spike"] = spike
+spec.loader.exec_module(spike)
+
+SNIPPET = spike._PHP_BOOT + r"""
+$db = \OCP\Server::get(\OCP\IDBConnection::class);
+$um = \OCP\Server::get(\OCP\IUserManager::class);
+
+$qb = $db->getQueryBuilder();
+$qb->select('id', 'owner_id')->from('forms_v2_forms');
+$ids = [];
+foreach ($qb->executeQuery()->fetchAll() as $r) {
+    if (!$um->userExists($r['owner_id'])) { $ids[] = (int)$r['id']; }
+}
+echo 'VERWAIST formulare=' . count($ids) . "\n";
+if (!$ids) { exit(0); }
+
+$fragen = [];
+$qb = $db->getQueryBuilder();
+$qb->select('id')->from('forms_v2_questions')
+   ->where($qb->expr()->in('form_id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+foreach ($qb->executeQuery()->fetchAll() as $r) { $fragen[] = (int)$r['id']; }
+
+$eingaben = [];
+$qb = $db->getQueryBuilder();
+$qb->select('id')->from('forms_v2_submissions')
+   ->where($qb->expr()->in('form_id', $qb->createNamedParameter($ids, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
+foreach ($qb->executeQuery()->fetchAll() as $r) { $eingaben[] = (int)$r['id']; }
+
+$weg = [];
+$ARR = \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY;
+if ($eingaben) {
+    $q = $db->getQueryBuilder();
+    $q->delete('forms_v2_answers')->where($q->expr()->in('submission_id', $q->createNamedParameter($eingaben, $ARR)));
+    $weg['antworten'] = $q->executeStatement();
+    $q = $db->getQueryBuilder();
+    $q->delete('forms_v2_submissions')->where($q->expr()->in('id', $q->createNamedParameter($eingaben, $ARR)));
+    $weg['einreichungen'] = $q->executeStatement();
+}
+if ($fragen) {
+    $q = $db->getQueryBuilder();
+    $q->delete('forms_v2_options')->where($q->expr()->in('question_id', $q->createNamedParameter($fragen, $ARR)));
+    $weg['optionen'] = $q->executeStatement();
+    $q = $db->getQueryBuilder();
+    $q->delete('forms_v2_questions')->where($q->expr()->in('id', $q->createNamedParameter($fragen, $ARR)));
+    $weg['fragen'] = $q->executeStatement();
+}
+$q = $db->getQueryBuilder();
+$q->delete('forms_v2_shares')->where($q->expr()->in('form_id', $q->createNamedParameter($ids, $ARR)));
+$weg['freigaben'] = $q->executeStatement();
+$q = $db->getQueryBuilder();
+$q->delete('forms_v2_forms')->where($q->expr()->in('id', $q->createNamedParameter($ids, $ARR)));
+$weg['formulare'] = $q->executeStatement();
+
+$teile = [];
+foreach ($weg as $was => $n) { $teile[] = $was . '=' . $n; }
+echo 'GERAEUMT ' . implode(' ', $teile) . "\n";
+"""
+
+# Container als Argument, nie verdrahtet: derselbe Fehler wie der App-Pfad in 37-04.
+print(spike.php(sys.argv[1], SNIPPET))

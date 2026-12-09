@@ -1,0 +1,67 @@
+# Statische Pruefung, Differenzrunde. Keine Antworttexte, keine Hashes, keine Tokens.
+# Schrittnamen und Form der Zeilen wie in 37-03/37-04.
+
+## Abweichung vom Plan, benannt und nicht umgangen
+# 37-07 verlangt als Vortor "PR-GATE status=offen" aus raw/37-06-pr-gate.txt und einen
+# PR-Head in einem eigenen PR-Worktree, sonst "nicht ausfuehren". Beides gibt es nicht:
+# Pull Request #65 ist am 30.11.2026 als aa163e0e gemergt, 37-06 wurde nie ausgefuehrt,
+# die Datei raw/37-06-pr-gate.txt existiert nicht. Das Vortor ist damit nicht erfuellbar.
+# Zweitens hat das Audit vom 06./07.12.2026 die Kernproben von 37-07 schon mit eigenem
+# Programm gefahren (P1 bis P7, G1 bis G3 in 37-SECURITY.md): Projektion mit gepflanzten
+# Feldern, vollstaendige Anlegekette mit sechs Anfragen, eigener AST-Lauf, eigene
+# Verbotsliste mit Positivkontrolle je Nadel. Eine Wiederholung waere Doppelarbeit.
+# GEFAHREN WURDE DESHALB DIE DIFFERENZ: die vier Pruefpunkte der Checkliste, die das
+# Audit NICHT abgedeckt hat. Owner-Freigabe dafuer am 09.12.2026.
+VORTOR pr_gate_datei=fehlt pr_offen=nein erfuellbar=nein
+RUNDE n=1 art=differenz grund=pr-gemergt-und-audit-deckt-kern
+STAND code=01186995164d814197b3f631176275164be891d1 quelle=main protokoll_head=1b1e86b8e31fc193273b438da7e19995090ae55a
+ABDECKUNG audit_proben=P1-P7,G1-G3 differenz_geprueft=4
+
+## Pruefpunkt C-BESCHREIBUNG (Open Question 6): Fragenbeschreibung nicht angeboten
+# FormQuestion in server/opt_forms.py Zeilen 13 bis 35 fuehrt genau fuenf Felder.
+BEFUND punkt=c-beschreibung feld_description_an_frage=nein felder=type,text,required,options,name
+BEFUND punkt=c-beschreibung question_patch_keys=isRequired,name description_darin=nein
+POSITIVKONTROLLE punkt=c-beschreibung suche_nach=name treffer=1 ergebnis=suche-greift
+# Fallgrube, die beim ersten Durchgang zuschlug: ein zu weiter Suchbereich erfasste auch
+# die Funktionssignatur, wo description= als FORMULAR-Beschreibung steht (Zeile 65,
+# "Text shown under the title"). Die ist durch ENTSCHEID Q-37-04-nachtrag gedeckt.
+BEFUND punkt=c-beschreibung urteil=ERFUELLT befund=nein
+
+## Pruefpunkt F-PROVIDER: Datei heisst anders, forms fehlt bewusst
+# Die Checkliste nennt provider_classes.py. Diese Datei gibt es nicht; die Klassifikation
+# steht in provider_map.py.
+BEFUND punkt=f-provider datei_aus_checkliste=provider_classes.py vorhanden=nein
+BEFUND punkt=f-provider echte_datei=provider_map.py provider_kinds=files,notes,tasks
+BEFUND punkt=f-provider forms_in_provider_kinds=nein folge=treffer-wird-kind-url
+POSITIVKONTROLLE punkt=f-provider ids_gefunden=3 ergebnis=suche-greift
+# Kein Befund: die Datei dokumentiert "Never guess a kind", ein unbekannter Provider wird
+# bewusst zu kind=url statt geraten. Solange Provider-Id und Trefferform nicht gemessen
+# sind (Luecke 5 der Referenzmatrix), ist das Fehlen konsistent und die sichere Seite.
+BEFUND punkt=f-provider urteil=KONSISTENT befund=nein checkliste_korrigiert=ja
+
+## Pruefpunkt F-SCHALTER: es gibt einen, und er ist strenger als der Entscheid
+BEFUND punkt=f-schalter env=NC_MCP_FORMS ort=config.py funktion=forms_enabled
+BEFUND punkt=f-schalter auslieferungszustand=aus fail_closed=ja
+BEFUND punkt=f-schalter opt_datei=server/opt_forms.py muster_auch_bei=opt_profile_fields.py
+# ENTSCHEID Q-37-01 sagte "kein eigener Admin-Schalter, abschaltbar nur ueber das Bundle".
+# Geliefert ist ein eigener Schalter plus Admin-Haken. Das ist eine Abweichung, aber in die
+# STRENGE Richtung, und sie steht im Vertrag bereits so bewertet (Abschnitt B, Q-37-01:
+# "geliefert ist ein eigener Schalter plus Admin-Haken, also die strengere Fassung").
+BEFUND punkt=f-schalter urteil=BEKANNTE-ABWEICHUNG-STRENGER neuer_befund=nein
+BEFUND punkt=f-schalter checkliste_zu_grob=ja korrigiert=ja
+
+## Pruefpunkt F-ALLOWLIST: erfuellt und strenger als verlangt
+BEFUND punkt=f-allowlist forms_browse=form_id,submissions,limit,offset
+BEFUND punkt=f-allowlist forms_create=leer aufgezeichnete_namen=0
+BEFUND punkt=f-allowlist urteil=ERFUELLT befund=nein
+
+## Nebenbefund zu Annahme A6: die Connector-Seite ist jetzt belegt
+BEFUND punkt=a6 limit_default=50 limit_min=1 limit_max=200 offset_min=0
+# A6 nahm Standard 20 und Hoechstwert 100 an. Geliefert sind 50 und 200. Keine Rechtefrage,
+# aber die Annahme ist damit fuer die Connector-Seite widerlegt und praezisiert. Die
+# Forms-API-Seite (limit=0 wird 1, limit=5000 wird 1000) bleibt ungemessen.
+BEFUND punkt=a6 urteil=PRAEZISIERT api_seite=ungemessen
+
+## Zusammenfassung
+ZUSAMMENFASSUNG head=1b1e86b8e31fc193273b438da7e19995090ae55a code=01186995164d814197b3f631176275164be891d1 punkte=4 erfuellt=2 konsistent=1 bekannte_abweichung=1
+ZUSAMMENFASSUNG neue_befunde=0 sicherheitsbefund=0 checkliste_korrekturen=2 matrix_ergaenzungen=1

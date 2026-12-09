@@ -108,6 +108,16 @@ Cloud-Assistent erhält die Auszüge, die seine Werkzeuge holen. Wenn das für
 die eigenen Daten nicht tragbar ist, gehört ein lokales Modell dazu; der
 Connector kann ein entferntes Modell nicht lokal machen.
 
+Eine Ausnahme, und sie enthält keine Inhalte: Der Connector merkt sich je
+Konto 60 Sekunden lang, welche Apps und Funktionen die Nextcloud meldet,
+damit eine kurze Folge von Werkzeugaufrufen dieselbe Frage nicht erneut
+stellt. Sichtbar wird das unmittelbar nachdem ein Administrator eine App
+installiert hat: ein Werkzeug, das in dieser Minute aufgerufen wird, kann
+weiterhin antworten, die App sei nicht installiert. Eine Minute warten
+genügt. Die Momentaufnahme wird bewusst auch dann gehalten, wenn eine
+optionale App darin fehlt, denn ein erneuter Versuch würde eine wirklich
+fehlende App verschleiern.
+
 ## 9. Vor dem Produktivbetrieb: selbst einbrechen
 
 Diese Proben einmal durchspielen, als zweiter Nutzer und als der verbundene
