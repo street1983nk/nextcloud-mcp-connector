@@ -12,7 +12,7 @@ Faktencheck, Doku, Budget-Neuverankerung, Store-Text, Version, CHANGELOG, Vollte
 - D-39-02: Runbook `docs/store-submission.md` Abschnitt "Release runbook for a follow up release"; die Store-Einreichung läuft über den Workflow `store-submit.yml` im Findling-Repo im direct mode (wie bei 0.9.1); der genaue Aufruf wird in der Recherche aus dem Runbook und dem 0.9.1-Protokoll (`.planning/quick/261126-i60*`, Commit 42e6a6cd "docs(store): release record of 0.9.1") gelesen, nicht erinnert.
 - D-39-03: CHANGELOG EN/DE/FR im Gleichschritt, README-Faktencheck aller Sprachen (EN/DE/FR, Werkzeugzahlen aus der Registry, nicht aus Texten), Umlaut-Audit, Dash-Prüfung mit Positivkontrolle.
 - D-39-04: Volltest DE/EN/FR auf Nextcloud 34 und 35, mit Forms und Contacts installiert; Sprachfehler sind ein No-Go.
-- D-39-05: `/gsd:secure-phase` (39-SECURITY.md, `threats_open: 0`) vor dem Tag; offene Threats aus 36 bis 38 blockieren. Zusätzlich müssen die secure-phase-Läufe von 36, 37 und 38 vorliegen (Hausregel: secure-phase zu jedem Phasenabschluss).
+- D-39-05: `/gsd:secure-phase` (39-SECURITY.md, `threats_open: 0`) vor dem Tag; offene Threats aus 36 bis 38 blockieren. Zusätzlich müssen die secure-phase-Läufe von 36, **36.1**, 37 und 38 vorliegen (Hausregel: secure-phase zu jedem Phasenabschluss).
 - D-39-06: Antwortentwürfe für #61, #62 und PR #54 nur als Entwurf; gepostet vom Owner nach dem Store-Release. Kein Kommentar durch Claude.
 - D-39-07: Release-Notiz als englische Faktenliste; Store-Text kurze Faktenliste mit Zeile "New in 0.10.0", Entwurf vor dem Release beim Owner, SHA-256-Pin danach.
 
