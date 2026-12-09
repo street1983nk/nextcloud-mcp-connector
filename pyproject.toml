@@ -13,7 +13,7 @@ keywords = ["mcp", "nextcloud", "webdav", "caldav", "carddav"]
 # the lock through mcp -> pyjwt[crypto], so the entry is a declaration, not an install.
 dependencies = [
     "mcp[cli]>=2.0,<3",
-    "cryptography>=50,<51",
+    "cryptography>=50,<52",
     # oauth/oidc.py validates ID tokens with PyJWT directly; already locked through mcp.
     "pyjwt[crypto]>=2.14,<3",
     "httpx>=0.28,<0.30",
