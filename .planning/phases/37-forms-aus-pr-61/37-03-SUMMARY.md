@@ -48,8 +48,11 @@ antworten API und Oberfläche beide mit nichts (`HYPOTHESE form=F5 rolle=subself
 seite_erwartet=1 seite=keine gleich=nein`, dazu die zwei `WENIGER_SICHT`-Zeilen). Die Ursache
 steht als Messung daneben: `EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0`, die Antwort auf ein
 anonymes Formular hängt an keinem Konto, also kann auch der Einreichende sie nicht als eigene
-sehen. Die Hypothese in `scripts/forms_measure.py` sollte vor 37-04 darauf korrigiert werden,
-sonst meldet NC 35 dieselben zwei Zeilen erneut als Abweichung.
+sehen. **Die Hypothese ist direkt im Anschluss korrigiert**: `_SUBMISSION_SIGHT["F5"]` führt
+jetzt nur noch `owner`, mit der Messung als Begründung im Kommentar, und ein neuer Test
+nagelt den gemessenen Zustand fest. `_FORM_ACCESS` bleibt unangetastet: das Formular selbst
+zu öffnen wurde als `200/1 GLEICH` gemessen und ist ein anderes Recht (`hasUserAccess`).
+NC 35 meldet die zwei Zeilen damit nicht erneut.
 
 ## Lehre: nach `occ app:update` misst man einen Versionsmix
 
@@ -133,8 +136,7 @@ hat sie entfernt (`BASELINE gleich=ja`), bevor der gültige Lauf begann.
 
 ## Offen für 37-04 (NC 35)
 
-1. **Hypothese F5/subself korrigieren**, sonst wiederholt NC 35 dieselbe Meldung.
-2. **Opcache-Wartezeit** nach `occ app:update` einplanen, mit der 401-Probe als Beleg.
-3. **Playwright-Browser vor dem Rückbau schließen**, sonst schlägt das RAM-Tor zu.
-4. **Admin-Parität bleibt offen**, solange die Env-Datei kein Admin-App-Kennwort führt. Das
+1. **Opcache-Wartezeit** nach `occ app:update` einplanen, mit der 401-Probe als Beleg.
+2. **Playwright-Browser vor dem Rückbau schließen**, sonst schlägt das RAM-Tor zu.
+3. **Admin-Parität bleibt offen**, solange die Env-Datei kein Admin-App-Kennwort führt. Das
    ist eine Owner-Entscheidung, keine Lücke dieses Plans.

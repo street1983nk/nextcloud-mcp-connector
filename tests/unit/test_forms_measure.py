@@ -49,6 +49,19 @@ def test_expected_matrix_pins_the_three_cells_the_plan_names() -> None:
     assert measure.EXPECTED_MATRIX[("submissions", "F1", "owner")] == measure.Expectation(200, 3)
 
 
+def test_an_anonymous_form_hides_its_submissions_even_from_the_account_that_sent_one() -> None:
+    """What plan 37-03 measured on NC 34, against the table of 37-RESEARCH.md.
+
+    An answer to an anonymous form belongs to no account, so the submitting account cannot be
+    told apart from any other and the route refuses it. Opening the form itself is a different
+    right and stays granted, which is the counter-check that this is not a blanket refusal.
+    """
+    assert measure.EXPECTED_MATRIX[("submissions", "F5", "subself")] == measure.Expectation(403, 0)
+    assert measure.EXPECTED_MATRIX[("form", "F5", "subself")] == measure.Expectation(200, 1)
+    # Positive control: the owner of the same anonymous form still sees the one answer.
+    assert measure.EXPECTED_MATRIX[("submissions", "F5", "owner")] == measure.Expectation(200, 1)
+
+
 def test_expected_matrix_covers_every_form_and_role_of_the_research_table() -> None:
     for route in ("form", "submissions"):
         for form in measure.FORMS:

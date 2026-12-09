@@ -267,12 +267,20 @@ _FORM_ACCESS = {
 }
 #: How many submissions a role may see on ``GET forms/{id}/submissions``. A role that is
 #: missing here is expected to be refused, because ``canSeeResults`` says no.
+#:
+#: F5 carries no ``subself``, against the table of 37-RESEARCH.md. Plan 37-03 measured the
+#: opposite on NC 34, on Forms 5.3.8 and 5.4.5 alike: the route answers 403, and the results
+#: page shows the account nothing either. The reason is in the same protocol, one line above
+#: the matrix: ``EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0``. An answer to an anonymous
+#: form belongs to no account, so not even the account that submitted it can be told apart
+#: from any other. ``_FORM_ACCESS`` keeps ``subself`` on F5 on purpose: opening the form
+#: itself was measured as 200 and is a different right (``hasUserAccess``).
 _SUBMISSION_SIGHT: dict[str, dict[str, int]] = {
     "F1": {"owner": 3, "res": 3, "grp": 3, "subself": 1},
     "F2": {"owner": 1},
     "F3": {"owner": 0},
     "F4": {"owner": 0, "res": 0},
-    "F5": {"owner": 1, "subself": 1},
+    "F5": {"owner": 1},
 }
 #: The probe of ``GET forms/F1/submissions/{id}`` is the answer of the owner, so it is
 #: foreign to every other role. Only the right ``results`` opens it.
