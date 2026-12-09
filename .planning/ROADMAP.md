@@ -172,8 +172,8 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 33. Aufgaben ändern | v1.8 | 13/13 | Complete    | 2026-11-14 |
 | 34. Doku, Store, Release 0.8.0 | v1.8 | 11/11 | Complete    | 2026-11-14 |
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
-| 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase läuft) | 2026-11-27 |
-| 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 0/8 | Planned (geprüft; 36.1-01 hält an den Owner-Fragen q-361-01..03 und zustand-361) | - |
+| 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase durch: 36-SECURITY.md `status: closed`, `threats_open: 0`) | 2026-11-27 |
+| 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 13/13 | Complete (8 geplant, 5 aus Befunden der Ausführung nachgezogen; unabhängige secure-phase durch: `status: closed`, `threats_open: 0`; auf `main` seit PR #70) | 2026-11-28 |
 | 37. Forms aus PR #61 | v1.9 | 10/12 | Complete (Teil A geprüft und geschlossen, 37-07 und 37-08 gefahren, 37-08 zweimal: `option-b` im Prozess und `option-a` über die installierte Kette; 37-06 und 37-09 gegenstandslos; secure-phase 09.12.2026, `threats_open: 0`, FORM-07 vollständig belegt) | 2026-12-09 |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
@@ -183,8 +183,8 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 bis SHARE-03 seit 27.11.2026 für die eingefügte Phase 36.1). Reihenfolge: 36 und 38 sind sofort baubar und voneinander unabhängig; 37 beginnt mit der eigenen Referenzmessung (FORM-01) und wartet für den Rest auf den PR von Excauboi; 39 setzt 36, 37 und, falls bestätigt, 38 voraus. Jede Phase ist abtrennbar: fehlt der Forms-PR zum vom Owner gesetzten Stichtag, entscheidet der Owner, ob 0.10.0 ohne Forms geht (offene Frage 4 in REQUIREMENTS.md).
 
 - [x] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir), completed 2026-11-27, lokal auf main (ef89aef2), Push mit Phase 39
-- [ ] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026)
-- [x] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme), completed 2026-12-09, Branch `plan/forms-37` (12 Commits, **nicht gepusht**, Owner entscheidet über Push und PR)
+- [x] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026), completed 2026-11-28, auf `main` mit PR #70 (`20a4b356`, 06.12.2026)
+- [x] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme), completed 2026-12-09, auf `main` mit PR #77 (22 Commits, gemergt 09.12.2026)
 - [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
 - [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
 
@@ -221,15 +221,22 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 2. Eine gemeinsame Hilfsfunktion trägt die Namensregel für Kontakte, Kalender und Aufgaben.
 3. Livebeleg auf NC34 und NC35 (Hauptsitzung) und unabhängige secure-phase 36.1 mit `threats_open: 0`.
 
-**Plans:** 8 plans, 7 Wellen (36.1-RULES.md; Plan-Checker passed, d23e7675)
-- [ ] 36.1-01 Eingangstor, Inventur aller Ausgabewege, Owner-Fragen q-361-01..03, zustand-361
-- [ ] 36.1-02 TDD gemeinsame Hilfsfunktion `nextcloud/clients/shared_names.py`, Kontakte delegieren
-- [ ] 36.1-03 TDD Kalenderwerkzeuge (caldav, calendar, ids)
-- [ ] 36.1-04 TDD Aufgaben über die Hilfsfunktion, D-32-14 bleibt
-- [ ] 36.1-05 TDD fetch, search, unified_search, prepare_context; drei Familien, eine Regel
-- [ ] 36.1-06 Livetestcode Kalender und Aufgaben, volle Gates
-- [ ] 36.1-07 Livelauf NC34, dann NC35 durch die Hauptsitzung, Auswertung
-- [ ] 36.1-08 CHANGELOG EN/DE/FR, threat-model.md, 36.1-SECURITY.md, Übergabe an die unabhängige secure-phase
+**Plans:** 13 plans (8 geplant in 7 Wellen, 36.1-RULES.md, Plan-Checker passed d23e7675; 5 während der Ausführung aus eigenen Befunden nachgezogen)
+- [x] 36.1-01 Eingangstor, Inventur aller Ausgabewege, Owner-Fragen q-361-01..03, zustand-361
+- [x] 36.1-02 TDD gemeinsame Hilfsfunktion `nextcloud/clients/shared_names.py`, Kontakte delegieren
+- [x] 36.1-03 TDD Kalenderwerkzeuge (caldav, calendar, ids)
+- [x] 36.1-04 TDD Aufgaben über die Hilfsfunktion, D-32-14 bleibt
+- [x] 36.1-05 TDD fetch, search, unified_search, prepare_context; drei Familien, eine Regel
+- [x] 36.1-06 Livetestcode Kalender und Aufgaben, volle Gates
+- [x] 36.1-07 Livelauf NC34, dann NC35 durch die Hauptsitzung, Auswertung
+- [x] 36.1-08 CHANGELOG EN/DE/FR, threat-model.md, 36.1-SECURITY.md, Übergabe an die unabhängige secure-phase
+- [x] 36.1-09 Meldungen zum Parameter `calendar=` in `calendar_list_events` und `calendar_create_event` (nachgezogen)
+- [x] 36.1-10 Eine Echo-Regel für `ids`, `tasks` und `contacts`, auch für kodierte Marken (nachgezogen)
+- [x] 36.1-11 Meldungen aller Werkzeuge, die einen Wert des Aufrufers zitieren (nachgezogen)
+- [x] 36.1-12 Wegwerf-Eigentümer der gemessenen Aufgabenlisten, Livelauf nach 36.1-10 und 36.1-11 (nachgezogen)
+- [x] 36.1-13 Messquelle des Kontingent-Tests, Rückbau der Livetest-Module, Maskierung von Geheimnissen in pytest-Berichten (nachgezogen)
+
+**Stand 09.12.2026 (Nachzug der Buchführung).** Die Phase war seit dem 28.11.2026 inhaltlich fertig und liegt mit PR #70 auf `main`, die ROADMAP führte sie aber weiter als `0/8 Planned`. Nachgeprüft statt übernommen: alle 13 Pläne haben eine SUMMARY, die gemeinsame Hilfsfunktion ist `src/mcp_connector/nextcloud/clients/shared_names.py` und wird von `caldav`, `carddav`, `tasks` und `contacts` benutzt, der Livelauf auf NC 34 und NC 35 steht in 36.1-07 und 36.1-12, und `36.1-SECURITY.md` ist `status: closed` mit `threats_open: 0`, also ist auch die unabhängige secure-phase gelaufen. Damit sind die drei Erfolgskriterien erfüllt. **Nicht erfüllt und bewusst offen:** `test_content_hit_fidelity` wird auf beiden Instanzen übersprungen, weil der Suchprovider der Findling-App fehlt; das ist **BL-02** im Backlog und kein Kriterium dieser Phase.
 
 ### Phase 37: Forms aus PR #61
 
