@@ -109,6 +109,16 @@ nuage reçoit les extraits que ses outils récupèrent. Si cela n'est pas
 acceptable pour vos données, il faut un modèle local ; le connecteur ne peut
 pas rendre local un modèle distant.
 
+Une exception, et elle ne contient aucun contenu : le connecteur retient
+pendant 60 secondes, par compte, quelles applications et fonctions votre
+Nextcloud annonce, afin qu'une courte série d'appels d'outils ne repose pas
+la même question. Cela devient visible juste après l'installation d'une
+application par un administrateur : un outil appelé pendant cette minute
+peut encore répondre que l'application n'est pas installée. Attendre une
+minute suffit. L'instantané est conservé volontairement, même lorsqu'une
+application optionnelle y manque, car une nouvelle tentative masquerait une
+application réellement absente.
+
 ## 9. Avant la production : essayer de s'introduire
 
 Dérouler ces épreuves une fois, comme second utilisateur et comme

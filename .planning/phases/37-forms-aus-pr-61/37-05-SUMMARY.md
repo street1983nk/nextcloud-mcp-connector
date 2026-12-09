@@ -147,10 +147,17 @@ Beide offenen Einträge sind entschieden, der Vertrag steht jetzt auf `status: p
 - **T-37-F-08: akzeptiertes Risiko AR-37-03**, fail-closed bleibt bewusst, damit eine wirklich
   fehlende App nicht verschleiert wird.
 
-**Eine Folgeaufgabe bleibt, und sie konnte hier nicht erledigt werden:** der Entscheid zu
-T-37-F-08 sieht einen erklärenden Satz in der Doku vor. Teil A darf `docs/` nicht anfassen
-(37-RULES Abschnitt 4, der Diffbeweis muss leer bleiben), deshalb gehört der Satz in 37-12
-oder einen eigenen Commit außerhalb von Teil A. Das steht als Folgeaufgabe in AR-37-03 und im
-Beleg von T-37-F-08, damit es nicht verloren geht.
+**Die Folgeaufgabe ist am 09.12.2026 auf Owner-Auftrag erledigt**, in einem eigenen Commit
+außerhalb von Teil A: der erklärende Satz zu T-37-F-08 steht jetzt in `docs/hardening.md`
+Abschnitt 8, dreisprachig (`hardening.md`, `hardening.de.md`, `hardening.fr.md`). Er nennt,
+was gehalten wird (welche Apps und Funktionen die Nextcloud meldet, keine Inhalte), wie lange
+(60 Sekunden je Konto, `TTL_SECONDS = 60.0`), was ein Nutzer davon merkt und warum es so
+bleibt. Dabei präzisiert er eine bis dahin absolute Zusage im selben Abschnitt: dort stand
+"indexiert, puffert und kopiert nichts", und die Haltezeit war die unbenannte Ausnahme.
+
+Zwei Dinge gehören zur Buchführung dieses Commits: er fasst `docs/` an, deshalb sind die sechs
+Gates aus 37-RULES Abschnitt 3 dafür gelaufen, und der Teil-A-Diffbeweis gegen `01186995` ist
+seitdem nicht mehr leer. Beides ist richtig, denn der Commit gehört nicht zu Teil A, sondern
+setzt den Owner-Entscheid zu AR-37-03 um.
 
 Mit diesen Entscheiden sind die Prüfzeilen aller drei Tasks grün.
