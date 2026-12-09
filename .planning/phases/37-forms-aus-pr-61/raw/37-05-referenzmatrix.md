@@ -133,7 +133,7 @@ Anfragen, eines mit einer Frage 4. Die Zahl hängt am Typ, weil nur `multiple`,
 | A3 | Forms nur für Gruppen aktiviert: Capability fehlt für Nichtmitglieder | **offen**, nicht gemessen |
 | A4 | Drosselung zählt je IP, auch unter Impersonation | **offen**: auf beiden Instanzen stand `BRUTEFORCE schutz=false`, der Schutz war aus, also war keine Drosselung messbar |
 | A5 | `linearscale` ohne `extraSettings` ist in der Oberfläche brauchbar | **offen**, nicht gemessen |
-| A6 | Limits Standard 20, Höchstwert 100, 30 Fragen, 50 Optionen | **offen**: keine Seiten- oder Limitmessung, kein `filteredSubmissionsCount` in den Protokollen |
+| A6 | Limits Standard 20, Höchstwert 100, 30 Fragen, 50 Optionen | **für die Connector-Seite widerlegt und präzisiert** (37-07, 09.12.2026): `forms_browse` führt `limit` mit Standard 50, Mindestwert 1 und Höchstwert 200, `offset` ab 0. Die Forms-API-Seite (`limit=0` wird 1, `limit=5000` wird 1000) und `filteredSubmissionsCount` bleiben **ungemessen** |
 | A7 | Endstand Budget 25900 bis 26700 Bytes ohne PR #54 | **bestätigt**: `scripts/check_tool_budget.py` meldet am 2026-12-09 25899 Bytes bei 35 Werkzeugen, Budget 26000 |
 | A8 | Formularsperre stört den Eigentümer nicht | **offen**, nicht gemessen (kein `lockedBy` oder `lockedUntil` in den Protokollen) |
 | A9 | Der Form-Hash im Weblink ist kein Geheimnis, weil Zugriff Anmeldung und Recht verlangt | **teilweise bestätigt**: `foreign` bekommt auf F1, F4 und F5 durchgehend 403, obwohl der Hash in der aufgerufenen Adresse stand. Dass der Hash selbst unkritisch ist, folgt daraus für die geprüften Formulare, nicht allgemein |

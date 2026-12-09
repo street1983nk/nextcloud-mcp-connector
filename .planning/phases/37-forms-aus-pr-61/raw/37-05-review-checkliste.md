@@ -112,17 +112,20 @@ Live gemessen am **2026-12-09** im Worktree `forms-37` mit
 ## F. Bundle, Audit, Struktur (FORM-02)
 
 - [ ] Kein eigener Admin-Schalter, `BUNDLE_TOOLS["forms"] == {"forms_browse", "forms_create"}`, `NC_MCP_DISABLED_TOOLS=forms` getestet.
-  - Wie wir es prüfen: `ENTSCHEID Q-37-01` sagt "kein Schalter". Ein Schalter in `config.py`, `exapp/admin_settings.py`, `exapp/config_values.py`, `exapp/ui/strings.py` oder `opt_forms.py` ist deshalb ein Abweichungsbefund. Prüfung mit frischem Interpreter wie in `test_tool_bundles.py`.
-  - Was ein Fund heißt: Abweichungsbefund gegen den Owner-Entscheid, kein Sicherheitsbefund.
+  - Wie wir es prüfen: Prüfung mit frischem Interpreter wie in `test_tool_bundles.py`.
+  - **Stand 09.12.2026, geprüft: es gibt einen Schalter.** `ENV_FORMS = "NC_MCP_FORMS"` in `config.py` mit `forms_enabled()`, Auslieferungszustand aus, fail-closed, dazu `server/opt_forms.py` (dasselbe Muster wie `opt_profile_fields.py`). `ENTSCHEID Q-37-01` sagte "kein eigener Admin-Schalter, abschaltbar nur über das Bundle".
+  - Was ein Fund heißt: Das ist eine Abweichung, aber **in die strenge Richtung**, und sie ist im Sicherheitsvertrag bereits so bewertet ("geliefert ist ein eigener Schalter plus Admin-Haken, also die strengere Fassung"). Also **kein** neuer Befund. Die frühere Fassung dieses Punkts ("ein Schalter ist ein Abweichungsbefund") war zu grob und hätte einen Fehlalarm erzeugt.
 - [ ] `capabilities.has("forms")` plus `apiVersions` enthält `v3`, Hinweissatz bei fehlendem Forms, Unit-Test ohne Forms-Anfrage.
   - Wie wir es prüfen: Lesen plus Unit-Test. **Achtung Lücke:** der Zustand "Forms nicht installiert" ist in FORM-01 **nicht** gemessen (A2, Lücke 1 der Referenzmatrix). Der Hinweistext hat damit keine Messgrundlage, nur eine Annahme.
   - Was ein Fund heißt: Soll-Befund. Zusätzlich offen: `T-37-F-08` (eine negative Capabilities-Antwort wird 60 s gehalten) wartet auf einen Owner-Entscheid.
 - [ ] `PARAM_ALLOWLIST` und `FORBIDDEN_PARAMS` passend gesetzt.
-  - Wie wir es prüfen: Abgleich der Namen, Inhaltsfelder gehören in `FORBIDDEN_PARAMS`.
-  - Was ein Fund heißt: Soll-Befund.
-- [ ] `provider_classes.py` klassifiziert die Provider-Id `forms`.
-  - Wie wir es prüfen: Lesen der Klassifikation. **Achtung Lücke:** die Provider-Id und die Trefferform sind in FORM-01 nicht gemessen (Lücke 5), die Klassifikation ist also gegen die Quelle zu prüfen und nicht gegen eine Messung.
-  - Was ein Fund heißt: Soll-Befund.
+  - Wie wir es prüfen: Abgleich der Namen in `audit/allowlist.py`, Inhaltsfelder gehören in `FORBIDDEN_PARAMS`.
+  - **Stand 09.12.2026, geprüft und strenger als verlangt:** `forms_browse` zeichnet genau `form_id`, `submissions`, `limit`, `offset` auf, `forms_create` **keinen einzigen** Parameternamen.
+  - Was ein Fund heißt: erfüllt, kein Befund.
+- [ ] Die Provider-Id `forms` ist klassifiziert.
+  - Wie wir es prüfen: **Korrektur vom 09.12.2026:** die Checkliste nannte `provider_classes.py`, diese Datei gibt es nicht. Die Klassifikation steht in `provider_map.py`, Tabelle `PROVIDER_KINDS`.
+  - **Stand 09.12.2026, geprüft:** `PROVIDER_KINDS` führt genau `files`, `notes`, `tasks`. `forms` fehlt, ein Forms-Treffer wird damit nach der dokumentierten Regel "Never guess a kind" zur Kategorie `url`.
+  - Was ein Fund heißt: **Kein Befund.** Das Fehlen ist die sichere Seite, solange Provider-Id und Trefferform nicht gemessen sind (Lücke 5 der Referenzmatrix). Eine Klassifikation ohne Messung wäre geraten, und genau das verbietet die Datei.
 - [ ] R1-Gates grün, DE/EN/FR in README und CHANGELOG, Fakten in den READMEs stimmen.
   - Wie wir es prüfen: Gate-Lauf plus README-Faktencheck.
   - Was ein Fund heißt: Soll-Befund.
