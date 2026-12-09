@@ -123,9 +123,10 @@ Live gemessen am **2026-12-09** im Worktree `forms-37` mit
   - **Stand 09.12.2026, geprüft und strenger als verlangt:** `forms_browse` zeichnet genau `form_id`, `submissions`, `limit`, `offset` auf, `forms_create` **keinen einzigen** Parameternamen.
   - Was ein Fund heißt: erfüllt, kein Befund.
 - [ ] Die Provider-Id `forms` ist klassifiziert.
-  - Wie wir es prüfen: **Korrektur vom 09.12.2026:** die Checkliste nannte `provider_classes.py`, diese Datei gibt es nicht. Die Klassifikation steht in `provider_map.py`, Tabelle `PROVIDER_KINDS`.
-  - **Stand 09.12.2026, geprüft:** `PROVIDER_KINDS` führt genau `files`, `notes`, `tasks`. `forms` fehlt, ein Forms-Treffer wird damit nach der dokumentierten Regel "Never guess a kind" zur Kategorie `url`.
-  - Was ein Fund heißt: **Kein Befund.** Das Fehlen ist die sichere Seite, solange Provider-Id und Trefferform nicht gemessen sind (Lücke 5 der Referenzmatrix). Eine Klassifikation ohne Messung wäre geraten, und genau das verbietet die Datei.
+  - Wie wir es prüfen: `tests/contract/provider_classes.py` beschreibt je Provider-Id, was ein Treffer nennt; `tests/integration/test_provider_classes_live.py` hält die Liste der Instanz dagegen und wird rot, sobald ein live gemeldeter Anbieter dort fehlt. Die Kategorien der Id-Auflösung stehen getrennt davon in `src/mcp_connector/provider_map.py` (`PROVIDER_KINDS`).
+  - **Stand 09.12.2026, live geprüft: erfüllt.** `forms` ist in `provider_classes.py` klassifiziert ("nennt ein Formular mit Titel und verlinkt auf /apps/forms/<hash>, ohne Attribute"). Auf NC 35 ist der Live-Test grün. `PROVIDER_KINDS` führt `forms` nicht, das ist richtig und die sichere Seite: ein unbekannter Anbieter wird zu `url`, statt geraten zu werden.
+  - **Berichtigung zweier früherer Fassungen dieses Punktes:** die erste nannte nur `provider_classes.py` ohne Pfad; die zweite (37-07) behauptete, die Datei gebe es nicht, weil ich nur unter `src/` gesucht hatte. Sie liegt unter `tests/contract/`.
+  - Was ein Fund heißt: Rot wird der Live-Test, wenn ein Anbieter der Instanz dort fehlt. Auf NC 34 ist er rot, aber durch `profile_fields.directory` der Profile-Fields-App, nicht durch Forms.
 - [ ] R1-Gates grün, DE/EN/FR in README und CHANGELOG, Fakten in den READMEs stimmen.
   - Wie wir es prüfen: Gate-Lauf plus README-Faktencheck.
   - Was ein Fund heißt: Soll-Befund.

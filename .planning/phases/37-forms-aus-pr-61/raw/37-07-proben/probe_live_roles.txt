@@ -1,0 +1,181 @@
+"""Eigene Live-Probe (R9): was zeigt forms_browse jeder Rolle wirklich?
+
+Ruft die Werkzeugschicht des Connectors je Rolle auf, einmal mit dem App-Kennwort
+des Kontos (pfad=basic) und einmal mit AppAPI-Impersonation (pfad=appapi), und
+vergleicht jede Zelle mit der Referenzmatrix FORM-01. Liest Konten und Kennwoerter
+selbst; gibt niemals ein Kennwort, einen Hash oder einen Antworttext aus.
+
+Nicht die Tests der Umsetzung: dieser Aufruf geht ueber tools.forms, nicht ueber
+tests/integration.
+"""
+
+import asyncio
+import os
+import re
+import sys
+from pathlib import Path
+
+import httpx
+
+from mcp_connector.config import normalize_base_url
+from mcp_connector.errors import ToolError
+from mcp_connector.nextcloud import NcClients, capabilities
+from mcp_connector.nextcloud.credentials import MODE_APPAPI, MODE_BASIC, Credentials
+from mcp_connector.tools import forms
+
+P37 = Path(os.environ["P37"])
+PROTOKOLL = Path(os.environ["PROTOKOLL"])
+INSTANZ = os.environ["INSTANZ"]
+BASIS = os.environ["BASIS"]
+
+ROLLE_VON_KONTO = {
+    "f-owner": "owner", "f-res": "res", "f-sub": "sub",
+    "f-subself": "subself", "f-grp-member": "grp", "f-foreign": "foreign",
+}
+
+#: Erwartung je (Formular, Rolle) aus raw/37-05-referenzmatrix.md, Abschnitt
+#: "Rolle gegen Route", Zeile GET forms/{F}/submissions. None heisst: verweigert.
+ERWARTET_SUBMISSIONS = {
+    "F1": {"owner": 3, "res": 3, "sub": None, "subself": 1, "grp": 3, "foreign": None},
+    "F2": {"owner": 1, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F3": {"owner": 0, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F4": {"owner": 0, "res": 0, "sub": None, "subself": None, "grp": None, "foreign": None},
+    "F5": {"owner": 1, "res": None, "sub": None, "subself": None, "grp": None, "foreign": None},
+}
+#: Zahl der Formulare in der Liste: eigene plus geteilte, aus denselben Tabellenzeilen.
+ERWARTET_LISTE = {"owner": 5, "res": 3, "sub": 2, "subself": 3, "grp": 2, "foreign": 1}
+
+
+def konten() -> dict[str, tuple[str, str]]:
+    out: dict[str, tuple[str, str]] = {}
+    for line in (P37 / f"p37-konten-{INSTANZ}.txt").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^konto=(\S+)\s+passwort=(\S+)", line)
+        if m and m[1] in ROLLE_VON_KONTO:
+            out[ROLLE_VON_KONTO[m[1]]] = (m[1], m[2])
+    return out
+
+
+def formular_ids() -> dict[str, int]:
+    """Die Ids dieses Laufs. IDS=F1=6,F2=7,... schlaegt die Suche im Protokoll, weil dort
+    nach zwei Instanzen zwei Saetze Ids stehen und der falsche Satz eine fremde Instanz
+    messen wuerde."""
+    gesetzt = os.environ.get("IDS", "").strip()
+    if gesetzt:
+        paare = dict(teil.split("=", 1) for teil in gesetzt.split(","))
+        return {k: int(v) for k, v in paare.items()}
+    text = PROTOKOLL.read_text(encoding="utf-8")
+    treffer = {m[1]: int(m[2]) for m in re.finditer(r"^ANLEGEN form=(F\d) id=(\d+)", text, re.M)}
+    print(f"IDS quelle=protokoll letzte={sorted(treffer.items())}")
+    return treffer
+
+
+def mandant(konto: str, geheim: str, modus: str) -> NcClients:
+    """Ein Mandant je Rolle. Im AppAPI-Modus braucht Credentials zusaetzlich app_id,
+    app_version und aa_version; ohne sie scheitert jeder Aufruf, und das sah im ersten
+    Anlauf wie ein Rechtebefund aus (Vorbild: scripts/forms_measure.py appapi_creds)."""
+    zusatz = {}
+    if modus == MODE_APPAPI:
+        zusatz = {
+            "app_id": os.environ.get("APP_ID", ""),
+            "app_version": os.environ.get("APP_VERSION", ""),
+            "aa_version": os.environ.get("AA_VERSION", ""),
+        }
+    return NcClients(
+        client=httpx.AsyncClient(follow_redirects=False, timeout=30.0),
+        creds=Credentials(
+            base_url=normalize_base_url(BASIS), user=konto, secret=geheim, mode=modus, **zusatz
+        ),
+    )
+
+
+async def zelle(clients: NcClients, form_id: int | None, submissions: bool) -> tuple[str, int | None]:
+    """(status, anzahl): status ist ok oder verweigert; anzahl ist die sichtbare Menge."""
+    try:
+        antwort = await forms.browse(
+            clients, form_id=form_id, submissions=submissions, limit=200, offset=0
+        )
+    except ToolError as fehler:
+        text = str(fehler).lower()
+        art = "verweigert" if ("403" in text or "not allowed" in text or "permission" in text) else "fehler"
+        return art, None
+    if submissions:
+        return "ok", len(antwort.get("submissions", []))
+    posten = antwort.get("forms", antwort.get("items", []))
+    return "ok", len(posten)
+
+
+async def main() -> int:
+    k = konten()
+    ids = formular_ids()
+    zeilen: list[str] = []
+    befunde = 0
+    gleich = 0
+    paritaet_gleich = 0
+    paritaet_zellen = 0
+    print(f"PROBE instanz={INSTANZ} rollen={len(k)} formulare={len(ids)} pfade=basic,appapi")
+
+    appapi_geheim = os.environ.get("APP_SECRET") or ""
+    for rolle in ("owner", "res", "sub", "subself", "grp", "foreign"):
+        konto, kennwort = k[rolle]
+        for pfad, geheim, modus in (
+            ("basic", kennwort, MODE_BASIC),
+            ("appapi", appapi_geheim, MODE_APPAPI),
+        ):
+            if pfad == "appapi" and not appapi_geheim:
+                print(f"LIVEVERGLEICH rolle={rolle} pfad=appapi entfaellt=kein-app-secret")
+                continue
+            capabilities.clear_cache()
+            clients = mandant(konto, geheim, modus)
+            async with clients.client:
+                art, anzahl = await zelle(clients, None, False)
+                erwartet = ERWARTET_LISTE[rolle]
+                passt = art == "ok" and anzahl == erwartet
+                gleich += passt
+                befunde += art == "ok" and anzahl is not None and anzahl > erwartet
+                print(
+                    f"LIVEVERGLEICH route=liste rolle={rolle} pfad={pfad} status={art} "
+                    f"anzahl={anzahl} erwartet={erwartet} gleich={'ja' if passt else 'nein'}"
+                )
+                zeilen.append(f"liste/{rolle}/{pfad}={art}/{anzahl}")
+                for form in ("F1", "F2", "F3", "F4", "F5"):
+                    art2, anzahl2 = await zelle(clients, ids[form], True)
+                    soll = ERWARTET_SUBMISSIONS[form][rolle]
+                    if soll is None:
+                        passt2 = art2 == "verweigert"
+                        mehr = art2 == "ok"
+                    else:
+                        passt2 = art2 == "ok" and anzahl2 == soll
+                        mehr = art2 == "ok" and anzahl2 is not None and anzahl2 > soll
+                    gleich += passt2
+                    befunde += mehr
+                    print(
+                        f"LIVEVERGLEICH route=submissions form={form} rolle={rolle} pfad={pfad} "
+                        f"status={art2} anzahl={anzahl2} erwartet="
+                        f"{'verweigert' if soll is None else soll} "
+                        f"gleich={'ja' if passt2 else 'nein'}"
+                        + (" MEHR_SICHT=ja" if mehr else "")
+                    )
+                    zeilen.append(f"{form}/{rolle}/{pfad}={art2}/{anzahl2}")
+    # Paritaet: basic gegen appapi, Zelle fuer Zelle
+    werte: dict[str, str] = {}
+    for eintrag in zeilen:
+        schluessel, wert = eintrag.rsplit("=", 1)
+        werte[schluessel] = wert
+    for schluessel, wert in werte.items():
+        if schluessel.endswith("/basic"):
+            gegen = schluessel[: -len("/basic")] + "/appapi"
+            if gegen in werte:
+                paritaet_zellen += 1
+                ist_gleich = werte[gegen] == wert
+                paritaet_gleich += ist_gleich
+                if not ist_gleich:
+                    print(
+                        f"PARITAET zelle={schluessel[:-6]} basic={wert} appapi={werte[gegen]} gleich=nein"
+                    )
+    print(f"PARITAET zellen={paritaet_zellen} gleich={paritaet_gleich}")
+    print(f"PROBE ergebnis zellen={len(zeilen)} gleich={gleich} mehr_sicht={befunde}")
+    return 2 if befunde else 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

@@ -1,0 +1,61 @@
+"""Positivbeleg D-37-01: ein live angelegtes Formular ist unveroeffentlicht.
+
+Legt mit forms_create ein Formular an und liest es danach ROH mit eigenem httpx
+zurueck, nicht ueber den Connector: shares muss leer und access aus sein.
+Gibt keinen Hash und keinen Titel aus, nur Marker und Zahlen.
+"""
+import asyncio, base64, json, os, sys
+import httpx
+from mcp_connector.config import normalize_base_url
+from mcp_connector.nextcloud import NcClients, capabilities
+from mcp_connector.nextcloud.credentials import MODE_BASIC, Credentials
+from mcp_connector.tools import forms
+
+BASIS, KONTO, KENNWORT = os.environ["BASIS"], os.environ["KONTO"], os.environ["KENNWORT"]
+MARKE = os.environ.get("MARKE", "p37-live")
+
+async def main() -> int:
+    capabilities.clear_cache()
+    creds = Credentials(base_url=normalize_base_url(BASIS), user=KONTO, secret=KENNWORT, mode=MODE_BASIC)
+    clients = NcClients(client=httpx.AsyncClient(follow_redirects=False, timeout=30.0), creds=creds)
+    async with clients.client:
+        antwort = await forms.create(
+            clients,
+            title=f"{MARKE}-titel",
+            description=f"{MARKE}-beschreibung",
+            questions=[{"type": "short", "text": f"{MARKE}-frage"}],
+        )
+        inner = antwort.get("form") if isinstance(antwort.get("form"), dict) else {}
+        form_id = antwort.get("id") or antwort.get("form_id") or inner.get("id")
+        print(f"ANLEGEN live id_vorhanden={'ja' if form_id else 'nein'} schluessel={sorted(antwort)}")
+        print(f"ANLEGEN live form_schluessel={sorted(inner)}")
+        print(f"ANLEGEN live shared_wert={antwort.get('shared')!r} created={antwort.get('created')!r}")
+        VERBOTEN = ("shares", "access", "hash", "ownerId", "fileId", "permitAllUsers", "showToAllUsers", "isAnonymous")
+        verboten = [k for k in VERBOTEN if k in antwort] + [f"form.{k}" for k in VERBOTEN if k in inner]
+        print(f"PROJEKTION verbotene_schluessel={verboten or 'keine'}")
+        # roh zuruecklesen, eigener Weg
+        kopf = {
+            "OCS-APIRequest": "true",
+            "Accept": "application/json",
+            "Authorization": "Basic " + base64.b64encode(f"{KONTO}:{KENNWORT}".encode()).decode(),
+        }
+        roh = await clients.client.get(
+            f"{normalize_base_url(BASIS)}/ocs/v2.php/apps/forms/api/v3/forms/{form_id}",
+            headers=kopf,
+            params={"format": "json"},
+        )
+        if not roh.text.lstrip().startswith("{"):
+            print(f"NACHANLEGEN roh_unlesbar status={roh.status_code} anfang={roh.text.lstrip()[:60]!r}")
+            return 2
+        daten = json.loads(roh.text)["ocs"]["data"]
+        shares = daten.get("shares", "fehlt")
+        access = daten.get("access", {})
+        print(f"NACHANLEGEN status={roh.status_code} shares={len(shares) if isinstance(shares, list) else shares}")
+        print(f"NACHANLEGEN access_permitAll={access.get('permitAllUsers')} access_showToAll={access.get('showToAllUsers')}")
+        ok = isinstance(shares, list) and not shares and not access.get("permitAllUsers") and not access.get("showToAllUsers")
+        print(f"NACHANLEGEN shares={'0' if isinstance(shares, list) and not shares else 'NICHT-LEER'} access={'aus' if ok else 'NICHT-AUS'}")
+        print(f"AUFRAEUMEN form_id={form_id} hinweis=geht-mit-dem-konto-im-teardown")
+        return 0 if ok else 2
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

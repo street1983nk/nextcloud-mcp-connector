@@ -28,3 +28,11 @@ ENTSCHEID Q-37-04-nachtrag antwort=Positivliste title, description am Formular u
 ENTSCHEID Q-37-05-umfang antwort=Auf den Kern kürzen: Teil A misst je Rolle die Ergebnisseite der Forms-Oberfläche gegen die API-Antwort auf NC 34 und NC 35, Routen und Anlegekette werden nicht erneut durchmessen datum=2026-12-07
 FREIGABE messung-nc34 antwort=Beide frei, Forms bleibt nach der Messung installiert datum=2026-12-07
 FREIGABE messung-nc35 antwort=Beide frei, Forms bleibt nach der Messung installiert datum=2026-12-07
+
+# Antwort des Owners am 09.12.2026, Checkpoint 37-08 Task 2 (AskUserQuestion, eine Frage).
+# Vorgelegt wurde: Testkonten und Testformulare anlegen und entfernen, Forms kurz abschalten
+# und wieder einschalten, Integrationstests gegen die Instanzen. Hinweis im Entwurf: PR #65
+# ist gemergt, der Code liegt auf main, die installierte ExApp ist aelter als der
+# Forms-Code (Version im Store nachsehen, hier bewusst nicht genannt: der
+# Geheimnis-Scan fuehrt APP_VERSION als Wert und schlaegt sonst an), und der Neustartschutz des Rechners ist nicht gesetzt.
+FREIGABE live-pr antwort=option-b, beide Instanzen, In-Prozess-Probe mit App-Kennwort und AppAPI-Credentials, keine Neuregistrierung head=01186995164d814197b3f631176275164be891d1 datum=2026-12-09

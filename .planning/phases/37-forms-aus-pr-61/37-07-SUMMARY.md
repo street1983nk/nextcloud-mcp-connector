@@ -95,3 +95,24 @@ Der Live-Vergleich gegen die Referenzmatrix bleibt sinnvoll und ist der letzte o
 mit echtem Erkenntniswert. Er braucht beide Instanzen und damit einen Docker-Lauf, also die
 Vorsichtsmaßnahmen dieser Nacht: Neustartschutz vorher setzen, Opcache-Probe über das
 Verhalten und nicht über einen Dateipfad, Playwright-Browser vor dem Rückbau schließen.
+
+## Berichtigung vom 09.12.2026, durch den Live-Lauf 37-08
+
+Zwei Aussagen dieser SUMMARY sind falsch und hier richtiggestellt:
+
+1. **"`provider_classes.py` existiert nicht."** Sie existiert, unter
+   `tests/contract/provider_classes.py`. Ich hatte nur `src/` durchsucht und aus dem leeren
+   Ergebnis geschlossen, es gebe die Datei nicht. Der Suchraum war zu eng, der Schluss daher
+   falsch.
+2. **"`forms` ist nicht klassifiziert."** `forms` **ist** dort klassifiziert und beschreibt,
+   dass ein Treffer ein Formular mit Titel nennt und auf `/apps/forms/<hash>` verlinkt. Mein
+   Befund galt für `PROVIDER_KINDS` in `src/mcp_connector/provider_map.py`, ein anderes Modul
+   für einen anderen Zweck (Kategorie der Id-Auflösung, nicht Beschreibung des Treffers).
+
+Aufgefallen ist beides, weil `tests/integration/test_provider_classes_live.py` im Live-Lauf
+auf NC 34 rot wurde. Die Ursache ist nicht Forms, sondern `profile_fields.directory` der
+Profile-Fields-App; auf NC 35, wo diese App fehlt, ist derselbe Test grün. Das Urteil
+"konsistent, kein Befund" für Forms bleibt damit bestehen, aber es stand auf einer falschen
+Begründung.
+
+Die Prüfpunkte der Checkliste sind entsprechend berichtigt.

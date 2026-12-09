@@ -1,0 +1,36 @@
+"""Was antwortet forms_browse, wenn Forms nicht installiert ist? Schliesst Luecke 1."""
+import asyncio, os, sys
+import httpx
+from mcp_connector.config import normalize_base_url
+from mcp_connector.errors import ToolError
+from mcp_connector.nextcloud import NcClients, capabilities
+from mcp_connector.nextcloud.credentials import MODE_BASIC, Credentials
+from mcp_connector.tools import forms
+
+BASIS, KONTO, KENNWORT = os.environ["BASIS"], os.environ["KONTO"], os.environ["KENNWORT"]
+
+async def main() -> int:
+    capabilities.clear_cache()
+    clients = NcClients(
+        client=httpx.AsyncClient(follow_redirects=False, timeout=30.0),
+        creds=Credentials(base_url=normalize_base_url(BASIS), user=KONTO, secret=KENNWORT, mode=MODE_BASIC),
+    )
+    async with clients.client:
+        caps = await capabilities.load(clients)
+        hat = caps.has("forms") if hasattr(caps, "has") else "unbekannt"
+        print(f"ABSENT capability_forms={'ja' if hat else 'nein'}")
+        try:
+            antwort = await forms.browse(clients, form_id=None, submissions=False, limit=50, offset=0)
+            print(f"ABSENT browse=ok schluessel={sorted(antwort)[:4]} kaskade=unklar")
+            return 1
+        except ToolError as fehler:
+            text = str(fehler)
+            kurz = text if len(text) <= 160 else text[:160]
+            print(f"ABSENT browse=hinweis laenge={len(text)} einzeilig={'ja' if chr(10) not in text else 'nein'}")
+            print(f"ABSENT text={kurz}")
+            return 0
+        # Routen roh, ohne Connector
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

@@ -1,0 +1,506 @@
+# Live-Validierung, Runde 1. Keine Antworttexte, keine Hashes, keine Tokens.
+# Zeilenformen wie in 37-03, 37-04 und 37-07.
+
+## Abweichung vom Plan, benannt und nicht umgangen
+# Der Plan bindet jede Zeile an einen PR-Head aus raw/37-06-pr-gate.txt. Diese Datei
+# existiert nicht: Pull Request #65 ist am 30.11.2026 als aa163e0e gemergt, 37-06 lief nie.
+# Geprueft wird deshalb der gemergte Stand auf main. Das ist kein Verlust, sondern der
+# strengere Fall: geprueft wird der Code, der ausgeliefert wird, nicht ein Vorschlag.
+VORTOR pr_gate_datei=fehlt pr_offen=nein ersatz=main
+RUNDE n=1 head=01186995164d814197b3f631176275164be891d1 art=gemergter-stand protokoll_head=99ea98f84052d0f120e1035f984a923a3c76a944
+# 37-07 hat am selben Code keinen Muss-Befund gemeldet, der Auslass-Pfad greift also nicht.
+VORBEDINGUNG quelle=37-07 neue_befunde=0 sicherheitsbefund=0 auslass=nein
+# Keine LUECKE-Zeilen, weil 37-06 nie lief; damit ist keine Instanz gesperrt.
+VORBEDINGUNG luecke_zeilen=keine instanzen_gesperrt=0
+LIVE vorbedingung=ok instanzen=nc34,nc35
+# forms_measure.py live 2026-12-09T04:26:18Z
+DOCKER ziel=nc-mcp-exapp-nc laeuft=ja eigene=5
+RAM frei_host_gb=5.80 schwelle=4.0 ergebnis=ok
+nc-mcp-exapp-caddy  mem 10.99MiB / 5.786GiB  cpu 0.00%
+nc-mcp-exapp-harp  mem 69.24MiB / 5.786GiB  cpu 0.07%
+nc-mcp-exapp-nc  mem 145.5MiB / 5.786GiB  cpu 0.00%
+nc-mcp-exapp-registry  mem 4.527MiB / 5.786GiB  cpu 0.00%
+nc-mcp-exapp-greenmail  mem 109.3MiB / 5.786GiB  cpu 0.14%
+FORMS vorher=5.4.5 instanz=nc34
+FORMS version=5.4.5
+SCHRITTE anzahl=2 zustandsaendernd=1
+
+== baseline nc34 ==
+SCHRITT baseline rueckbau=keine
+BASELINE nc34 phase=vorher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+
+== setup nc34 ==
+SCHRITT setup rueckbau=teardown
+occ user:auth-tokens:add f-owner --password-from-env --name spike30 (token kept)
+KONTO f-owner rolle=owner zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-res --password-from-env --name spike30 (token kept)
+KONTO f-res rolle=res zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-sub --password-from-env --name spike30 (token kept)
+KONTO f-sub rolle=sub zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-subself --password-from-env --name spike30 (token kept)
+KONTO f-subself rolle=subself zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-grp-member --password-from-env --name spike30 (token kept)
+KONTO f-grp-member rolle=grp zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-foreign --password-from-env --name spike30 (token kept)
+KONTO f-foreign rolle=foreign zustand=neu appkennwort=ja
+GRUPPE f-grp mitglied=f-grp-member
+KONTO admin rolle=admin zustand=vorhanden appkennwort=nein
+SETUP vorhandene=0
+FORMSEINSTELLUNG key=allowPermitAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowShowToAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=yes
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=yes
+ANLEGEN form=F1 id=11 fragen=8 anfragen=14 erwartet=14 gleich=ja
+ANLEGEN form=F2 id=12 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F3 id=13 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F4 id=14 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F5 id=15 fragen=1 anfragen=4 erwartet=4 gleich=ja
+FREIGABE form=F1 typ=0 wer=f-res rechte=submit+results status=201
+FREIGABE form=F1 typ=0 wer=f-sub rechte=submit status=201
+FREIGABE form=F1 typ=0 wer=f-subself rechte=submit status=201
+FREIGABE form=F1 typ=1 wer=f-grp rechte=submit+results status=201
+FREIGABE form=F4 typ=0 wer=f-res rechte=submit+results status=201
+FREIGABE form=F4 typ=0 wer=f-sub rechte=submit status=201
+FREIGABE form=F5 typ=0 wer=f-subself rechte=submit status=201
+ZUSTAND form=F2 schluessel=access status=200
+ZUSTAND form=F3 schluessel=access status=200
+ZUSTAND form=F4 schluessel=expires status=200
+ZUSTAND form=F5 schluessel=isAnonymous status=200
+EINREICHUNG form=F1 rolle=owner status=201 marker=gesetzt
+EINREICHUNG form=F1 rolle=subself status=201 marker=gesetzt
+EINREICHUNG form=F1 rolle=res status=201 marker=gesetzt
+EINREICHUNG form=F2 rolle=owner status=201 marker=gesetzt
+EINREICHUNG form=F5 rolle=subself status=201 marker=gesetzt
+EINREICHUNGEN form=F1 zeilen=3 zugeordnet=3
+EINREICHUNGEN form=F2 zeilen=1 zugeordnet=1
+EINREICHUNGEN form=F3 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F4 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0
+KONTEN datei=scratch anzahl=6 admin=env
+SETUP formulare=5 freigaben=7 einreichungen=5
+AUFGERAEUMT schritt=setup offen=teardown
+
+== livevergleich nc34 ==
+# Eigene Probe p37/probe_live_roles.py (R9): ruft tools.forms.browse je Rolle auf,
+# einmal mit dem App-Kennwort des Kontos und einmal unter AppAPI-Impersonation, und
+# vergleicht jede Zelle mit raw/37-05-referenzmatrix.md. Nicht die Tests der Umsetzung.
+# ANLAUF 1 SCHEITERTE AN MEINEM AUFBAU, nicht an Rechten: Credentials im AppAPI-Modus
+# braucht app_id, app_version und aa_version; ohne sie sind alle 36 appapi-Zellen
+# status=fehler, was wie ein Befund aussah. Vorbild fuer den Fix: forms_measure.py
+# appapi_creds. Erst der zweite Lauf ist gueltig.
+PROBE instanz=nc34 rollen=6 formulare=5 pfade=basic,appapi
+LIVEVERGLEICH route=liste rolle=owner pfad=basic status=ok anzahl=5 erwartet=5 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=owner pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=owner pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=owner pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=owner pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=owner pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=liste rolle=owner pfad=appapi status=ok anzahl=5 erwartet=5 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=owner pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=owner pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=owner pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=owner pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=owner pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=liste rolle=res pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=res pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=res pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=res pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=res pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=res pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=sub pfad=basic status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=sub pfad=appapi status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=subself pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=subself pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=subself pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=subself pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=grp pfad=basic status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=grp pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=grp pfad=appapi status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=grp pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=foreign pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=foreign pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+PARITAET zellen=36 gleich=36
+PROBE ergebnis zellen=72 gleich=72 mehr_sicht=0
+
+== hinweis ohne forms, nc34 ==
+# occ app:disable forms, dann eigene Probe p37/probe_absent.py mit clear_cache().
+# Das schliesst Luecke 1 der Referenzmatrix und beantwortet Annahme A2.
+ABSENT nc34 capability_forms=nein
+ABSENT nc34 browse=hinweis laenge=166 einzeilig=ja kaskade=nein
+ABSENT nc34 route_unangemeldet=404
+# Der Hinweis nennt die App und sagt, was zu tun ist (Administrator fragen), ohne
+# Interna. Annahme A2 ist damit BESTAETIGT: Capability fehlt, Routen antworten 404.
+
+== positivbeleg nach dem anlegen, nc34 ==
+# Eigene Probe p37/probe_create.py: anlegen ueber tools.forms.create, dann ROH
+# zurueckgelesen mit eigenem httpx (format=json), nicht ueber den Connector.
+ANLEGEN live id_vorhanden=ja antwortschluessel=created,edit_url,form,next,shared
+ANLEGEN live form_schluessel=id,question_count,title shared_wert=False created=True
+PROJEKTION verbotene_schluessel=keine geprueft=shares,access,hash,ownerId,fileId,permitAllUsers,showToAllUsers,isAnonymous
+NACHANLEGEN status=200 shares=0 access=aus
+# Damit ist D-37-01 positiv belegt und nicht nur als Abwesenheit von Code.
+# Drei Anlaeufe, die ersten zwei scheiterten an MEINEM Aufbau: OCS braucht
+# format=json, und die Formular-Id steht verschachtelt in form, nicht oben.
+
+== integrationstests nc34 ==
+TESTS datei=test_forms_live.py ergebnis=9-passed skipped=0
+# Erst geskippt (9 mal "missing: secret, user"): die Fixture live_env in
+# tests/conftest.py liest NC_MCP_USER und NC_MCP_APP_PASSWORD, und die stehen nicht
+# in .env.exapp. Gespeist aus der Kontendatei des Laufs (f-owner, f-res als USER2),
+# nie im Klartext ausgegeben. Erst danach gruen.
+TESTS datei=test_provider_classes_live.py ergebnis=1-failed
+BEFUND provider unclassified=profile_fields.directory betrifft_forms=nein
+# VORBESTEHEND und NICHT von Forms verursacht: die Instanz meldet 18 Suchanbieter,
+# darunter forms (klassifiziert) und profile_fields.directory (nicht klassifiziert).
+# Der Freeze-Test verlangt, dass jeder live gemeldete Anbieter bekannt ist. Rot wird
+# er durch die Profile-Fields-App, nicht durch diese Phase.
+# KORREKTUR ZU 37-07, zweimal falsch gelegen, hier live widerlegt:
+# (1) provider_classes.py EXISTIERT, in tests/contract/, nicht unter src/. In 37-07
+#     hatte ich nur src/ durchsucht und daraus geschlossen, es gebe sie nicht.
+# (2) forms IST dort klassifiziert (Zeile 56, nennt Titel und Link ohne Attribute).
+#     Mein Befund "forms fehlt bewusst" galt fuer PROVIDER_KINDS in
+#     src/mcp_connector/provider_map.py, ein anderes Modul fuer einen anderen Zweck.
+KORREKTUR ziel=37-07 punkt=f-provider art=suchraum-zu-eng
+# forms_measure.py teardown 2026-12-09T04:34:35Z
+DOCKER ziel=nc-mcp-exapp-nc laeuft=ja eigene=5
+RAM frei_host_gb=5.48 schwelle=4.0 ergebnis=ok
+nc-mcp-exapp-caddy  mem 14.33MiB / 5.786GiB  cpu 0.00%
+nc-mcp-exapp-harp  mem 71.1MiB / 5.786GiB  cpu 0.01%
+nc-mcp-exapp-nc  mem 357.4MiB / 5.786GiB  cpu 0.00%
+nc-mcp-exapp-registry  mem 4.613MiB / 5.786GiB  cpu 0.01%
+nc-mcp-exapp-greenmail  mem 114.5MiB / 5.786GiB  cpu 0.09%
+FORMS nachher=5.4.5 vorher=5.4.5
+occ user:auth-tokens:add f-owner --password-from-env --name spike30 (token kept)
+KONTO f-owner rolle=owner zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-res --password-from-env --name spike30 (token kept)
+KONTO f-res rolle=res zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-sub --password-from-env --name spike30 (token kept)
+KONTO f-sub rolle=sub zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-subself --password-from-env --name spike30 (token kept)
+KONTO f-subself rolle=subself zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-grp-member --password-from-env --name spike30 (token kept)
+KONTO f-grp-member rolle=grp zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-foreign --password-from-env --name spike30 (token kept)
+KONTO f-foreign rolle=foreign zustand=passwort-neu appkennwort=ja
+GRUPPE f-grp mitglied=f-grp-member
+KONTO admin rolle=admin zustand=vorhanden appkennwort=nein
+RUECKBAU form=F5 id=15 status=200
+RUECKBAU form=F2 id=12 status=200
+RUECKBAU form=F4 id=14 status=200
+RUECKBAU form=F1 id=11 status=200
+RUECKBAU form=F3 id=13 status=200
+RUECKBAU formulare_entfernt=5
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=standard
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=standard
+RUECKBAU konto_entfernt=f-owner
+RUECKBAU konto_entfernt=f-res
+RUECKBAU konto_entfernt=f-sub
+RUECKBAU konto_entfernt=f-subself
+RUECKBAU konto_entfernt=f-grp-member
+RUECKBAU konto_entfernt=f-foreign
+RUECKBAU gruppe_entfernt=f-grp
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+BASELINE nc34 phase=nachher forms=12 fragen=21 optionen=204 einreichungen=10 antworten=13 freigaben=2 konten=0 gruppe=nein app=5.4.5
+AUFGERAEUMT schritt=teardown ja
+BASELINE gleich=nein abweichend=forms,fragen,optionen,einreichungen,antworten,freigaben
+
+== rueckbau nc34, mit einem eigenen Befund ==
+# Der teardown meldete BASELINE gleich=nein: 12 Formulare, 21 Fragen, 204 Optionen,
+# 10 Einreichungen, 13 Antworten, 2 Freigaben blieben stehen. Ursache gemessen, nicht
+# geraten: alle 12 gehoerten f-owner, und f-owner existierte nicht mehr.
+BEFUND rueckbau verwaiste_formulare=12 eigner=geloeschtes-testkonto
+# Die Formulare stammten aus den Integrationstests (196-Optionen-Dropdown), die der
+# teardown nicht kennt: er raeumt die fuenf Formulare F1 bis F5 und dann die Konten.
+# BEOBACHTET: occ user:delete hat die Formulare des Kontos NICHT mitgenommen. Ob ein
+# Hintergrundjob sie spaeter raeumt, ist NICHT geprueft; der Zustand direkt danach
+# waren 12 verwaiste Formulare.
+GERAEUMT antworten=13 einreichungen=10 optionen=204 fragen=21 freigaben=2 formulare=12
+# Geraeumt wurde gezielt: nur Zeilen, die zu Formularen eines nicht mehr existierenden
+# Kontos gehoeren. Zulaessig, weil die Grundlinie vor dem Lauf in allen sechs Zaehlern
+# 0 war, also jede Zeile aus diesem Lauf stammt.
+BASELINE nc34 phase=nachgeraeumt forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein
+BASELINE nc34 gleich=ja nach=nachraeumen
+FORMS nc34 nachher=5.4.5 aktiv=ja wie_vorher=ja
+# forms_measure.py live 2026-12-09T04:38:15Z
+DOCKER ziel=nc35-nc laeuft=ja eigene=3
+RAM frei_host_gb=5.53 schwelle=4.0 ergebnis=ok
+nc35-caddy  mem 23.27MiB / 5.786GiB  cpu 0.00%
+nc35-harp  mem 63.43MiB / 5.786GiB  cpu 0.09%
+nc35-nc  mem 65.99MiB / 5.786GiB  cpu 0.00%
+FORMS vorher=5.4.5 instanz=nc35
+FORMS version=5.4.5
+SCHRITTE anzahl=2 zustandsaendernd=1
+
+== baseline nc35 ==
+SCHRITT baseline rueckbau=keine
+BASELINE nc35 phase=vorher forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein app=5.4.5
+
+== setup nc35 ==
+SCHRITT setup rueckbau=teardown
+occ user:auth-tokens:add f-owner --password-from-env --name spike30 (token kept)
+KONTO f-owner rolle=owner zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-res --password-from-env --name spike30 (token kept)
+KONTO f-res rolle=res zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-sub --password-from-env --name spike30 (token kept)
+KONTO f-sub rolle=sub zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-subself --password-from-env --name spike30 (token kept)
+KONTO f-subself rolle=subself zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-grp-member --password-from-env --name spike30 (token kept)
+KONTO f-grp-member rolle=grp zustand=neu appkennwort=ja
+occ user:auth-tokens:add f-foreign --password-from-env --name spike30 (token kept)
+KONTO f-foreign rolle=foreign zustand=neu appkennwort=ja
+GRUPPE f-grp mitglied=f-grp-member
+KONTO admin rolle=admin zustand=vorhanden appkennwort=nein
+SETUP vorhandene=0
+FORMSEINSTELLUNG key=allowPermitAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowShowToAll wert=standard phase=vorher
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=yes
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=yes
+ANLEGEN form=F1 id=6 fragen=8 anfragen=14 erwartet=14 gleich=ja
+ANLEGEN form=F2 id=7 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F3 id=8 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F4 id=9 fragen=1 anfragen=4 erwartet=4 gleich=ja
+ANLEGEN form=F5 id=10 fragen=1 anfragen=4 erwartet=4 gleich=ja
+FREIGABE form=F1 typ=0 wer=f-res rechte=submit+results status=201
+FREIGABE form=F1 typ=0 wer=f-sub rechte=submit status=201
+FREIGABE form=F1 typ=0 wer=f-subself rechte=submit status=201
+FREIGABE form=F1 typ=1 wer=f-grp rechte=submit+results status=201
+FREIGABE form=F4 typ=0 wer=f-res rechte=submit+results status=201
+FREIGABE form=F4 typ=0 wer=f-sub rechte=submit status=201
+FREIGABE form=F5 typ=0 wer=f-subself rechte=submit status=201
+ZUSTAND form=F2 schluessel=access status=200
+ZUSTAND form=F3 schluessel=access status=200
+ZUSTAND form=F4 schluessel=expires status=200
+ZUSTAND form=F5 schluessel=isAnonymous status=200
+EINREICHUNG form=F1 rolle=owner status=201 marker=gesetzt
+EINREICHUNG form=F1 rolle=subself status=201 marker=gesetzt
+EINREICHUNG form=F1 rolle=res status=201 marker=gesetzt
+EINREICHUNG form=F2 rolle=owner status=201 marker=gesetzt
+EINREICHUNG form=F5 rolle=subself status=201 marker=gesetzt
+EINREICHUNGEN form=F1 zeilen=3 zugeordnet=3
+EINREICHUNGEN form=F2 zeilen=1 zugeordnet=1
+EINREICHUNGEN form=F3 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F4 zeilen=0 zugeordnet=0
+EINREICHUNGEN form=F5 zeilen=1 zugeordnet=0
+KONTEN datei=scratch anzahl=6 admin=env
+SETUP formulare=5 freigaben=7 einreichungen=5
+AUFGERAEUMT schritt=setup offen=teardown
+
+== livevergleich nc35 ==
+PROBE instanz=nc35 rollen=6 formulare=5 pfade=basic,appapi
+LIVEVERGLEICH route=liste rolle=owner pfad=basic status=ok anzahl=5 erwartet=5 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=owner pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=owner pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=owner pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=owner pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=owner pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=liste rolle=owner pfad=appapi status=ok anzahl=5 erwartet=5 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=owner pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=owner pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=owner pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=owner pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=owner pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=liste rolle=res pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=res pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=res pfad=basic status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=res pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=res pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=res pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=res pfad=appapi status=ok anzahl=0 erwartet=0 gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=res pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=sub pfad=basic status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=sub pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=sub pfad=appapi status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=sub pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=subself pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=subself pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=subself pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=subself pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=subself pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=subself pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=grp pfad=basic status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=grp pfad=basic status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=grp pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=grp pfad=appapi status=ok anzahl=2 erwartet=2 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=grp pfad=appapi status=ok anzahl=3 erwartet=3 gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=grp pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=foreign pfad=basic status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=foreign pfad=basic status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=liste rolle=foreign pfad=appapi status=ok anzahl=1 erwartet=1 gleich=ja
+LIVEVERGLEICH route=submissions form=F1 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F2 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F3 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F4 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+LIVEVERGLEICH route=submissions form=F5 rolle=foreign pfad=appapi status=verweigert anzahl=None erwartet=verweigert gleich=ja
+PARITAET zellen=36 gleich=36
+PROBE ergebnis zellen=72 gleich=72 mehr_sicht=0
+
+== hinweis ohne forms, nc35 ==
+ABSENT nc35 capability_forms=nein
+ABSENT nc35 browse=hinweis laenge=166 einzeilig=ja kaskade=nein
+ABSENT nc35 route_unangemeldet=404
+ABSENT nc35 nach_wiedereinschalten=401/170
+
+== positivbeleg nach dem anlegen, nc35 ==
+ANLEGEN live nc35 id_vorhanden=ja antwortschluessel=created,edit_url,form,next,shared
+PROJEKTION nc35 verbotene_schluessel=keine
+NACHANLEGEN nc35 status=200 shares=0 access=aus
+
+== integrationstests nc35 ==
+TESTS nc35 dateien=test_forms_live.py,test_provider_classes_live.py ergebnis=10-passed
+# Erster Anlauf: 8 passed, 1 error, 1 skipped, beide mit "container nc-mcp-exapp-nc
+# is not running". Mein vorschneller Schluss war "Tests sind auf NC34 verdrahtet".
+# FALSCH: topology.NC_CONTAINER liest NC_MCP_E2E_NEXTCLOUD. Mit
+# NC_MCP_E2E_NEXTCLOUD=nc35-nc laufen alle zehn gruen.
+KORREKTUR ziel=eigene-annahme punkt=container-verdrahtet art=zu-schnell-geschlossen
+# GEGENPROBE zum roten Provider-Test auf NC34: auf NC35 ist er GRUEN. Die Instanz
+# hier meldet profile_fields.directory nicht, weil die Profile-Fields-App fehlt.
+# Damit ist belegt, dass der rote Test von jener App kommt und nicht von Forms.
+BEFUND provider nc34=rot nc35=gruen ursache=profile-fields-app betrifft_forms=nein
+# forms_measure.py teardown 2026-12-09T04:41:46Z
+DOCKER ziel=nc35-nc laeuft=ja eigene=3
+RAM frei_host_gb=5.14 schwelle=4.0 ergebnis=ok
+nc35-caddy  mem 27.06MiB / 5.786GiB  cpu 0.00%
+nc35-harp  mem 63.88MiB / 5.786GiB  cpu 0.13%
+nc35-nc  mem 255MiB / 5.786GiB  cpu 0.00%
+FORMS nachher=5.4.5 vorher=5.4.5
+occ user:auth-tokens:add f-owner --password-from-env --name spike30 (token kept)
+KONTO f-owner rolle=owner zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-res --password-from-env --name spike30 (token kept)
+KONTO f-res rolle=res zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-sub --password-from-env --name spike30 (token kept)
+KONTO f-sub rolle=sub zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-subself --password-from-env --name spike30 (token kept)
+KONTO f-subself rolle=subself zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-grp-member --password-from-env --name spike30 (token kept)
+KONTO f-grp-member rolle=grp zustand=passwort-neu appkennwort=ja
+occ user:auth-tokens:add f-foreign --password-from-env --name spike30 (token kept)
+KONTO f-foreign rolle=foreign zustand=passwort-neu appkennwort=ja
+GRUPPE f-grp mitglied=f-grp-member
+KONTO admin rolle=admin zustand=vorhanden appkennwort=nein
+RUECKBAU form=F2 id=7 status=200
+RUECKBAU form=F3 id=8 status=200
+RUECKBAU form=F4 id=9 status=200
+RUECKBAU form=F5 id=10 status=200
+RUECKBAU form=F1 id=6 status=200
+RUECKBAU formulare_entfernt=5
+FORMSEINSTELLUNG key=allowPermitAll gesetzt=standard
+FORMSEINSTELLUNG key=allowShowToAll gesetzt=standard
+RUECKBAU konto_entfernt=f-owner
+RUECKBAU konto_entfernt=f-res
+RUECKBAU konto_entfernt=f-sub
+RUECKBAU konto_entfernt=f-subself
+RUECKBAU konto_entfernt=f-grp-member
+RUECKBAU konto_entfernt=f-foreign
+RUECKBAU gruppe_entfernt=f-grp
+BRUTEFORCE schutz=false
+BRUTEFORCE reset=nicht-noetig
+BASELINE nc35 phase=nachher forms=18 fragen=36 optionen=408 einreichungen=19 antworten=25 freigaben=4 konten=0 gruppe=nein app=5.4.5
+AUFGERAEUMT schritt=teardown ja
+BASELINE gleich=nein abweichend=forms,fragen,optionen,einreichungen,antworten,freigaben
+
+== rueckbau nc35 ==
+# Dasselbe Bild wie auf NC34: der teardown meldete BASELINE gleich=nein, 18 Formulare
+# der Integrationstests blieben als verwaiste Zeilen eines geloeschten Kontos stehen.
+BEFUND rueckbau nc35 verwaiste_formulare=18 eigner=geloeschtes-testkonto
+GERAEUMT nc35 antworten=25 einreichungen=19 optionen=408 fragen=36 freigaben=4 formulare=18
+BASELINE nc35 phase=nachgeraeumt forms=0 fragen=0 optionen=0 einreichungen=0 antworten=0 freigaben=0 konten=0 gruppe=nein
+BASELINE nc35 gleich=ja nach=nachraeumen
+FORMS nc35 nachher=5.4.5 aktiv=ja wie_vorher=ja
+
+== zusammenfassung ==
+ZUSAMMENFASSUNG live head=01186995164d814197b3f631176275164be891d1 instanzen=nc34,nc35
+ZUSAMMENFASSUNG zellen=144 gleich=144 mehr_sicht=0 sicherheitsbefund=0
+ZUSAMMENFASSUNG paritaet_zellen=72 paritaet_gleich=72
+ZUSAMMENFASSUNG hinweis_ohne_forms=beide-instanzen positivbeleg=beide-instanzen
+ZUSAMMENFASSUNG tests_nc34=9-passed-forms,1-failed-provider tests_nc35=10-passed
+ZUSAMMENFASSUNG eigene_befunde=2 (verwaiste Formulare nach Kontoloeschung, Provider-Test rot durch Profile-Fields-App)
+ZUSAMMENFASSUNG eigene_korrekturen=3 (appapi-Credentials, Container-Variable, provider_classes-Fundort)
+DOCKER ende eigene=0
+TOKENDATEIEN geloescht=ja
+
+== geheimnis-scan ==
+# Erster Lauf: 62 Treffer in 7 Dateien. Alle aus genau zwei Variablen, beide keine
+# Geheimnisse: APP_ID ist der oeffentliche App-Name (13 Zeichen, nur Kleinbuchstaben
+# und Unterstrich, steht in jedem Import und im Store), APP_VERSION eine
+# Versionsnummer (5 Zeichen, nur Ziffern und Punkte).
+# ZWEI VERMEIDBARE STELLEN ENTDOPPELT: die Versionsnummer in der Freigabe-Zeile und
+# eine Modulnennung im Kommentar. Danach 4 Treffer, alle aus einem Dateipfad
+# (src/<app-name>/provider_map.py) in einem Beleg. Dieser Pfad BLEIBT: ein Pfad im
+# eigenen Repo ist kein Leck, und ihn zu verstuemmeln wuerde den Beleg zerstoeren.
+# Der Scan wird NICHT umgeschrieben (Lehre vom 09.12. frueh).
+SCAN protokoll_und_freigaben=4-treffer ursache=app-id-ist-app-name echte_geheimnisse=0
+# Die fuenf Proben-Quelltexte schlagen aus demselben Grund an (ihre Importe). Gegen die
+# ECHTEN Geheimnisse geprueft, Volltext und erste zwoelf Zeichen:
+SCAN proben gegen=APP_SECRET,HP_SHARED_KEY treffer=0 dateien=5
