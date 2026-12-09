@@ -174,7 +174,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 35. Release 0.9.0 Profile Fields | Einzelphase | 10/10 | Complete    | 2026-11-21 |
 | 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase läuft) | 2026-11-27 |
 | 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 0/8 | Planned (geprüft; 36.1-01 hält an den Owner-Fragen q-361-01..03 und zustand-361) | - |
-| 37. Forms aus PR #61 | v1.9 | 0/12 | Planned (Teil A 37-01 bis 37-05 ausführbar, Teil B ab 37-06 wartet auf den PR) | - |
+| 37. Forms aus PR #61 | v1.9 | 10/12 | Complete (Teil A geprüft und geschlossen, 37-07 und 37-08 gefahren; 37-06 und 37-09 gegenstandslos, PR #65 am 02.12.2026 gemergt; secure-phase 09.12.2026, `threats_open: 0`) | 2026-12-09 |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
 
@@ -184,7 +184,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 
 - [x] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir), completed 2026-11-27, lokal auf main (ef89aef2), Push mit Phase 39
 - [ ] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026)
-- [ ] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme)
+- [x] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme), completed 2026-12-09, Branch `plan/forms-37` (12 Commits, **nicht gepusht**, Owner entscheidet über Push und PR)
 - [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
 - [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
 
@@ -245,18 +245,20 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 Hinweis: Die Recherche (37-RESEARCH.md) ergab sechs statt fünf Rollen (Einreichende ohne Ergebnisrecht sehen ihre eigene Antwort) und dass `forms_create` `PATCH` braucht (erster PATCH im Projekt, Positivliste `title`, `description`, `isRequired`, Owner-Frage Q-37-04). Wird das Budget-Gate mit dem PR rot, verankert 37-10 das Budget vor dem Merge (Owner-Freigabe `budget-e1`).
 
 **Plans:** 12 plans, 12 Wellen seriell (37-RULES.md; geprüft vom Plan-Checker, Revision 2b218cc2)
-- [ ] 37-01 Teil A: Worktree `forms-37`, Owner-Fragen Q-37-01 bis Q-37-04, Freigaben der Messung
-- [ ] 37-02 Teil A: Messprogramm `scripts/forms_measure.py` mit Unit-Tests
-- [ ] 37-03 Teil A: Livemessung NC34 (Forms 5.3.8, dann 5.4.4), sechs Rollen, Ergebnisseite per Playwright
-- [ ] 37-04 Teil A: Livemessung NC35 (Forms 5.4.4), Basis ohne Forms
-- [ ] 37-05 Teil A: Referenzmatrix FORM-01, Review-Checkliste A bis G, 37-SECURITY.md partial
-- [ ] 37-06 Teil B: PR-Gate (nur lesend), Abgleich mit dem echten PR, Lese-Worktree, Gates und Budget
-- [ ] 37-07 Teil B: statisches Review mit eigenen Proben, an den PR-Head gebunden
-- [ ] 37-08 Teil B: Live-Rechtevergleich NC34 und NC35 gegen FORM-01
-- [ ] 37-09 Teil B: Befund-Entwurf DE und Kommentar-Entwurf EN (Owner postet), Antwort des Beitragenden
-- [ ] 37-10 Teil B: Budget am Merge-Stand, gegebenenfalls Neuverankerung nach E1 (Freigabe)
-- [ ] 37-11 Teil B: Vorprüfung, Merge nur mit Freigabe, Nachprüfung auf main
-- [ ] 37-12 Teil B: Threat Model, 37-SECURITY.md verified, Übergabe secure-phase
+- [x] 37-01 Teil A: Worktree `forms-37`, Owner-Fragen Q-37-01 bis Q-37-04, Freigaben der Messung
+- [x] 37-02 Teil A: Messprogramm `scripts/forms_measure.py` mit Unit-Tests
+- [x] 37-03 Teil A: Livemessung NC34 (Forms 5.3.8, dann 5.4.4), sechs Rollen, Ergebnisseite per Playwright
+- [x] 37-04 Teil A: Livemessung NC35 (Forms 5.4.4), Basis ohne Forms
+- [x] 37-05 Teil A: Referenzmatrix FORM-01, Review-Checkliste A bis G, 37-SECURITY.md partial
+- [ ] 37-06 Teil B: PR-Gate (nur lesend), Abgleich mit dem echten PR, Lese-Worktree, Gates und Budget → **gegenstandslos**, es sollte den Stichtag an einem offenen PR prüfen; #65 war am 02.12.2026 gemergt
+- [x] 37-07 Teil B: statisches Review mit eigenen Proben, an den PR-Head gebunden
+- [x] 37-08 Teil B: Live-Rechtevergleich NC34 und NC35 gegen FORM-01
+- [ ] 37-09 Teil B: Befund-Entwurf DE und Kommentar-Entwurf EN (Owner postet), Antwort des Beitragenden → **gegenstandslos**, kein offener PR; die Befunde stehen in den SUMMARYs von 37-07 und 37-08, keiner ist ein Muss-Befund
+- [x] 37-10 Teil B: Budget am Merge-Stand, gegebenenfalls Neuverankerung nach E1 (Freigabe)
+- [x] 37-11 Teil B: Vorprüfung, Merge nur mit Freigabe, Nachprüfung auf main
+- [x] 37-12 Teil B: Threat Model, 37-SECURITY.md, Übergabe secure-phase (`status: partial` statt `verified`, weil Teil B nicht als Planlauf gefahren ist; `threats_open: 0`)
+
+**Stand 09.12.2026 (Abschluss).** Die Phase ist inhaltlich durch. Teil A ist vollständig gefahren und mit der Referenzmatrix FORM-01 belegt; eine einzige Tabelle gilt für NC 34 mit Forms 5.3.8, NC 34 mit 5.4.5 und NC 35 mit 5.4.5. Der Live-Vergleich 37-08 ist **144 von 144 Zellen gleich**, Parität 72 von 72, `MEHR_SICHT` 0, kein Sicherheitsbefund. Erfolgskriterium 4 ist **anders erfüllt als geplant**: der Owner hat PR #65 am 02.12.2026 selbst geprüft, gehärtet und gemergt, ein Befund-Entwurf an den Beitragenden war danach gegenstandslos; dass Review und Merge in einer Hand lagen, steht als akzeptiertes Risiko AR-37-02 im Sicherheitsvertrag. **Nicht belegt bleibt** die installierte ExApp-Kette (der Owner wählte für 37-08 `option-b`, also In-Prozess-Probe ohne Neuregistrierung), damit ist FORM-07 nur soweit belegt, und die Admin-Parität, solange `.env.exapp` kein Admin-App-Kennwort führt. Budget am ausgelieferten Stand grün, aber knapp: 25899 von 26000 Bytes, Rest 101 Bytes.
 
 ### Phase 38: Anhang-Ersatz aus PR #54
 

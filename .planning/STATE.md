@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.9
 milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
 status: executing
-last_updated: "2026-11-27T05:02:12.963Z"
-last_activity: 2026-11-27, Phase 36 (contacts_create) abgeschlossen, lokal auf main ef89aef2 (kein Push), secure-phase 36 läuft
+last_updated: "2026-12-09T09:30:00.000Z"
+last_activity: 2026-12-09, Phase 37 (Forms) abgeschlossen und secure-phase 37 gelaufen, threats_open 0; 12 Commits auf plan/forms-37, nicht gepusht
 progress:
-  total_phases: 4
-  completed_phases: 1
-  total_plans: 41
-  completed_plans: 10
-  percent: 24
+  total_phases: 5
+  completed_phases: 2
+  total_plans: 49
+  completed_plans: 20
+  percent: 41
 ---
 
 # Project State
@@ -24,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 36 complete (10/10, main ef89aef2, nicht gepusht); 37 bis 39 geplant
+Phase: 37 complete (10 von 12 Plänen, 37-06 und 37-09 gegenstandslos; Branch plan/forms-37, 12 Commits, nicht gepusht). 36 complete (10/10, main ef89aef2, nicht gepusht); 36.1, 38 und 39 geplant
 Plan: keiner
-Status: 36 fertig, secure-phase 36 läuft beim unabhängigen Prüfer; 37 Teil A wartet auf Owner-Rückmeldung, Teil B auf den PR (Stichtag 2026-12-11); 38 wartet auf Rebase und vier Befunde; 39 (Release 0.10.0) wartet auf 37 und 38
-Last activity: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
+Status: 37 fertig und threat-secure (74 Einträge, 64 CLOSED, 10 ENTFALLEN, 0 OPEN, status partial). Teil A komplett gefahren, 37-07 als Differenzrunde und 37-08 als Live-Validierung (144 von 144 Zellen gleich, kein Sicherheitsbefund); 37-06 und 37-09 gegenstandslos, weil PR #65 am 02.12.2026 gemergt wurde. Nicht belegt: die installierte ExApp-Kette (option-b gewählt), damit FORM-07 nur soweit belegt, und die Admin-Parität ohne Admin-App-Kennwort. 36 fertig, secure-phase 36 lief beim unabhängigen Prüfer; 36.1 geplant; 38 wartet auf Rebase und vier Befunde; 39 (Release 0.10.0) wartet auf 36.1 und 38
+Last activity: 2026-12-09, /gsd:secure-phase 37 in der Hauptsitzung gelaufen: Register maschinell nachgezählt statt abgeschrieben, zwei veraltete Sign-Off-Zeilen berichtigt, Prüfspur fortgeschrieben, ROADMAP und STATE abgehakt. Davor: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
 
 ## Performance Metrics
 
@@ -924,13 +924,16 @@ Items acknowledged and deferred at milestone close on 2026-11-14 (v1.8):
 
 ## Session Continuity
 
-Last session: 2026-11-14T10:45:00.000Z
-Stopped at: Milestone v1.8 abgeschlossen und archiviert (2026-11-14)
-Nächster Schritt: nächsten Milestone mit /gsd:new-milestone starten, sobald das Owner-Thema feststeht
+Last session: 2026-12-09T09:30:00.000Z
+Stopped at: Phase 37 abgeschlossen, /gsd:secure-phase 37 durch, ROADMAP und STATE abgehakt. Die 12 Commits auf plan/forms-37 sind NICHT gepusht und es gibt keinen PR.
+Nächster Schritt: Owner entscheidet über Push von plan/forms-37 und PR. Danach bleiben in v1.9 die Phasen 36.1, 38 und 39.
 Resume file: None
 
 ## Operator Next Steps
 
-- Lokaler Stand: die Abschluss-Commits von v1.8 und die vier Doku-Commits davor (e614dc7 bis 442fc83) liegen nur lokal auf plan/v1.8-tasks-080; Push nur nach Owner-Entscheid
+- Stand 2026-12-09: 12 Commits auf plan/forms-37 liegen nur lokal, Arbeitsbaum leer, kein PR. Push nur nach Owner-Entscheid
+- Offen beim Owner, aus Phase 37: (1) Push und PR, (2) Neustartschutz NoAutoRebootWithLoggedOnUsers (braucht Admin-PowerShell; der 37-08-Lauf lief ohne ihn durch, das war Glück), (3) Admin-App-Kennwort in .env.exapp, sonst bleibt die Admin-Parität offen, (4) option-a nachholen, wenn die installierte ExApp-Kette belegt sein soll, (5) die eine Zeile in tests/contract/provider_classes.py setzen, die den Provider-Freeze-Test mit installierten Profile Fields grün macht (Befund aus Phase 35, fertiger Einzeiler in raw/37-08-live.txt)
+- Lehre für Teardowns aus Phase 37: nach dem Löschen von Testkonten einmal cron.php laufen lassen, nicht in die Datenbank greifen. Der UserDeletedListener von Forms räumt über einen Hintergrundjob, reproduziert auf nc35
+- Lokaler Stand v1.8: die Abschluss-Commits von v1.8 und die vier Doku-Commits davor (e614dc7 bis 442fc83) liegen nur lokal auf plan/v1.8-tasks-080; Push nur nach Owner-Entscheid
 - Nächster Milestone mit /gsd:new-milestone (Kandidaten in PROJECT.md, Next Milestone Goals); vorgemerkt: Tag-Alias `no-ai` neben `kein-ki` als eigene Phase, vorher die Schreibweise beim Owner erfragen
 - Forum-Post zu 0.8.0 erst, wenn PII Redaction und Audio & Video Search fertig sind (Owner postet)
