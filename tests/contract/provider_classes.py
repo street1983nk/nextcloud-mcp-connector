@@ -51,6 +51,10 @@ NO_FILE: dict[str, str] = {
     "settings": "Names a section of the settings and links to that page.",
     "circles": "Names a team (circle) and links to the team page.",
     "users": "Names an account of the instance and links to its profile.",
+    "profile_fields.directory": (
+        "Names a profile field of an account and links to its profile; the hit carries no "
+        "file reference."
+    ),
     "mail": "Names an IMAP message, which is mail data and not a Nextcloud file.",
     "calendar": "Names an event by its summary; an ATTACH link is not part of the hit.",
     "forms": "Names a form by its title and links to /apps/forms/<hash>, with no attributes.",
