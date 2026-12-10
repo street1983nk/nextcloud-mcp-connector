@@ -1,0 +1,610 @@
+# Fokussierter unabhaengiger Nachlauf secure-phase 36, 2026-12-10 (Owner-Auftrag vor dem Tag 0.10.0)
+# Branch plan/release-0100, HEAD 2ecd3131. Eigene Probe (R9), nicht die Tests und nicht die Helfer der Umsetzung.
+# Aufruf: PYTHONUTF8=1 uv run --no-sync python <scratchpad>/p39/probe36.py  -> Exit 0
+# Gepflanzte Konto-Id: kontoQ7z9X. Gesucht wird roh, casefold, 1x und 2x prozentkodiert.
+# Zeilen 'KONTROLLE ... angeschlagen=ja' sind Positivkontrollen: leckende Ersatzfassungen, die anschlagen MUESSEN.
+
+# ===================== PROGRAMM =====================
+"""Eigene Probe (R9) zu den frueher offenen Zeilen von Phase 36, unabhaengig von den Tests.
+
+T-36-F-04: safe_segment (CardDAV) nennt den Rohwert nie; contacts_search/contacts_create
+           mit gepflanzter URI eines geteilten Buchs (auch kodiert) ohne Konto-Id.
+T-36-F-05: Eigentuemernamen mit unpaarigen Klammern bleiben nicht im Buchnamen.
+T-36-F-06: safe_segment (CalDAV) und calendar_list_events mit gepflanzter URI.
+T-36-F-07: Eigentuemernamen mit ") (" bleiben weder ganz noch teilweise stehen.
+Positivkontrollen: Scanner, leckende Ersatzfassungen (muessen anschlagen), eigene Namen.
+"""
+
+import asyncio
+import json
+import urllib.parse as up
+from typing import Any
+
+import httpx
+
+from mcp_connector.errors import ToolError
+from mcp_connector.nextcloud import NcClients
+from mcp_connector.nextcloud.clients import caldav, carddav, shared_names
+from mcp_connector.nextcloud.credentials import Credentials
+from mcp_connector.tools import calendar as cal_tools
+from mcp_connector.tools import contacts as con_tools
+
+ID = "kontoQ7z9X"  # gepflanzte Konto-Id des Eigentuemers
+BASE = "http://nc.probe"
+ME = "ich"
+AB_HOME = f"/remote.php/dav/addressbooks/users/{ME}/"
+CAL_HOME = f"/remote.php/dav/calendars/{ME}/"
+befunde = 0
+kontrollen_fehl = 0
+
+
+def treffer(text: str, verboten: list[str]) -> list[str]:
+    """Jeder verbotene Teil, roh, casefold und prozentkodiert (1x, 2x)."""
+    t = text.casefold()
+    hits = []
+    for v in verboten:
+        for form in {v, up.quote(v, safe=""), up.quote(up.quote(v, safe=""), safe="")}:
+            if form.casefold() in t:
+                hits.append(v)
+                break
+    return hits
+
+
+def as_text(obj: Any) -> str:
+    if isinstance(obj, ToolError):
+        return f"ToolError message={obj.message!r} hint={obj.hint!r}"
+    return json.dumps(obj, ensure_ascii=False)
+
+
+def multistatus(inner: str) -> httpx.Response:
+    body = (
+        '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
+        'xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:c="urn:ietf:params:xml:ns:caldav" '
+        'xmlns:nx="http://nextcloud.com/ns">' + inner + "</d:multistatus>"
+    )
+    return httpx.Response(207, text=body, headers={"Content-Type": "application/xml"})
+
+
+def esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def book(href_seg: str | None, name: str | None, owner: str | None, *, shared: bool,
+         writable: bool = True) -> str:
+    href = AB_HOME if href_seg is None else f"{AB_HOME}{href_seg}/"
+    rt = "<d:collection/>" if href_seg is None else "<d:collection/><card:addressbook/>"
+    props = f"<d:resourcetype>{rt}</d:resourcetype>"
+    if name is not None:
+        props += f"<d:displayname>{esc(name)}</d:displayname>"
+    if owner is not None:
+        props += f"<nx:owner-displayname>{esc(owner)}</nx:owner-displayname>"
+    if shared:
+        props += f"<oc:owner-principal>principals/users/{ID}</oc:owner-principal>"
+    priv = "<d:privilege><d:read/></d:privilege>"
+    if writable:
+        priv += "<d:privilege><d:write/></d:privilege>"
+    props += f"<d:current-user-privilege-set>{priv}</d:current-user-privilege-set>"
+    props += f"<oc:read-only>{'false' if writable else 'true'}</oc:read-only>"
+    return (f"<d:response><d:href>{href}</d:href><d:propstat><d:prop>{props}</d:prop>"
+            "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+
+
+def calendar(href_seg: str, name: str | None, owner: str | None) -> str:
+    props = ("<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>"
+             '<c:supported-calendar-component-set><c:comp name="VEVENT"/>'
+             "</c:supported-calendar-component-set>")
+    if name is not None:
+        props += f"<d:displayname>{esc(name)}</d:displayname>"
+    if owner is not None:
+        props += f"<nx:owner-displayname>{esc(owner)}</nx:owner-displayname>"
+    return (f"<d:response><d:href>{CAL_HOME}{href_seg}/</d:href><d:propstat><d:prop>{props}"
+            "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+
+
+VCARD = ("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:probe-1\r\nFN:Erika Probe\r\n"
+         "EMAIL:erika@example.org\r\nEND:VCARD\r\n")
+
+
+def hit_report() -> httpx.Response:
+    return multistatus(
+        "<d:response><d:href>/x/probe-1.vcf</d:href><d:propstat><d:prop>"
+        f"<card:address-data>{VCARD}</card:address-data>"
+        "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>")
+
+
+class Server:
+    def __init__(self, books: str = "", cals: str = "", report: str = "hit") -> None:
+        self.books, self.cals, self.report = books, cals, report
+        self.log: list[str] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.raw_path.decode()
+        self.log.append(f"{request.method} {path}")
+        if request.method == "PROPFIND" and path == AB_HOME:
+            return multistatus(book(None, None, None, shared=False) + self.books)
+        if request.method == "PROPFIND" and path == CAL_HOME:
+            return multistatus(self.cals)
+        if request.method == "REPORT" and path.startswith(AB_HOME):
+            if self.report == "hit":
+                return hit_report()
+            return httpx.Response(int(self.report), text="err")
+        if request.method == "REPORT" and path.startswith(CAL_HOME):
+            return httpx.Response(int(self.report) if self.report != "hit" else 500, text="err")
+        if request.method == "PUT":
+            return httpx.Response(int(self.report) if self.report != "hit" else 201)
+        if request.method == "GET":
+            return httpx.Response(200, text=VCARD.replace("probe-1", "x"))
+        return httpx.Response(404, text="nicht gemockt")
+
+
+async def run(server: Server, coro_fn) -> tuple[str, list[str]]:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(server)) as client:
+        clients = NcClients(client=client, creds=Credentials(BASE, ME, "app-pw-probe"))
+        try:
+            out = await coro_fn(clients)
+        except ToolError as exc:
+            out = exc
+    return as_text(out), server.log
+
+
+def fall(tag: str, text: str, verboten: list[str], *, muss_treffen: bool = False,
+         muss_enthalten: str | None = None) -> None:
+    global befunde, kontrollen_fehl
+    # " (shared)" ist die Marke des Werkzeugs in der Liste schreibbarer Buecher, kein Rest
+    # des Eigentuemers; fuer die Suche nach "Team (" neutralisiert, sonst nichts.
+    hits = treffer(text.replace(" (shared)", " [shared]"), verboten)
+    enthalten_ok = muss_enthalten is None or muss_enthalten in text
+    if muss_treffen:
+        ok = bool(hits)
+        kontrollen_fehl += 0 if ok else 1
+        print(f"KONTROLLE {tag} angeschlagen={'ja' if ok else 'NEIN'} treffer={hits}")
+        print(f"  text={text[:300]}")
+        return
+    ok = not hits and enthalten_ok
+    befunde += 0 if ok else 1
+    print(f"{tag} treffer={hits or 0} erwartet_enthalten={muss_enthalten!r}:"
+          f"{'ja' if enthalten_ok else 'NEIN'} urteil={'ok' if ok else 'BEFUND'}")
+    print(f"  text={text[:300]}")
+
+
+async def main() -> None:
+    global befunde, kontrollen_fehl
+    marke = "_shared_by_"
+    verboten_id = [ID, marke]
+
+    # ---- K0: Scanner selbst --------------------------------------------------------------
+    for name, probe in {"roh": f"x a\\b{marke}{ID} y", "prozent": up.quote(f"{marke}{ID}"),
+                        "gross": f"{marke}{ID}".upper()}.items():
+        fall(f"K0-scanner-{name}", probe, verboten_id, muss_treffen=True)
+
+    # ---- T-36-F-04: CardDAV safe_segment direkt ----------------------------------------
+    werte = [f"a\\b{marke}{ID}", f"a/b{marke}{ID}", f"..\\{marke}{ID}", f"a\x00b{marke}{ID}",
+             f"a\x7fb{marke}{ID}", f"\tx/{marke}{ID}", ".", ".."]
+    for i, w in enumerate(werte):
+        try:
+            carddav.safe_segment(w, "address book")
+            fall(f"F-04 safe_segment-direkt-{i}", "KEIN FEHLER (unerwartet)", verboten_id,
+                 muss_enthalten="ToolError")
+        except ToolError as exc:
+            fall(f"F-04 safe_segment-direkt-{i} wert={w!r}", as_text(exc), verboten_id + (
+                [repr(w)] if w in (".", "..") else []))
+
+    # ---- T-36-F-04: Werkzeuge mit gepflanzter URI --------------------------------------
+    own = book("contacts", "Kontakte", None, shared=False)
+    for kod in ["a%5Cb", "a%2Fb", "a%255Cb", "%2E%2E%5C"]:
+        seg = f"{kod}{marke}{ID}"
+        for mit_name in (True, False):
+            sh = book(seg, "Team (Alice)" if mit_name else None, "Alice" if mit_name else None,
+                      shared=True)
+            for begleit, books in (("allein", sh), ("neben-eigenem", own + sh)):
+                srv = Server(books, report="500" if kod == "a%255Cb" else "hit")
+                text, log = await run(srv, lambda c: con_tools.search(c, "Erika"))
+                fall(f"F-04 contacts_search uri={kod} name={mit_name} {begleit}", text,
+                     verboten_id + (["Alice"] if mit_name else []))
+            srv = Server(sh, report="500" if kod == "a%255Cb" else "201")
+            text, log = await run(srv, lambda c: con_tools.create(
+                c, full_name="Erika Probe", addressbook="Team" if mit_name else "a shared address book"))
+            fall(f"F-04 contacts_create genannt uri={kod} name={mit_name} anfragen={len(log)}",
+                 text, verboten_id + (["Alice"] if mit_name else []))
+
+    # ---- T-36-F-06: CalDAV safe_segment direkt und calendar_list_events ----------------
+    for i, w in enumerate(werte):
+        try:
+            caldav.safe_segment(w, "calendar")
+            fall(f"F-06 safe_segment-direkt-{i}", "KEIN FEHLER (unerwartet)", verboten_id,
+                 muss_enthalten="ToolError")
+        except ToolError as exc:
+            fall(f"F-06 safe_segment-direkt-{i} wert={w!r}", as_text(exc), verboten_id)
+    owncal = calendar("personal", "Persoenlich", None)
+    for kod in ["a%5Cb", "a%2Fb", "a%255Cb"]:
+        seg = f"{kod}{marke}{ID}"
+        for mit_name in (True, False):
+            sh = calendar(seg, "Dienst (Alice)" if mit_name else None,
+                          "Alice" if mit_name else None)
+            for begleit, cals in (("allein", sh), ("neben-eigenem", owncal + sh)):
+                srv = Server(cals=cals, report="500")
+                text, _ = await run(srv, lambda c: cal_tools.list_events(
+                    c, "2026-12-01T00:00:00Z", "2026-12-31T00:00:00Z"))
+                fall(f"F-06 calendar_list_events uri={kod} name={mit_name} {begleit}", text,
+                     verboten_id + (["Alice"] if mit_name else []))
+
+    # ---- T-36-F-05 / T-36-F-07: Eigentuemernamen ------------------------------------------
+    eigentuemer = {
+        "F-05": ["Bob :)", "Bob)", "(Bob", "Bob ((x)"],
+        "F-07": ["x) (y", "Bob) Team2 (Al", ") (", "a) (b) (c", "Bob (Al) (x"],
+    }
+    for zeile, namen in eigentuemer.items():
+        for owner in namen:
+            voll = f"Team ({owner})"
+            teile = [p for p in owner.replace("(", " ").replace(")", " ").replace(":", " ").split() if p]
+            teile = [p for p in teile if len(p) >= 3] + ["Team (", owner]
+            verboten = verboten_id + teile
+            for mit_owner in (True, False):
+                r = carddav.public_name(voll, shared=True, owner_display=owner if mit_owner else None)
+                erwartet = "Team" if mit_owner else carddav.SHARED_LABEL
+                ok = r == erwartet and not treffer(r, teile)
+                global_befund(ok)
+                print(f"{zeile} public_name eigentuemer={owner!r} owner_display="
+                      f"{'ja' if mit_owner else 'nein'} -> {r!r} erwartet={erwartet!r} "
+                      f"urteil={'ok' if ok else 'BEFUND'}")
+                sh = book(f"team{marke}{ID}", voll, owner if mit_owner else None, shared=True)
+                srv = Server(sh, report="hit")
+                text, _ = await run(srv, lambda c: con_tools.search(c, "Erika"))
+                fall(f"{zeile} contacts_search eigentuemer={owner!r} od={mit_owner}", text,
+                     verboten, muss_enthalten=f'"addressbook": "{erwartet}"')
+                srv = Server(sh, report="201")
+                text, _ = await run(srv, lambda c: con_tools.create(c, full_name="Erika Probe"))
+                fall(f"{zeile} contacts_create ungenannt eigentuemer={owner!r} od={mit_owner}",
+                     text, verboten)
+                if mit_owner:
+                    srv = Server(sh, report="201")
+                    text, _ = await run(srv, lambda c: con_tools.create(
+                        c, full_name="Erika Probe", addressbook="Team"))
+                    fall(f"{zeile} contacts_create genannt eigentuemer={owner!r}", text, verboten,
+                         muss_enthalten='"addressbook": "Team"')
+                    ro = book(f"team{marke}{ID}", voll, owner, shared=True, writable=False)
+                    srv = Server(ro)
+                    text, log = await run(srv, lambda c: con_tools.create(
+                        c, full_name="Erika Probe", addressbook="Team"))
+                    puts = sum(1 for x in log if x.startswith("PUT"))
+                    fall(f"{zeile} contacts_create nur-lesend eigentuemer={owner!r} puts={puts}",
+                         text, verboten, muss_enthalten="'Team'")
+
+    # ---- Positivkontrollen, die zitiert werden MUESSEN ---------------------------------
+    for name, (dn, sh, od, erwartet) in {
+        "eigenes-buch-mit-klammern": ("Team (Nord)", False, None, "Team (Nord)"),
+        "geteilt-genau-nextcloud-form": ("Team (Alice)", True, "Alice", "Team"),
+        "geteilt-buchname-mit-klammern": ("Team (Berlin) (Alice)", True, "Alice", "Team (Berlin)"),
+    }.items():
+        r = carddav.public_name(dn, shared=sh, owner_display=od)
+        ok = r == erwartet
+        if not ok:
+            kontrollen_fehl += 0  # zaehlt unten
+        print(f"KONTROLLE {name} {dn!r} -> {r!r} zitiert={'ja' if ok else 'NEIN'}")
+        if not ok:
+            globals()["kontrollen_fehl"] += 1
+
+    # Leckende Ersatzfassungen: die Probe MUSS anschlagen, sonst prueft sie nichts.
+    echt_card, echt_cal, echt_pub = carddav.safe_segment, caldav.safe_segment, shared_names.public_name
+
+    def leck_segment(value: str, what: str) -> str:
+        raw = (value or "").strip()
+        if "/" in raw or "\\" in raw:
+            raise ToolError(message=f"The {what} name {raw!r} contains a path separator.", hint="x")
+        return raw
+
+    sh = book(f"a%5Cb{marke}{ID}", "Team (Alice)", "Alice", shared=True)
+    carddav.safe_segment = leck_segment  # type: ignore[assignment]
+    try:
+        text, _ = await run(Server(own + sh), lambda c: con_tools.search(c, "Erika"))
+        fall("K1 carddav-safe_segment-mit-rohwert contacts_search", text, verboten_id, muss_treffen=True)
+        text, _ = await run(Server(sh, report="201"), lambda c: con_tools.create(
+            c, full_name="Erika Probe", addressbook="Team"))
+        fall("K2 carddav-safe_segment-mit-rohwert contacts_create", text, verboten_id, muss_treffen=True)
+    finally:
+        carddav.safe_segment = echt_card  # type: ignore[assignment]
+    caldav.safe_segment = leck_segment  # type: ignore[assignment]
+    try:
+        text, _ = await run(Server(cals=owncal + calendar(f"a%5Cb{marke}{ID}", "Dienst (Alice)", "Alice"),
+                                   report="500"),
+                            lambda c: cal_tools.list_events(c, "2026-12-01T00:00:00Z", "2026-12-31T00:00:00Z"))
+        fall("K3 caldav-safe_segment-mit-rohwert calendar_list_events", text, verboten_id, muss_treffen=True)
+    finally:
+        caldav.safe_segment = echt_cal  # type: ignore[assignment]
+
+    def leck_public(display_name: str, *, shared: bool, neutral: str, owner_display=None) -> str:
+        return display_name if shared_names.SHARED_MARKER not in display_name else neutral
+
+    shared_names.public_name = leck_public  # type: ignore[assignment]
+    try:
+        sh7 = book(f"team{marke}{ID}", "Team (x) (y)", "x) (y", shared=True)
+        text, _ = await run(Server(sh7), lambda c: con_tools.search(c, "Erika"))
+        fall("K4 public_name-ohne-kuerzung contacts_search eigentuemer='x) (y'", text, ["x) (y", "(x)"],
+             muss_treffen=True)
+        text, _ = await run(Server(sh7, report="201"), lambda c: con_tools.create(c, full_name="Erika Probe"))
+        fall("K5 public_name-ohne-kuerzung contacts_create ungenannt", text, ["(x)"], muss_treffen=True)
+    finally:
+        shared_names.public_name = echt_pub  # type: ignore[assignment]
+
+    print(f"PROBE befunde={befunde} kontrollen_fehl={kontrollen_fehl} urteil="
+          f"{'alle-geschlossen' if befunde == 0 and kontrollen_fehl == 0 else 'NACHARBEIT'}")
+    raise SystemExit(0 if befunde == 0 and kontrollen_fehl == 0 else 2)
+
+
+def global_befund(ok: bool) -> None:
+    global befunde
+    befunde += 0 if ok else 1
+
+
+asyncio.run(main())
+
+# ===================== AUSGABE (Exit 0) =====================
+KONTROLLE K0-scanner-roh angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text=x a\b_shared_by_kontoQ7z9X y
+KONTROLLE K0-scanner-prozent angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text=_shared_by_kontoQ7z9X
+KONTROLLE K0-scanner-gross angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text=_SHARED_BY_KONTOQ7Z9X
+F-04 safe_segment-direkt-0 wert='a\\b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-1 wert='a/b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-2 wert='..\\_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-3 wert='a\x00b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a control character.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-4 wert='a\x7fb_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a control character.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-5 wert='\tx/_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-6 wert='.' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name is a dot path segment.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 safe_segment-direkt-7 wert='..' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name is a dot path segment.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 contacts_search uri=a%5Cb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=a%5Cb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "Team", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=a%5Cb name=True anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 contacts_search uri=a%5Cb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=a%5Cb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "a shared address book", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=a%5Cb name=False anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message="This account has no address book called 'a shared address book'." hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-04 contacts_search uri=a%2Fb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=a%2Fb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "Team", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=a%2Fb name=True anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 contacts_search uri=a%2Fb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=a%2Fb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "a shared address book", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=a%2Fb name=False anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message="This account has no address book called 'a shared address book'." hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-04 contacts_search uri=a%255Cb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='Nextcloud reported a server error (500) for the address book Team.'
+F-04 contacts_search uri=a%255Cb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='Nextcloud reported a server error (500) for the address book Kontakte.; Nextcloud reported a server error (500) for the address book Team.'
+F-04 contacts_create genannt uri=a%255Cb name=True anfragen=2 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='Nextcloud reported a server error (500) for the address book Team.' hint='This is a problem on the Nextcloud side. Retry later or check its log.'
+F-04 contacts_search uri=a%255Cb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='Nextcloud reported a server error (500) for the address book a shared address book.'
+F-04 contacts_search uri=a%255Cb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='Nextcloud reported a server error (500) for the address book Kontakte.; Nextcloud reported a server error (500) for the address book a shared address book.'
+F-04 contacts_create genannt uri=a%255Cb name=False anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message="This account has no address book called 'a shared address book'." hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-04 contacts_search uri=%2E%2E%5C name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=%2E%2E%5C name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "Team", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=%2E%2E%5C name=True anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The address book name contains a path separator.' hint="Use an address book exactly as contacts_search reports it, for example 'contacts'. An address book name is one path segment, not a path."
+F-04 contacts_search uri=%2E%2E%5C name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the address books could be read.' hint='The address book name contains a path separator.'
+F-04 contacts_search uri=%2E%2E%5C name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "a shared address book", "reason": "The address book name contains a path separator."}]}
+F-04 contacts_create genannt uri=%2E%2E%5C name=False anfragen=1 treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message="This account has no address book called 'a shared address book'." hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-06 safe_segment-direkt-0 wert='a\\b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a path separator.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-1 wert='a/b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a path separator.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-2 wert='..\\_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a path separator.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-3 wert='a\x00b_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a control character.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-4 wert='a\x7fb_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a control character.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-5 wert='\tx/_shared_by_kontoQ7z9X' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name contains a path separator.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-6 wert='.' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name is a dot path segment.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 safe_segment-direkt-7 wert='..' treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='The calendar name is a dot path segment.' hint="Use a calendar exactly as calendar_list_events reports it, for example 'personal'. A calendar name is one path segment, not a path."
+F-06 calendar_list_events uri=a%5Cb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%5Cb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%5Cb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%5Cb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%2Fb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%2Fb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%2Fb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%2Fb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; The calendar name contains a path separator.'
+F-06 calendar_list_events uri=a%255Cb name=True allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Dienst.'
+F-06 calendar_list_events uri=a%255Cb name=True neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; Nextcloud reported a server error (500) for the calendar Dienst.'
+F-06 calendar_list_events uri=a%255Cb name=False allein treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar a shared calendar.'
+F-06 calendar_list_events uri=a%255Cb name=False neben-eigenem treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='None of the calendars could be read.' hint='Nextcloud reported a server error (500) for the calendar Persoenlich.; Nextcloud reported a server error (500) for the calendar a shared calendar.'
+F-05 public_name eigentuemer='Bob :)' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-05 contacts_search eigentuemer='Bob :)' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob :)' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-05 contacts_create genannt eigentuemer='Bob :)' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "e1a98d2d-f35a-4acf-b6fd-0d4c2f9ac9fc", "created": true, "confirmed": false}
+F-05 contacts_create nur-lesend eigentuemer='Bob :)' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-05 public_name eigentuemer='Bob :)' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-05 contacts_search eigentuemer='Bob :)' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob :)' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-05 public_name eigentuemer='Bob)' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-05 contacts_search eigentuemer='Bob)' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob)' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-05 contacts_create genannt eigentuemer='Bob)' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "b8d9a8c6-58c9-4a04-a623-77c9d6833c30", "created": true, "confirmed": false}
+F-05 contacts_create nur-lesend eigentuemer='Bob)' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-05 public_name eigentuemer='Bob)' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-05 contacts_search eigentuemer='Bob)' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob)' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-05 public_name eigentuemer='(Bob' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-05 contacts_search eigentuemer='(Bob' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='(Bob' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-05 contacts_create genannt eigentuemer='(Bob' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "23a87555-a196-4ba2-8504-55914e6cdbae", "created": true, "confirmed": false}
+F-05 contacts_create nur-lesend eigentuemer='(Bob' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-05 public_name eigentuemer='(Bob' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-05 contacts_search eigentuemer='(Bob' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='(Bob' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-05 public_name eigentuemer='Bob ((x)' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-05 contacts_search eigentuemer='Bob ((x)' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob ((x)' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-05 contacts_create genannt eigentuemer='Bob ((x)' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "5198b6f0-1502-47c2-bba7-559217574ec5", "created": true, "confirmed": false}
+F-05 contacts_create nur-lesend eigentuemer='Bob ((x)' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-05 public_name eigentuemer='Bob ((x)' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-05 contacts_search eigentuemer='Bob ((x)' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-05 contacts_create ungenannt eigentuemer='Bob ((x)' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-07 public_name eigentuemer='x) (y' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-07 contacts_search eigentuemer='x) (y' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='x) (y' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-07 contacts_create genannt eigentuemer='x) (y' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "076e1016-41d1-4809-b395-e292c2119bdf", "created": true, "confirmed": false}
+F-07 contacts_create nur-lesend eigentuemer='x) (y' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-07 public_name eigentuemer='x) (y' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-07 contacts_search eigentuemer='x) (y' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='x) (y' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-07 public_name eigentuemer='Bob) Team2 (Al' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-07 contacts_search eigentuemer='Bob) Team2 (Al' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='Bob) Team2 (Al' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-07 contacts_create genannt eigentuemer='Bob) Team2 (Al' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "58885983-20e8-4539-bbcf-9905df1693f1", "created": true, "confirmed": false}
+F-07 contacts_create nur-lesend eigentuemer='Bob) Team2 (Al' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-07 public_name eigentuemer='Bob) Team2 (Al' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-07 contacts_search eigentuemer='Bob) Team2 (Al' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='Bob) Team2 (Al' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-07 public_name eigentuemer=') (' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-07 contacts_search eigentuemer=') (' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer=') (' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-07 contacts_create genannt eigentuemer=') (' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "ceca0e4c-2942-43ea-a14c-0b0e23238af3", "created": true, "confirmed": false}
+F-07 contacts_create nur-lesend eigentuemer=') (' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-07 public_name eigentuemer=') (' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-07 contacts_search eigentuemer=') (' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer=') (' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-07 public_name eigentuemer='a) (b) (c' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-07 contacts_search eigentuemer='a) (b) (c' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='a) (b) (c' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-07 contacts_create genannt eigentuemer='a) (b) (c' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "24ef960a-4765-467b-be30-5cb6edd2ab8c", "created": true, "confirmed": false}
+F-07 contacts_create nur-lesend eigentuemer='a) (b) (c' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-07 public_name eigentuemer='a) (b) (c' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-07 contacts_search eigentuemer='a) (b) (c' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='a) (b) (c' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+F-07 public_name eigentuemer='Bob (Al) (x' owner_display=ja -> 'Team' erwartet='Team' urteil=ok
+F-07 contacts_search eigentuemer='Bob (Al) (x' od=True treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='Bob (Al) (x' od=True treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (shared).'
+F-07 contacts_create genannt eigentuemer='Bob (Al) (x' treffer=0 erwartet_enthalten='"addressbook": "Team"':ja urteil=ok
+  text={"full_name": "Erika Probe", "addressbook": "Team", "uid": "0ea66518-9860-4e5c-9149-54b3dedacfa9", "created": true, "confirmed": false}
+F-07 contacts_create nur-lesend eigentuemer='Bob (Al) (x' puts=0 treffer=0 erwartet_enthalten="'Team'":ja urteil=ok
+  text=ToolError message="The address book 'Team' does not allow writing for this account." hint="It is shared with this account read only; ask its owner for write permission, or name another address book. Open the Contacts app once in the Nextcloud web interface, or ask an administrator to run 'occ dav:cr
+F-07 public_name eigentuemer='Bob (Al) (x' owner_display=nein -> 'a shared address book' erwartet='a shared address book' urteil=ok
+F-07 contacts_search eigentuemer='Bob (Al) (x' od=False treffer=0 erwartet_enthalten='"addressbook": "a shared address book"':ja urteil=ok
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "a shared address book", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+F-07 contacts_create ungenannt eigentuemer='Bob (Al) (x' od=False treffer=0 erwartet_enthalten=None:ja urteil=ok
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: a shared address book (shared).'
+KONTROLLE eigenes-buch-mit-klammern 'Team (Nord)' -> 'Team (Nord)' zitiert=ja
+KONTROLLE geteilt-genau-nextcloud-form 'Team (Alice)' -> 'Team' zitiert=ja
+KONTROLLE geteilt-buchname-mit-klammern 'Team (Berlin) (Alice)' -> 'Team (Berlin)' zitiert=ja
+KONTROLLE K1 carddav-safe_segment-mit-rohwert contacts_search angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Kontakte", "emails": ["erika@example.org"], "uid": "probe-1"}], "degraded": [{"addressbook": "Team", "reason": "The address book name 'a\\\\b_shared_by_kontoQ7z9X' contains a path separator."}]}
+KONTROLLE K2 carddav-safe_segment-mit-rohwert contacts_create angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text=ToolError message="The address book name 'a\\\\b_shared_by_kontoQ7z9X' contains a path separator." hint='x'
+KONTROLLE K3 caldav-safe_segment-mit-rohwert calendar_list_events angeschlagen=ja treffer=['kontoQ7z9X', '_shared_by_']
+  text=ToolError message='None of the calendars could be read.' hint="Nextcloud reported a server error (500) for the calendar Persoenlich.; The calendar name 'a\\\\b_shared_by_kontoQ7z9X' contains a path separator."
+KONTROLLE K4 public_name-ohne-kuerzung contacts_search eigentuemer='x) (y' angeschlagen=ja treffer=['x) (y', '(x)']
+  text={"query": "Erika", "count": 1, "contacts": [{"full_name": "Erika Probe", "addressbook": "Team (x) (y)", "emails": ["erika@example.org"], "uid": "probe-1"}]}
+KONTROLLE K5 public_name-ohne-kuerzung contacts_create ungenannt angeschlagen=ja treffer=['(x)']
+  text=ToolError message='This account has no own address book to write to, and a shared address book is only written to when it is named.' hint='Name the address book with addressbook=<name>. Writable address books: Team (x) (y) (shared).'
+PROBE befunde=0 kontrollen_fehl=0 urteil=alle-geschlossen
+
+# ===================== WAECHTERTESTS =====================
+
+# PYTHONUTF8=1 uv run --no-sync python -m pytest -p no:xdist -q -p no:warnings tests/unit/test_carddav_owner_leaks.py tests/unit/test_caldav_owner_leaks.py tests/unit/test_shared_names.py tests/unit/test_contacts_owner_display.py tests/unit/test_contacts_search_shared_names.py tests/unit/test_echo_rule_guard.py tests/unit/test_contacts_create.py tests/unit/test_carddav_writer.py tests/unit/test_carddav_write_discovery.py
+
+# Exit 0, 558 Tests, 558 passed, 0 failed, 0 skipped (aus den Fortschrittspunkten gezaehlt)
+
+
+
+# ===================== GREPS =====================
+
+# grep -rn '_balanced\|_group_start' src/ -> 0 Treffer (Klammerregel ausgebaut)
+
+# grep -rnE '\.put\(' src/ -> 8 Treffer (gleich EXPECTED_PUT_CALLS = 8, Schreibweg unveraendert)
+
+
+# ===================== NACHZAEHLUNG REGISTER (nach dem Nachtrag) =====================
+ZAEHLUNG zeilen=60 eindeutig=60 closed=60 open=0 sonst=0
+URTEIL alle frueher offenen Zeilen (T-36-F-04, -05, -06, -07) am Verhalten geschlossen; threats_open: 0 wahr

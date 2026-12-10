@@ -18,3 +18,5 @@ ANTWORT wortlaut="Weg A: dokumentieren" datum=2026-12-10
 FREIGABE store-text-2 antwort=entfaellt grund=keine-store-fehler datum=2026-12-10
 FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 datum=2026-12-10
 ANTWORT wortlaut="Nach 0.10.1" datum=2026-12-10
+FREIGABE secure-36-nachlauf antwort=beauftragt datum=2026-12-10
+NACHWEIS secure-36 register=60/60-closed open=0 datum=2026-12-10
