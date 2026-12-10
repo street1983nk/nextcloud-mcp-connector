@@ -23,7 +23,7 @@
 
 ### Tested
 
-- TODO-39-08: Full test on Nextcloud 34 and 35: <values from 39-06 and 39-08>
+- Full test of the installed app on Nextcloud 34.0.3 (Contacts 8.10.1, Forms 5.4.5, Profile Fields 4.0.0) and on Nextcloud 35.0.0 (Contacts 8.10.1, Forms 5.4.5): on both, 28 tools by default, 29 to 31 with one switch, 30 with `NC_MCP_FORMS` and 35 with every switch on; `contacts_create` and both Forms tools validated live, with refusals for a generated, a read-only shared and a foreign address book and for a used UID, and 36 of 36 Forms role cells equal to what Forms grants; every tool answered over stdio with the switches on and off. On Nextcloud 35 Profile Fields is only available as a nightly, so there `profile_fields_browse` was checked for its message that the app is missing.
 - CI installs Forms from the app store and proves both Forms tools live in the job `integration`.
 
 ### Changed
