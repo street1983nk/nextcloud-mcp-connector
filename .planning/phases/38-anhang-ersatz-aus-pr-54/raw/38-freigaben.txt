@@ -1,0 +1,2 @@
+# Freigaben Phase 38
+FREIGABE aufnahme antwort=option-c datum=2026-12-10
