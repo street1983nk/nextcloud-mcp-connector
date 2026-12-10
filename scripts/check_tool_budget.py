@@ -219,7 +219,16 @@ print(json.dumps(asyncio.run(main())))
 #               by 101 bytes. One more optional tool breaks this gate, which is what it is
 #               for; re-anchoring it is phase 39 (E-v1.9-03) and is now the first thing
 #               that phase has to decide.
-BUDGET_BYTES = 26_000
+#
+#   Measurement 2026-12-10, end state of 0.10.0: 25899 bytes with every switch on, 35 tools;
+#               standard state 19549 bytes, 28 tools. contacts_create is 937 bytes,
+#               forms_browse 716 and forms_create 1305 (the line of 2026-11-29 read 1282),
+#               all below the per tool ceiling, which stays where it is; the biggest tool
+#               is files_upload at 1377 bytes.
+#   Budget      25899 + 15 percent = 29783.85, rounded up to the next 500 = 30000 bytes,
+#               anchored by the house rule on the measured end state of 0.10.0 (E-v1.9-03,
+#               BUDG-01), confirmed by the owner on 2026-12-10.
+BUDGET_BYTES = 30_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom
 # says nothing about a single tool: today's outlier ``calendar_create_event`` sits at 1351

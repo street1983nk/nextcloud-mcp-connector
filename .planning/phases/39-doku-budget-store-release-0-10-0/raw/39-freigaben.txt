@@ -4,3 +4,7 @@ FREIGABE umfang forms=ja pr54=nein antwort=ohne-pr54 datum=2026-12-10
 ANTWORT wortlaut="ohne-pr54" datum=2026-12-10
 FREIGABE abweichung-uvsync antwort=bestaetigt datum=2026-12-10
 FREIGABE instruktion antwort=entfaellt grund=stimmt datum=2026-12-10
+FREIGABE e-v1.9-04-ueberholt antwort=bestaetigt datum=2026-12-10
+FREIGABE kommentar-27-tools antwort=nach-release datum=2026-12-10
+FREIGABE budget antwort=verankern wert=30000 datum=2026-12-10
+ANTWORT wortlaut="verankern: 30000" datum=2026-12-10

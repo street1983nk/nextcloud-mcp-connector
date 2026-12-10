@@ -1,0 +1,20 @@
+# Phase 39, Plan 03: Budget von tools/list am Endstand von 0.10.0 (BUDG-01, E-v1.9-03, Q-39-01)
+
+MESSUNG datum=2026-12-10 head=f01c1533 alle=35 bytes_alle=25899 standard=28 bytes_standard=19549 groesstes=files_upload:1377
+ABGLEICH tor=BUDGET standard=28 bytes_standard=19549 alle=35 bytes_alle=25899 groesstes=files_upload:1377 gleich=ja
+GRENZE max_tool=1400 ueber=0
+NEU contacts_create bytes=937
+NEU forms_browse bytes=716
+NEU forms_create bytes=1305
+SWITCHES ("NC_MCP_FILES_UPDATE", "NC_MCP_TASKS_UPDATE", "NC_MCP_PROFILE_FIELDS_READ", "NC_MCP_FORMS") pr54_schalter=nein umfang_pr54=nein gleich=ja
+BUDGET-JETZT 26000 rest=101
+RECHNUNG messung=25899 plus15=29783.85 aufgerundet_500=30000
+GEGENPROBE e1 22198->26000 ok=ja
+TESTS-HALTEN tests/contract/test_tool_surface.py:655 (set(gate.SWITCHES) == set(SWITCHES)), tests/contract/test_tool_surface.py:682 (gate.BUDGET_BYTES relativ, Gegenprobe budget+1), tests/contract/optional_surface.py:54 (SWITCHES der Vertragstests), tests/contract/test_audit_surface.py:34/470 (SWITCHES), scripts/acceptance_all_tools.py:126 (FORWARDED_SWITCHES); kein Test hält den Wert 26000 als Konstante fest
+HINWEIS werkzeug-gate check_tool_budget exit=0 (25899 bytes, 35 tools, budget 26000; control 19549 bytes, 28 tools); Hilfsprogramm je Werkzeug importiert die Funktionen measure/sizes des Gates (Scratchpad p39/per_tool.py), Rechnung mit Ganzzahlarithmetik (p39/e1.py)
+HINWEIS kopf: die Kopfzeile vom 2026-11-29 nennt forms_create mit 1282 bytes, gemessen sind heute 1305 (wie in 39-01-tor.txt); die neue Messzeile von 39-03 nennt 1305, die alte Zeile bleibt als Geschichte stehen
+GEGENPROBE decke 1401 gemeldet=ja (Prüffunktion findings des Gates importiert, echte Messung plus gepflanztes Werkzeug planted_tool mit 1401 Bytes, ohne Dateiänderung)
+GEGENPROBE budget 30001 gemeldet=ja (findings mit Gesamtsumme 30001; Kontrolle 30000 gemeldet=nein, echte Messung 25899 findings=0)
+KOPF Messpaar 2026-12-10 und Budgetzeile über BUDGET_BYTES = 30_000 eingefügt, alte Zeilen (2026-11-29, 2026-12-06) als Geschichte belassen; MAX_TOOL_BYTES = 1400 und SWITCHES unverändert; kein Test nachgezogen (TESTS-HALTEN ohne Konstante 26000)
+GATES pytest unit+contract 9694 passed 35 skipped exit=0; check_tool_budget exit=0; ruff check exit=0; ruff format --check exit=0 (459 Dateien); pyright 0 errors exit=0; vulture exit=0; Strichprüfung Positivkontrolle ok, Fund=0
+NACHHER budget=30000 bytes_alle=25899 rest=4101 exit=0
