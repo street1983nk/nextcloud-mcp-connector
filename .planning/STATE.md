@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer.
-**Current focus:** Milestone v1.9 (Release 0.10.0): `contacts_create` (#62, wir), `forms_browse` und `forms_create` (#61, PR von Excauboi ausstehend), Kandidat PR #54; Planung 27.11.2026, nichts gebaut.
+**Current focus:** Milestone v1.9 (Release 0.10.0): `contacts_create` (#62, fertig, Phase 36), `forms_browse` und `forms_create` (#61, PR #65 gemergt 02.12., Phase 37 fertig), PR #54 zurückgestellt auf 0.10.1 (option-c, 10.12.); Phase 39 läuft seit 10.12.2026, Umfang ohne-pr54.
 
 ## Current Position
 
