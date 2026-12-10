@@ -175,7 +175,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.7): Aussagen aus den Phase-Verifikationen 
 | 36. Kontakt anlegen | v1.9 | 10/10 | Complete (secure-phase durch: 36-SECURITY.md `status: closed`, `threats_open: 0`) | 2026-11-27 |
 | 36.1 Geteilte Kalender und Listen ohne Eigentümer | v1.9 | 13/13 | Complete (8 geplant, 5 aus Befunden der Ausführung nachgezogen; unabhängige secure-phase am 09.12.2026 gelaufen: `status: verified`, `threats_open: 0`, 61 Registerzeilen alle geschlossen; auf `main` seit PR #70) | 2026-11-28 |
 | 37. Forms aus PR #61 | v1.9 | 10/12 | Complete (Teil A geprüft und geschlossen, 37-07 und 37-08 gefahren, 37-08 zweimal: `option-b` im Prozess und `option-a` über die installierte Kette; 37-06 und 37-09 gegenstandslos; secure-phase 09.12.2026, `threats_open: 0`, FORM-07 vollständig belegt) | 2026-12-09 |
-| 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Planned (38-01 fragt zuerst Q-38-01) | - |
+| 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Zurückgestellt (Q-38-01 option-c, 10.12.2026: PR #54 nicht in 0.10.0, Kandidat 0.10.1) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 0/12 | Planned (Tor 39-01 wartet auf 36 bis 38) | - |
 
 ## v1.9 Forms und Kontakte anlegen (Phasen 36-39)
@@ -185,7 +185,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 - [x] Phase 36: Kontakt anlegen (`contacts_create`, Issue #62, wir), completed 2026-11-27, lokal auf main (ef89aef2), Push mit Phase 39
 - [x] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026), completed 2026-11-28, auf `main` mit PR #70 (`20a4b356`, 06.12.2026)
 - [x] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme), completed 2026-12-09, auf `main` mit PR #77 (22 Commits, gemergt 09.12.2026)
-- [ ] Phase 38: Anhang-Ersatz aus PR #54 (Review, Aufnahme; Owner-Bestätigung offen)
+- [ ] Phase 38: Anhang-Ersatz aus PR #54 (ZURÜCKGESTELLT 10.12.2026, Q-38-01 option-c: kein Rebase, Befunde ungeklärt; Kandidat 0.10.1)
 - [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
 
 ### Phase 36: Kontakt anlegen
@@ -267,7 +267,7 @@ Hinweis: Die Recherche (37-RESEARCH.md) ergab sechs statt fünf Rollen (Einreich
 
 **Stand 09.12.2026 (Abschluss).** Die Phase ist inhaltlich durch. Teil A ist vollständig gefahren und mit der Referenzmatrix FORM-01 belegt; eine einzige Tabelle gilt für NC 34 mit Forms 5.3.8, NC 34 mit 5.4.5 und NC 35 mit 5.4.5. Der Live-Vergleich 37-08 ist **144 von 144 Zellen gleich**, Parität 72 von 72, `MEHR_SICHT` 0, kein Sicherheitsbefund. Erfolgskriterium 4 ist **anders erfüllt als geplant**: der Owner hat PR #65 am 02.12.2026 selbst geprüft, gehärtet und gemergt, ein Befund-Entwurf an den Beitragenden war danach gegenstandslos; dass Review und Merge in einer Hand lagen, steht als akzeptiertes Risiko AR-37-02 im Sicherheitsvertrag. **Nachtrag 09.12.2026, Runde 2 mit `option-a`:** die installierte ExApp-Kette ist jetzt gemessen, auf NC 34 und NC 35, **72 von 72 Zellen gleich** und beide Instanzen zeichengleich; **FORM-07 ist damit vollständig belegt** und T-37-35 geschlossen. Dabei kam heraus, dass die Kette auf beiden Instanzen überhaupt nicht benutzbar war (auf NC 34 seit dem 06.12.: der Deploy-Daemon hält einen älteren HaRP-Schlüssel als der HaRP-Container, Image-Pull 401, kein App-Container). **Offen bleibt** nur noch die Admin-Parität, solange `.env.exapp` kein Admin-App-Kennwort führt. Budget am ausgelieferten Stand grün, aber knapp: 25899 von 26000 Bytes, Rest 101 Bytes.
 
-### Phase 38: Anhang-Ersatz aus PR #54
+### Phase 38: Anhang-Ersatz aus PR #54 (zurückgestellt 10.12.2026, Q-38-01 option-c)
 
 **Goal:** `files_update` kann hinter dem eigenen Schalter `NC_MCP_FILES_UPDATE_ATTACHMENT` eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen; mit dem Schalter aus bleibt alles byte-gleich zu 0.9.x.
 **Requirements:** FUPD-01, FUPD-02, FUPD-03
