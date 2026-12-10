@@ -81,7 +81,10 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   für `files_update` (bestehende UTF-8-Textdateien), `NC_MCP_TASKS_UPDATE`
   für `tasks_complete`, `tasks_update` und `tasks_move`. Beide ausgeschaltet lassen,
   solange der Assistent sie nicht braucht; ein Contract-Test schlägt bei
-  jedem anderen destruktiven Aufruf fehl,
+  jedem anderen destruktiven Aufruf fehl. Nextcloud vergibt das ETag einer
+  Datei sekundengenau (gemessen auf 34.0.3): zwei Schreibvorgänge in derselben
+  Sekunde teilen sich ein ETag, die Sperre gegen ein veraltetes ETag greift bei
+  `files_update` daher erst ab einer Sekunde Abstand,
 - Inhalte kommen mit ihrer Herkunft als Strukturfeldern zurück, der Client
   kann sehen, woher ein Text stammt,
 - der Ausgang lässt sich instanzweit schließen (Abschnitt 4).

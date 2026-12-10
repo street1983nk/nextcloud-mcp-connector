@@ -82,7 +82,10 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   pour `files_update` (fichiers texte UTF-8 existants), `NC_MCP_TASKS_UPDATE`
   pour `tasks_complete`, `tasks_update` et `tasks_move`. Les laisser
   désactivés tant que l'assistant n'en a pas besoin ; un test de contrat
-  échoue à tout autre appel destructif,
+  échoue à tout autre appel destructif. Nextcloud attribue l'ETag d'un
+  fichier à la seconde près (mesuré sur 34.0.3) : deux écritures dans la même
+  seconde partagent le même ETag, si bien que le verrou contre un ETag périmé
+  de `files_update` ne joue qu'à partir d'une seconde d'écart,
 - les contenus reviennent avec leur origine en champs structurés, le client
   peut voir d'où vient un texte,
 - le canal sortant peut être fermé pour toute l'instance (section 4).

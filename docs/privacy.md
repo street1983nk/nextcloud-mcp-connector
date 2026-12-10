@@ -258,7 +258,10 @@ protection incident.
   When `NC_MCP_FILES_UPDATE` is enabled, `files_update` can replace an
   existing UTF-8 text file only with a matching ETag. Stale or deleted
   targets are refused as conflicts, and the task tools refuse a stale ETag the
-  same way.
+  same way. Nextcloud gives a file its ETag to the second, so on Nextcloud 34.0.3
+  two writes to the same file within the same second share one ETag, and a
+  `files_update` with the ETag from before the first of them passes. The stale-ETag
+  guard of `files_update` therefore holds only for changes at least one second apart.
 - The assistant never sees more than the signed in user. Every request runs under
   that identity, so Nextcloud's own permissions decide what an injection could
   reach at most.

@@ -75,8 +75,11 @@ refused. With the switch off the three are named as not registered and are not c
 
 With ``NC_MCP_FILES_UPDATE=on`` the same holds for ``files_update``: it replaces the text of the
 file uploaded in step one with the ETag ``files_upload`` handed back, and a second call with
-that first ETag, stale by then, has to be refused. With the switch off it is named as not
-registered and is not called.
+that first ETag, stale by then, has to be refused, after which ``files_read`` has to hand back
+the text of the update. Nextcloud gives a file its ETag to the second (two writes within the
+same second share one, measured on Nextcloud 34.0.3), so each of these writes waits
+``ETAG_SECONDS_APART`` after the one before: the probe tests the guard, not the clock. With the
+switch off it is named as not registered and is not called.
 
 With ``NC_MCP_PROFILE_FIELDS_READ=on`` the server registers ``profile_fields_browse``, and the
 run calls it once with ``level=me``, the one read every account may make: its own values. The
@@ -548,6 +551,13 @@ async def _contacts(client: Client, report: Report, marker: str) -> None:
 TASKS_MORE_THAN_ONE = "more than one task list"
 
 
+#: Seconds between two writes of the same file in this run. Nextcloud gives a file its ETag to
+#: the second: two writes within the same second share one ETag, and an If-Match with the ETag
+#: from before the first of them passes (measured on Nextcloud 34.0.3, plan 39-06). Two seconds
+#: keep the stale-ETag probe of ``files_update`` a probe of the guard.
+ETAG_SECONDS_APART = 2.0
+
+
 async def _update_file(
     client: Client,
     report: Report,
@@ -561,8 +571,9 @@ async def _update_file(
 
     The first call replaces the text of the file this run uploaded and has to answer with a new
     ETag; the second call names the ETag of the upload again. The file changed since, so
-    anything but a refusal is a ``FAIL``. With ``NC_MCP_FILES_UPDATE`` off the tool is not
-    registered and is named as such, not called.
+    anything but a refusal is a ``FAIL``, and so is a file whose text is no longer the text of
+    the update after that refusal. Each write waits ``ETAG_SECONDS_APART`` after the one before.
+    With ``NC_MCP_FILES_UPDATE`` off the tool is not registered and is named as such, not called.
     """
     if FILES_UPDATE not in registered:
         print(f"  {'-':<7} {FILES_UPDATE:<22} not registered (switch off)", flush=True)
@@ -572,6 +583,7 @@ async def _update_file(
         report.add(FILES_UPDATE, "FAIL", "files_upload handed back no etag to update the file with")
         return
     content = f"# {marker}\nAbnahmelauf Phase 1, geändert.\n"
+    await asyncio.sleep(ETAG_SECONDS_APART)
     updated = loads(
         await call(
             client, report, FILES_UPDATE, {"path": path, "content": content, "etag": first_etag}
@@ -581,6 +593,7 @@ async def _update_file(
         return
     if str(updated.get("etag") or "") in ("", first_etag):
         report.add(FILES_UPDATE, "FAIL", f"the update handed back no new etag: {updated}")
+    await asyncio.sleep(ETAG_SECONDS_APART)
     stale = await client.call_tool(
         FILES_UPDATE, {"path": path, "content": f"# {marker}\nveraltet\n", "etag": first_etag}
     )
@@ -588,6 +601,13 @@ async def _update_file(
         report.add(FILES_UPDATE, "OK", f"stale etag refused: {text_of(stale)}")
     else:
         report.add(FILES_UPDATE, "FAIL", f"a stale etag was accepted: {text_of(stale)}")
+    after = await client.call_tool("files_read", {"path": path})
+    if not after.is_error and loads(text_of(after)).get("content") == content:
+        report.add(FILES_UPDATE, "OK", "after the refusal the file holds the text of the update")
+    else:
+        report.add(
+            FILES_UPDATE, "FAIL", f"after the refusal the file changed: {text_of(after)[:60]}"
+        )
 
 
 async def _tasks(client: Client, report: Report, marker: str, *, registered: set[str]) -> None:

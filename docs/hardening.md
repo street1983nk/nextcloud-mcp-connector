@@ -76,7 +76,10 @@ instead is bound the damage:
   needs the ETag read just before: `NC_MCP_FILES_UPDATE` for `files_update`
   (existing UTF-8 text files), `NC_MCP_TASKS_UPDATE` for `tasks_complete`,
   `tasks_update` and `tasks_move`. Leave both off unless the assistant needs
-  them; a contract test fails on any other destructive call,
+  them; a contract test fails on any other destructive call. Nextcloud
+  gives a file its ETag to the second (measured on 34.0.3): two writes within
+  the same second share one ETag, so the stale-ETag guard of `files_update`
+  only holds for changes at least one second apart,
 - content is returned with its origin as structured fields, so the client can
   tell where text came from,
 - the outgoing channel can be closed instance-wide (section 4).
