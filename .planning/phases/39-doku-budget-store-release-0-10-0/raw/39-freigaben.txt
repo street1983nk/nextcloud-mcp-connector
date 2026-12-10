@@ -1,0 +1,4 @@
+# Phase 39: Owner-Freigaben, je Schritt eine Zeile (39-RULES Abschnitt 2)
+
+FREIGABE umfang forms=ja pr54=nein antwort=ohne-pr54 datum=2026-12-10
+ANTWORT wortlaut="ohne-pr54" datum=2026-12-10

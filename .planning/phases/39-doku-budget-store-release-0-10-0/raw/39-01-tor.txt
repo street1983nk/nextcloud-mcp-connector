@@ -1,0 +1,75 @@
+# Phase 39: Eingangstor und Ausgangsstand
+
+VORAUS planungscommit=87f9a3033ec06d8af2a13bbbac59e9617d2b172e vorfahr_von_main=nein grep_auf_main=leer
+VORAUS main=119887b32d057a2ad665fe370e2992235f3677f4 origin_main=1e928b003cbaef6b4ddd29626d427e9dd4aa7a8f main_vor_origin=4 origin_vor_main=0
+VORAUS phase=36 ordner=.planning/phases/36-kontakt-anlegen plaene=10 summaries=10 security=36-SECURITY.md threats_open=0 secure_phase_lauf=2026-11-27 verification=fehlt code_auf_main=ja beleg=src/mcp_connector/server/reg_contacts.py:38
+VORAUS phase=36.1 ordner=.planning/phases/36.1-geteilte-kalender-und-listen-ohne-eigentuemer plaene=13 summaries=13 security=36.1-SECURITY.md threats_open=0 secure_phase_lauf=2026-12-09 verification=fehlt code_auf_main=ja beleg=src/mcp_connector/nextcloud/clients/shared_names.py:46
+VORAUS phase=37 ordner=.planning/phases/37-forms-aus-pr-61 plaene=12 summaries=12 security=37-SECURITY.md threats_open=0 secure_phase_lauf=2026-12-09 verification=fehlt code_auf_main=ja beleg=src/mcp_connector/server/opt_forms.py:40,src/mcp_connector/server/opt_forms.py:62
+VORAUS phase=38 ordner=.planning/phases/38-anhang-ersatz-aus-pr-54 plaene=7 summaries=0 security=fehlt threats_open=- secure_phase_lauf=fehlt verification=fehlt code_auf_main=nein beleg=git-grep-NC_MCP_FILES_UPDATE_ATTACHMENT-main-src/scripts/tests:0-treffer
+ENTSCHEID E-v1.9-05 stand=entschieden wortlaut="FREIGABE aufnahme antwort=option-c datum=2026-12-10" (option-c "Nicht in 0.10.0, zurückstellen") quelle=.planning/phases/38-anhang-ersatz-aus-pr-54/raw/38-freigaben.txt:2
+ENTSCHEID Q-39-02 stand=entschieden wortlaut="ENTSCHEID Q-37-02 antwort=so, Stichtag Forms-PR 2026-12-11; kommt er nicht, geht 0.10.0 nur mit contacts_create und Forms in 0.11.0 datum=2026-11-27" (Bedingung nicht eingetreten: PR #65 am 02.12.2026 gemergt, also mit Forms) quelle=.planning/phases/37-forms-aus-pr-61/raw/37-freigaben.txt:9
+ENTSCHEID E-v1.9-04 stand=entschieden wortlaut="E-v1.9-04 / Q-37-01: Forms ohne eigenen Admin-Schalter, abschaltbar nur über das Bundle forms. Entscheid: ja" quelle=.planning/OWNER-ENTSCHEIDE-v1.9.md:6
+ENTSCHEID E-v1.9-03 stand=entschieden wortlaut="E-v1.9-03: Budget nach E1 am Endstand neu verankern, Decke 1400 je Werkzeug bleibt. Entscheid: ja" quelle=.planning/OWNER-ENTSCHEIDE-v1.9.md:5
+BEFUND planungscommit: "docs(39): create phase plan" (87f9a303, 27.11.2026) kam nur per Squash-Merge #70 (20a4b356) auf main und ist kein Vorfahr von main; die Positivkontrolle "git merge-base --is-ancestor <planungscommit> HEAD" in Task 3 schlägt damit fehl. Inhalt der Phase-39-Pläne auf main = Stand 03975baa (git diff 03975baa 1e928b00 leer), ebenfalls kein Vorfahr.
+BEFUND phase=36: der Lauf /gsd:secure-phase 36 vom 2026-11-27 (an ef89aef2) endete mit 2 OPEN, die zweite Prüfung an e49f7ce1 mit 1 OPEN (T-36-F-07); threats_open: 0 stammt aus dem Nachtrag der Hauptsitzung vom 06.12.2026 ohne eigene Zeile im Audit Trail; Sign-Off-Kästchen threats_open und status verified stehen weiter auf offen. Formal: Datum des Laufs nicht vor der letzten SUMMARY (36-10 completed 2026-11-27).
+BEFUND phase=37: 13 SUMMARY-Dateien, davon 12 je Plan plus 37-08-SUMMARY-runde2.md; Lauf /gsd:secure-phase 37 am 2026-12-09 an plan/forms-37=25d4a574 (Kurzschluss, kein Auditor-Lauf), status: partial im Frontmatter.
+BEFUND phase=38: zurückgestellt (pr54=nein), Schalter NC_MCP_FILES_UPDATE_ATTACHMENT nicht auf main, wie für pr54=nein verlangt; secure_phase_lauf=fehlt zählt nicht, Phase gehört nicht zum Umfang.
+BEFUND plan: <verify> von Task 1 erwartet genau 3 VORAUS-phase-Zeilen (-eq 3), acceptance_criteria verlangt genau 4 (36, 36.1, 37, 38); Rest der Korrektur vom 09.12.2026. Hier 4 Zeilen gemäß acceptance_criteria.
+TOR ergebnis=offen grund=36,36.1,37-vollstaendig;38-ausserhalb-umfang(E-v1.9-05-option-c);befund-planungscommit-kein-vorfahr-vor-task3-klaeren
+NACHTRAG task3 datum=2026-12-10 main=28cb32f2a060e087873ed4cc06650f3abfa90532 origin_main=1e928b003cbaef6b4ddd29626d427e9dd4aa7a8f main_vor_origin=5 origin_vor_main=0 (nach git fetch origin; seit Task 1 neu: 28cb32f2 Plan-Berichtigung -eq 3 auf -eq 4 VORAUS-Zeilen und STATE-Fokuszeile; 119887b3 war schon gezählt; die vier VORAUS-phase-Zeilen oben passen zur berichtigten Prüfung -eq 4)
+ENTSCHEID planungsanker=1e928b003cbaef6b4ddd29626d427e9dd4aa7a8f grund=87f9a303-kein-vorfahr-nach-squash quelle=Owner-Entscheid 2026-12-10 (1e928b00 ist der Commit auf main, dessen Baum dem Planstand samt Tor-Berichtigungen vom 09.12. entspricht; ersetzt den Planungscommit in der Positivkontrolle)
+BASIS 28cb32f2a060e087873ed4cc06650f3abfa90532
+POSITIVKONTROLLE basis_40hex_und_vorfahr=ja planungsanker_1e928b00_vorfahr=ja (git merge-base --is-ancestor 1e928b00 HEAD exit=0) planungscommit_87f9a303_vorfahr=nein (exit=1, erwartet nach Squash) 39-RULES_gleich_anker=ja
+UMFANG contacts=ja forms=ja pr54=nein quelle=raw/39-freigaben.txt:FREIGABE umfang
+WORKTREE pfad=C:/Users/Student/nextcloud-mcp-connector-worktrees/release-0100 branch=plan/release-0100
+UVSYNC uv sync --frozen (ohne Extra) dann uv sync --frozen --extra documents (CI-Form, ci.yml:26, wie 35-01, 36-01, 37-01); uv.lock und pyproject.toml unverändert (git diff --quiet exit=0)
+VOR-EXTRA pytest-unit-contract exit=2 (4 Sammelfehler: docx, pypdf, pptx, openpyxl) pyright exit=1 (19 errors reportMissingImports); Umgebung, kein Produktbefund
+ZEILENENDEN README.md=crlf README.de.md=crlf README.fr.md=crlf CHANGELOG.md=crlf CHANGELOG.de.md=crlf CHANGELOG.fr.md=crlf appinfo/info.xml=crlf pyproject.toml=crlf (Arbeitskopie, core.autocrlf=true)
+GATE pytest-unit-contract exit=0 passed=9694 skipped=35 dauer=321s
+GATE check_tool_budget exit=0 alle=35 bytes_alle=25899 standard=28 bytes_standard=19549 budget=26000
+GATE ruff-check exit=0 funde=0
+GATE ruff-format-check exit=0 dateien=459
+GATE pyright exit=0 errors=0 warnings=0
+GATE vulture exit=0 funde=0
+BUDGET standard=28 bytes_standard=19549 alle=35 bytes_alle=25899 groesstes=files_upload:1377
+WERKZEUG files_upload bytes=1377 bundle=files schalter=-
+WERKZEUG tasks_create bytes=1363 bundle=tasks schalter=-
+WERKZEUG tasks_update bytes=1324 bundle=tasks schalter=NC_MCP_TASKS_UPDATE
+WERKZEUG forms_create bytes=1305 bundle=-(opt_forms) schalter=NC_MCP_FORMS
+WERKZEUG mail_browse bytes=1178 bundle=mail schalter=-
+WERKZEUG calendar_create_event bytes=1151 bundle=calendar schalter=-
+WERKZEUG contacts_create bytes=937 bundle=contacts schalter=-
+WERKZEUG files_update bytes=914 bundle=files schalter=NC_MCP_FILES_UPDATE
+WERKZEUG profile_fields_browse bytes=910 bundle=-(opt_profile_fields) schalter=NC_MCP_PROFILE_FIELDS_READ
+WERKZEUG tasks_search bytes=870 bundle=tasks schalter=-
+WERKZEUG calendar_list_events bytes=827 bundle=calendar schalter=-
+WERKZEUG talk_browse bytes=816 bundle=talk schalter=-
+WERKZEUG search bytes=762 bundle=chatgpt schalter=-
+WERKZEUG forms_browse bytes=716 bundle=-(opt_forms) schalter=NC_MCP_FORMS
+WERKZEUG deck_create_card bytes=708 bundle=deck schalter=-
+WERKZEUG tables_browse bytes=650 bundle=tables schalter=-
+WERKZEUG tables_create_row bytes=647 bundle=tables schalter=-
+WERKZEUG deck_browse bytes=635 bundle=deck schalter=-
+WERKZEUG fetch bytes=624 bundle=chatgpt schalter=-
+WERKZEUG files_download bytes=617 bundle=files schalter=-
+WERKZEUG unified_search bytes=610 bundle=search schalter=-
+WERKZEUG prepare_context bytes=608 bundle=context schalter=-
+WERKZEUG files_search bytes=605 bundle=files schalter=-
+WERKZEUG tasks_move bytes=596 bundle=tasks schalter=NC_MCP_TASKS_UPDATE
+WERKZEUG tasks_complete bytes=578 bundle=tasks schalter=NC_MCP_TASKS_UPDATE
+WERKZEUG notes_create bytes=545 bundle=notes schalter=-
+WERKZEUG talk_send bytes=533 bundle=talk schalter=-
+WERKZEUG files_create_folder bytes=526 bundle=files schalter=-
+WERKZEUG files_list bytes=460 bundle=files schalter=-
+WERKZEUG files_read_as_markdown bytes=455 bundle=files schalter=-
+WERKZEUG files_read bytes=439 bundle=files schalter=-
+WERKZEUG contacts_search bytes=420 bundle=contacts schalter=-
+WERKZEUG notes_search bytes=414 bundle=notes schalter=-
+WERKZEUG tasks_read bytes=295 bundle=tasks schalter=-
+WERKZEUG notes_read bytes=291 bundle=notes schalter=-
+SWITCHES ("NC_MCP_FILES_UPDATE", "NC_MCP_TASKS_UPDATE", "NC_MCP_PROFILE_FIELDS_READ", "NC_MCP_FORMS") (scripts/check_tool_budget.py Zeilen 24-29, nicht mehr Zeile 24) pr54_schalter=nein passt_zu_umfang=ja (NC_MCP_FILES_UPDATE_ATTACHMENT in src/ scripts/ tests/: 0 Treffer)
+GRENZE max_tool=1400 ueber=0
+VERGLEICH ausgang=22938/32 18611/27 jetzt=25899/35 19549/28 schaetzung_req=26300-27200/35 21500-22400/30
+HINWEIS budget: bytes_alle=25899 liegt 101 Bytes unter BUDGET_BYTES=26000; Neuverankerung ist Sache von 39-03 (Q-39-01), hier nur gemessen
+HINWEIS forms-schalter: forms_browse und forms_create registrieren über server/opt_forms.py hinter NC_MCP_FORMS (Admin-Feld, ab Werk aus), nicht über ein Bundle forms; Abweichung von E-v1.9-04 in die strengere Richtung, bekannt aus 37-07-SUMMARY.md:50 und 37-SECURITY; für 39-02 (Faktencheck, Texte) relevant
+HINWEIS kommentar: src/mcp_connector/server/__init__.py:280 und :283 sprechen von "frozen 27-tool default registry", gemessen und per Test gehalten sind 28 (tests/contract/test_tool_surface.py:625); für 39-02 (Faktencheck), kein Gate-Befund
