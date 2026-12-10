@@ -165,11 +165,11 @@ decision for the operator, see privacy.md, not a vulnerability).
   against a running Nextcloud 34, in CI only; hardening.md section 10 has
   the operator's side.
 - Contacts: a new card does not land unasked in an address book other
-  people see. Without `addressbook`, `contacts_create` writes to the own
+  people see. Without `addressbook`, `contacts_create` writes to the account's own
   book `contacts` when it allows writing, is not generated and is not
-  shared by the account; otherwise to the one own writable book when there
+  shared by the account; otherwise to the one writable book of its own when there
   is exactly one and nobody else sees it; otherwise it refuses and lists the
-  writable books. A book shared into the account, and an own book the
+  writable books. A book shared into the account, and a book of its own that the
   account shares with others, are written to only when they are named. The
   books Nextcloud generates (the directory of all accounts and the recently
   contacted collection) and a named book that does not allow writing are
@@ -222,8 +222,8 @@ decision for the operator, see privacy.md, not a vulnerability).
   Forms throttles every 403 and 404 of its own permission check per
   source IP (`ThrottleFormAccessMiddleware`), and `forms_browse` sends
   exactly one request per read level and never repeats it, so a guessed
-  form id costs one attempt and the hint of the refusal points at listing
-  the forms instead of at a retry.
+  form id costs one attempt and neither refusal hint suggests a retry: a
+  403 points at the missing permission, a 404 at looking the form up first.
   The answer of a `file` question carries the name of the uploaded file,
   and it is withheld when the file behind it is tagged `kein-ki`, checked
   the way a link cell of Tables is checked; when that check cannot be

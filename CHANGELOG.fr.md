@@ -38,11 +38,11 @@ dans [CHANGELOG.md](CHANGELOG.md).
   prend effet une fois l'application désactivée puis réactivée.
 - Les deux outils ne partagent, n'exportent ni ne publient de formulaire et ne modifient ni
   ne suppriment de formulaire, de question ou de réponse existante ; `forms_create` écrit
-  via l'unique site de PATCH de la base de code, dans le formulaire et les questions qu'il
+  via l'unique appel PATCH de la base de code, dans le formulaire et les questions qu'il
   vient de créer. Un
   formulaire créé commence non partagé ; son propriétaire le vérifie et le publie dans
   l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
-  créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
+  créé : `forms_browse` liste ce qui existe avant que l'appel soit répété.
 - Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
   peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté. Le
   journal d'audit consigne les noms de paramètres `form_id`, `submissions`, `limit` et
@@ -55,8 +55,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - Si l'application Forms est absente, les deux outils le signalent et indiquent l'étape qui
   y remédie.
 - Une erreur serveur sur la première requête de `forms_create` (507 compris) indique que le
-  résultat est inconnu ; `forms_browse` montre si le formulaire existe avant de répéter
-  l'appel (#61).
+  résultat est inconnu ; `forms_browse` montre si le formulaire existe avant que
+  l'appel soit répété (#61).
 - `forms_create` ne définit que le titre et la description du formulaire ainsi que
   `isRequired` et `name` de ses questions, et vérifie que le nouveau formulaire n'est ni
   ouvert à tous les utilisateurs ni affiché pour eux (#61).

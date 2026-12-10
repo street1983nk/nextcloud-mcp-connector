@@ -115,7 +115,7 @@ Connector kann ein entferntes Modell nicht lokal machen.
 Eine Ausnahme, und sie enthält keine Inhalte: Der Connector merkt sich je
 Konto 60 Sekunden lang, welche Apps und Funktionen die Nextcloud meldet,
 damit eine kurze Folge von Werkzeugaufrufen dieselbe Frage nicht erneut
-stellt. Sichtbar wird das unmittelbar nachdem ein Administrator eine App
+stellt. Sichtbar wird das, unmittelbar nachdem ein Administrator eine App
 installiert hat: ein Werkzeug, das in dieser Minute aufgerufen wird, kann
 weiterhin antworten, die App sei nicht installiert. Eine Minute warten
 genügt. Die Momentaufnahme wird bewusst auch dann gehalten, wenn eine

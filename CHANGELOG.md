@@ -18,7 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `contacts_create` (bundle `contacts`): create one new contact with full name, mail
   addresses, phone numbers and organisation. It writes a new card with a new UID and
   refuses to replace an existing one. Without `addressbook` it writes into the account's
-  own address book `contacts`, else into its only own address book if nobody else sees it;
+  own address book `contacts`, else into the only address book of its own if nobody else sees it;
   into a shared address book only when it is named, into a generated one never. 28 tools by
   default. Thanks to Excauboi for the request in #62.
 - `forms_browse` and `forms_create`: two optional tools for the Nextcloud app Forms, off by

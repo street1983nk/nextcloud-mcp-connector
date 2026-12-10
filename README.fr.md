@@ -77,7 +77,7 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   aucun marquage, aucune suppression, aucun téléchargement de pièce jointe
 - Les formulaires restent là où leur propriétaire les a mis : les outils Forms ne partagent
   ni n'exportent de formulaire, ne modifient ni ne suppriment de formulaire, de question ou
-  de réponse existante (une création écrit via l'unique site de PATCH de la base de code,
+  de réponse existante (une création écrit via l'unique appel PATCH de la base de code,
   dans le formulaire et les questions qu'elle vient de créer), et un formulaire créé
   commence non partagé : son propriétaire le vérifie
   et le publie dans l'application Forms (`NC_MCP_FORMS`, désactivé par défaut)
@@ -218,11 +218,11 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   modification du formulaire.
 - Ce qu'ils ne font pas : aucun partage, aucun export, aucune publication, et aucune
   modification ou suppression d'un formulaire, d'une question ou d'une réponse existante ;
-  une création écrit via l'unique site de PATCH de la base de code, dans le formulaire et
+  une création écrit via l'unique appel PATCH de la base de code, dans le formulaire et
   les questions qu'elle vient de créer. Un
   formulaire créé commence non partagé : son propriétaire le vérifie et le publie dans
   l'application Forms. Un délai dépassé sur `forms_create` ne veut pas dire que rien n'a été
-  créé : `forms_browse` liste ce qui existe avant de répéter l'appel.
+  créé : `forms_browse` liste ce qui existe avant que l'appel soit répété.
 - Les réponses sont des données personnelles des personnes qui ont rempli le formulaire. Qui
   peut les voir, c'est Forms qui le décide, avec les permissions du compte connecté ; le
   connecteur n'ajoute aucune règle propre ([docs/privacy.md](docs/privacy.md)).

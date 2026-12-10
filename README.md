@@ -186,7 +186,7 @@ missing app is answered in one sentence, never with an empty result.
   submissions of one form; reading submissions needs the right to see the results of the
   form. `forms_create` creates one form with 1 to 50 questions in the eight question types
   of the app and answers with the edit link of the form.
-- What they do not: no sharing, no export, no publishing, and no editing or deleting of an
+- What they do not do: no sharing, no export, no publishing, and no editing or deleting of an
   existing form, question or submission; a create writes through the one PATCH site in the
   code base, into the form and the questions it has just created. A created form starts
   unshared: its owner reviews and publishes
