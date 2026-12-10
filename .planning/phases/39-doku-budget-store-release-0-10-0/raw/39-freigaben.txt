@@ -20,3 +20,7 @@ FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 datum=2026-12-10
 ANTWORT wortlaut="Nach 0.10.1" datum=2026-12-10
 FREIGABE secure-36-nachlauf antwort=beauftragt datum=2026-12-10
 NACHWEIS secure-36 register=60/60-closed open=0 datum=2026-12-10
+FREIGABE volltest-nc35 antwort=option-a datum=2026-12-10
+ANTWORT wortlaut="option-a" datum=2026-12-10
+FREIGABE forms-nc35 antwort=entfaellt datum=2026-12-10 grund=forms-5.4.5-aktiv-stabil
+FREIGABE contacts-nc35 antwort=entfaellt datum=2026-12-10 grund=contacts-8.10.1-store-stabil-installiert
