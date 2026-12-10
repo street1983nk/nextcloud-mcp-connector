@@ -15,3 +15,6 @@ ANTWORT wortlaut="option-a" datum=2026-12-10
 FREIGABE referenz-budget antwort=25900/19550-bestaetigt datum=2026-12-10
 FREIGABE etag-befund antwort=weg-a-dokumentieren datum=2026-12-10
 ANTWORT wortlaut="Weg A: dokumentieren" datum=2026-12-10
+FREIGABE store-text-2 antwort=entfaellt grund=keine-store-fehler datum=2026-12-10
+FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 datum=2026-12-10
+ANTWORT wortlaut="Nach 0.10.1" datum=2026-12-10

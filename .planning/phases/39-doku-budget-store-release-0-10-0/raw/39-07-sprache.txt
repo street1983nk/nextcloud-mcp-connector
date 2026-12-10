@@ -1,0 +1,127 @@
+39-07 Sprachdurchsicht aller nutzersichtbaren Texte von 0.10.0 (DE/EN/FR), ohne Docker
+DATUM 2026-12-10 head=5f4664cc branch=plan/release-0100
+UMFANG contacts=ja forms=ja pr54=nein quelle=raw/39-01-tor.txt
+BASIS-DOCS 133ef3191a1003892c720b8958ef983f700cacaa (BASIS der Phase 36 aus raw/36-01-basis.txt, Commit "docs(36): create phase plan", Vorfahre von HEAD)
+DOCS-GEAENDERT client-setup.md conference-demo.md exapp-install.md faq.md hardening.md hardening.de.md hardening.fr.md oauth-setup.md privacy.md store-submission.md threat-model.md (git diff --name-only BASIS-DOCS..HEAD -- docs/, ohne die PNG-Dateien unter docs/design)
+MASSSTAB Rechtschreibung, echte Umlaute und ß, französische Akzente und Typografie (Leerzeichen vor : ; ? !), gleicher Inhalt in drei Sprachen, keine Gedankenstriche, keine Emojis, Nextcloud-Begriffe, Pitfall 1
+
+# Task 1: lesen und einstufen (nichts geändert)
+
+SPRACHE readme sprache=en gelesen=94 fehler=1 | README.md Zeilen 23-77 (Was es kann, Was es nicht kann, mit files_update ganz), 115-117 (Tabelle contacts_create, forms_*), 145, 172-205 (Forms ganz), 220; FEHLER README.md:189
+SPRACHE readme sprache=de gelesen=100 fehler=0 | README.de.md Zeilen 26-82, 131-134, 162, 189-226, 242
+SPRACHE readme sprache=fr gelesen=104 fehler=3 | README.fr.md Zeilen 26-84, 134-137, 166, 198-237, 255; FEHLER README.fr.md:80, README.fr.md:221, README.fr.md:225
+SPRACHE changelog-0.10.0 sprache=en gelesen=69 fehler=1 | CHANGELOG.md:14-82; FEHLER CHANGELOG.md:21
+SPRACHE changelog-0.10.0 sprache=de gelesen=77 fehler=0 | CHANGELOG.de.md:15-91
+SPRACHE changelog-0.10.0 sprache=fr gelesen=80 fehler=3 | CHANGELOG.fr.md:16-95; FEHLER CHANGELOG.fr.md:41, CHANGELOG.fr.md:45, CHANGELOG.fr.md:58
+SPRACHE store-texte sprache=en gelesen=18 fehler=0 | appinfo/info.xml:39 (summary), 65-81 (description)
+SPRACHE store-texte sprache=de gelesen=18 fehler=0 | appinfo/info.xml:40, 82-98
+SPRACHE store-texte sprache=fr gelesen=18 fehler=0 | appinfo/info.xml:41, 99-115
+SPRACHE docs sprache=en gelesen=8 fehler=0 | docs/client-setup.md (geänderte Zeilen)
+SPRACHE docs sprache=en gelesen=3 fehler=0 | docs/conference-demo.md
+SPRACHE docs sprache=en gelesen=33 fehler=0 | docs/exapp-install.md (Forms-Schalter ganz)
+SPRACHE docs sprache=en gelesen=3 fehler=0 | docs/faq.md
+SPRACHE docs sprache=en gelesen=49 fehler=0 | docs/hardening.md
+SPRACHE docs sprache=de gelesen=54 fehler=1 | docs/hardening.de.md; FEHLER docs/hardening.de.md:118
+SPRACHE docs sprache=fr gelesen=53 fehler=2 | docs/hardening.fr.md; FEHLER docs/hardening.fr.md:202, docs/hardening.fr.md:206
+SPRACHE docs sprache=en gelesen=5 fehler=0 | docs/oauth-setup.md
+SPRACHE docs sprache=en gelesen=40 fehler=0 | docs/privacy.md
+SPRACHE docs sprache=en gelesen=2 fehler=0 | docs/store-submission.md (zwei Runbook-Zeilen 0.9.2)
+SPRACHE docs sprache=en gelesen=130 fehler=2 | docs/threat-model.md; FEHLER docs/threat-model.md:168, docs/threat-model.md:225
+TOOLS-LIST anzahl=35 erwartet=35
+SPRACHE tools-list sprache=en gelesen=167 fehler=0 | 35 Beschreibungen, 132 Parameter- und Definitionstexte, mit allen vier Schaltern aus SWITCHES (Hilfsprogramm im Scratchpad p39, frischer Interpreter, Client(mcp).list_tools())
+SPRACHE tools-list zusicherungen=0 schreibcharakter_fehlt=0 | kein "never", kein "guarantee", kein "no delete"; 14/14 Schreibwerkzeuge nennen ihren Schreibcharakter im ersten Wort: calendar_create_event Create, contacts_create Create, deck_create_card Create, files_create_folder Create, files_update Replace, files_upload Create, forms_create Create, notes_create Create, tables_create_row Add, talk_send Send, tasks_complete Complete or reopen, tasks_create Create, tasks_move Move, tasks_update Change; files_update mit Anhang entfällt (pr54=nein)
+SPRACHE meldungen sprache=en gelesen=9 fehler=4 | 9 MELDUNG-Zeilen aus raw/39-06-volltest-nc34.txt (312-317, 496-498), dazu aus der Quelle: abgeschnittene tasks_update-Meldung (voller Wortlaut 39-06:497, tools/tasks.py), forms_browse-Ablehnungen (ocs.py:289-303 über clients/forms.py:96-121: 403 "No permission for the submissions of the form <id>." Hint "Ask the owner of the item or an administrator in Nextcloud for the missing permission."; 404 "Nextcloud did not find the form <id>." Hint "Search for it first; the id or the name is unknown to this instance."; ohne form_id tools/forms.py:149-152), forms_create (tools/forms.py:200-215, 560-770; clients/forms.py:266-277, 391-446), contacts_create (tools/contacts.py:250-475), App fehlt (capabilities.py:105-107); FEHLER src/mcp_connector/tools/contacts.py:397, :437, :453, :458
+SPRACHE admin-felder sprache=en gelesen=10 fehler=1 | nur englisch (Formular und info.xml-Variablen sind nicht übersetzt; README.de/fr zitieren das Label englisch): info.xml:566-584 (vier Schalter-Variablen), strings.py ADMIN_SETTINGS_DESCRIPTION (691-697), ADMIN_FIELD_FORMS_LABEL (858), ADMIN_FIELD_FORMS_DESCRIPTION (865-870), WAIT_COME_BACK; FEHLER src/mcp_connector/exapp/ui/strings.py:866
+PITFALL1 nutzersichtbar=0 | kein MOVE/DELETE/COPY/PROPPATCH in tools/list (0 Treffer) und in den Meldungen; zwei Docstrings in src/mcp_connector/nextcloud/clients/forms.py:174 und :393 nennen DELETE (nicht nutzersichtbar, Vertragstest grün)
+
+# Fehler
+
+FEHLER readme README.md:189 art=rechtschreibung ort=readme | "What they do not: no sharing, ..." (Verb fehlt) -> "What they do not do: no sharing, ..."
+FEHLER readme README.fr.md:80 art=rechtschreibung ort=readme | "via l'unique site de PATCH de la base de code" (Anglizismus "site") -> "via l'unique appel PATCH de la base de code"
+FEHLER readme README.fr.md:221 art=rechtschreibung ort=readme | "via l'unique site de PATCH de la base de code" -> "via l'unique appel PATCH de la base de code"
+FEHLER readme README.fr.md:225 art=rechtschreibung ort=readme | "`forms_browse` liste ce qui existe avant de répéter l'appel" (Infinitiv mit anderem Subjekt: forms_browse wiederholt nichts) -> "`forms_browse` liste ce qui existe avant que l'appel soit répété"
+FEHLER changelog-0.10.0 CHANGELOG.md:21 art=rechtschreibung ort=changelog | "else into its only own address book if nobody else sees it" (Germanismus "only own") -> "else into the only address book of its own if nobody else sees it"
+FEHLER changelog-0.10.0 CHANGELOG.fr.md:41 art=rechtschreibung ort=changelog | "via l'unique site de PATCH de la base de code" -> "via l'unique appel PATCH de la base de code"
+FEHLER changelog-0.10.0 CHANGELOG.fr.md:45 art=rechtschreibung ort=changelog | "`forms_browse` liste ce qui existe avant de répéter l'appel" -> "`forms_browse` liste ce qui existe avant que l'appel soit répété"
+FEHLER changelog-0.10.0 CHANGELOG.fr.md:58 art=rechtschreibung ort=changelog | "`forms_browse` montre si le formulaire existe avant de répéter l'appel" -> "`forms_browse` montre si le formulaire existe avant que l'appel soit répété"
+FEHLER docs docs/hardening.de.md:118 art=rechtschreibung ort=docs | "Sichtbar wird das unmittelbar nachdem ein Administrator eine App installiert hat" (Komma vor dem Nebensatz fehlt) -> "Sichtbar wird das, unmittelbar nachdem ein Administrator eine App installiert hat"
+FEHLER docs docs/hardening.fr.md:202 art=rechtschreibung ort=docs | "via l'unique site de PATCH de la base de code" -> "via l'unique appel PATCH de la base de code"
+FEHLER docs docs/hardening.fr.md:206 art=rechtschreibung ort=docs | "une réponse est l'apport de la personne qui a rempli le formulaire" ("apport" heißt Beitrag, EN "answer", DE "Angabe") -> "une réponse est la saisie de la personne qui a rempli le formulaire"
+FEHLER docs docs/threat-model.md:168 art=rechtschreibung ort=docs | "writes to the own book `contacts`" / "to the one own writable book" / "an own book the account shares with others" (Germanismus "the own", wie in 35-04 behoben) -> "writes to the account's own book `contacts`" / "to the one writable book of its own" / "a book of its own that the account shares with others" (Zeilen 168-172)
+FEHLER docs docs/threat-model.md:225 art=inhalt ort=docs | "the hint of the refusal points at listing the forms instead of at a retry" (die Ablehnungen von forms_browse kommen aus ocs.py:289-303: 403 bittet um die fehlende Berechtigung, 404 sagt "Search for it first"; keine nennt die Formularliste) -> "neither refusal hint suggests a retry: a 403 points at the missing permission, a 404 at looking the form up first"
+FEHLER meldungen src/mcp_connector/tools/contacts.py:397 art=rechtschreibung ort=src | "The only own address book to write to, '<name>', is shared with others, ..." (Germanismus "only own") -> "The only address book of its own to write to, '<name>', is shared with others, ..."
+FEHLER meldungen src/mcp_connector/tools/contacts.py:437 art=rechtschreibung ort=src | Hint "Name an own one by its uri, or rename one of them in the Contacts app." -> "Name one of your own by its uri, or rename one of them in the Contacts app."
+FEHLER meldungen src/mcp_connector/tools/contacts.py:453 art=rechtschreibung ort=src | "This account has no own address book to write to, and a shared address book is only written to when it is named." -> "This account has no address book of its own to write to, and ..."
+FEHLER meldungen src/mcp_connector/tools/contacts.py:458 art=rechtschreibung ort=src | "This account has no own address book to write to." -> "This account has no address book of its own to write to."
+FEHLER admin-felder src/mcp_connector/exapp/ui/strings.py:866 art=inhalt ort=src | Admin-Formular "assistants can read the forms of this account with forms_browse" (im Administrationsformular liest sich "this account" als das Konto des Admins; Profile Fields sagt "the connected account") -> "assistants can read the forms of the connected account with forms_browse"; gleichlautend appinfo/info.xml:583 (Variablenbeschreibung NC_MCP_FORMS, nicht Teil der sechs Store-Texte und nicht im Pin), dort nur zusammen mit dem Formular ändern (tests/unit/test_docs_admin_form_truth.py)
+FEHLER src src/mcp_connector/tools/forms.py:35 art=typografie ort=src | Gedankenstrich U+2014 zweimal im Modul-Docstring ("Forms sent it with <U+2014> an anonymous one included <U+2014> and falls back") -> Kommas; nicht nutzersichtbar, verletzt aber 39-RULES Abschnitt 9 "Nirgends U+2013 oder U+2014" (aus PR #65, aa163e0e)
+FEHLER src src/mcp_connector/nextcloud/clients/forms.py:160 art=typografie ort=src | Gedankenstrich U+2014 im Docstring von create_form ("the other half <U+2014> the request reached the server") -> Doppelpunkt; nicht nutzersichtbar (aus PR #65)
+
+# Hinweise (kein Fehler, dem Owner zur Kenntnis)
+
+HINWEIS src/mcp_connector/tools/tasks.py:1035 und :1063 gleicher Germanismus "The only own task list", "no own task list" seit 0.8.0 (README.md:100 "exactly one own list", CHANGELOG.md:174/176 im Block 0.8.0); außerhalb von 0.10.0, gehört zu derselben Owner-Entscheidung wie contacts.py
+HINWEIS src/mcp_connector/nextcloud/clients/ocs.py:301 der allgemeine 404-Hinweis "Search for it first" passt auf forms_browse nur ungefähr (Formulare werden gelistet, nicht gesucht); "the form 12" statt "form 12" ist im ganzen Forms-Code das Muster; Stil, nicht als Fehler gewertet
+HINWEIS store-summary DE/FR nennen "lesen, suchen und bearbeiten" / "lisent, cherchent et modifient" ohne "anlegen"/"créer", EN nennt "create"; die DE-Summary hat 127 von höchstens 127 Zeichen (Test: unter 128), FR 126; unverändert seit der Freigabe store-text, nicht als Fehler gewertet
+HINWEIS CHANGELOG.md:38, CHANGELOG.de.md:41, CHANGELOG.fr.md:42, README.md:191, README.de.md:80/211, README.fr.md:82/222 frühe Zeilenumbrüche aus [Unreleased] übernommen; Markdown rendert jeden Absatz als eine Zeile, kein Sprachfehler, kein Umbruch in diesem Plan (hält den Diff klein und die drei Sprachen im Gleichschritt)
+HINWEIS forms_create edit_url nannte im Volltest NC34 den internen Host http://caddy: Eigenschaft der Testumgebung (base_url der ExApp-Topologie), kein Produkttext, keine Doku-Änderung
+STORETEXT keine Fehler in den sechs Store-Texten
+
+UMLAUT README.de.md geprueft=12 fehler=0 | alle ae/oe/ue/ss-Fundstellen der hinzugefügten Zeilen echt (Ergebnisse, Voraussetzung, dass, gemessen, Schlüssel, lässt, zuerst, submissions, value ...)
+UMLAUT CHANGELOG.de.md geprueft=30 fehler=0 | Block 0.10.0
+UMLAUT docs/hardening.de.md geprueft=14 fehler=0
+UMLAUT appinfo/info.xml(de) geprueft=7 fehler=0
+FRANZ README.fr.md geprueft=23 fehler=0 | Leerzeichen vor : ; ? ! in allen hinzugefügten Zeilen, Apostroph einheitlich ', Akzente korrekt (Sprachfehler siehe FEHLER, keine Typografie)
+FRANZ CHANGELOG.fr.md geprueft=14 fehler=0 | Block 0.10.0
+FRANZ docs/hardening.fr.md geprueft=11 fehler=0
+FRANZ appinfo/info.xml(fr) geprueft=10 fehler=0
+EMOJI treffer=0 | README*, CHANGELOG*, info.xml, geänderte docs
+DASH-VORHER positivkontrolle=ok README*.md CHANGELOG*.md docs/*.md appinfo/info.xml treffer=0; src/ treffer=2 (siehe FEHLER ort=src)
+
+ZWISCHENSTAND fehler=20 ort_readme=4 ort_changelog=4 ort_docs=5 ort_src=7 ort_store=0 | ort=src vorhanden: Task 2 (Owner-Entscheid textfix-src) blockiert, Task 3 wartet
+
+# Task 2: Owner-Entscheid (raw/39-freigaben.txt)
+
+FREIGABE store-text-2 antwort=entfaellt grund=keine-store-fehler datum=2026-12-10
+FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 datum=2026-12-10 | Owner-Wortlaut "Nach 0.10.1": alle 7 Fehler unter src/ bleiben in 0.10.0 unverändert und werden benannte Folgepunkte für 0.10.1; kein Rückweg in die Vorphase
+
+# Task 3: Korrekturen (byte-genau, CRLF erhalten, git diff --numstat nur die geänderten Zeilen: README.md 1/1, README.fr.md 3/3, CHANGELOG.md 1/1, CHANGELOG.fr.md 4/4, docs/hardening.de.md 1/1, docs/hardening.fr.md 2/2, docs/threat-model.md 5/5)
+
+ERLEDIGT README.md:189 | "What they do not do: no sharing, ..."
+ERLEDIGT README.fr.md:80 | "via l'unique appel PATCH de la base de code,"
+ERLEDIGT README.fr.md:221 | "via l'unique appel PATCH de la base de code, dans le formulaire et"
+ERLEDIGT README.fr.md:225 | "`forms_browse` liste ce qui existe avant que l'appel soit répété."
+ERLEDIGT CHANGELOG.md:21 | "else into the only address book of its own if nobody else sees it;"
+ERLEDIGT CHANGELOG.fr.md:41 | "via l'unique appel PATCH de la base de code, dans le formulaire"
+ERLEDIGT CHANGELOG.fr.md:45 | "`forms_browse` liste ce qui existe avant que l'appel soit répété."
+ERLEDIGT CHANGELOG.fr.md:58 | "`forms_browse` montre si le formulaire existe avant que / l'appel soit répété (#61)." (Zeilen 58-59)
+ERLEDIGT docs/hardening.de.md:118 | "Sichtbar wird das, unmittelbar nachdem ein Administrator ..."
+ERLEDIGT docs/hardening.fr.md:202 | "via l'unique / appel PATCH de la base de code" (Zeilen 202-203)
+ERLEDIGT docs/hardening.fr.md:206 | "une réponse est la saisie de la personne qui a rempli"
+ERLEDIGT docs/threat-model.md:168 | "writes to the account's own book `contacts`" / "to the one writable book of its own" / "a book of its own that the account shares with others" (Zeilen 168-172)
+ERLEDIGT docs/threat-model.md:225 | "neither refusal hint suggests a retry: a 403 points at the missing permission, a 404 at looking the form up first." (Zeilen 225-226, Beleg ocs.py:289-303; tests/contract/test_threat_model_forms.py grün, Nadel "one attempt" erhalten)
+SPRACHGLEICH die 13 Korrekturen sind sprachspezifisch (der Fehler steht nur in der genannten Fassung; die übrigen Fassungen derselben Sätze waren laut Task 1 fehlerfrei), CHANGELOG-Blöcke 0.10.0 mit unveränderter Punktzahl
+
+HINWEIS src/mcp_connector/tools/contacts.py:397 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: "The only own address book" -> "The only address book of its own"
+HINWEIS src/mcp_connector/tools/contacts.py:437 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: Hint "Name an own one by its uri" -> "Name one of your own by its uri"
+HINWEIS src/mcp_connector/tools/contacts.py:453 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: "has no own address book to write to, and ..." -> "has no address book of its own to write to, and ..."
+HINWEIS src/mcp_connector/tools/contacts.py:458 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: "has no own address book to write to." -> "has no address book of its own to write to."
+HINWEIS src/mcp_connector/exapp/ui/strings.py:866 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: "the forms of this account" -> "the forms of the connected account", zusammen mit appinfo/info.xml:583 (NC_MCP_FORMS) und tests/unit/test_docs_admin_form_truth.py; info.xml bleibt in 0.10.0 wie gepinnt
+HINWEIS src/mcp_connector/tools/forms.py:35 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: zwei U+2014 im Modul-Docstring -> Kommas (nicht nutzersichtbar)
+HINWEIS src/mcp_connector/nextcloud/clients/forms.py:160 owner=FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1 | FOLGEPUNKT 0.10.1: U+2014 im Docstring von create_form -> Doppelpunkt (nicht nutzersichtbar)
+FOLGEPUNKT anzahl=7 ziel=0.10.1 | contacts.py:397/437/453/458, strings.py:866 (+info.xml:583), tools/forms.py:35, clients/forms.py:160; dazu zur selben Owner-Entscheidung passend der Hinweis tasks.py:1035/1063 ("own task list", seit 0.8.0, kein Fehler von 0.10.0)
+
+STORETEXT unveraendert | keine FEHLER-Zeile mit ort=store; appinfo/info.xml und tests/unit/test_store_texts_frozen.py nicht berührt, Pin unverändert
+DASH positivkontrolle=ok | gepflanzter U+2014 gemeldet (Exit 0)
+DASH treffer=0 | LC_ALL=C.UTF-8 grep -nP '[\x{2013}\x{2014}]' README.md README.de.md README.fr.md CHANGELOG.md CHANGELOG.de.md CHANGELOG.fr.md docs/*.md appinfo/info.xml: Exit 1
+UMLAUT docs/hardening.de.md geprueft=0 fehler=0 | einzige hinzugefügte DE-Zeile (118) ohne ae/oe/ue/ss-Fundstelle; Komma ergänzt, sonst unverändert
+FRANZ README.fr.md geprueft=3 fehler=0 | Zeilen 80, 221, 225: Akzente (création, écrit, créé, répété), Apostroph ', Leerzeichen vor : unverändert
+FRANZ CHANGELOG.fr.md geprueft=3 fehler=0 | Zeilen 41, 45, 58-59: Akzente, Apostroph ', Leerzeichen vor : und ; unverändert
+FRANZ docs/hardening.fr.md geprueft=2 fehler=0 | Zeilen 202-203, 206: Akzente (réponse), Apostroph ', Leerzeichen vor : unverändert
+SRC-DIFF leer | git diff --stat BASIS -- src/ ohne __init__-Ausnahmen: leer; git diff HEAD -- src appinfo: leer
+GATE pytest-unit-contract passed=9694 skipped=35 exit=0
+GATE check_tool_budget alle=25900 bytes/35 werkzeuge standard=19550 bytes/28 werkzeuge budget=30000 exit=0 (Referenz FREIGABE referenz-budget 25900/19550, unverändert)
+GATE ruff-check exit=0 | GATE ruff-format dateien=459 exit=0 | GATE pyright fehler=0 exit=0 | GATE vulture exit=0
+GATE runbook-pytest exit=0 (pytest -q -p no:xdist; mit addopts -q wird es -qq, die Zählzeile entfällt)
+COMMIT 213c2be3 docs(39-07): language fixes from the full review (7 Pfade, 17/17 Zeilen)
+
+SPRACHE gesamt fehler_offen=0 | fehler=20 erledigt=13 folgepunkt=7 (Owner "Nach 0.10.1") store=0
