@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
 ### Added
 
 - `contacts_create` (bundle `contacts`): create one new contact with full name, mail
@@ -76,6 +78,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   before, the start page of the Tasks app), any other link of this kind the start page of
   the instance. Such hits lose their subline, which repeated the calendar's name with its
   owner; task hits get theirs back without the owner, as before.
+- The store description in English, German and French has a line "New in 0.10.0" for
+  creating contacts and the two Forms tools, and names Forms as optional among the areas.
 
 ## [0.9.2] - 2026-12-06
 
@@ -1267,7 +1271,8 @@ First release, submitted to the Nextcloud App Store.
   never sees more than that user sees in the web interface.
 - A privacy and data flow description, see [docs/privacy.md](docs/privacy.md).
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.8.0...v0.9.0

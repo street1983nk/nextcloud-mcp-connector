@@ -610,7 +610,7 @@ wheels = [
 
 [[package]]
 name = "nextcloud-mcp-connector"
-version = "0.9.1"
+version = "0.10.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

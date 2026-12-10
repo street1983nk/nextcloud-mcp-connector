@@ -1,0 +1,40 @@
+# Phase 39, Plan 05: Runbook-Schritte 1 bis 3 für 0.10.0 und Entwürfe
+
+AUSGANG head=70740750 branch=plan/release-0100 datum=2026-12-10
+BASIS-POSITIVKONTROLLE basis=28cb32f2 40hex=ja vorfahr_von_head=ja
+BEFUND letztes-release=v0.9.2 (Tag 73c4c16f auf release/0.9.2 und maint/0.9.x, aus v0.9.1 geschnitten, kein Vorfahr von HEAD; Inhalt #63 #64 #67 per Cherry-Pick 72bd703c, 99bcba3f, b9337d86 und Doku d38d8bc0 auf main). Die Versionsstellen auf main standen deshalb auf 0.9.1, die CHANGELOG-Linkzeilen auf v0.9.2.
+
+# Runbook Schritt 1: Version
+VERSION pyproject.toml:3 alt=0.9.1 neu=0.10.0
+VERSION src/mcp_connector/__init__.py:7 alt=0.9.1 neu=0.10.0
+VERSION appinfo/info.xml:116 <version> alt=0.9.1 neu=0.10.0
+VERSION appinfo/info.xml:196 <image-tag> alt=0.9.1 neu=0.10.0
+VERSION README-statuszeile vorhanden=nein (39-02 FAKT readme-statuszeile vorhanden=nein; grep "Version 0." in README*.md ohne Treffer) geaendert=keine
+ZEILENENDEN crlf_erhalten=ja (file: pyproject.toml, __init__.py, info.xml, uv.lock, CHANGELOG*.md weiter CRLF; numstat nur geänderte Zeilen)
+UVLOCK-LAUF uv lock (uv 0.11.7) ergab 3 Zeilenpaare: revision 5->3, ein pycparser-Marker, Projekteintrag; zudem LF statt CRLF. Verworfen (git checkout -- uv.lock), wie in 35-03 nur der Projekteintrag per Bytes ersetzt.
+UVLOCK geaendert=1 nur_projekt=ja zeile=613 block=name="nextcloud-mcp-connector" alt=0.9.1 neu=0.10.0 crlf=ja uv_lock_check=exit0
+UVLOCK-DIFF -version = "0.9.1" / +version = "0.10.0" (git diff -U0 -- uv.lock: genau ein Paar, @@ -613 +613 @@ name = "nextcloud-mcp-connector")
+
+# Runbook Schritt 2: CHANGELOG
+CHANGELOG kopf=## [0.10.0] - 2026-12-10 unreleased_leer_darueber=ja dateien=CHANGELOG.md,CHANGELOG.de.md,CHANGELOG.fr.md
+CHANGELOG abschnitte en=Added,Changed de=Hinzugefügt,Geändert fr=Ajouté,Modifié
+CHANGELOG neu Changed-Punkt Store-Text (EN/DE/FR), vorher nicht genannt
+PUNKTE 0.10.0 en=15 de=15 fr=15 gleich=ja (Added/Hinzugefügt/Ajouté 11, Changed/Geändert/Modifié 4)
+LINKS [Unreleased]: compare/v0.10.0...HEAD und [0.10.0]: compare/v0.9.2...v0.10.0 in allen drei Dateien
+ABWEICHUNG links: Plan nannte v0.9.1 als Vorgänger (Stand vor 0.9.2); per grep bestätigt ist v0.9.2 das letzte Release und [0.9.2] der Block unter 0.10.0, darum [0.10.0]: compare/v0.9.2...v0.10.0 (GitHub vergleicht ab der Merge-Base v0.9.1, der Diff ist derselbe)
+UMLAUT CHANGELOG.de.md geprueft=35 fehler=0 (ganzer 0.10.0-Block; hinzugefügte Zeilen 0 Fundstellen; echt: Adressbuch(4), Adressbücher, Ergebnisse(2), Mail-Adressen, Request, Schlüssel(3), Steuerzeichen, address, addressbook, dass(3), dessen(3), eingeschlossen, gemessen, muss, neue(2), neuen, neuer, stattdessen, submissions)
+FRANZ CHANGELOG.fr.md geprueft=14 fehler=0 (14 Zeichen aus : ; ? ! im 0.10.0-Block, alle mit Leerzeichen davor; Apostrophe einheitlich gerade, 0 typografische; « » mit Leerzeichen wie im Bestand)
+DASH changelog treffer=0 (Positivkontrolle mit gepflanztem U+2014 ok, LC_ALL=C.UTF-8 grep -nP Exit 1)
+SCHLIESSWORT changelog treffer=0
+
+# Runbook Schritt 3: Gates (39-RULES Abschnitt 3)
+GATE pytest-unit-contract exit=0 passed=9694 skipped=35 dauer=323s
+GATE pytest-voll (uv run --no-sync pytest -q -p no:xdist) exit=0 passed=9694 skipped=35 failed=0 dauer=299s (Zusammenfassung von -qq unterdrückt, aus den Fortschrittszeilen gezählt)
+GATE check_tool_budget exit=0 alle=35 bytes_alle=25900 standard=28 bytes_standard=19550 budget=30000 groesstes=files_upload:1377
+GATE ruff-check exit=0 funde=0
+GATE ruff-format-check exit=0 dateien=459
+GATE pyright exit=0 errors=0 warnings=0
+GATE vulture exit=0 funde=0
+BEFUND budget-bytes: 25899->25900 und 19549->19550 (je +1 Byte) gegen die BUDGET-Zeile von 39-01. Ursache gemessen: tools/list trägt _meta io.modelcontextprotocol/serverInfo version, "0.9.1" -> "0.10.0" ist ein Zeichen länger (Scratchpad findver.py, einziger Fund der Versionszeichenkette). Werkzeugzahlen 28/35 und alle Werkzeuggrößen unverändert, groesstes files_upload:1377 unverändert; Folge des Versionssprungs, keine Änderung der Werkzeugfläche. Neue Referenz ab 39-05: bytes_alle=25900 bytes_standard=19550.
+ARCHIV dateien=6 eintraege=8 oberordner=mcp_connector readme_version=keine_statuszeile (info.xml, CHANGELOG.md/.de.md/.fr.md, LICENSE, README.md; info.xml im Archiv auf 0.10.0, CHANGELOG.md mit ## [0.10.0] - 2026-12-10; Signaturzeile des Skripts nicht übernommen; dist/ nicht committet, in .gitignore)
+DIFF src gegen BASIS: nur src/mcp_connector/__init__.py (1+/1-), Rest leer

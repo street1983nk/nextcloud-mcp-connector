@@ -12,6 +12,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
 ### Hinzugefügt
 
 - `contacts_create` (Bundle `contacts`): legt einen neuen Kontakt mit vollem Namen,
@@ -84,6 +86,9 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   jeder andere Link dieser Art die Startseite der Instanz. Solche Treffer verlieren ihre
   Unterzeile, die den Kalendernamen samt Eigentümer wiederholte; Aufgabentreffer bekommen
   ihre wie bisher ohne Eigentümer zurück.
+- Die Beschreibung im App Store auf Englisch, Deutsch und Französisch hat eine Zeile
+  "Neu in 0.10.0" zum Anlegen von Kontakten und zu den beiden Forms-Tools und nennt
+  Forms als optional unter den Bereichen.
 
 ## [0.9.2] - 2026-12-06
 
@@ -238,7 +243,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Ein Test hält die Deklarationen jetzt gleich mit der Liste, aus der der Code sie
   liest.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.8.0...v0.9.0

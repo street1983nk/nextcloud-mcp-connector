@@ -13,6 +13,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
 ### Ajouté
 
 - `contacts_create` (bundle `contacts`) : crée un nouveau contact avec nom complet, adresses
@@ -88,6 +90,9 @@ dans [CHANGELOG.md](CHANGELOG.md).
   Ces résultats perdent leur sous-titre, qui répétait le nom de l'agenda avec son
   propriétaire ; les résultats de tâches retrouvent le leur sans le propriétaire, comme
   avant.
+- La description dans l'App Store en anglais, allemand et français a une ligne
+  « Nouveau en 0.10.0 » sur la création de contacts et les deux outils Forms, et cite
+  Forms comme facultatif parmi les domaines.
 
 ## [0.9.2] - 2026-12-06
 
@@ -245,7 +250,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
   voyait jamais (#42). Un test maintient désormais les déclarations identiques à
   la liste dans laquelle le code les lit.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.8.0...v0.9.0
