@@ -140,8 +140,8 @@ uv run --no-sync python scripts/oauth_flow_check.py \
 **Must be visible:** seven steps with their real status codes, in order, the `401` of the
 MCP route first and the tool call last, then the closing line
 `all steps answered as the specification and this deployment require`. Step 7 reports
-`tools=20`, which is the number this server publishes, and step 5 below expects the same
-number. The script ends the connection it created itself, so the
+`tools=<n>`, the number this server publishes (28 with every switch at its default, held by
+`tests/contract/test_tool_surface.py`), and step 5 below expects the same number. The script ends the connection it created itself, so the
 instance is where it was before.
 
 ### Step 1, an assistant connects (60 s on stage, 6 s machine)
@@ -278,7 +278,7 @@ moves something, a single task. The upload tool creates and
 refuses a path that exists.
 
 **Read the matrix, not the summary line.** The script expects exactly the number the
-registry answers, twenty since plan 09-04, so a mismatch in that line is a real finding
+registry answers, so a mismatch in that line is a real finding
 again. It was not always so: the run measured on 2026-08-20 printed
 `FAIL tools/list expected 15 tools, got 16` and exited `1`, because the expected count was
 the one phase 1 wrote down while the registry had moved on. That quoted line stays as it was

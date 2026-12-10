@@ -74,7 +74,8 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
 - kein Werkzeug löscht etwas, auch keine Aufgabe, und keines benennt um oder
   ändert Freigaben oder Rechte; verschoben wird nur mit `tasks_move`, und
   zwar eine einzelne Aufgabe samt ihren Unteraufgaben; `files_upload` legt
-  nur neu an,
+  nur neu an, ebenso `contacts_create`, das nur neue Kontakte anlegt und in
+  ein Adressbuch, das andere sehen, nur schreibt, wenn der Aufruf es nennt,
 - jede Änderung an Bestehendem steht hinter einem Schalter, der ab Werk aus
   ist, und braucht das unmittelbar zuvor gelesene ETag: `NC_MCP_FILES_UPDATE`
   für `files_update` (bestehende UTF-8-Textdateien), `NC_MCP_TASKS_UPDATE`

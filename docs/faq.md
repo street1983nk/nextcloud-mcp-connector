@@ -149,9 +149,9 @@ outwards, and prompt injection has no known cure, so the channel is the part tha
 can actually be removed.
 
 One honest remainder stays with the switch off: the create-only writes (a file, a
-card, a row, a task) cannot address anyone, but they can land in a folder, a board,
-a table or a task list that is shared with other people, and content written there
-is visible to everyone the container is shared with. The same holds for a text file
+card, a row, a task, a contact) cannot address anyone, but they can land in a folder,
+a board, a table, a task list or an address book that is shared with other people,
+and content written there is visible to everyone the container is shared with. The same holds for a text file
 replaced with `NC_MCP_FILES_UPDATE` on and for a task completed, edited or moved
 with `NC_MCP_TASKS_UPDATE` on. Both switches ship off, every such change needs the
 ETag read just before, nothing is ever deleted, a task included, and `tasks_move`

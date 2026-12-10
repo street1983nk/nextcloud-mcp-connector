@@ -8,7 +8,7 @@ Three ways to connect an assistant to your Nextcloud with this server:
 | **Streamable HTTP** | A shared or remote deployment. One process can serve several people. | App password per request, in the `Authorization` header |
 | **ExApp (AppAPI)** | An administrator installs the server into Nextcloud itself, and every user connects with their own identity. | OAuth 2.1 per user, or an app password per request; HaRP resolves either to the user |
 
-All three speak the same tools, 27 by default (the count is held by
+All three speak the same tools, 28 by default (the count is held by
 `tests/contract/test_tool_surface.py`). The only difference is where the credentials come from and
 where the identity is resolved.
 

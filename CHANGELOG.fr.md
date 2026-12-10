@@ -20,14 +20,16 @@ dans [CHANGELOG.md](CHANGELOG.md).
   UID et refuse de remplacer une carte existante. Sans `addressbook`, il écrit dans le
   carnet d'adresses `contacts` du compte, sinon dans le seul carnet d'adresses propre du
   compte si personne d'autre ne le voit ; dans un carnet partagé seulement s'il est nommé,
-  jamais dans un carnet généré. 28 outils par défaut. Demandé dans #62.
+  jamais dans un carnet généré. 28 outils par défaut. Merci à Excauboi pour la demande
+  dans #62.
 - `forms_browse` et `forms_create` : deux outils facultatifs pour l'application Nextcloud
   Forms, désactivés par défaut derrière un commutateur. `forms_browse` liste les formulaires
   du compte connecté, lit un formulaire avec ses questions et ses options ou fait défiler les
   réponses d'un formulaire ; lire les réponses exige le droit de voir les résultats du
   formulaire. `forms_create` crée un formulaire avec 1 à 50 questions dans les huit types de
   questions de l'application et répond avec le lien de modification du formulaire. 28 outils
-  par défaut, 30 avec le commutateur activé (#61).
+  par défaut, 30 avec le commutateur activé. Merci à Excauboi pour la demande dans #61
+  et la pull request #65.
 - Le commutateur « Allow reading and creating forms » (`NC_MCP_FORMS`) figure dans Paramètres
   d'administration, Sécurité, MCP Connector et est déclaré comme variable d'environnement,
   pour qu'une installation depuis l'App Store puisse activer les deux outils. Un changement

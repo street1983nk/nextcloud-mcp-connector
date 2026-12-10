@@ -18,13 +18,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   refuses to replace an existing one. Without `addressbook` it writes into the account's
   own address book `contacts`, else into its only own address book if nobody else sees it;
   into a shared address book only when it is named, into a generated one never. 28 tools by
-  default. Requested in #62.
+  default. Thanks to Excauboi for the request in #62.
 - `forms_browse` and `forms_create`: two optional tools for the Nextcloud app Forms, off by
   default behind one switch. `forms_browse` lists the forms of the connected account, reads
   one form with its questions and options, or pages through the submissions of one form;
   reading submissions needs the right to see the results of the form. `forms_create` creates
   one form with 1 to 50 questions in the eight question types of the app and answers with
-  the edit link of the form. 28 tools by default, 30 with the switch on (#61).
+  the edit link of the form. 28 tools by default, 30 with the switch on. Thanks to
+  Excauboi for the request in #61 and the pull request #65.
 - The switch "Allow reading and creating forms" (`NC_MCP_FORMS`) is in Administration
   settings, Security, MCP Connector and declared as an environment variable, so an
   installation from the app store can switch the two tools on. A change takes effect after

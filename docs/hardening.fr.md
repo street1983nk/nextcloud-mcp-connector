@@ -74,7 +74,9 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
 - aucun outil ne supprime quoi que ce soit, pas même une tâche, et aucun ne
   renomme quoi que ce soit ni ne modifie les partages ou les droits ; seul `tasks_move`
   déplace, et uniquement une tâche avec ses sous-tâches ; `files_upload` ne
-  fait que créer,
+  fait que créer, tout comme `contacts_create`, qui ne crée que de nouveaux
+  contacts et n'écrit dans un carnet d'adresses visible par d'autres que si
+  l'appel le nomme,
 - toute modification d'un élément existant passe par un interrupteur
   désactivé par défaut et exige l'ETag lu juste avant : `NC_MCP_FILES_UPDATE`
   pour `files_update` (fichiers texte UTF-8 existants), `NC_MCP_TASKS_UPDATE`

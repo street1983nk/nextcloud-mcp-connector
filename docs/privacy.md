@@ -226,12 +226,14 @@ protection incident.
   other people directly; it does not close every conceivable way out, and the next
   bullet names the remainder rather than leaving it to be discovered.
 - The create-only writes (`files_upload`, `deck_create_card`, `tables_create_row`,
-  `tasks_create`) cannot address anyone, but a file, a card, a row or a task can land
-  in a folder, a board, a table or a task list that is shared with other people, and
-  content written there is visible to everyone the container is shared with,
-  activity notifications included. That is a narrower and less reliable way out than
-  a message, and it is one. An operator who needs every path closed also reviews
-  which folders, boards, tables and task lists the connected accounts share.
+  `tasks_create`, `contacts_create`) cannot address anyone, but a file, a card, a row,
+  a task or a contact can land in a folder, a board, a table, a task list or an address
+  book that is shared with other people, and content written there is visible to
+  everyone the container is shared with, activity notifications included. A new
+  contact reaches an address book others can see only when the call names it. That is
+  a narrower and less reliable way out than a message, and it is one. An operator who
+  needs every path closed also reviews which folders, boards, tables, task lists and
+  address books the connected accounts share.
 - With `NC_MCP_TASKS_UPDATE` on (it ships off), `tasks_complete`, `tasks_update` and
   `tasks_move` change existing tasks, and the text of a task in a list another
   account shares is untrusted content as much as a mail. An instruction planted in a

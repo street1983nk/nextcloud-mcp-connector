@@ -77,7 +77,7 @@ again.
 Check the result in the tool list of a connected client, not in the form. With both switches
 off it holds no `tasks_complete`, `tasks_update`, `tasks_move` or `files_update`; with
 `tasks_update` on the three task tools appear, with `files_update` on `files_update`
-appears. With the other switches at their defaults that is 27 tools with both off and 31
+appears. With the other switches at their defaults that is 28 tools with both off and 32
 with both on; the counts are held by `tests/contract/test_tool_surface.py` and
 `scripts/check_tool_budget.py`. A value set in the form or with occ wins over the
 registration variable. Measured on Nextcloud 35 on 2026-11-14, both the attempt
@@ -89,7 +89,7 @@ without `--update-only` that left the switch on and the one with it
 One more switch ships off, and it adds a read tool: `NC_MCP_PROFILE_FIELDS_READ`, config
 key `profile_fields_read`, label "Allow reading Profile Fields". With it on,
 `profile_fields_browse` reads the fields of the Profile Fields app with the permissions of
-the connected account, which makes 28 tools with the write switches off. It is set the same
+the connected account, which makes 29 tools with the write switches off. It is set the same
 three ways as the write switches above and takes effect after the app was disabled and
 enabled again. The command below carries `--update-only`, the guard of the write switches
 above: a config key that exists already is only changed with it, and one that was not set
@@ -111,7 +111,7 @@ the app store carries only a nightly of that app.
 One more switch ships off, and it adds two tools: `NC_MCP_FORMS`, config key `forms`, label
 "Allow reading and creating forms". With it on, `forms_browse` reads the forms of the
 connected account, one form with its questions and options, or one window of its
-submissions, and `forms_create` creates one form with its questions, which makes 29 tools
+submissions, and `forms_create` creates one form with its questions, which makes 30 tools
 with the other switches off. Reading submissions needs the right to see the results of the
 form. A created form starts unshared: its owner reviews and publishes it in the Forms app,
 and the tools share or export no form and edit or delete no existing form, question or

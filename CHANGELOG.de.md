@@ -19,14 +19,15 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   UID und lehnt es ab, eine bestehende zu ersetzen. Ohne `addressbook` schreibt es in das
   eigene Adressbuch `contacts` des Kontos, sonst in dessen einziges eigenes Adressbuch, wenn
   es niemand sonst sieht; in ein geteiltes Adressbuch nur, wenn es genannt wird, in ein
-  generiertes nie. 28 Tools im Standard. Gewünscht in #62.
+  generiertes nie. 28 Tools im Standard. Danke an Excauboi für den Wunsch in #62.
 - `forms_browse` und `forms_create`: zwei optionale Tools für die Nextcloud-App Forms, ab
   Werk aus hinter einem Schalter. `forms_browse` listet die Formulare des verbundenen Kontos,
   liest ein Formular mit seinen Fragen und Optionen oder blättert durch die Antworten eines
   Formulars; Antworten lesen erfordert das Recht, die Ergebnisse des Formulars zu sehen.
   `forms_create` legt ein Formular mit 1 bis 50 Fragen in den acht Fragetypen der App an und
   antwortet mit dem Bearbeitungslink des Formulars. 28 Tools im Standard, 30 mit
-  eingeschaltetem Schalter (#61).
+  eingeschaltetem Schalter. Danke an Excauboi für den Wunsch in #61 und den
+  Pull Request #65.
 - Der Schalter "Allow reading and creating forms" (`NC_MCP_FORMS`) steht unter
   Administrationseinstellungen, Sicherheit, MCP Connector und ist als Umgebungsvariable
   deklariert, damit eine Installation aus dem App Store die beiden Tools einschalten kann.

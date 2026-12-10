@@ -1,0 +1,181 @@
+# 39-02 Faktencheck vor Release 0.10.0 (2026-12-10)
+# Format: Schlüsselwort-Zeilen (ASCII-Marker), Prosa deutsch. Vorbild raw/35-01-faktencheck.txt der Phase 35.
+# Umfang laut raw/39-01-tor.txt: UMFANG contacts=ja forms=ja pr54=nein.
+
+## Task 1: Fakten (nur geprüft, nichts geändert)
+
+# Referenzzahlen (nur aus raw/39-01-tor.txt und den Zähltests)
+# registry = BUDGET standard=28 bytes_standard=19549 alle=35 bytes_alle=25899 (raw/39-01-tor.txt)
+# 28: tests/contract/test_tool_surface.py::test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema (len == 28, Zeile 625)
+# je Schalter: NC_MCP_FILES_UPDATE +1 (files_update), NC_MCP_TASKS_UPDATE +3 (tasks_complete, tasks_update, tasks_move),
+#   NC_MCP_PROFILE_FIELDS_READ +1 (profile_fields_browse), NC_MCP_FORMS +2 (forms_browse, forms_create); WERKZEUG-Zeilen in raw/39-01-tor.txt
+# beide Schreibschalter: 28+1+3=32; alle Schalter: 28+1+3+1+2=35 = registry alle=35
+#   (test_tool_bundles:test_every_switch_on_adds_every_optional_tool_and_nothing_else, test_tool_surface:test_the_byte_gate_measures_with_every_switch_on)
+# Bundles: 12 (reg_calendar, reg_chatgpt, reg_contacts, reg_context, reg_deck, reg_files, reg_mail, reg_notes, reg_search,
+#   reg_tables, reg_talk, reg_tasks; test_tool_bundles:test_the_bundle_names_are_frozen); App-Familien im Text: 10
+#   (Dateien, Kalender, Aufgaben, Notizen, Deck, Kontakte, Tables, Talk, Mail, Suche; chatgpt und context sind keine App-Familie)
+# Vergleich REQUIREMENTS.md (keine Fakten): 35 mit allen Schaltern stimmt zufällig, 30 im Standard falsch (28), "elfte Familie" falsch (Forms ist kein Bundle)
+
+# (a) Werkzeug- und Familienzahlen README
+FAKT README.md:25 aussage="28 tools across ten app families" beleg=registry+test_tool_surface:test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema urteil=stimmt
+FAKT README.md:26 aussage="32 when the admin enables the optional write tools" beleg=registry(28+1+3)+test_tool_bundles:test_every_switch_on_adds_every_optional_tool_and_nothing_else urteil=stimmt
+FAKT README.md:145 aussage="28 tools by default, 29 with the switch on" (Profile Fields) beleg=code:src/mcp_connector/server/__init__.py:281 urteil=stimmt
+FAKT README.md:175 aussage="28 tools by default, 30 with the switch on" (Forms) beleg=code:src/mcp_connector/server/__init__.py:285+code:src/mcp_connector/server/opt_forms.py:38,62 urteil=stimmt
+FAKT README.de.md:28 aussage="28 Tools über zehn App-Familien" beleg=registry+test_tool_surface:test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema urteil=stimmt
+FAKT README.de.md:29 aussage="32, wenn der Admin die optionalen Schreib-Tools einschaltet" beleg=registry(28+1+3) urteil=stimmt
+FAKT README.de.md:162 aussage="28 Tools im Standard, 29 mit eingeschaltetem Schalter" beleg=code:src/mcp_connector/server/__init__.py:281 urteil=stimmt
+FAKT README.de.md:192 aussage="28 Tools im Standard, 30 mit eingeschaltetem Schalter" beleg=code:src/mcp_connector/server/opt_forms.py:38,62 urteil=stimmt
+FAKT README.fr.md:28 aussage="28 outils répartis sur dix familles" beleg=registry+test_tool_surface:test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema urteil=stimmt
+FAKT README.fr.md:29 aussage="32 lorsque l'administrateur active les outils d'écriture" beleg=registry(28+1+3) urteil=stimmt
+FAKT README.fr.md:166 aussage="28 outils par défaut, 29 avec le commutateur activé" beleg=code:src/mcp_connector/server/__init__.py:281 urteil=stimmt
+FAKT README.fr.md:201 aussage="28 outils par défaut, 30 avec le commutateur activé" beleg=code:src/mcp_connector/server/opt_forms.py:38,62 urteil=stimmt
+FAKT readme-alle-schalter aussage="kein Text nennt den Zustand alle Schalter; 28+4+1+2=35 aus den Zählstellen ableitbar" beleg=registry(alle=35) urteil=stimmt
+
+# (a) Werkzeugzahlen docs, aktuelle Aussagen
+FAKT docs/exapp-install.md:80 aussage="27 tools with both off and 31 with both on" beleg=registry(28 und 32) urteil=falsch
+FAKT docs/exapp-install.md:92 aussage="28 tools with the write switches off" (Profile Fields an) beleg=registry(28+1=29) urteil=falsch
+FAKT docs/exapp-install.md:114 aussage="29 tools with the other switches off" (Forms an) beleg=registry(28+2=30) urteil=falsch
+FAKT docs/client-setup.md:11 aussage="All three speak the same tools, 27 by default" beleg=registry(28)+test_tool_surface:test_the_curated_set_is_complete_and_only_the_chatgpt_profile_has_a_schema urteil=falsch
+FAKT docs/conference-demo.md:143 aussage="Step 7 reports tools=20, which is the number this server publishes" beleg=registry(28) urteil=falsch (Datei nicht in files_modified, Begründung in der SUMMARY)
+FAKT docs/conference-demo.md:281 aussage="the number the registry answers, twenty since plan 09-04" beleg=registry(28) urteil=falsch (Datei nicht in files_modified; der Absatz sagt selbst "never in a document")
+FAKT docs/n8n-setup.md:36 aussage="23 tools" beleg=Seitenkopf "Measured on 2026-09-04", Connector 0.1.11 urteil=stimmt (Zeitzeugnis)
+FAKT docs/n8n-setup.md:258 aussage="The tool set is 23 tools and the number is not held by this page" beleg=Seitenkopf urteil=stimmt (Zeitzeugnis, Satz nennt die Grenze selbst)
+FAKT docs/n8n-setup.md:332 aussage="node showed 21 tools" beleg=Messlauf der Seite urteil=stimmt (Zeitzeugnis)
+FAKT docs/client-setup.md:480 aussage="measured run Open WebUI listed all 16 tools" beleg=Messlauf urteil=stimmt (Zeitzeugnis)
+FAKT docs/client-setup.md:762 aussage="16 at the time of that run" beleg=Messlauf urteil=stimmt (Zeitzeugnis)
+FAKT docs/oauth-setup.md:789 aussage="15 tools listed" beleg=Ergebnistabelle eines Messlaufs urteil=stimmt (Zeitzeugnis)
+ZAEHLUNG historisch docs/store-submission.md=11 docs/folder-evidence.md=2 docs/nc35-evidence.md=1 docs/tasks-evidence.md=2 docs/exchange-evidence.md=0 (nicht bewertet)
+
+# (b) Werkzeuglisten und Bundles
+FAKT README.md:115 aussage="contacts_create create-only, existing contacts are never changed" beleg=code:src/mcp_connector/server/reg_contacts.py:36 (CREATE_ONLY) urteil=stimmt
+FAKT README.md:117 aussage="forms_browse read, nur mit NC_MCP_FORMS" beleg=code:src/mcp_connector/server/opt_forms.py:38 (READ_ONLY) urteil=stimmt
+FAKT README.md:118 aussage="forms_create create-only, startet ungeteilt, nur mit NC_MCP_FORMS" beleg=code:src/mcp_connector/server/opt_forms.py:62 (CREATE_ONLY) urteil=stimmt
+FAKT README.md:220 aussage="Bundle contacts: contacts_search, contacts_create" beleg=test_tool_bundles:test_the_bundles_cover_the_tool_surface_exactly_once urteil=stimmt
+FAKT README.md:201 aussage="forms is not a bundle name; NC_MCP_DISABLED_TOOLS stoppt den Start" beleg=code:src/mcp_connector/server/__init__.py:285+code:src/mcp_connector/config.py:336 urteil=stimmt (Plan erwartet ein Bundle forms, der Code hat den Schalter NC_MCP_FORMS; Text folgt dem Code)
+FAKT README.de.md:131 aussage="contacts_create create-only" beleg=code:src/mcp_connector/server/reg_contacts.py:36 urteil=stimmt
+FAKT README.de.md:133 aussage="forms_browse read" beleg=code:src/mcp_connector/server/opt_forms.py:38 urteil=stimmt
+FAKT README.de.md:134 aussage="forms_create create-only" beleg=code:src/mcp_connector/server/opt_forms.py:62 urteil=stimmt
+FAKT README.de.md:242 aussage="Bundle contacts mit contacts_create" beleg=test_tool_bundles:test_the_bundles_cover_the_tool_surface_exactly_once urteil=stimmt
+FAKT README.de.md:221 aussage="forms ist kein Bundle-Name" beleg=code:src/mcp_connector/config.py:336 urteil=stimmt
+FAKT README.fr.md:134 aussage="contacts_create create-only" beleg=code:src/mcp_connector/server/reg_contacts.py:36 urteil=stimmt
+FAKT README.fr.md:136 aussage="forms_browse read" beleg=code:src/mcp_connector/server/opt_forms.py:38 urteil=stimmt
+FAKT README.fr.md:137 aussage="forms_create create-only" beleg=code:src/mcp_connector/server/opt_forms.py:62 urteil=stimmt
+FAKT README.fr.md:255 aussage="Bundle contacts mit contacts_create" beleg=test_tool_bundles:test_the_bundles_cover_the_tool_surface_exactly_once urteil=stimmt
+FAKT README.fr.md:232 aussage="forms n'est pas un nom de bundle" beleg=code:src/mcp_connector/config.py:336 urteil=stimmt
+
+# (c) Rechte- und Schreibaussagen contacts_create
+FAKT README.md:43 aussage="no tool deletes ... contacts" beleg=code:src/mcp_connector/nextcloud/clients/carddav.py:665 (put_new_card, einzige Schreibstelle)+test_no_destructive_calls:test_contact_writes_are_create_only urteil=stimmt
+FAKT README.de.md:50 aussage="kein Tool löscht ... Kontakte" beleg=wie README.md:43 urteil=stimmt
+FAKT README.fr.md:51 aussage="aucun outil ne supprime ... de contacts" beleg=wie README.md:43 urteil=stimmt
+FAKT docs/threat-model.md:108 aussage="If-None-Match: *, frische UUID, 412 als Konflikt, kein Wiederholen" beleg=code:src/mcp_connector/nextcloud/clients/carddav.py:684,736 urteil=stimmt
+FAKT docs/threat-model.md:130 aussage="Audit für contacts_create höchstens addressbook" beleg=code:src/mcp_connector/audit/allowlist.py:64 urteil=stimmt
+FAKT docs/threat-model.md:168 aussage="Zielbuch-Regel: contacts, sonst einziges eigenes, geteiltes nur benannt, generiertes nie" beleg=code:src/mcp_connector/tools/contacts.py:358-403 urteil=stimmt
+FAKT docs/threat-model.md:252 aussage="contacts_create only adds new cards" beleg=code:src/mcp_connector/nextcloud/clients/carddav.py:684 urteil=stimmt
+FAKT docs/threat-model.md:327 aussage="created contacts in shared address books, nur wenn benannt" beleg=code:src/mcp_connector/tools/contacts.py:395 urteil=stimmt
+FAKT CHANGELOG.md:16 aussage="neue Karte, neue UID, kein Ersetzen; Zielbuch-Regel; 28 tools by default" beleg=code:src/mcp_connector/tools/contacts.py:371,377,391-403+registry urteil=stimmt
+FAKT docs/hardening.md:70 aussage="Schadensbegrenzung nennt nur files_upload als create-only" beleg=code:src/mcp_connector/server/reg_contacts.py:36 urteil=fehlt (contacts_create, schreibt in ein geteiltes Buch nur, wenn benannt; docs/threat-model.md:252 nennt es schon)
+FAKT docs/hardening.de.md:74 aussage="nur files_upload legt nur neu an" beleg=wie EN urteil=fehlt
+FAKT docs/hardening.fr.md:74 aussage="seul files_upload ne fait que créer" beleg=wie EN urteil=fehlt
+FAKT docs/privacy.md:228 aussage="create-only writes: files_upload, deck_create_card, tables_create_row, tasks_create; Ordner, Boards, Tabellen, Aufgabenlisten" beleg=code:src/mcp_connector/tools/contacts.py:395 (geteiltes Buch, wenn benannt) urteil=fehlt (contacts_create und Adressbücher; threat-model.md:327 nennt sie)
+FAKT docs/faq.md:151 aussage="create-only writes (a file, a card, a row, a task) ... folder, board, table, task list" beleg=wie privacy.md:228 urteil=fehlt
+
+# (d) Forms (forms=ja)
+FAKT README.md:60 aussage="No share changes and no permission changes" beleg=test_no_destructive_calls:FORBIDDEN (ocs/v2.php/apps/files_sharing, /share)+FORMS_MODULES+code:src/mcp_connector/nextcloud/clients/forms.py:354,381-382 urteil=stimmt (wörtlich wahr: forms_create legt keine Freigabe und keinen öffentlichen Link an)
+FAKT README.de.md:71 aussage="Keine Änderung von Freigaben oder Berechtigungen" beleg=wie README.md:60 urteil=stimmt
+FAKT README.fr.md:74 aussage="Aucune modification de partage ni de permission" beleg=wie README.md:60 urteil=stimmt
+FAKT README.md:65 aussage="Forms teilen und exportieren nichts, ändern/löschen nichts Bestehendes, eine PATCH-Stelle, startet ungeteilt, NC_MCP_FORMS ab Werk aus" beleg=code:src/mcp_connector/nextcloud/clients/forms.py:354,381-382+test_no_destructive_calls:FORMS_MODULES,ALLOWED_FORMS_ROUTES urteil=stimmt
+FAKT README.de.md:76 aussage="wie README.md:65" beleg=wie README.md:65 urteil=stimmt
+FAKT README.fr.md:78 aussage="wie README.md:65" beleg=wie README.md:65 urteil=stimmt
+FAKT README.md:186 aussage="Antworten nur mit dem Recht, die Ergebnisse zu sehen" beleg=code:src/mcp_connector/server/opt_forms.py:46-47+live:.planning/phases/37-forms-aus-pr-61 (test_forms_live, Berechtigungsfehler ohne Ergebnisrecht) urteil=stimmt
+FAKT forms-admin-schalter aussage="eigener Admin-Schalter NC_MCP_FORMS, ab Werk aus, Ort Administration settings, Security, MCP Connector" beleg=code:src/mcp_connector/config.py:780-792+code:src/mcp_connector/exapp/config_values.py:133,149 urteil=stimmt (Code strenger als E-v1.9-04 "ohne eigenen Admin-Schalter, nur über das Bundle forms"; bekannt aus 37-07-SUMMARY, Befund an den Owner unten)
+FAKT forms-ohne-app aussage="fehlende App in einem Satz benannt" (docs/exapp-install.md:131, CHANGELOG.md:46, README.md:176) beleg=code:src/mcp_connector/nextcloud/capabilities.py:105-106 urteil=stimmt
+FAKT forms-disabled-tools aussage="NC_MCP_DISABLED_TOOLS nennt forms nicht als Bundle, der Name stoppt den Start" beleg=code:src/mcp_connector/config.py:336-339 urteil=stimmt (Plan-Annahme "Bundle forms" trifft auf den Code nicht zu)
+FAKT docs/threat-model.md:308 aussage="Antworttexte von Forms als Injektionsfläche, wie eine Mail" beleg=code:src/mcp_connector/server/opt_forms.py:38 urteil=stimmt
+FAKT docs/hardening.md:165 aussage="Abschnitt 11 Forms: Opt-in, Rechte, Audit form_id/submissions/limit/offset, nichts von forms_create" beleg=code:src/mcp_connector/audit/allowlist.py:78-79 urteil=stimmt
+FAKT docs/hardening.de.md:178 aussage="wie EN" beleg=wie EN urteil=stimmt
+FAKT docs/hardening.fr.md:180 aussage="wie EN" beleg=wie EN urteil=stimmt
+FAKT docs/privacy.md:162 aussage="Antworten als personenbezogene Daten, Forms entscheidet über Sicht, Audit" beleg=code:src/mcp_connector/audit/allowlist.py:78-79 urteil=stimmt
+FAKT docs/exapp-install.md:111 aussage="Schlüssel forms, Label Allow reading and creating forms, --update-only" beleg=code:src/mcp_connector/exapp/config_values.py:133,149 urteil=stimmt (nur die Zahl in Zeile 114 falsch, siehe (a))
+
+# (e) PR #54 (pr54=nein)
+FAKT pr54 aussage="NC_MCP_FILES_UPDATE_ATTACHMENT in README*, CHANGELOG*, docs, src, scripts, tests, appinfo" beleg=grep treffer=0 urteil=stimmt
+
+# (f) Server-Instruktion (src/mcp_connector/server/__init__.py:63-80)
+FAKT instruktion urteil=stimmt | "Read and create content" deckt contacts_create und forms_create (nur Neuanlage); "Files are never deleted, moved, renamed or unconditionally overwritten" (MOVE nur Chunk-Montage mit Overwrite: F, files_update nur mit ETag); "Tasks are never deleted"; die beiden Zusätze erscheinen nur mit ihrem Schalter (config.files_update_enabled, config.tasks_update_enabled); keine Aussage zu Forms oder Kontakten, die falsch wäre; kein Großbuchstaben-Teilstring MOVE/DELETE/COPY/PROPPATCH; nicht Teil von tools/list, kostet kein Budget
+BEFUND kommentar src/mcp_connector/server/__init__.py:280 und :283 "frozen 27-tool default registry" (gemessen und per test_tool_surface.py:625 gehalten: 28); Code-Kommentar, kein nutzersichtbarer Text und nicht die Instruktion, darum nicht im FAKT-Zähler; Phase 39 darf src/ außer instructions= nicht ändern (39-RULES Abschnitt 4) -> Owner-Frage, nicht geändert
+
+# (g) CHANGELOG [Unreleased]
+FAKT CHANGELOG.md:12 aussage="[Unreleased] punkte=14 (Added 11, Changed 3)" beleg=awk-Zählung "^- " im Block urteil=stimmt
+FAKT CHANGELOG.de.md:13 aussage="[Unreleased] punkte=14 (Hinzugefügt 11, Geändert 3)" beleg=awk-Zählung urteil=stimmt
+FAKT CHANGELOG.fr.md:14 aussage="[Unreleased] punkte=14 (Ajouté 11, Modifié 3)" beleg=awk-Zählung urteil=stimmt
+FAKT CHANGELOG.md:16-55 aussage="neue Werkzeuge contacts_create, forms_browse, forms_create, Schalter NC_MCP_FORMS beschrieben" beleg=registry+code:src/mcp_connector/config.py:780 urteil=stimmt (Bundle forms gibt es nicht, der Block nennt richtig den Schalter)
+FAKT CHANGELOG.md:21 aussage="Beitragender Excauboi" beleg=gh pr view 65 (author Excauboi, merged 2026-12-02), gh issue view 61 und 62 (author Excauboi) urteil=fehlt
+FAKT CHANGELOG.de.md:22 aussage="Beitragender Excauboi" beleg=wie EN urteil=fehlt
+FAKT CHANGELOG.fr.md:23 aussage="Beitragender Excauboi" beleg=wie EN urteil=fehlt
+FAKT CHANGELOG.md:1269 aussage="[Unreleased]: compare/v0.9.2...HEAD" beleg=git tag v0.9.2 (letztes Release) urteil=stimmt (Linkzeile 0.10.0 ist Sache von 39-05)
+FAKT CHANGELOG.de.md:240 aussage="[Unreleased]: compare/v0.9.2...HEAD" beleg=wie EN urteil=stimmt
+FAKT CHANGELOG.fr.md:246 aussage="[Unreleased]: compare/v0.9.2...HEAD" beleg=wie EN urteil=stimmt
+
+# (h) Statuszeile
+FAKT readme-statuszeile vorhanden=nein (grep "Version x.y" und "Status:" in README*.md ohne Treffer; README.de.md:307 "Versionen ist occ" ist Fließtext)
+
+# (i) Admin-Formular
+FAKT docs/oauth-setup.md:125 aussage="carries eleven fields" beleg=code:src/mcp_connector/exapp/admin_settings.py form_scheme (11 Felder, Messung Scratchpad felder.py)+test_docs_admin_form_truth urteil=stimmt
+FAKT docs/oauth-setup.md:142 aussage="The last six are not [OAuth]; the five after talk_send ship off" beleg=form_scheme (talk_send, audit_log, files_update, tasks_update, profile_fields_read, forms) urteil=stimmt
+FAKT src/mcp_connector/exapp/ui/strings.py:689 aussage="Of the eleven fields, the first five ... The six switches" beleg=form_scheme(11)+test_docs_admin_form_truth urteil=stimmt
+
+# Befunde an den Owner (kein Urteil im FAKT-Zähler)
+BEFUND E-v1.9-04 Entscheid "Forms ohne eigenen Admin-Schalter, abschaltbar nur über das Bundle forms" (OWNER-ENTSCHEIDE-v1.9.md:6) weicht vom Code ab: eigener Schalter NC_MCP_FORMS, ab Werk aus, forms ist kein Bundle-Name. Strengere Richtung, bekannt aus 37-07-SUMMARY; alle Texte beschreiben den Code. Owner bitte bestätigen, dass der Entscheid damit als überholt gilt.
+HINWEIS vorbestehend docs/privacy.md:228 und docs/threat-model.md:327 nennen calendar_create_event und notes_create nicht unter den Schreibwegen in geteilte Container (Kalender kann geteilt sein); vor 0.10.0 vorhanden, nicht Teil des 0.10.0-Umfangs, nicht geändert
+
+FAKTEN gesamt=86 stimmt=71 falsch=6 fehlt=8 feststellung=1 (readme-statuszeile)
+
+## Task 2: Server-Instruktion
+
+FREIGABE-ZEILE raw/39-freigaben.txt: "FREIGABE instruktion antwort=entfaellt grund=stimmt datum=2026-12-10" (FAKT instruktion urteil=stimmt, ohne Owner-Frage laut Plan)
+AST entfaellt (src/mcp_connector/server/__init__.py unverändert)
+
+## Task 3: Korrekturen (nur urteil=falsch oder fehlt)
+
+ERLEDIGT docs/exapp-install.md:80 | "that is 28 tools with both off and 32 with both on"
+ERLEDIGT docs/exapp-install.md:92 | "which makes 29 tools with the write switches off"
+ERLEDIGT docs/exapp-install.md:114 | "which makes 30 tools with the other switches off"
+ERLEDIGT docs/client-setup.md:11 | "All three speak the same tools, 28 by default"
+ERLEDIGT docs/conference-demo.md:143 | "`tools=<n>`, the number this server publishes (28 with every switch at its default, held by tests/contract/test_tool_surface.py)"
+ERLEDIGT docs/conference-demo.md:281 | "The script expects exactly the number the registry answers, so a mismatch ..." (Zahl gestrichen, der Absatz verweist selbst auf test_tool_surface.py)
+ERLEDIGT docs/hardening.md:72 | "`files_upload` remains create-only, and so does `contacts_create`, which only adds new contacts and writes into an address book others can see only when the call names it,"
+ERLEDIGT docs/hardening.de.md:77 | "`files_upload` legt nur neu an, ebenso `contacts_create`, das nur neue Kontakte anlegt und in ein Adressbuch, das andere sehen, nur schreibt, wenn der Aufruf es nennt,"
+ERLEDIGT docs/hardening.fr.md:77 | "`files_upload` ne fait que créer, tout comme `contacts_create`, qui ne crée que de nouveaux contacts et n'écrit dans un carnet d'adresses visible par d'autres que si l'appel le nomme,"
+ERLEDIGT docs/privacy.md:228 | "create-only writes (... `tasks_create`, `contacts_create`) ... a task or a contact ... a task list or an address book ... A new contact reaches an address book others can see only when the call names it. ... task lists and address books"
+ERLEDIGT docs/faq.md:151 | "(a file, a card, a row, a task, a contact) ... a task list or an address book"
+ERLEDIGT CHANGELOG.md:21 | "28 tools by default. Thanks to Excauboi for the request in #62."
+ERLEDIGT CHANGELOG.md:27 | "30 with the switch on. Thanks to Excauboi for the request in #61 and the pull request #65."
+ERLEDIGT CHANGELOG.de.md:22 | "28 Tools im Standard. Danke an Excauboi für den Wunsch in #62."
+ERLEDIGT CHANGELOG.de.md:29 | "30 mit eingeschaltetem Schalter. Danke an Excauboi für den Wunsch in #61 und den Pull Request #65."
+ERLEDIGT CHANGELOG.fr.md:23 | "28 outils par défaut. Merci à Excauboi pour la demande dans #62."
+ERLEDIGT CHANGELOG.fr.md:31 | "30 avec le commutateur activé. Merci à Excauboi pour la demande dans #61 et la pull request #65."
+DATEIEN-AUSSERHALB docs/conference-demo.md (nicht in files_modified; aktuelle Präsensaussage "the number this server publishes" war falsch; in der SUMMARY begründet)
+OFFEN kommentar src/mcp_connector/server/__init__.py:280,283 "frozen 27-tool default registry" -> Owner-Frage (Code-Kommentar, Phase 39 ändert src/ nur an instructions=; kein FAKT-Urteil)
+OFFEN E-v1.9-04 Entscheid vs. Code (eigener Schalter NC_MCP_FORMS statt Bundle forms) -> Owner bestätigt bitte, dass der Entscheid überholt ist (Texte folgen dem Code; kein FAKT-Urteil)
+FAKTEN offen=0 (14 von 14 Urteilen falsch oder fehlt erledigt; die zwei OFFEN-Zeilen sind Befunde ohne FAKT-Urteil)
+
+## Sprachprüfung (39-RULES Abschnitt 9)
+
+UMLAUT docs/hardening.de.md geprueft=2 fehler=0 (neue, Adressbuch: echt)
+UMLAUT CHANGELOG.de.md geprueft=1 fehler=0 (Request: englisches Wort, echt)
+FRANZ docs/hardening.fr.md geprueft=4 fehler=0 (que x3, adresses: echt; Apostroph gerade wie in der Datei; kein Doppelpunkt neu)
+FRANZ CHANGELOG.fr.md geprueft=1 fehler=0 (request: englisches Wort; Apostroph gerade wie in der Datei)
+DASH positivkontrolle=ja treffer=0 (README*.md, CHANGELOG*.md, docs/*.md, dieses Protokoll)
+SCHLIESSWORT treffer=0 (grep -inE '(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]' über alle hinzugefügten Zeilen)
+PUNKTE unreleased en=14 de=14 fr=14 gleich=ja
+ZEILENENDEN erhalten=ja (git diff --numstat nur geänderte Zeilen; Ersetzungsprogramm prüft rein CRLF vor dem Schreiben)
+
+## Gates (39-RULES Abschnitt 3) nach den Korrekturen
+
+GATE pytest-unit-contract exit=0 passed=9694 skipped=35 dauer=299s
+GATE check_tool_budget exit=0 alle=35 bytes_alle=25899 standard=28 bytes_standard=19549 budget=26000 (BUDGET unverändert)
+GATE ruff-check exit=0 funde=0
+GATE ruff-format-check exit=0 dateien=459
+GATE pyright exit=0 errors=0 warnings=0
+GATE vulture exit=0 funde=0
+DIFF src basis=28cb32f2 ausserhalb_benannter_stellen=leer (src/ unverändert)
