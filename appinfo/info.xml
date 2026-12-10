@@ -65,10 +65,11 @@
 	<description><![CDATA[What MCP Connector does:
 
 - Claude, ChatGPT, n8n or your own agent work in Nextcloud as the signed-in user (OAuth sign-in); a per-account switch pauses access, one click can disconnect an assistant
-- Areas: files (Office and PDF as Markdown), folders, calendar, tasks, notes, Deck, contacts, Tables, Talk, mail (read only), Profile Fields (optional) and one search across all of it
+- Areas: files (Office and PDF as Markdown), folders, calendar, tasks, notes, Deck, contacts, Tables, Talk, mail (read only), Profile Fields (optional), Forms (optional) and one search across all of it
 - No delete, tasks included; no share; no move except one task when the admin enables changing tasks; nothing in the background, no telemetry
 - Files and folders with the collaborative tag kein-ki stay invisible to every assistant
 - Creating works out of the box; changing existing text files and tasks is off by default, the admin enables it
+- New in 0.10.0: create new contacts, an existing contact is never overwritten, changed or deleted; read forms and their responses, responses only with the right to see the results in Forms; create new forms that start unshared and without a public link; Forms is off by default, the admin enables it
 - Requirements: Nextcloud 32 to 35 with AppAPI, runs as an External App
 
 Together with [Findling](https://apps.nextcloud.com/apps/findling), search hits include the contents of your documents, scans included, with exactly the rights of the asking user.
@@ -81,10 +82,11 @@ Built-in audit log, off by default; group policies are next.]]></description>
 	<description lang="de"><![CDATA[Was der MCP Connector kann:
 
 - Claude, ChatGPT, n8n oder eigene Agenten arbeiten in Nextcloud als der angemeldete Nutzer (OAuth-Anmeldung); ein Schalter je Konto pausiert den Zugriff, ein Klick kann einen Assistenten trennen
-- Bereiche: Dateien (Office und PDF als Markdown), Ordner, Kalender, Aufgaben, Notizen, Deck, Kontakte, Tables, Talk, Mail (nur lesen), Profile Fields (optional) und eine Suche über alles
+- Bereiche: Dateien (Office und PDF als Markdown), Ordner, Kalender, Aufgaben, Notizen, Deck, Kontakte, Tables, Talk, Mail (nur lesen), Profile Fields (optional), Forms (optional) und eine Suche über alles
 - Kein Löschen, auch nicht von Aufgaben; kein Teilen; kein Verschieben, außer einer einzelnen Aufgabe, wenn der Admin das Ändern von Aufgaben freischaltet; nichts im Hintergrund, keine Telemetrie
 - Dateien und Ordner mit dem kollaborativen Tag kein-ki bleiben für jeden Assistenten unsichtbar
 - Anlegen geht ab Werk; das Ändern bestehender Textdateien und Aufgaben ist ab Werk aus, der Admin schaltet es frei
+- Neu in 0.10.0: neue Kontakte anlegen, ein bestehender Kontakt wird nie überschrieben, geändert oder gelöscht; Formulare und ihre Antworten lesen, Antworten nur mit dem Recht, die Ergebnisse in Forms zu sehen; neue Formulare anlegen, die ungeteilt und ohne öffentlichen Link starten; Forms ist ab Werk aus, der Admin schaltet es frei
 - Voraussetzungen: Nextcloud 32 bis 35 mit AppAPI, läuft als External App
 
 Zusammen mit [Findling](https://apps.nextcloud.com/apps/findling) enthalten Suchtreffer die Inhalte Ihrer Dokumente, auch aus Scans, mit genau den Rechten des fragenden Nutzers.
@@ -97,10 +99,11 @@ Audit-Log eingebaut und ab Werk aus; als Nächstes kommen Gruppen-Policies.]]></
 	<description lang="fr"><![CDATA[Ce que sait faire le MCP Connector :
 
 - Claude, ChatGPT, n8n ou vos propres agents travaillent dans Nextcloud comme l'utilisateur connecté (connexion OAuth) ; un interrupteur par compte suspend l'accès, un clic peut déconnecter un assistant
-- Domaines : fichiers (Office et PDF en Markdown), dossiers, calendrier, tâches, notes, Deck, contacts, Tables, Talk, mail (lecture seule), Profile Fields (facultatif) et une recherche sur tout
+- Domaines : fichiers (Office et PDF en Markdown), dossiers, calendrier, tâches, notes, Deck, contacts, Tables, Talk, mail (lecture seule), Profile Fields (facultatif), Forms (facultatif) et une recherche sur tout
 - Pas de suppression, tâches comprises ; pas de partage ; pas de déplacement, sauf celui d'une seule tâche quand l'administrateur active la modification des tâches ; rien en arrière-plan, pas de télémétrie
 - Les fichiers et dossiers portant l'étiquette collaborative kein-ki restent invisibles pour tout assistant
 - La création fonctionne dès l'installation ; la modification des fichiers texte et des tâches existants est désactivée par défaut, l'administrateur l'active
+- Nouveau en 0.10.0 : créer de nouveaux contacts, un contact existant n'est jamais écrasé, modifié ni supprimé ; lire les formulaires et leurs réponses, les réponses seulement avec le droit d'en voir les résultats dans Forms ; créer de nouveaux formulaires qui démarrent sans partage ni lien public ; Forms est désactivé par défaut, l'administrateur l'active
 - Prérequis : Nextcloud 32 à 35 avec AppAPI, fonctionne comme External App
 
 Avec [Findling](https://apps.nextcloud.com/apps/findling), les résultats de recherche incluent le contenu de vos documents, numérisations comprises, avec exactement les droits de l'utilisateur qui demande.

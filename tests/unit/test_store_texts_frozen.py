@@ -14,7 +14,11 @@ release 0.9.0 renewed it with the owner's decision of 2026-11-20 (a short descri
 that links the README of its language: areas as keywords with Profile Fields as an
 optional area, the delete and move limit, what is on and off by default, the kein-ki
 bullet, the Findling paragraph word for word, requirements and a one line Enterprise
-section; summaries unchanged).
+section; summaries unchanged); release 0.10.0 renewed it with the owner's decision of
+2026-12-10 (Forms as a second optional area, and a New in 0.10.0 bullet: create new
+contacts without overwriting, changing or deleting one, read forms and their responses
+with the results right of Forms, create new forms unshared and without a public link,
+Forms off by default; summaries unchanged).
 
 Why a hash instead of ``git show ca157b4:appinfo/info.xml``: the CI job
 ``unit`` checks out with depth 1, the reference commit is not available there.
@@ -42,8 +46,8 @@ from mcp_connector.nextcloud.clients.xml import hardened_parser
 ROOT = Path(__file__).resolve().parents[2]
 INFO_XML = ROOT / "appinfo" / "info.xml"
 
-FROZEN_AT = "release 0.9.0"
-EXPECTED_SHA256 = "812b1b03d75311a949ee8a7e8461d343e5e26f45d3ac548e5b2bb9dc6a43b410"
+FROZEN_AT = "release 0.10.0"
+EXPECTED_SHA256 = "ec3978326e8fe7e19d25c59be979a17d26a8307c720ac1d3da653367ecf2cd51"
 EXPECTED_COUNT = 6
 
 _STORE_TAGS = ("summary", "description")
