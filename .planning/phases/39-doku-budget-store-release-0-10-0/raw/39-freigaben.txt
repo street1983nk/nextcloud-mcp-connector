@@ -10,3 +10,6 @@ FREIGABE budget antwort=verankern wert=30000 datum=2026-12-10
 ANTWORT wortlaut="verankern: 30000" datum=2026-12-10
 FREIGABE store-text antwort=freigabe variante=N datum=2026-12-10
 ANTWORT wortlaut="Freigabe Variante N" datum=2026-12-10
+FREIGABE volltest-nc34 antwort=option-a datum=2026-12-10
+ANTWORT wortlaut="option-a" datum=2026-12-10
+FREIGABE referenz-budget antwort=25900/19550-bestaetigt datum=2026-12-10
