@@ -1,0 +1,20 @@
+# Entwurf Antwort an Excauboi auf PR #54 (Owner postet selbst), 2026-12-10
+# Anlass: Q-38-01 option-c, Zurueckstellung auf 0.10.1
+
+Thanks again for the work on this one. A status update from our side: 0.10.0 is
+being prepared now and will ship without this PR. That is purely a timing call,
+not a verdict on the feature.
+
+The plan is to land it in 0.10.1. What it needs from your side is unchanged
+from the review and my last comment:
+
+- a rebase onto current main (the ten conflicting files are listed above), and
+- the four open review points: switched-off behaviour byte-identical to 0.9.x
+  (the etag addition in files_download and the changed hint text), the AI
+  trailer in the commit message, duplicate member names inside a ZIP, and the
+  unbounded decompressed size of the main part.
+
+As promised, we will approve the workflow runs on the PR as soon as the rebase
+is up, so CI gets a first pass. And please leave the tool description as it
+is; the byte budget is our side of the fence and gets re-anchored with the
+release.
