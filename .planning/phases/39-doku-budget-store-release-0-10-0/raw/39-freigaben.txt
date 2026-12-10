@@ -13,3 +13,5 @@ ANTWORT wortlaut="Freigabe Variante N" datum=2026-12-10
 FREIGABE volltest-nc34 antwort=option-a datum=2026-12-10
 ANTWORT wortlaut="option-a" datum=2026-12-10
 FREIGABE referenz-budget antwort=25900/19550-bestaetigt datum=2026-12-10
+FREIGABE etag-befund antwort=weg-a-dokumentieren datum=2026-12-10
+ANTWORT wortlaut="Weg A: dokumentieren" datum=2026-12-10
