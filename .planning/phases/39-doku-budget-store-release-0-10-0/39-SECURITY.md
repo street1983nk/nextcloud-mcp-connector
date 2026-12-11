@@ -73,10 +73,10 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-39-09-01 | Spoofing | Commits, PR-Text | mitigate | OPEN | closes with the push of 39-09: PRUEFUNG vor=push-branch |
-| T-39-09-02 | Tampering | Commit-Texte, PR-Text | mitigate | OPEN | closes with the push of 39-09: Schließwort-Prüfung |
+| T-39-09-01 | Spoofing | Commits, PR-Text | mitigate | CLOSED | raw/39-09-push.txt `PRUEFUNG vor=push-branch bereich=origin/main..HEAD commits=32 autor_committer_fremd=0 trailer=0 closes_woerter=0`; PR #83 Body ohne Session- und Attributionszeile (Grep vor der Anlage, `gh pr view 83` bestätigt) |
+| T-39-09-02 | Tampering | Commit-Texte, PR-Text | mitigate | CLOSED | Schließwort-Grep über alle 32 Commit-Texte und über den PR-Body: 0 Treffer, Positivkontrolle meldet einen gepflanzten Satz |
 | T-39-09-03 | Elevation of Privilege | contacts_create, forms_* | mitigate | CLOSED | VERTRAG-Zeilen 36, 36.1, 37 mit threats_open=0 und code_seit_audit=unveraendert; T-39-QP-01 bis T-39-QP-07; Bestätigung durch /gsd:secure-phase 39 |
-| T-39-09-04 | Information Disclosure | CI-Logs | mitigate | OPEN | closes with the push of 39-09: nur Job, Ergebnis, Run-Id, benannte CI-LIVE-Zeilen |
+| T-39-09-04 | Information Disclosure | CI-Logs | mitigate | CLOSED | raw/39-09-push.txt trägt je Job nur Name, conclusion, Run-Id, Job-Id und Dauer, dazu vier benannte CI-LIVE-Zeilen (nur die Zählzeilen der Live-Schritte); kein Logauszug mit Daten |
 
 ### Querprüfungen am ausgelieferten Code (T-39-QP)
 
@@ -117,8 +117,9 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | 2026-12-10 | secure-phase-Nachlauf Phase 36 vor dem 0.10.0-Tag (Commit b3d476e6) | threats_open 0, Register 60/60 CLOSED |
 | 2026-12-11 | Querprüfungen T-39-QP-01 bis T-39-QP-07 am ausgelieferten Code | alle belegt, Destruktiv-Gate 134 passed |
 | 2026-12-11 | Vertrag der Phase 39 verfasst (39-09 Task 1) | threats=36, closed=33, open=3 (alle drei erst mit dem Push) |
+| 2026-12-11 | Push, PR #83 als Entwurf, CI 8 von 8 Jobs success im ersten Lauf (sha c6b0ade9) | T-39-09-01, -02 und -04 mit Beleg geschlossen; threats_open bleibt 0 |
 | 2026-12-11 | /gsd:secure-phase 39 by the main session (State A, HEAD 5bff3f85) | threats_open 0; keine Implementierungslücke. Zwei Belegfehler im Vertragstext gefunden und berichtigt: die Zeile `SCAN task4` fehlte im Protokoll (Scan nachgeholt, treffer=0 mit Positivkontrolle), und die Beschreibung zu T-39-QP-05 verschwieg den einen PATCH des Forms-Clients (Text berichtigt, Minderung war vorhanden und in 37 auditiert). Dazu AR-39-04 nachgetragen, der `partial`-Status der Vorphase 37 benannt und zwei Zitatfehler berichtigt |
 
 ## Sign-Off
 
-Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure-phase 39` am 2026-12-11. Offen sind allein die drei Einträge von 39-09, die mit dem Push schließen; sie werden in Task 4 mit Beleg geschlossen. Ohne diesen Vertrag und ohne den Lauf von `/gsd:secure-phase 39` wird nichts gepusht.
+Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure-phase 39` am 2026-12-11. Die drei Einträge von 39-09, die mit dem Push schließen, sind am 2026-12-11 nach Push, PR-Anlage und grüner CI mit Beleg geschlossen worden; damit ist kein Eintrag des Registers mehr offen. Ohne diesen Vertrag und ohne den Lauf von `/gsd:secure-phase 39` wird nichts gepusht.

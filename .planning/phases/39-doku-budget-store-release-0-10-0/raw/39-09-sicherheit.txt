@@ -65,3 +65,9 @@ SECURE-BEFUND 2 T-39-QP-05 Beschreibung "nur ocs_get und ocs_post, keine ändern
 SECURE-NACHTRAG AR-39-04 (ETag-Sekundengrenze), Status partial der Vorphase 37 benannt, Zitatfehler bei T-39-04-03 und T-39-07-02 berichtigt
 SECURE-NACHPRUEFUNG beide Befunde selbst gegengelesen: sed auf clients/forms.py:242-282 und :64-70 zeigt genau einen client.patch mit FORM_PATCH_KEYS und QUESTION_PATCH_KEYS; grep auf client.(get|post|put|patch|delete|request) in der Datei liefert genau diese eine Stelle
 SICHERHEIT nach_berichtigung threats=36 closed=33 open=3 offen_bis_push=3 threats_open=0
+
+== Nach dem Push (2026-12-11, Task 4)
+THREAT T-39-09-01 status=CLOSED beleg=raw/39-09-push.txt PRUEFUNG vor=push-branch commits=32 autor_committer_fremd=0 trailer=0 closes_woerter=0; PR #83 Body ohne Session- und Attributionszeile
+THREAT T-39-09-02 status=CLOSED beleg=Schließwort-Grep über alle 32 Commit-Texte und den PR-Body, 0 Treffer, Positivkontrolle greift
+THREAT T-39-09-04 status=CLOSED beleg=raw/39-09-push.txt enthält je Job nur Name, conclusion, Run-Id, Job-Id und Dauer sowie vier benannte CI-LIVE-Zählzeilen
+SICHERHEIT ende threats=36 closed=36 open=0 threats_open=0

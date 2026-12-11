@@ -1,3 +1,19 @@
 # 39-09 Task 3 und 4: Push des Branches, PR und CI
 VORAUS-PUSH volltest_nc34=option-a volltest_nc35=option-a abnahme=ja secure_phase=ja
 PRUEFUNG vor=push-branch-vorschau bereich=origin/main..HEAD commits=31 autor_committer_fremd=0 trailer=0 closes_woerter=0 (Autor und Committer in allen 31 Commits street1983nk <k.cherif@outlook.de>; Schliesswort-Grep mit Positivkontrolle, die einen gepflanzten Satz meldet)
+PRUEFUNG vor=push-branch bereich=origin/main..HEAD commits=32 autor_committer_fremd=0 trailer=0 closes_woerter=0 (unmittelbar vor dem Push, 2026-12-11)
+PR nummer=83 draft=ja url=https://github.com/street1983nk/nextcloud-mcp-connector/pull/83 titel="Release 0.10.0: contacts_create and Forms" body=raw/39-05-pr-text.md (Kopfzeilen Title/Base/Head entfernt; Grep auf claude/session/co-authored/assisted-by/signed-off 0 Treffer, Schliesswort 0 Treffer)
+CI unit conclusion=success run=48705120488 sha=c6b0ade9 lauf=1 final=ja (job 149714217826, 3m24s)
+CI image conclusion=success run=48705120488 sha=c6b0ade9 lauf=1 final=ja (job 149714217897, 2m47s)
+CI exapp conclusion=success run=48705120488 sha=c6b0ade9 lauf=1 final=ja (job 149714217369, 5m31s)
+CI canary-nc35 conclusion=success run=48705120488 sha=c6b0ade9 lauf=1 final=ja (job 149714217987, 7m57s)
+CI integration conclusion=success run=48705120488 sha=c6b0ade9 lauf=1 final=ja (job 149714217886, 2m10s)
+CI codeql conclusion=success run=48705120419 sha=c6b0ade9 lauf=1 final=ja (Anzeigename "CodeQL (python)", job 149714217539, 2m14s; dazu die zusammenfassende Prüfung "CodeQL" pass)
+CI reuse conclusion=success run=48705120419 sha=c6b0ade9 lauf=1 final=ja (Anzeigename "REUSE licensing lint", job 149714217894, 17s)
+CI pip-audit conclusion=success run=48705120419 sha=c6b0ade9 lauf=1 final=ja (Anzeigename "pip-audit over the locked set", job 149714217997, 16s)
+CI-GESAMT 8 von 8 Jobs success im ersten Lauf, kein RERUN, keine FREIGABE rerun noetig
+CI-LIVE integration "Forms live proof of forms_browse and forms_create (issue 61)": 9 passed, 1 warning in 7.80s
+CI-LIVE integration "Integration tests against Nextcloud": 67 passed, 278 skipped, 9746 deselected, 16 warnings in 29.74s
+CI-LIVE exapp "contacts_create live on Nextcloud 34 (CONT-06, plan 36-07)": 35 passed, 1 warning in 28.20s
+CI-LIVE canary-nc35 "contacts_create live on Nextcloud 35 (CONT-06, plan 36-07)": 35 passed, 1 warning in 37.66s
+HINWEIS job-zuordnung: der Schritt contacts_create live liegt nicht im Job integration, sondern in exapp (Nextcloud 34) und canary-nc35 (Nextcloud 35); der Forms-Livebeweis liegt im Job integration. Der Plan nennt den Job integration fuer beide; belegt sind beide Schritte, nur in den Jobs, in denen ci.yml sie fuehrt (Zeilen 121, 388 und 500).
