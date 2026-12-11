@@ -7,3 +7,5 @@ NACHWEIS autor katalog=admin@infranode.dev infoxml=admin@infranode.dev gleich=ja
 NACHWEIS detailseite nennt=0.10.0 (curl 05:50 UTC: zwoelf Vorkommen; curl 06:30 UTC: vier Vorkommen; beide Male ist 0.10.0 die genannte Version, die Zahl der Vorkommen ist Seitendarstellung und kein Messwert)
 ZAHLEN gesamt=40 gefunden=40 (Hilfsprogramm im Scratchpad zieht alle Zahl-Tokens ab 2 Zeichen aus den zwei neuen Runbook-Zeilen und sucht jedes in raw/39-*.txt; Positivkontrolle: gepflanzte Zahl 999777555 wird nicht gefunden)
 DASH docs/store-submission.md funde=0 (Positivkontrolle mit gepflanztem Strich meldet)
+PRUEFUNG vor=push-runbook-vorschau bereich=origin/main..HEAD commits=10 autor_committer_fremd=0 trailer=0 closes_woerter=0 (2026-12-11, einzige Identitaet street1983nk)
+PRUEFUNG vor=push-runbook bereich=origin/main..HEAD commits=12 autor_committer_fremd=0 trailer=0 closes_woerter=0 (unmittelbar vor dem Push, 2026-12-11; einzige Identitaet street1983nk; Schliesswort-Grep mit der bekannten Positivkontrolle)
