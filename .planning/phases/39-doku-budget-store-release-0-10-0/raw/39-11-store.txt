@@ -9,3 +9,4 @@ SUBMIT weg=workflow run=48723113975 http=201 datum=2026-12-11 (store-submit.yml 
 SUBMIT-LOG direct release: HTTP 201
 STORE-API erste Gegenprobe 05:50 UTC: appapi_apps.json listet noch 0.9.2 als neueste (Katalog-Cache laut Runbook ca. 12 Minuten), Store-Seite 200; Nachpruefung folgt
 SCRATCH geloescht=ja (Asset, .sig, pub.pem, sig.b64)
+STORE-API Nachpruefung: appapi_apps.json listet 0.10.0 (Hintergrund-Check 11.12. ca. 06:05 UTC); Store-Seite apps.nextcloud.com/apps/mcp_connector antwortet 200 und nennt 0.10.0 zwoelfmal
