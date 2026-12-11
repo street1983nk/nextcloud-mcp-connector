@@ -37,3 +37,5 @@ FREIGABE rerun-security antwort=rerun datum=2026-12-11 grund=Lauf 48714191587 vo
 ANTWORT wortlaut="Ja" datum=2026-12-11 (Frage: abgebrochenen Security-Lauf auf main per gh run rerun neu starten)
 FREIGABE tag-v0.10.0 antwort=tag datum=2026-12-11
 ANTWORT wortlaut="Ja go" datum=2026-12-11 (Frage: Tag v0.10.0 auf fd75afa2 setzen und pushen, Antwort tag oder warten)
+FREIGABE signatur antwort=signieren datum=2026-12-11
+ANTWORT wortlaut="Ja go" datum=2026-12-11 (Frage: heruntergeladenes Asset v0.10.0 signieren und .sig ans Release haengen)

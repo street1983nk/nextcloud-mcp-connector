@@ -1,0 +1,4 @@
+# 39-11 Task 2: Signatur ueber das heruntergeladene Asset
+DOWNLOAD groesse=72251 sha256=ef834647e6864b6e44958304a67cdfcd88dfa831d5a18b364d2e63933d5c21e7 (gh release download v0.10.0, Groesse gleich ASSET-Zeile aus 39-10)
+SIGNATUR verify=Verified OK groesse=512 (openssl dgst -sha512 -sign mit ~/.nextcloud/certificates/mcp_connector.key, Verify gegen pubkey aus mcp_connector.crt)
+SIG-UPLOAD ja (gh release upload v0.10.0)
