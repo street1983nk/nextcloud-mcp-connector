@@ -1,0 +1,3 @@
+# 39-09 Task 3 und 4: Push des Branches, PR und CI
+VORAUS-PUSH volltest_nc34=option-a volltest_nc35=option-a abnahme=ja secure_phase=ja
+PRUEFUNG vor=push-branch-vorschau bereich=origin/main..HEAD commits=31 autor_committer_fremd=0 trailer=0 closes_woerter=0 (Autor und Committer in allen 31 Commits street1983nk <k.cherif@outlook.de>; Schliesswort-Grep mit Positivkontrolle, die einen gepflanzten Satz meldet)
