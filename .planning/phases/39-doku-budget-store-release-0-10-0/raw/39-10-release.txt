@@ -21,3 +21,10 @@ RERUN security run=48714191587 attempt=2 nach FREIGABE rerun-security (Attempt 1
 CI-MAIN codeql conclusion=success run=48714191587
 CI-MAIN reuse conclusion=success run=48714191587
 CI-MAIN pip-audit conclusion=success run=48714191587
+# Task 4: Datum am Tag-Tag, Tag, release-Workflow
+DATUM tag=2026-12-11 changelog_main=2026-12-11 gleich=ja (gelesen aus git show fd75afa2:CHANGELOG.md, .de.md, .fr.md)
+PRUEFUNG vor=tag bereich=origin/main..v0.10.0 commits=0 tag_auf_main=ja autor_committer_fremd=0 trailer=0 closes_woerter=0 (Bereich leer, Tag zeigt exakt auf origin/main; Tag-Art lightweight wie v0.9.1, git cat-file -t beide =commit)
+TAG v0.10.0 sha=fd75afa29966baf3676c793482a5765f598f3b35 (lightweight wie v0.9.1, gepusht 2026-12-11 05:31 UTC)
+RELEASE-WORKFLOW run=48721315841 conclusion=success (Job publish; buildx --platform linux/amd64,linux/arm64, Manifest-Liste sha256:a951f1b190c5e33d0f9352cf695c8b7ab9fcaf27bcad7a896e8342ceab8bd028, gepusht nach ghcr.io/street1983nk/mcp_connector:0.10.0)
+ASSET mcp_connector-0.10.0.tar.gz groesse=72251
+NOTIZ gesetzt=ja (gh release edit mit raw/39-05-release-notes.md, Body enthaelt Excauboi und contacts_create)
