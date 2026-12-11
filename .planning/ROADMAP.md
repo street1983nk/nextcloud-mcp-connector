@@ -186,7 +186,7 @@ Requirements: [REQUIREMENTS.md](REQUIREMENTS.md) (24, alle zugeordnet; SHARE-01 
 - [x] Phase 36.1: Geteilte Kalender und Aufgabenlisten ohne Eigentümer (eingefügt, Owner 27.11.2026), completed 2026-11-28, auf `main` mit PR #70 (`20a4b356`, 06.12.2026)
 - [x] Phase 37: Forms aus PR #61 (Referenzmessung, Review, Aufnahme), completed 2026-12-09, auf `main` mit PR #77 (22 Commits, gemergt 09.12.2026)
 - [ ] Phase 38: Anhang-Ersatz aus PR #54 (ZURÜCKGESTELLT 10.12.2026, Q-38-01 option-c: kein Rebase, Befunde ungeklärt; Kandidat 0.10.1)
-- [ ] Phase 39: Doku, Budget, Store, Release 0.10.0
+- [x] Phase 39: Doku, Budget, Store, Release 0.10.0, completed 2026-12-11: 0.10.0 im Store (Tag v0.10.0 auf fd75afa2, Submit HTTP 201 Lauf 48723113975, alle fuenf Nachweise zu, Nachtrag auf main 2c0c5fb6)
 
 ### Phase 36: Kontakt anlegen
 
@@ -297,18 +297,18 @@ Hinweis: Die Recherche (37-RESEARCH.md) ergab sechs statt fünf Rollen (Einreich
 3. secure-phase mit `threats_open: 0` vor dem Tag; CI grün einschließlich `canary-nc35`.
 
 **Plans:** 12 plans, 12 Wellen seriell (39-RULES.md; geprüft vom Plan-Checker, Revision eee1d0e9)
-- [ ] 39-01 Eingangstor: Vorphasen mit secure-phase-Lauf auf main, Umfang, Worktree `release-0100`
-- [ ] 39-02 Faktencheck README EN/DE/FR, docs, Server-Instruktion, CHANGELOG
-- [ ] 39-03 Budget nach E1 (Freigabe `budget`)
-- [ ] 39-04 Store-Text "New in 0.10.0", Freigabe, SHA-256-Pin
-- [ ] 39-05 Version, CHANGELOG EN/DE/FR, Release-Notiz, PR-Text, Antwortentwürfe #61, #62, PR #54
-- [ ] 39-06 Volltest NC34 mit Contacts und Forms
-- [ ] 39-07 Sprachdurchsicht DE/EN/FR
-- [ ] 39-08 Volltest NC35, Sichtprüfung, Owner-Abnahme
-- [ ] 39-09 39-SECURITY.md, secure-phase 39, Push des Branches, PR, CI
-- [ ] 39-10 Fast-Forward main, Tag v0.10.0 (je Freigabe)
-- [ ] 39-11 Signatur über das heruntergeladene Asset, Store-Submit über `store-submit.yml` (direct mode)
-- [ ] 39-12 Runbook-Nachweise, Push des Nachtrags, Übergabe der Antwortentwürfe
+- [x] 39-01 Eingangstor: Vorphasen mit secure-phase-Lauf auf main, Umfang, Worktree `release-0100`
+- [x] 39-02 Faktencheck README EN/DE/FR, docs, Server-Instruktion, CHANGELOG
+- [x] 39-03 Budget nach E1 (Freigabe `budget`)
+- [x] 39-04 Store-Text "New in 0.10.0", Freigabe, SHA-256-Pin
+- [x] 39-05 Version, CHANGELOG EN/DE/FR, Release-Notiz, PR-Text, Antwortentwürfe #61, #62, PR #54
+- [x] 39-06 Volltest NC34 mit Contacts und Forms
+- [x] 39-07 Sprachdurchsicht DE/EN/FR
+- [x] 39-08 Volltest NC35, Sichtprüfung, Owner-Abnahme
+- [x] 39-09 39-SECURITY.md, secure-phase 39, Push des Branches, PR, CI
+- [x] 39-10 Fast-Forward main, Tag v0.10.0 (je Freigabe)
+- [x] 39-11 Signatur über das heruntergeladene Asset, Store-Submit über `store-submit.yml` (direct mode)
+- [x] 39-12 Runbook-Nachweise, Push des Nachtrags, Übergabe der Antwortentwürfe
 4. Tag v0.10.0, Signatur über das heruntergeladene Asset, Store-Einreichung über `store-submit.yml` im Findling-Repo (direct mode), Katalog zeigt 0.10.0; jeder Schritt mit eigener Owner-Freigabe.
 
 ## Next

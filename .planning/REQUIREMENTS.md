@@ -87,11 +87,11 @@ Folgerung: drei neue Werkzeuge kosten geschätzt 2900 bis 3750 Bytes (rund 730 b
 
 ### Budget, Doku, Store, Release (BUDG, DOC, EXAPP), Phase 39
 
-- [ ] **BUDG-01**: Budget am gemessenen Endstand neu verankert (E-v1.9-03, falls bestätigt) mit Messzeile im Kopf von `scripts/check_tool_budget.py`; jedes neue Werkzeug unter 1400 Bytes; die Schalterliste `SWITCHES` umfasst `NC_MCP_FILES_UPDATE_ATTACHMENT`, falls PR #54 mitreist.
-- [ ] **DOC-06**: READMEs EN/DE/FR, `docs/` und Server-Instruktion sagen den Endstand: Werkzeugliste, Werkzeug- und Familienzahl, Bundle `forms`, Rechtetabelle, Schreibzusage um Kontakt anlegen und Formular anlegen präzisiert ("No share changes" bleibt wörtlich wahr), ehrliche Grenzen aus den Messungen; README-Faktencheck aller Sprachen; Doku-Wahrheits- und Zähltests grün.
-- [ ] **EXAPP-16**: Store-Text dreisprachig mit einer Zeile "New in 0.10.0"; Entwurf vor dem Release beim Owner; SHA-256-Pin erst nach Freigabe erneuert.
-- [ ] **EXAPP-17**: Release 0.10.0 im Store nach Runbook `docs/store-submission.md`: Version an allen Stellen, CHANGELOG EN/DE/FR, Volltest DE/EN/FR auf Nextcloud 34 und 35 mit Forms, secure-phase mit `threats_open: 0` vor dem Tag, CI grün einschließlich `canary-nc35`, Signatur über das heruntergeladene Asset, Store-Einreichung über `store-submit.yml` im Findling-Repo im direct mode; Push, Fast-Forward von `main`, Tag, Signatur und Submit je mit eigener Owner-Freigabe.
-- [ ] **EXAPP-18**: Antwortentwürfe für #61, #62 und PR #54 (Dank an Excauboi, kurz, ohne Schließwörter) liegen vor; gepostet wird erst nach dem Store-Release, vom Owner.
+- [x] **BUDG-01** (complete 2026-12-11, Plan 39-03: Budget 30000 nach E1 am Endstand 25900/19550, Messzeile im Kopf von check_tool_budget.py; groesstes Werkzeug files_upload 1377): Budget am gemessenen Endstand neu verankert (E-v1.9-03, falls bestätigt) mit Messzeile im Kopf von `scripts/check_tool_budget.py`; jedes neue Werkzeug unter 1400 Bytes; die Schalterliste `SWITCHES` umfasst `NC_MCP_FILES_UPDATE_ATTACHMENT`, falls PR #54 mitreist.
+- [x] **DOC-06** (complete 2026-12-11, Plaene 39-02/39-07: Faktencheck und Sprachdurchsicht EN/DE/FR, Doku-Wahrheitstests gruen): READMEs EN/DE/FR, `docs/` und Server-Instruktion sagen den Endstand: Werkzeugliste, Werkzeug- und Familienzahl, Bundle `forms`, Rechtetabelle, Schreibzusage um Kontakt anlegen und Formular anlegen präzisiert ("No share changes" bleibt wörtlich wahr), ehrliche Grenzen aus den Messungen; README-Faktencheck aller Sprachen; Doku-Wahrheits- und Zähltests grün.
+- [x] **EXAPP-16** (complete 2026-12-11, Plan 39-04: Variante N freigegeben 10.12., Pin ec397832...): Store-Text dreisprachig mit einer Zeile "New in 0.10.0"; Entwurf vor dem Release beim Owner; SHA-256-Pin erst nach Freigabe erneuert.
+- [x] **EXAPP-17** (complete 2026-12-11, Plaene 39-05 bis 39-12: Release 0.10.0 im Store, jede Freigabe einzeln in raw/39-freigaben.txt): Release 0.10.0 im Store nach Runbook `docs/store-submission.md`: Version an allen Stellen, CHANGELOG EN/DE/FR, Volltest DE/EN/FR auf Nextcloud 34 und 35 mit Forms, secure-phase mit `threats_open: 0` vor dem Tag, CI grün einschließlich `canary-nc35`, Signatur über das heruntergeladene Asset, Store-Einreichung über `store-submit.yml` im Findling-Repo im direct mode; Push, Fast-Forward von `main`, Tag, Signatur und Submit je mit eigener Owner-Freigabe.
+- [x] **EXAPP-18** (complete 2026-12-11: Entwuerfe lagen seit 39-05; gepostet nach dem Store-Release am 11.12., auf ausdrueckliche Owner-Anweisung durch Claude ueber das Owner-Konto, #61/#62/#66 geschlossen, PR #54 kommentiert): Antwortentwürfe für #61, #62 und PR #54 (Dank an Excauboi, kurz, ohne Schließwörter) liegen vor; gepostet wird erst nach dem Store-Release, vom Owner.
 
 ## Future Requirements (deferred)
 
@@ -129,6 +129,6 @@ Stand 27.11.2026: Der Owner hat alle Punkte 1 bis 9 nach den Empfehlungen entsch
 | SHARE-01 bis SHARE-03 | 36.1 | Complete (2026-11-28; gemeinsame Hilfsfunktion `clients/shared_names.py`, Livebeleg NC 34 und NC 35 in 36.1-07 und 36.1-12, unabhängige secure-phase `status: closed`, `threats_open: 0`; auf `main` mit PR #70) |
 | FORM-01 bis FORM-07 | 37 | Complete (2026-12-09; Forms kam über PR #65, Referenzmatrix FORM-01 und Live-Vergleich auf NC 34 und NC 35, FORM-07 mit `option-a` über die installierte ExApp-Kette belegt; Buchführung in PR #77) |
 | FUPD-01 bis FUPD-03 | 38 | Pending (Owner-Bestätigung) |
-| BUDG-01, DOC-06, EXAPP-16 bis EXAPP-18 | 39 | Pending |
+| BUDG-01, DOC-06, EXAPP-16 bis EXAPP-18 | 39 | Complete (2026-12-11) |
 
 Abdeckung: 24 Requirements, alle genau einer Phase zugeordnet.
