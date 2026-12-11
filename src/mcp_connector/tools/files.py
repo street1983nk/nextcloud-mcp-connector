@@ -447,7 +447,7 @@ async def read(
     content, used = _decode(data, target)
     result: dict = {
         "path": target,
-        "content": content,
+        "text": content,
         "size": size,
         "content_type": content_type,
         # The CAS handle of files_update. Every slice carries the same value as long as
@@ -539,7 +539,7 @@ async def read_as_markdown(
     content = markdown[offset : offset + max_chars]
     result: dict = {
         "path": target,
-        "content": content,
+        "text": content,
         "content_type": content_type,
         "format": converted.format,
         "size": size,

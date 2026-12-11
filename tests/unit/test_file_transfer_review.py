@@ -185,7 +185,7 @@ async def test_empty_files_never_trigger_unbounded_get(
         with respx.mock as mock:
             operation = files.download if binary else files.read
             result = await operation(NcClients(client, CREDS), "/empty.txt")
-            assert result["content"] == (b"" if binary else "")
+            assert result["content" if binary else "text"] == (b"" if binary else "")
             assert result["truncated"] is False
             assert not mock.calls
 

@@ -557,7 +557,7 @@ async def test_a_known_entry_that_does_not_fit_falls_back_to_the_stat(
         routes = instance.mount(mock)
         answer = await files_tools.read(fresh(), NODES["11"].path, known=entry)
     assert routes["propfind"].call_count == 1
-    assert answer["content"] == NODES["11"].content.decode()
+    assert answer["text"] == NODES["11"].content.decode()
 
 
 # --- chatgpt.fetch(file) and file_entries --------------------------------------------------
