@@ -355,3 +355,31 @@ Ein Mess-Spike gegen echte Instanzen vor dem ersten Produktcode (Phase 30), `fil
 | Kalenderzeit | 7 Tage | 1 Tag | 5 Tage (21.-25.08.) | 2 Tage (25.-26.08.) | 1 Tag (28.08.) | 4 Tage (28.-31.08.) | 9 Tage (18.-26.09.) | 6 Tage (26.09.-01.10.) | 18 Tage (28.10.-14.11.), Phasen 30 bis 34 in 4 Tagen (11.-14.11.) |
 | Verifier-Gap-Runden | 1 (Phase 5) | 1 (Phase 6, CLIENT-04) | 0 (alle 4 Phasen passed im ersten Lauf) | 0 (beide Phasen passed im ersten Lauf) | 0 (beide Phasen passed im ersten Lauf) | n. rek. (nachgetragen) | 0 (alle 5 Phasen passed) | 1 (Phase 27, Wanduhr, zwei Lückenpläne; dazu zwei CI-gebundene human_needed bis zum Push) | 2 (Phase 31 Nachtrag nach 4/5, Phase 32 Re-Verifikation nach 32-09 und 32-10; Phase 34 passed nach einem Runbook-Nachtrag auf Owner-Wort) |
 | Live-Releases im Milestone | 3 (0.1.0, 0.1.1, 0.1.2) | 0 (0.1.3-Kandidat wartet auf Owner-Freigabe) | 5 (0.1.4 bis 0.1.8, drei davon vorgezogen) | 1 (0.1.9) | 1 (0.1.10) | 1 (0.1.11) | 0 (Exchange-Pfad reist erst mit 0.3.0) | 0 (Filter reist mit 0.4.0; 0.3.1/0.3.2 nebenläufig außerhalb) | 5 (0.8.0 als Ziel; 0.7.0 bis 0.7.3 nebenläufig) |
+
+## Milestone: v1.9 , Forms und Kontakte anlegen
+
+**Shipped:** 2026-12-11 (Release 0.10.0 im Store)
+**Phasen:** 4 ausgefuehrt + 1 zurueckgestellt | **Plaene:** 45 (47 SUMMARYs, zwei gegenstandslos dokumentiert)
+
+### What Was Built
+
+`contacts_create` ohne Schalter (36), hereingeteilte Sammlungen ohne Eigentuemernamen (36.1, eingefuegt), die Forms-Werkzeuge aus dem Community-PR #65 von Excauboi nach eigener Referenzmessung und Review (37), und Release 0.10.0 mit neu verankertem Budget, zwei Volltests und fuenf Nachweisen (39). Phase 38 (PR #54) wurde bewusst zurueckgestellt: Termin schlaegt Umfang.
+
+### What Worked
+
+- Die Referenzmessung VOR der PR-Aufnahme (FORM-01) machte das Review des Forms-PR zu einem Abgleich gegen gemessene Wahrheit statt gegen Vermutungen; am Ende standen 144 von 144 Zellen gleich und 36 von 36 Rollen-Zellen.
+- Jede Aussenwirkung (Push, Tag, Signatur, Submit, Rerun, Kommentar) hatte ihre eigene Owner-Frage mit woertlich protokollierter Antwort; kein Schritt musste zurueckgenommen werden.
+- secure-phase als echter Pruefer statt Stempel: zwei Laeufe fanden insgesamt sieben Belegfehler im eigenen Vertragstext, alle am selben Tag berichtigt; die Register blieben wahr.
+- Ein Owner-Entscheid am richtigen Punkt (Q-38-01 option-c) hielt den Release-Termin, ohne den Beitragenden zu verlieren: die 0.10.1-Zusage ging am Release-Tag oeffentlich raus.
+
+### What Was Inefficient
+
+- Der Stichtag E-v1.9-07 lebte in NEXT/STATE laenger als in der Wirklichkeit: der Forms-PR war seit dem 02.12. gemergt, die Zeile "kein Forms-PR eingetroffen" wurde erst am 10.12. berichtigt (Lageanalyse auf Owner-Anweisung).
+- Dieselbe Belegfehler-Klasse zweimal: Negativ-Pruefungen liefen im verify, standen aber nicht als Zeile im Protokoll; erst der zweite secure-phase-Lauf machte daraus eine Arbeitsregel.
+- Werkzeugfallen kosteten Zeit: sed -i und io.open zerstoerten CRLF ganzer Dateien, das pytest-Fortschrittszaehlen stolperte ueber zweistellige Leerzeichen und eine von einer Testausgabe unterbrochene Zeile, und GitHubs Concurrency cancelte einen main-Lauf ohne Testergebnis.
+
+### Key Lessons
+
+- Eine Belegzeile, die nur in der Shell lief, ist kein Beleg; sie muss in der Datei stehen, die der Vertrag zitiert (jetzt Dauerregel, zweimal erzwungen).
+- Tag-Art messen statt erinnern: v0.9.1 ist lightweight, die Handover-Notiz sagte "annotiert"; git cat-file -t schlaegt Gedaechtnis.
+- Ein von GitHub-Concurrency gecancelter Lauf ist kein roter Lauf, aber auch kein gruener: Rerun nur mit eigener Freigabe, beide Attempts ehrlich ins Protokoll.

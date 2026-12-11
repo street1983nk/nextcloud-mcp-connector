@@ -8,20 +8,15 @@ Ein schlankes MCP-only-ExApp für Nextcloud: Nutzer installieren es per Klick au
 
 Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer. Seit v1.7 auf Wunsch weniger: was das System-Tag `kein-ki` trägt, sieht er gar nicht.
 
-## Current Milestone: v1.9 Forms und Kontakte anlegen (Release 0.10.0)
+## Current Milestone: keines (v1.9 shipped 2026-12-11)
 
-**Goal:** Ein Assistent kann einen neuen Kontakt anlegen, Formulare der App Forms samt Antworten mit genau den Rechten der Ergebnisseite lesen und ein neues, unveröffentlichtes Formular anlegen, ohne dass eine bestehende Grenze aufweicht; Release 0.10.0 steht danach im Store.
+Der naechste Zyklus startet mit /gsd:new-milestone, sobald das Owner-Thema feststeht. Kandidatenliste 0.10.1 und weitere Vormerkungen: siehe "Next Milestone Goals" und ROADMAP "Next".
 
-**Target features:**
-- `contacts_create` (Issue #62, wir schreiben es; Excauboi am 26.11.2026: "Please go ahead with this one"): nur Anlegen über CardDAV mit `If-None-Match: *`, neue UID, kein Ändern, kein Löschen, ohne eigenen Schalter (wie `calendar_create_event`)
-- `forms_browse` und `forms_create` (Issue #61, PR von Excauboi nach dem Muster von PR #54, noch nicht eröffnet): lesen mit genau den Rechten der Ergebnisseite von Forms; anlegen nur neu; keine Freigabe, kein öffentlicher Link, auch nicht hinter einem Schalter (README: "No share changes")
-- Kandidat, vom Owner zu bestätigen: PR #54 (Excauboi, `files_update` aus einem ChatGPT-Anhang hinter eigenem Schalter `NC_MCP_FILES_UPDATE_ATTACHMENT`), vom Owner im PR für 0.10.0 angekündigt ("still aiming for 0.10.0")
-- Werkzeugbudget vor dem Bau gemessen (27.11.2026): 22938 Bytes mit allen Schaltern (32 Werkzeuge), 18611 Bytes im Standard (27 Werkzeuge), Budget 26000, Decke je Werkzeug 1400; die drei neuen Werkzeuge passen nach Schätzung nicht in den Rest, deshalb Neuverankerung nach Hausregel E1 am gemessenen Endstand (Owner-Bestätigung offen)
-- Release 0.10.0 nach Runbook `docs/store-submission.md` mit Live-Validierung gegen eine echte Nextcloud mit Forms, Volltest DE/EN/FR, secure-phase vor dem Tag, CHANGELOG EN/DE/FR, README-Faktencheck aller Sprachen und Owner-Freigabe je Push, Tag, Store-Abgabe und Kommentar
-
-Die Phasenordner 25 bis 35 bleiben in .planning/phases/ liegen, weil Doku, Tests und Skripte auf sie verweisen (Entscheid beim v1.7-Abschluss, beim v1.8-Abschluss beibehalten; `phases.clear` läuft deshalb beim Start von v1.9 nicht).
+Die Phasenordner 25 bis 39 bleiben in .planning/phases/ liegen, weil Doku, Tests, Skripte und das Runbook auf sie verweisen (Entscheid beim v1.7-Abschluss, seitdem beibehalten).
 
 ## Current State
+
+**v1.9 shipped 2026-12-11, Release 0.10.0 im Store** (kein separates Milestone-Audit, wie v1.5 bis v1.8; 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt; vier secure-phase-Vertraege mit threats_open 0; 9694 Unit- und Contract-Tests, CI auf main 919c1fe9 gruen inkl. canary-nc35): Ein Assistent legt mit `contacts_create` einen neuen Kontakt an (neue Karte, neue UID, nie ersetzen, nie loeschen; ohne Nennung nur ins eigene Adressbuch). Hinter `NC_MCP_FORMS` (ab Werk aus) liest `forms_browse` Formulare, Fragen und Antworten mit genau den Rechten der Forms-Ergebnisseite (36/36 Rollen-Zellen gemessen) und legt `forms_create` ein neues, unveroeffentlichtes Formular ohne Freigabe und ohne oeffentlichen Link an; beide aus PR #65 von Excauboi nach eigener Referenzmessung. Hereingeteilte Adressbuecher, Kalender und Aufgabenlisten erscheinen ohne Eigentuemernamen. 28 Werkzeuge im Standard (19550 Bytes), 35 mit allen Schaltern (25900 Bytes), Budget 30000 nach E1. Release: lightweight Tag v0.10.0 auf fd75afa2, store-submit HTTP 201, fuenf Nachweise mit ZAHLEN-Gegenprobe; #61/#62/#66 beantwortet und geschlossen, PR #54 mit 0.10.1-Zusage kommentiert. ETag-Grenze (sekundengenau) dokumentiert statt verschleiert. Nebenlaeufig im Milestone-Zeitraum: 0.9.1 (28.11., Issue #60) und 0.9.2 (06.12., Issue #66).
 
 **v1.8 shipped 2026-11-14, Release 0.8.0 im Store** (kein separates Milestone-Audit, wie v1.5 bis v1.7; 33/33 Requirements, TMOD-07 seit 12.11. Out of Scope; Phasen 31 bis 33 goal-backward verifiziert, Phase 34 mit 48/48 must-haves, Phase 30 als Mess-Spike mit Messbericht docs/spike-tasks.md; 8217 Unit- und Contract-Tests, CI-Lauf 43580117707 auf main 00525cb grün inkl. canary-nc35): Ein Assistent legt mit `files_create_folder` Ordner an, wahlweise mit fehlenden Elternordnern (höchstens 10 je Aufruf), hinter Ausschluss `kein-ki`, Sandbox, Paartest, Kanarie und Audit (#44). Die zehnte Familie `tasks` sucht, liest und legt Aufgaben über CalDAV VTODO an, mit `task:`-Id über `fetch` und Suchprovider, ohne je still in eine fremdsichtbare Liste zu schreiben und ohne Deck-Karten (#32). Hinter `NC_MCP_TASKS_UPDATE` (ab Werk aus) hakt `tasks_complete` eine einzelne Aufgabe ab oder öffnet sie wieder, ändert `tasks_update` ihre Felder und verschiebt `tasks_move` sie samt Unteraufgaben in eine andere Liste, jeweils nur mit gelesener ETag; nichts löscht, auch keine Aufgabe. Die Schreibzusage ist in READMEs, Server-Instruktion, Doku und Store-Text darauf präzisiert und von einem Test gegen die Registry gehalten. 27 Werkzeuge im Standard (18770 Bytes), 31 mit allen Schaltern (22198 Bytes), Budget 26000. Release: Tag v0.8.0 auf b4b6518, store-submit HTTP 201; #32 und #44 beantwortet und geschlossen. Nebenläufig im Milestone-Zeitraum: Releases 0.7.0 (28.10.), 0.7.1 (02.11.), 0.7.2 (06.11.) und 0.7.3 (13.11.).
 
@@ -48,7 +43,11 @@ BL-12 MUCGPT-Verprobung wartet auf it@M-Antwort).
 
 ## Next Milestone Goals
 
-Kandidaten nach v1.8 (Stand 2026-11-14):
+Kandidaten nach v1.9 (Stand 2026-12-11):
+- **Release 0.10.1 (naechster natuerlicher Milestone):** PR #54 nach Rebase (Phase 38 reaktivieren, vier Review-Punkte offen, Antwort an Excauboi gepostet), ETag-Mitigation fuer `files_update`, Issue #59 content-zu-text (Testbuild dem Melder ZUGESAGT), Kommentarfix "frozen 27-tool", Adressfeld-Ueberlauf unter 480 px, MCPDeprecationWarning validate_token_resource
+- **Zugesagte Feature-Wuensche:** `files_move` als opt-in (Issue #52, Owner-Zusage vom 17.11.), `notes_update` (Issue #58)
+
+Aeltere Kandidaten (Stand v1.8, unveraendert gueltig):
 - **Tag-Alias `no-ai` neben `kein-ki`:** eigene kleine Phase nach 0.8.0 (Entscheid 13.11.2026); die Schreibweise beim Owner erfragen, bevor geplant wird. Berührt D-v1.7-01 (fester Tag-Name, keine Konfiguration), deshalb ein fester zweiter Name, kein Konfigurationswert
 - **Audit-Grund "unspecified" bei veraltetem ETag:** offen aus Phase 34 (34-11): ein mit veralteter ETag abgelehnter Schreibversuch trägt im Audit heute den Grund "unspecified"
 - **Forum-Post zu 0.8.0:** zurückgestellt, bis PII Redaction und Audio & Video Search fertig sind; der Owner postet
@@ -61,6 +60,10 @@ Kandidaten nach v1.8 (Stand 2026-11-14):
 
 ### Validated
 
+- ✓ Kontakt anlegen ohne Ueberschreib-Risiko , v1.9 (contacts_create live auf NC 34 und 35, 412 bei belegter UID, Ablehnung fuer generierte, fremde und nur-lesbare Buecher)
+- ✓ Forms lesen mit exakt den Rechten der Ergebnisseite , v1.9 (36/36 Rollen-Zellen gleich dem, was Forms gewaehrt; Community-PR nach Referenzmessung aufgenommen)
+- ✓ Geteilte Sammlungen ohne Eigentuemernamen , v1.9 (Phase 36.1, Antworten, Fehler, Hinweise und Suchtreffer gemessen)
+- ✓ Release-Pipeline mit Beleg-Disziplin , v1.9 (jede Aussenwirkung mit eigener Owner-Freigabe; Belegzeile muss in der Datei stehen, zweimal vom secure-phase-Lauf erzwungen)
 - ✓ Als ExApp per Klick aus dem Nextcloud App Store installierbar (AppAPI/Deploy Daemon) , v1.0 (Store-Release 0.1.0..0.1.2; Ein-Klick-Lücke via Declarative Admin-Settings geschlossen)
 - ✓ MCP-Spec-konformes OAuth 2.1 , v1.0 (Claude.ai und ChatGPT verbinden sich nur mit der Resource-URL; DCR, PKCE, Rotation mit Reuse-Detection)
 - ✓ Per-User-Verwaltung in den Nextcloud-Settings , v1.0 (Verbindungsseite unter Settings/Security, Pause wirkt an allen 4 Autorisierungspunkten)
@@ -158,6 +161,9 @@ Kandidaten nach v1.8 (Stand 2026-11-14):
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
+| PR #54 nicht in 0.10.0 (Q-38-01 option-c, 10.12.2026) | kein Rebase, vier Lesebefunde ungeklaert, keine Reaktion; Termin schlaegt Umfang | ✓ Good , 0.10.0 ohne Wartezeit im Store, PR #54 sauber auf 0.10.1 vertagt mit oeffentlicher Zusage |
+| ETag-Sekundengrenze dokumentieren statt Release anhalten (Weg A, 10.12.2026) | NC-Verhalten, kein 0.10.0-Delta; Produktgegenmittel als 0.10.1-Kandidat | ✓ Good , ehrliche Grenze in Threat-Model/Privacy/Hardening, Release puenktlich |
+| Issue-Antworten nach dem Store-Release direkt posten lassen (Owner hebt D-39-06 am 11.12. auf) | Melder warten; Entwuerfe waren freigegeben, Release war draussen | ✓ Good , drei Issues am Release-Tag geschlossen, Zusagen oeffentlich |
 | MCP-only-ExApp statt Standalone-Server oder context_agent-Konkurrenz | Explizit nachgefragte, unbesetzte Nische (context_agent#203); Store-Distribution = Zugänglichkeits-Vorsprung | ✓ Good , im Store gelandet, Nische bestätigt (Release-Ankündigung in #203 positiv aufgenommen) |
 | OAuth 2.1 nach MCP-Authorization-Spec als Kern-Differenzierer | Meistgefordertes Feature im Ökosystem (context_agent#74); niemand hat es | ✓ Good , Claude.ai und ChatGPT verbinden plug-and-play, E2E gemessen |
 | Kuratiert schlank (~15-20 Tools) statt Tool-Flut | Client-Tool-Limits real; Platzhirsch hat Breite schon; Schema-Diät-Patterns vorhanden | ✓ Good , 16 Tools bei 11268/12500 Bytes Budget |

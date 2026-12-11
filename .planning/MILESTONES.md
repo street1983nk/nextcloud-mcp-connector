@@ -1,5 +1,29 @@
 # Milestones
 
+## v1.9 Forms und Kontakte anlegen (Shipped: 2026-12-11)
+
+**Phases completed:** 4 Phasen ausgeführt (36, 36.1, 37, 39), 45 Pläne (47 SUMMARYs, 37-06 und 37-09 gegenstandslos dokumentiert); Phase 38 (PR #54) per Owner-Entscheid Q-38-01 vom 10.12.2026 zurückgestellt, Kandidat 0.10.1
+**Umfang:** 71 Commits, 487 Dateien, +57.770/-792 Zeilen, 2026-11-27 bis 2026-12-11 (15 Tage; ab e7b144d9, dem Commit, der v1.9 aufsetzte, bis 919c1fe9)
+**Endstand:** 9694 Unit- und Contract-Tests grün (35 skipped) auf dem Release-Baum, Gesamtlauf gleiche Zahl; ruff, pyright 0, vulture leer; Budget nach E1 neu verankert auf 30000: 19550 Bytes für 28 Werkzeuge im Standard, 25900 für 35 mit allen Schaltern, größtes Werkzeug files_upload 1377; CI auf main 919c1fe9 grün (CI 48734815150, Security 48734815059, Scorecard); VIER secure-phase-Verträge, alle threats_open 0 (36 mit Nachlauf 60/60, 36.1 mit 61 Zeilen, 37 mit 74 Einträgen, 39 zweimal: vor dem Push und nach dem Release, mit je am selben Tag berichtigten Belegfehlern)
+
+**Key accomplishments:**
+
+- Phase 36: `contacts_create` im Bundle `contacts`, ohne eigenen Schalter: legt genau eine neue Karte mit neuer UID an (`If-None-Match: *`), ersetzt, ändert und löscht nie; ohne `addressbook` nur ins eigene Buch `contacts`, in ein geteiltes Buch nur bei Nennung, in ein generiertes nie; belegte UID antwortet 412; Audit ohne Kontaktinhalt; live auf Nextcloud 34 und 35 mit Ablehnungs-Negativtests.
+- Phase 36.1 (eingefügt auf Owner-Wunsch): Adressbücher, Kalender und Aufgabenlisten, die ein anderes Konto hereingeteilt hat, erscheinen ohne Eigentümernamen und ohne dessen User-Id, in Antworten, Fehlern, Hinweisen und Suchtreffern; Event-Ids geteilter Kalender tragen einen neutralen Schlüssel, `fetch` nimmt die alte Form weiter an.
+- Phase 37: Forms aus PR #65 von Excauboi, nach eigener Referenzmessung (FORM-01) und Review aufgenommen: `forms_browse` (Formulare, Fragen, Antworten nur mit den Rechten der Forms-Ergebnisseite, 36 von 36 Rollen-Zellen gleich dem, was Forms gewährt) und `forms_create` (nur Neuanlage, startet ungeteilt, ohne öffentlichen Link), beide opt-in hinter `NC_MCP_FORMS`; Differenzmessung 144 von 144 Zellen gleich, FORM-07 über die installierte Kette mit 72 von 72 Zellen auf NC 34 und 35.
+- Phase 39: Release-Disziplin wie im Runbook: Faktencheck und Sprachdurchsicht EN/DE/FR, Budget-Neuverankerung nach E1, Store-Texte "New in 0.10.0" mit Owner-Freigabe und neuem Pin (ec397832…), zwei Volltests (NC 34.0.3 und 35.0.0, 28/30/35 Werkzeuge je Schalterstand, gemeinsame Sichtprüfung in drei Breiten hell und dunkel), jede Außenwirkung mit eigener Owner-Freigabe (merge-main, rerun-security, tag, signatur, submit, push-runbook, push-buchfuehrung), fünf Nachweise mit ZAHLEN-Gegenprobe 40/40.
+- ETag-Befund dokumentiert statt verschleiert: Nextcloud vergibt sekundengenaue Datei-ETags, zwei Writes in derselben Sekunde teilen den ETag; als Grenze in Threat-Model, Privacy- und Hardening-Doku beschrieben (Weg A, Owner 10.12.), Produktgegenmittel ist 0.10.1-Kandidat.
+
+**Released:** 0.10.0 im Store am 2026-12-11: PR #83 per Fast-Forward in main (fd75afa2), lightweight Tag v0.10.0 (gleiche Art wie v0.9.1, gemessen), release-Workflow 48721315841 (Image amd64+arm64, Manifest a951f1b1…, Asset 72251 Bytes, sha256 ef834647…), Signatur über das heruntergeladene Asset Verified OK, `.sig` (512 Bytes) am Release, store-submit HTTP 201 um 05:46Z (Workflow-Lauf 48723113975 im Findling-Repo, direct mode), Katalog und Detailseite mit 0.10.0; Issues #61 und #62 beantwortet und geschlossen, #66 (behoben in 0.9.2) mit Abschlusskommentar geschlossen, PR #54 mit 0.10.1-Zusage kommentiert, Nachfass-Kommentare auf #59 (content-Schlüssel-Befund, Testbuild zugesagt) und #53 (gepostet von Claude per Owner-Anweisung vom 11.12., wie beim v1.8-Abschluss). Nebenläufig im Milestone-Zeitraum: 0.9.1 (28.11., Konto-Id in DAV-Pfaden, Issue #60) und 0.9.2 (06.12., OAuth-Anmeldung, Issue #66) als Quick-Releases außerhalb der Milestone-Phasen.
+
+**Offen für später:** 0.10.1-Kandidaten: PR #54 nach Rebase (Phase 38 reaktivieren), ETag-Mitigation für `files_update`, Kommentarfix "frozen 27-tool" (`__init__.py:280/283`), Adressfeld-Überlauf unter 480 px, Issue #59 content-zu-text (Testbuild dem Melder zugesagt), MCPDeprecationWarning `validate_token_resource` (deps.py:247, erst mit mcp 3.0 relevant). Beim Melder offen: #53 (Bestätigung der 0.9.0-Umformulierung erfragt), #52 (`files_move`, als opt-in zugesagt), #58 (`notes_update`). Weiter vorgemerkt: Tag-Alias `no-ai` neben `kein-ki`, Audit-Grund "unspecified" bei veraltetem ETag, Forum-Post zurückgestellt bis PII Redaction und Audio & Video Search fertig sind.
+
+**Hinweis Audit:** Ein separates Milestone-Audit wurde wie bei v1.5 bis v1.8 nicht gefahren; die Aussagen stammen aus den Phase-Verifikationen, den Rohprotokollen (raw/) und erstmals aus vier secure-phase-Verträgen mit threats_open 0. Zweimal fand der secure-phase-Lauf Belegfehler im eigenen Vertragstext (Zitate ohne Zeile in der Datei, Greps nur im verify); beide Male am selben Tag berichtigt. Lehre als Regel: eine Belegzeile, die nur in der Shell lief, ist kein Beleg.
+
+**Hinweis Archiv:** Wie seit v1.7 bleiben die Phasenordner 36 bis 39 unter .planning/phases/: docs/store-submission.md zitiert die Rohprotokolle der Phase 39, die Verträge der Phasen 36 bis 37 werden von 39-SECURITY.md referenziert, und Phase 38 ist als zurückgestellte Phase weiter aktiv.
+
+---
+
 ## v1.8 Tasks-Bundle und Ordner anlegen (Shipped: 2026-11-14)
 
 **Phases completed:** 5 phases (30 bis 34), 50 plans, 163 tasks

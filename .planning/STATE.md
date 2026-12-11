@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v1.9
 milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
-status: phase-39-complete
-last_updated: "2026-12-11T08:15:00.000Z"
-last_activity: 2026-12-11, Release 0.10.0 im Store und Phase 39 abgehakt (12/12 Plaene, secure-phase SECURED mit fuenf berichtigten Belegfehlern)
+status: milestone-complete
+last_updated: "2026-12-11T09:30:00.000Z"
+last_activity: 2026-12-11, Milestone v1.9 geschlossen (Owner-Entscheid): Archive, MILESTONES-Eintrag, PROJECT-Evolution, Retro; davor Release 0.10.0 im Store und Phase 39 abgehakt
 progress:
   total_phases: 5
   completed_phases: 4
@@ -20,7 +20,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-27)
 
 **Core value:** Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer.
-**Current focus:** Milestone v1.9: RELEASE 0.10.0 IST IM STORE (11.12.2026, Tag v0.10.0 auf fd75afa2, Submit HTTP 201, Katalog zeigt 0.10.0). Phase 39 complete (12/12), Phase 38 bleibt ZURÜCKGESTELLT (PR #54, Kandidat 0.10.1). Offen nur der Milestone-Abschluss (Owner-Entscheid, /gsd:complete-milestone) und die 0.10.1-Kandidatenliste (39-12-SUMMARY).
+**Current focus:** KEIN aktives Milestone: v1.9 ist geschlossen (11.12.2026, Release 0.10.0 im Store; Archiv milestones/v1.9-*.md, Eintrag in MILESTONES.md). Naechster Zyklus per /gsd:new-milestone; natuerlicher Kandidat ist 0.10.1 (PR #54 nach Rebase, ETag-Mitigation, #59 content-zu-text Testbuild ZUGESAGT, Kommentarfix, Ueberlauf 480 px, MCPDeprecationWarning). REQUIREMENTS.md ist archiviert und geloescht, bis /gsd:new-milestone eine neue anlegt.
 
 ## Current Position
 
