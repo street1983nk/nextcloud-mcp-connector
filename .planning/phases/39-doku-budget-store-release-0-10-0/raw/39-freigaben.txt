@@ -54,3 +54,5 @@ FREIGABE push-buchfuehrung antwort=push datum=2026-12-11
 ANTWORT wortlaut="Ok" datum=2026-12-11 (Frage: drei Buchfuehrungs-Commits pushen; Hausregel Owner-Ok ist Go; die Milestone-Frage blieb offen und wird einzeln gestellt)
 FREIGABE milestone-v19 antwort=schliessen datum=2026-12-11
 ANTWORT wortlaut="Deine Empfehlung" datum=2026-12-11 (Frage: Milestone v1.9 schliessen oder offen lassen; Empfehlung war schliessen, Phase 38 als zurueckgestelltes Item)
+FREIGABE push-milestone-archiv antwort=push datum=2026-12-11
+ANTWORT wortlaut="Ja" datum=2026-12-11 (Frage: Archiv-Commit 44631e6c auf main und plan/release-0100 pushen)
