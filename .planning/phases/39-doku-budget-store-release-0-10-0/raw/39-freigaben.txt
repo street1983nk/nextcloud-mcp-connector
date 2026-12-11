@@ -39,3 +39,5 @@ FREIGABE tag-v0.10.0 antwort=tag datum=2026-12-11
 ANTWORT wortlaut="Ja go" datum=2026-12-11 (Frage: Tag v0.10.0 auf fd75afa2 setzen und pushen, Antwort tag oder warten)
 FREIGABE signatur antwort=signieren datum=2026-12-11
 ANTWORT wortlaut="Ja go" datum=2026-12-11 (Frage: heruntergeladenes Asset v0.10.0 signieren und .sig ans Release haengen)
+FREIGABE submit antwort=workflow datum=2026-12-11
+ANTWORT wortlaut="Go mit deiner Empfehlung" datum=2026-12-11 (Frage: Store-Submit 0.10.0, Optionen workflow, owner-formular, warten; Empfehlung war workflow)

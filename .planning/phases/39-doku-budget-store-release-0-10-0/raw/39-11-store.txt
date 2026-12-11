@@ -2,3 +2,10 @@
 DOWNLOAD groesse=72251 sha256=ef834647e6864b6e44958304a67cdfcd88dfa831d5a18b364d2e63933d5c21e7 (gh release download v0.10.0, Groesse gleich ASSET-Zeile aus 39-10)
 SIGNATUR verify=Verified OK groesse=512 (openssl dgst -sha512 -sign mit ~/.nextcloud/certificates/mcp_connector.key, Verify gegen pubkey aus mcp_connector.crt)
 SIG-UPLOAD ja (gh release upload v0.10.0)
+# Task 3: Workflow-Eingaben
+WORKFLOW-EINGABEN store-submit.yml (street1983nk/nextcloud-search) tag=Release-Tag-ignoriert-im-direct-mode register=bool-nur-Erstanmeldung direct_download=Download-URL-direct-mode direct_signature=Base64-Signatur-zu-direct_download gleich_wie_0.9.x=ja (gelesen 2026-12-11 per gh workflow view --yaml; Token bleibt Secret APPSTORE_TOKEN des Workflows)
+# Task 4: Store-Submit
+SUBMIT weg=workflow run=48723113975 http=201 datum=2026-12-11 (store-submit.yml street1983nk/nextcloud-search, direct mode, Lauf success 05:46 UTC)
+SUBMIT-LOG direct release: HTTP 201
+STORE-API erste Gegenprobe 05:50 UTC: appapi_apps.json listet noch 0.9.2 als neueste (Katalog-Cache laut Runbook ca. 12 Minuten), Store-Seite 200; Nachpruefung folgt
+SCRATCH geloescht=ja (Asset, .sig, pub.pem, sig.b64)
