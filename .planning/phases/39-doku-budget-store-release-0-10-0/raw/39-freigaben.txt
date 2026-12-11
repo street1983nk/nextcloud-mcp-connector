@@ -50,3 +50,5 @@ FREIGABE kommentar-59 antwort=statuskommentar datum=2026-12-11 (issuecomment-761
 FREIGABE kommentar-53 antwort=nachfrage datum=2026-12-11 (issuecomment-7611694780: Rueckfrage ob die Warnung seit 0.9.0/0.10.0 weg ist, Schliessen erst nach Bestaetigung)
 FREIGABE push-runbook antwort=push datum=2026-12-11
 ANTWORT wortlaut="Go" datum=2026-12-11 (Frage: Nachtrag per Fast-Forward auf main und plan/release-0100 pushen; Empfehlung push, davor "Soll ich mit push fahren?")
+FREIGABE push-buchfuehrung antwort=push datum=2026-12-11
+ANTWORT wortlaut="Ok" datum=2026-12-11 (Frage: drei Buchfuehrungs-Commits pushen; Hausregel Owner-Ok ist Go; die Milestone-Frage blieb offen und wird einzeln gestellt)
