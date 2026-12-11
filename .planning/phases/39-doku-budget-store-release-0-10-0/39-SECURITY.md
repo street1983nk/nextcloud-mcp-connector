@@ -7,7 +7,7 @@ asvs_level: 1
 block_on: high
 register_authored_at_plan_time: true
 created: 2026-12-11
-audited_head: 2497fcde
+audited_head: 2af8b5f7
 ---
 
 # Phase 39: Security
@@ -90,6 +90,25 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | T-39-QP-06 | Destruktiv-Gate mit den neuen Aufrufstellen grün | tests/contract/test_no_destructive_calls.py | Lauf 2026-12-11 auf HEAD 2497fcde: 134 passed, exit=0 |
 | T-39-QP-07 | pr54-Schema | entfällt | pr54=nein, kein Anhang-Code im Umfang (raw/39-01-tor.txt) |
 
+### Register aus 39-10 bis 39-12 (Release-Schritte, nach dem Release geschlossen)
+
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-39-10-01 | Tampering (Tag auf ungeprüftem Stand) | git tag | mitigate | CLOSED | Tag erst nach acht CI-MAIN-success-Zeilen auf fd75afa2 und FREIGABE tag-v0.10.0; PRUEFUNG vor=tag bereich leer, tag_auf_main=ja (raw/39-10-release.txt) |
+| T-39-10-02 | Tampering (History umgeschrieben) | main | mitigate | CLOSED | nur Fast-Forward nach FREIGABE merge-main, kein force; Diff gegen CI-SHA nur Planung plus belegter Datums-Commit ed3d9bb6 (VORAUS ueber_branch_nur_planung=ja-plus-datum) |
+| T-39-10-03 | Denial of Service (Installationen brechen) | Release-Asset, Image | mitigate | CLOSED | kein Asset gelöscht, kein Tag umgeschrieben; NACHWEIS asset status=302,200 groesse=72251 nach dem Release (raw/39-12-nachweise.txt) |
+| T-39-10-04 | Repudiation (falsches Datum im signierten Archiv) | CHANGELOG*.md | mitigate | CLOSED | DATUM-Prüfung vor dem Fast-Forward (gleich=angepasst, Commit ed3d9bb6) und am Tag gegen main (DATUM tag=2026-12-11 changelog_main=2026-12-11 gleich=ja) |
+| T-39-11-01 | Information Disclosure | Signaturschlüssel | mitigate | CLOSED | Schlüssel nur als Pfad an openssl; Negativ-Grep PRIVATE KEY über den Phasenordner 0 Treffer; SCRATCH geloescht=ja (raw/39-11-store.txt) |
+| T-39-11-02 | Tampering (falsche Bytes signiert) | Asset | mitigate | CLOSED | DOWNLOAD groesse=72251 gleich ASSET-Zeile aus 39-10, sha256 ef834647…, SIGNATUR verify=Verified OK |
+| T-39-11-03 | Spoofing (Submit ohne Auftrag) | Store | mitigate | CLOSED | FREIGABE signatur und FREIGABE submit je mit eigener Owner-Antwort vor dem Schritt (raw/39-freigaben.txt) |
+| T-39-11-04 | Information Disclosure | Store-Token | mitigate | CLOSED | Token blieb Secret APPSTORE_TOKEN des Workflows; kein Token in Datei, Commit oder Protokoll (Negativ-Grep über raw/39-11-store.txt) |
+| T-39-11-05 | Tampering (falsche Workflow-Eingaben) | store-submit.yml | mitigate | CLOSED | WORKFLOW-EINGABEN aus der YAML gelesen, gleich_wie_0.9.x=ja; direct_download ist die street1983nk-Release-URL |
+| T-39-12-01 | Repudiation (unbelegte Zahl) | docs/store-submission.md | mitigate | CLOSED | ZAHLEN gesamt=40 gefunden=40 mit Positivkontrolle (gepflanzte Zahl wird nicht gefunden); Katalog-Nachmessung in der Step-8-Zeile geschlossen (raw/39-12-nachweise.txt) |
+| T-39-12-02 | Information Disclosure | Nachweisausgaben | mitigate | CLOSED | Ausgaben zuerst im Scratchpad, ghcr-Token nur im Scratchpad und nie protokolliert; Protokollzeilen tragen nur Zahlen und öffentliche Werte |
+| T-39-12-03 | Spoofing (Kommentar ohne Auftrag) | Issues #61, #62, #66, #53, #59, PR #54 | mitigate | CLOSED | Owner-Anweisung vom 11.12. (ANTWORT-Zeile in raw/39-freigaben.txt) hob D-39-06 für diese Runde auf; je Ziel eine FREIGABE-kommentar-Zeile; #61/#62 mit den in 39-09 freigegebenen Entwürfen unverändert, PR #54 mit einer belegten Faktenanpassung |
+| T-39-12-04 | Repudiation (Phase ohne Sicherheitsvertrag abgehakt) | 39-SECURITY.md | mitigate | CLOSED | dieser Nachtrag; erneuter Lauf von /gsd:secure-phase 39 vor dem Abhaken an die Hauptsitzung übergeben (39-12-SUMMARY) |
+| T-39-12-05 | Tampering (Issue ungewollt geschlossen) | Antworten | mitigate | CLOSED | Schließwort-Grep über alle geposteten Texte vor dem Posten (closes_woerter=0 in den PRUEFUNG-Zeilen; die Texte selbst tragen kein Schließwort vor einer Nummer); geschlossen wurden #61, #62, #66 ausdrücklich auf Owner-Anweisung über gh issue close |
+
 ## Contracts of phases 36 to 38
 
 | Phase | Vertrag | threats_open | audited_head | Code seit dem Audit |
@@ -119,6 +138,7 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | 2026-12-11 | Vertrag der Phase 39 verfasst (39-09 Task 1) | threats=36, closed=33, open=3 (alle drei erst mit dem Push) |
 | 2026-12-11 | Push, PR #83 als Entwurf, CI 8 von 8 Jobs success im ersten Lauf (sha c6b0ade9) | T-39-09-01, -02 und -04 mit Beleg geschlossen; threats_open bleibt 0 |
 | 2026-12-11 | /gsd:secure-phase 39 by the main session (State A, HEAD 5bff3f85) | threats_open 0; keine Implementierungslücke. Zwei Belegfehler im Vertragstext gefunden und berichtigt: die Zeile `SCAN task4` fehlte im Protokoll (Scan nachgeholt, treffer=0 mit Positivkontrolle), und die Beschreibung zu T-39-QP-05 verschwieg den einen PATCH des Forms-Clients (Text berichtigt, Minderung war vorhanden und in 37 auditiert). Dazu AR-39-04 nachgetragen, der `partial`-Status der Vorphase 37 benannt und zwei Zitatfehler berichtigt |
+| 2026-12-11 | Nachtrag nach dem Release (39-10 bis 39-12): Fast-Forward, Tag, Workflow, Signatur, Submit, Nachweise; Register um 14 Einträge ergänzt, alle CLOSED | threats_open bleibt 0; audited_head 2af8b5f7 |
 
 ## Sign-Off
 
