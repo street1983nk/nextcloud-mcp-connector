@@ -41,3 +41,8 @@ FREIGABE signatur antwort=signieren datum=2026-12-11
 ANTWORT wortlaut="Ja go" datum=2026-12-11 (Frage: heruntergeladenes Asset v0.10.0 signieren und .sig ans Release haengen)
 FREIGABE submit antwort=workflow datum=2026-12-11
 ANTWORT wortlaut="Go mit deiner Empfehlung" datum=2026-12-11 (Frage: Store-Submit 0.10.0, Optionen workflow, owner-formular, warten; Empfehlung war workflow)
+ANTWORT wortlaut="0.10 ist im Store gelistet , geh die issues durch , antworte und Schliesse die die schon durch sind , die anderen die ungeklaert sind nachgehen" datum=2026-12-11 (Owner hebt D-39-06 fuer diese Runde auf: Claude postet direkt ueber das gh-Konto des Owners)
+FREIGABE kommentar-61 antwort=gepostet-und-geschlossen datum=2026-12-11 (issuecomment-7611660030, Text = freigegebener Entwurf 39-05 unveraendert)
+FREIGABE kommentar-62 antwort=gepostet-und-geschlossen datum=2026-12-11 (issuecomment-7611661008, Text = freigegebener Entwurf 39-05 unveraendert)
+FREIGABE kommentar-66 antwort=abschlusskommentar-und-geschlossen datum=2026-12-11 (neuer kurzer Text: Fix in 0.9.2, 0.10.0 im Store, Bewertungsbitte nach Entscheid 27.11.)
+FREIGABE kommentar-pr54 antwort=gepostet-bleibt-offen datum=2026-12-11 (issuecomment-7611663297, Text = Entwurf 38 mit einer Anpassung: "is being prepared now and will ship" zu "is out now and shipped", weil das Release inzwischen draussen ist)
