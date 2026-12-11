@@ -1,0 +1,8 @@
+# 39-10 Task 1: Datum, Voraussetzungen und Owner-Frage Fast-Forward
+DATUM changelog=2026-12-10 heute=2026-12-11 gleich=angepasst
+DATUM-COMMIT ed3d9bb6 (nur die drei Kopfzeilen, je Datei eine entfernte und eine hinzugefuegte Zeile, CRLF erhalten; Gates gruen: pytest-unit-contract 9694/35, Budget 25900 und 19550 bei Decke 30000, ruff check und format, pyright 0, vulture leer; Gesamtlauf uv run --no-sync pytest -q -p no:xdist exit=0 passed=9694 skipped=35 failed=0, aus den Fortschrittszeilen gezaehlt, eine Zeile durch die Testausgabe MESSWERT kettenbericht unterbrochen; zwei bekannte Warnungen: anyio CallSpec2, MCPDeprecationWarning validate_token_resource in deps.py:247, kein 0.10.0-Delta, Kandidat spaeter)
+VORAUS ci_pr_final_gruen=ja ci_sha=c6b0ade906d0c2f45909904f15e6ffe39813d11b
+VORAUS threats_open=0 secure_phase=2026-12-11
+VORAUS status_sauber=ja
+VORAUS head_hinter_origin_main=0
+VORAUS ueber_branch_nur_planung=ja-plus-datum

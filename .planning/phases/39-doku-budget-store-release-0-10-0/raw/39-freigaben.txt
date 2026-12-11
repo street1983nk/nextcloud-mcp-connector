@@ -31,3 +31,5 @@ ANTWORT wortlaut="Ja" datum=2026-12-11 (Frage: Volltest NC34 und NC35 abnehmen, 
 FREIGABE secure-phase antwort=threats_open=0 lauf=2026-12-11 datum=2026-12-11 grund=State A, HEAD 5bff3f85; 33 CLOSED, 3 planmäßig offen bis zum Push; keine Implementierungslücke; zwei Belegfehler im Vertragstext gefunden und noch am selben Tag berichtigt (fehlende Zeile SCAN task4, falsche Routenbeschreibung bei T-39-QP-05)
 FREIGABE push-branch antwort=push datum=2026-12-11
 ANTWORT wortlaut="Ja lass uns bald clearen" datum=2026-12-11 (Frage: Entwürfe in Ordnung, Branch pushen und PR als Entwurf anlegen; der zweite Satz betrifft die Sitzung, nicht den Push)
+FREIGABE merge-main antwort=merge datum=2026-12-11
+ANTWORT wortlaut="Ok" datum=2026-12-11 (Frage: Fast-Forward von main auf den Release-Stand von PR 83, Antwort merge oder warten; Tag ist eigene Frage)
