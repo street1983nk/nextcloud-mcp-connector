@@ -44,7 +44,7 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | T-39-03-03 | Repudiation | Kommentarzeilen | mitigate | CLOSED | MESSUNG und RECHNUNG, GEGENPROBE e1 22198->26000; Commit aa70bd49 |
 | T-39-04-01 | Repudiation | info.xml description | mitigate | CLOSED | raw/39-04-store-entwurf.md je Aussage mit Datei:Zeile, FREIGABE store-text Variante N |
 | T-39-04-02 | Denial of Service | info.xml | mitigate | CLOSED | test_exapp_env_setup.py grün vor dem Commit |
-| T-39-04-03 | Tampering | info.xml description | mitigate | CLOSED | test_write_promise_truth.py grün, Pin erneuert (ec397832) |
+| T-39-04-03 | Tampering | info.xml description | mitigate | CLOSED | tests/contract/test_write_promise_truth.py grün, Pin in tests/unit/test_store_texts_frozen.py erneuert (EXPECTED_SHA256 ab ec397832, kein Commit; Commit ist 6d089dc7) |
 | T-39-05-01 | Tampering | info.xml image-tag | mitigate | CLOSED | Manifest-Gate version = image-tag = Paketversion 0.10.0; Commit 240f8c14 |
 | T-39-05-02 | Tampering | uv.lock | mitigate | CLOSED | UVLOCK geaendert=1 nur_projekt=ja zeile=613, genau ein Zeilenpaar |
 | T-39-05-03 | Tampering (Issue oder PR geschlossen) | Entwürfe, Changelogs | mitigate | CLOSED | SCHLIESSWORT treffer=0, DASH treffer=0 mit Positivkontrolle |
@@ -61,9 +61,9 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | T-39-06-04 | Information Disclosure | forms_create | mitigate | CLOSED | LIVE forms_create shares=0 oeffentlich=nein |
 | T-39-06-05 | Denial of Service | Docker | mitigate | CLOSED | Gates vor jedem Start, fremde Container unberührt, DOCKER ende eigene=0 |
 | T-39-07-01 | Repudiation | Werkzeugtexte | mitigate | CLOSED | SPRACHE tools-list; sieben Funde unter src/ als Folgepunkte, FREIGABE textfix-src |
-| T-39-07-02 | Tampering | appinfo/info.xml | mitigate | CLOSED | STORETEXT keine Fehler, info.xml unverändert |
+| T-39-07-02 | Tampering | appinfo/info.xml | mitigate | CLOSED | STORETEXT keine Fehler, info.xml in 39-07 unverändert; gegen origin/main zwei Zeilen aus 240f8c14 (version, image-tag), Store-Texte gepinnt und grün |
 | T-39-07-03 | Tampering | src/ | mitigate | CLOSED | SRC-DELTA nur die Versionszeile aus 39-05 |
-| T-39-08-01 | Information Disclosure | raw/39-08-volltest-nc35.txt | mitigate | CLOSED | SCAN gesamt treffer=0 und SCAN task4 treffer=0, je mit Positivkontrolle |
+| T-39-08-01 | Information Disclosure | raw/39-08-volltest-nc35.txt | mitigate | CLOSED | SCAN task3 (:372), SCAN gesamt (:383) und SCAN task4 (:405, am 11.12. nachgetragen), je treffer=0 mit Positivkontrolle |
 | T-39-08-02 | Elevation of Privilege | contacts_create, forms_browse | mitigate | CLOSED | System-Buch und fremdes Buch abgelehnt, KETTENPROBE 36/36; Lücke profile_fields mit FREIGABE pf-nc35 |
 | T-39-08-03 | Tampering | Forms und Contacts auf nc35 | mitigate | CLOSED | APP store nc35 contacts und forms stabil=ja nightly=nein |
 | T-39-08-04 | Repudiation | CHANGELOG*, Notiz, PR-Text | mitigate | CLOSED | ABGLEICH nc35-aussage changelog=stimmt notiz=angepasst |
@@ -86,7 +86,7 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | T-39-QP-02 | kein zweiter Schreibversuch nach einer Ablehnung | carddav.py:676 "A refusal is not repeated" | derselbe 412-Fall, danach kein weiterer PUT im Protokoll |
 | T-39-QP-03 | nie in ein generiertes Buch | tools/contacts.py:371-373 (Abweisung vor der Anfrage), :348 | KETTE contacts_create fall=system_buch fehler=ja auf NC34 und NC35 |
 | T-39-QP-04 | Audit ohne Inhalt, nur Parameternamen | audit/allowlist.py:1-5, audit/accounts.py:42 | SCAN gesamt treffer=0 in beiden Volltesten, mit Positivkontrolle |
-| T-39-QP-05 | Forms ohne Freigabe-Route, ohne Veröffentlichungsfeld, ohne ändernde oder löschende Route | nextcloud/clients/forms.py nur `ocs_get`/`ocs_post`; Ziele :178, :211-213, :301-304; :32 weist `ownerId` und `access` vor der Anfrage ab | LIVE forms_create shares=0 oeffentlich=nein (39-06:233); FORMS-GESAMT freigaben=0 vorher und nachher auf beiden Instanzen |
+| T-39-QP-05 | Forms ohne Freigabe-Route, ohne Veröffentlichungsfeld, ohne löschende Route; genau ein PATCH mit fester Schlüsselmenge | nextcloud/clients/forms.py: POST auf :178, :211-213, :301-304 und der einzige PATCH :279 (`_patch_created`, nur aus `create_form` :209 und :224); erlaubt sind allein `FORM_PATCH_KEYS` title, description (:66) und `QUESTION_PATCH_KEYS` isRequired, name (:69), alles andere wird vor der Anfrage abgewiesen (:267-277), `ownerId` und `access` sind damit ausgeschlossen (:32); kein DELETE; der PATCH ist in 37-SECURITY.md auditiert (T-37-28, T-37-PR-01, T-37-PR-02) und im Destruktiv-Gate gepinnt | LIVE forms_create shares=0 oeffentlich=nein (39-06:233); FORMS-GESAMT freigaben=0 vorher und nachher auf beiden Instanzen |
 | T-39-QP-06 | Destruktiv-Gate mit den neuen Aufrufstellen grün | tests/contract/test_no_destructive_calls.py | Lauf 2026-12-11 auf HEAD 2497fcde: 134 passed, exit=0 |
 | T-39-QP-07 | pr54-Schema | entfällt | pr54=nein, kein Anhang-Code im Umfang (raw/39-01-tor.txt) |
 
@@ -96,7 +96,7 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 |-------|---------|--------------|--------------|---------------------|
 | 36 | 36-SECURITY.md | 0 | 2ecd3131 | unverändert (tools/contacts.py, clients/carddav.py, server/reg_contacts.py); secure-phase 2026-12-10, Nachlauf b3d476e6 |
 | 36.1 | 36.1-SECURITY.md | 0 | f0ba4f2b | unverändert (clients/shared_names.py, tools/); secure-phase 2026-12-09 |
-| 37 | 37-SECURITY.md | 0 | 7f39f580 | unverändert (tools/forms.py, clients/forms.py, server/opt_forms.py); secure-phase 2026-12-09, Teil A nachgezogen |
+| 37 | 37-SECURITY.md | 0 (`status: partial`) | 7f39f580 | unverändert (tools/forms.py, clients/forms.py, server/opt_forms.py); secure-phase 2026-12-09, Teil A nachgezogen. Der Teil B (37-06 bis 37-12) ist nicht ausgeführt, 13 Einträge ENTFALLEN, und die Null ruht auf AR-37-02 (kein unabhängiger Review) und AR-37-03; Befund auch in raw/39-01-tor.txt |
 | 38 | entfällt | - | - | kein Code: Phase 38 ist mit option-c auf 0.10.1 zurückgestellt, PR #54 reist nicht mit (VORAUS phase=38 code_auf_main=nein) |
 
 `git diff --stat <audited_head>..HEAD -- <Dateien der Phase>` ist in allen drei Fällen leer. Das einzige `src/`-Delta des Branches gegen `origin/main` ist `src/mcp_connector/__init__.py` mit einer Zeile (Versionszeile 0.9.1 auf 0.10.0, Commit 240f8c14).
@@ -108,6 +108,7 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | AR-39-01 | Die Faktenchecks und Protokolle der Phase stehen im Repo und nennen Zeilennummern, Zahlen und den Wortlaut öffentlicher Texte | keine Geheimnisse, keine Inhalte der Testkonten; SCAN je Protokoll treffer=0 mit Positivkontrolle | Disposition accept im Plan 39-02 |
 | AR-39-02 | Profile Fields ist auf Nextcloud 35 nur als Nightly verfügbar, das Werkzeug ist dort nicht live geprüft | Lücke benannt in Protokoll, Release-Notiz und CHANGELOG 0.9.0 | FREIGABE pf-nc35 antwort=luecke datum=2026-11-20 (raw/35-freigaben.txt) |
 | AR-39-03 | Die Beschreibung des Adressfelds läuft unter 480 px rechts aus dem Inhaltsbereich | kosmetisch, nicht neu in 0.10.0, Text durch Schieben erreichbar | FREIGABE sicht-ueberlauf-360 antwort=kandidat-0.10.1 datum=2026-12-11 |
+| AR-39-04 | Die Sperre gegen veraltete ETags bei `files_update` greift erst ab einer Sekunde Abstand, weil Nextcloud sekundengenaue ETags vergibt | Nextcloud-Verhalten, kein Delta von 0.10.0; dokumentiert in docs/threat-model.md:265-269, docs/privacy.md:261, docs/hardening.md:80 und den Sprachfassungen, Abnahmeprogramm mit `ETAG_SECONDS_APART`; Produktgegenmittel ist 0.10.1-Kandidat | FREIGABE etag-befund antwort=weg-a-dokumentieren datum=2026-12-10 |
 
 ## Security Audit Trail
 
@@ -116,7 +117,8 @@ Die drei Einträge von 39-09, die erst mit dem Push schließen, sind als solche 
 | 2026-12-10 | secure-phase-Nachlauf Phase 36 vor dem 0.10.0-Tag (Commit b3d476e6) | threats_open 0, Register 60/60 CLOSED |
 | 2026-12-11 | Querprüfungen T-39-QP-01 bis T-39-QP-07 am ausgelieferten Code | alle belegt, Destruktiv-Gate 134 passed |
 | 2026-12-11 | Vertrag der Phase 39 verfasst (39-09 Task 1) | threats=36, closed=33, open=3 (alle drei erst mit dem Push) |
+| 2026-12-11 | /gsd:secure-phase 39 by the main session (State A, HEAD 5bff3f85) | threats_open 0; keine Implementierungslücke. Zwei Belegfehler im Vertragstext gefunden und berichtigt: die Zeile `SCAN task4` fehlte im Protokoll (Scan nachgeholt, treffer=0 mit Positivkontrolle), und die Beschreibung zu T-39-QP-05 verschwieg den einen PATCH des Forms-Clients (Text berichtigt, Minderung war vorhanden und in 37 auditiert). Dazu AR-39-04 nachgetragen, der `partial`-Status der Vorphase 37 benannt und zwei Zitatfehler berichtigt |
 
 ## Sign-Off
 
-Der Vertrag trägt `threats_open: 0`. Offen sind allein die drei Einträge von 39-09, die mit dem Push schließen; sie werden in Task 4 mit Beleg geschlossen. Ohne diesen Vertrag und ohne den Lauf von `/gsd:secure-phase 39` wird nichts gepusht.
+Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure-phase 39` am 2026-12-11. Offen sind allein die drei Einträge von 39-09, die mit dem Push schließen; sie werden in Task 4 mit Beleg geschlossen. Ohne diesen Vertrag und ohne den Lauf von `/gsd:secure-phase 39` wird nichts gepusht.

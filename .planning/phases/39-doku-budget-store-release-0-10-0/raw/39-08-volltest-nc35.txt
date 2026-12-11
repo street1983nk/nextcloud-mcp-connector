@@ -402,3 +402,4 @@ BILDER liegen im Scratchpad (p39sicht/shots, 72 Dateien), nicht im Repo; die Pla
 ADMIN-SPRACHE ende=en (occ user:setting admin core lang meldet en)
 DOCKER ende eigene=0 (nc_app_mcp_connector, nc35-greenmail, nc35-caddy, nc35-harp, nc35-nc per docker stop; kein down, kein rm; docker ps leer)
 ENTSCHEID ueberlauf-360 antwort=kandidat-0.10.1 datum=2026-12-11 (Owner: "Überlauf notieren für 10.1"; Zeile in raw/39-freigaben.txt, 0.10.0 wird dafür nicht angehalten)
+SCAN task4 treffer=0 (ganzer Task-4-Abschnitt Zeilen 386 bis Dateiende gegen alle nicht leeren Werte von .env.nc35 und .env.exapp des Worktrees, voll und in den ersten 12 Zeichen, dazu der HaRP-Schlüssel und die Kontonamen; Positivkontrolle mit gepflanzten 12 Zeichen eines App-Passworts greift; nachgetragen am 11.12. nach dem Lauf von /gsd:secure-phase 39, der den fehlenden Beleg fand)

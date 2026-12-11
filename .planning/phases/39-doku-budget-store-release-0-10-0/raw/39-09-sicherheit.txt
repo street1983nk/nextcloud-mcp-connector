@@ -5,7 +5,7 @@ UMFANG contacts=ja forms=ja pr54=nein (raw/39-01-tor.txt)
 == Verträge der Vorphasen (git diff --stat <auditierter Stand>..HEAD über die Dateien der Phase)
 VERTRAG phase=36 datei=.planning/phases/36-kontakt-anlegen/36-SECURITY.md threats_open=0 audited_head=2ecd3131 code_seit_audit=unveraendert (tools/contacts.py, nextcloud/clients/carddav.py, server/reg_contacts.py; secure-phase-Lauf 2026-12-10, Nachlauf b3d476e6)
 VERTRAG phase=36.1 datei=.planning/phases/36.1-geteilte-kalender-und-listen-ohne-eigentuemer/36.1-SECURITY.md threats_open=0 audited_head=f0ba4f2b code_seit_audit=unveraendert (nextcloud/clients/shared_names.py und tools/; secure-phase-Lauf 2026-12-09)
-VERTRAG phase=37 datei=.planning/phases/37-forms-aus-pr-61/37-SECURITY.md threats_open=0 audited_head=7f39f580 code_seit_audit=unveraendert (tools/forms.py, nextcloud/clients/forms.py, server/opt_forms.py; secure-phase-Lauf 2026-12-09, Teil A nachgezogen aus a96f7673 und a1bf56cb)
+VERTRAG phase=37 datei=.planning/phases/37-forms-aus-pr-61/37-SECURITY.md threats_open=0 status=partial (Teil B 37-06 bis 37-12 nicht ausgeführt, 13 ENTFALLEN; die Null ruht auf AR-37-02 kein unabhängiger Review und AR-37-03; Befund auch in raw/39-01-tor.txt) audited_head=7f39f580 code_seit_audit=unveraendert (tools/forms.py, nextcloud/clients/forms.py, server/opt_forms.py; secure-phase-Lauf 2026-12-09, Teil A nachgezogen aus a96f7673 und a1bf56cb)
 VERTRAG phase=38 datei=entfaellt threats_open=- code_seit_audit=kein-code (Phase 38 ist mit option-c auf 0.10.1 zurückgestellt, PR #54 reist nicht mit; Beleg raw/39-01-tor.txt VORAUS phase=38 code_auf_main=nein, git-grep NC_MCP_FILES_UPDATE_ATTACHMENT 0 Treffer)
 SRC-DELTA origin/main..HEAD = src/mcp_connector/__init__.py, 1 Zeile (Versionszeile 0.9.1 -> 0.10.0, Commit 240f8c14); sonst kein src-Delta, der ausgelieferte Code ist derselbe, den die Verträge 36, 36.1 und 37 auditiert haben
 
@@ -14,7 +14,7 @@ QP T-39-QP-01 contacts_create schreibt nur PUT mit If-None-Match: * | nextcloud/
 QP T-39-QP-02 kein zweiter Schreibversuch nach einer Ablehnung | carddav.py:676 "A refusal is not repeated" | live: derselbe 412-Fall, danach kein weiterer PUT im Protokoll
 QP T-39-QP-03 nie in ein generiertes Buch | tools/contacts.py:371-373 Abweisung vor der Anfrage (target.generated), Text :348 | live: KETTE contacts_create fall=system_buch fehler=ja auf NC34 und NC35 (39-08:141)
 QP T-39-QP-04 Audit ohne Inhalt, nur Parameternamen | audit/allowlist.py:1-5 ("names names and never values"), audit/accounts.py:42 (kein Wert, kein Kopf) | live: SCAN gesamt treffer=0 in beiden Volltesten mit Positivkontrolle
-QP T-39-QP-05 Forms ohne Freigabe-Route, ohne Veröffentlichungsfeld, ohne ändernde oder löschende Route | nextcloud/clients/forms.py nutzt nur ocs_get und ocs_post; Schreibziele :178 FORMS_PREFIX, :211-213 {form}/questions, :301-304 {question}/options; :32 weist ownerId und access vor der Anfrage ab | live: LIVE forms_create fall=neu urteil=OK shares=0 oeffentlich=nein (39-06:233), FORMS-GESAMT freigaben=0 vorher und nachher auf beiden Instanzen
+QP T-39-QP-05 Forms ohne Freigabe-Route, ohne Veröffentlichungsfeld, ohne löschende Route; genau ein PATCH mit fester Schlüsselmenge | nextcloud/clients/forms.py Schreibziele :178 FORMS_PREFIX (POST), :211-213 {form}/questions (POST), :301-304 {question}/options (POST) und :279 client.patch in _patch_created, aufgerufen allein aus create_form (:209, :224); erlaubte Schlüssel nur FORM_PATCH_KEYS title, description (:66) und QUESTION_PATCH_KEYS isRequired, name (:69), alles andere wird vor der Anfrage abgewiesen (:267-277); ownerId und access sind damit ausgeschlossen (:32); kein DELETE; der PATCH ist in 37-SECURITY.md auditiert (T-37-28, T-37-PR-01, T-37-PR-02) und im Destruktiv-Gate gepinnt (PATCH_HOME, PATCH_CALLER, ALLOWED_FORMS_ROUTES) | live: LIVE forms_create fall=neu urteil=OK shares=0 oeffentlich=nein (39-06:233), FORMS-GESAMT freigaben=0 vorher und nachher auf beiden Instanzen
 QP T-39-QP-06 Destruktiv-Gate mit den neuen Aufrufstellen grün | tests/contract/test_no_destructive_calls.py | Lauf am 2026-12-11 auf HEAD 2497fcde: 134 passed, exit=0
 QP T-39-QP-07 pr54-Schema entfaellt (pr54=nein, kein Anhang-Code im Umfang)
 
@@ -32,7 +32,7 @@ THREAT T-39-03-02 status=CLOSED beleg=raw/39-03-budget.txt GEGENPROBE decke 1401
 THREAT T-39-03-03 status=CLOSED beleg=raw/39-03-budget.txt MESSUNG und RECHNUNG, GEGENPROBE e1 22198->26000 ok=ja; Commit aa70bd49
 THREAT T-39-04-01 status=CLOSED beleg=raw/39-04-store-entwurf.md je Aussage mit Datei:Zeile, FREIGABE store-text Variante N; Commits 1761074d, 6d089dc7
 THREAT T-39-04-02 status=CLOSED beleg=tests/unit/test_exapp_env_setup.py grün vor dem Commit (39-04-SUMMARY)
-THREAT T-39-04-03 status=CLOSED beleg=tests/unit/test_write_promise_truth.py unverändert grün, Pin test_store_texts_frozen.py erneuert (ec397832)
+THREAT T-39-04-03 status=CLOSED beleg=tests/contract/test_write_promise_truth.py unverändert grün, Pin in tests/unit/test_store_texts_frozen.py erneuert (EXPECTED_SHA256 beginnt mit ec397832, das ist kein Commit; der Commit ist 6d089dc7)
 THREAT T-39-05-01 status=CLOSED beleg=raw/39-05-abschluss.txt Manifest-Gate version=image-tag=Paketversion 0.10.0; Commit 240f8c14
 THREAT T-39-05-02 status=CLOSED beleg=raw/39-05-abschluss.txt UVLOCK geaendert=1 nur_projekt=ja zeile=613, UVLOCK-DIFF genau ein Zeilenpaar
 THREAT T-39-05-03 status=CLOSED beleg=raw/39-05-abschluss.txt SCHLIESSWORT changelog treffer=0; DASH changelog treffer=0 mit Positivkontrolle
@@ -44,9 +44,9 @@ THREAT T-39-06-03 status=CLOSED beleg=LIVE contacts_create fall=doppel_uid 412 u
 THREAT T-39-06-04 status=CLOSED beleg=LIVE forms_create fall=neu urteil=OK shares=0 oeffentlich=nein (39-06:233)
 THREAT T-39-06-05 status=CLOSED beleg=Docker-Gates vor jedem Start, fremde Container unberührt, DOCKER ende eigene=0
 THREAT T-39-07-01 status=CLOSED beleg=raw/39-07-sprache.txt SPRACHE tools-list; sieben Funde unter src/ als Folgepunkte benannt, FREIGABE textfix-src antwort=aenderung-folgepunkte-0.10.1
-THREAT T-39-07-02 status=CLOSED beleg=STORETEXT keine Fehler in den sechs Store-Texten, info.xml unverändert
+THREAT T-39-07-02 status=CLOSED beleg=STORETEXT keine Fehler in den sechs Store-Texten, info.xml in 39-07 unverändert (gegen origin/main trägt info.xml zwei Zeilen aus 240f8c14: version und image-tag; die sechs Store-Texte selbst sind gepinnt und grün)
 THREAT T-39-07-03 status=CLOSED beleg=SRC-DELTA oben (nur die Versionszeile aus 39-05), Diff-Beweis 39-RULES Abschnitt 4
-THREAT T-39-08-01 status=CLOSED beleg=raw/39-08-volltest-nc35.txt SCAN gesamt treffer=0 und SCAN task4 treffer=0, je mit Positivkontrolle
+THREAT T-39-08-01 status=CLOSED beleg=raw/39-08-volltest-nc35.txt SCAN task3 (:372), SCAN gesamt (:383) und SCAN task4 (:405, am 11.12. nachgetragen, nachdem secure-phase den fehlenden Beleg fand), je treffer=0 mit Positivkontrolle; der Task-4-Abschnitt (:386-404) ist damit abgedeckt
 THREAT T-39-08-02 status=CLOSED beleg=KETTE contacts_create fall=system_buch und fall=fremd_buch_von_alice fehler=ja, KETTENPROBE zellen=36 gleich=36 sicherheitsbefunde=0; Lücke profile_fields mit FREIGABE pf-nc35 antwort=luecke (Phase 35)
 THREAT T-39-08-03 status=CLOSED beleg=APP store nc35 contacts stabil=ja nightly=nein, forms stabil=ja nightly=nein; kein Nightly installiert
 THREAT T-39-08-04 status=CLOSED beleg=ABGLEICH nc35-aussage changelog=stimmt notiz=angepasst; FREIGABE volltest antwort=abgenommen
@@ -55,4 +55,13 @@ THREAT T-39-09-01 status=OPEN beleg=closes with the push of 39-09 (PRUEFUNG vor=
 THREAT T-39-09-02 status=OPEN beleg=closes with the push of 39-09 (Schließwort-Prüfung vor dem Push)
 THREAT T-39-09-03 status=CLOSED beleg=VERTRAG-Zeilen 36, 36.1, 37 mit threats_open=0 und code_seit_audit=unveraendert, Querprüfungen T-39-QP-01 bis T-39-QP-07; Bestätigung durch /gsd:secure-phase 39 in Task 2
 THREAT T-39-09-04 status=OPEN beleg=closes with the push of 39-09 (nur Job, Ergebnis, Run-Id und benannte CI-LIVE-Zeilen ins Protokoll)
+AKZEPTIERT AR-39-04 etag-sekundengrenze: die Sperre gegen veraltete ETags bei files_update greift erst ab einer Sekunde Abstand (Nextcloud vergibt sekundengenaue ETags); dokumentiert in docs/threat-model.md:265-269, docs/privacy.md:261, docs/hardening.md:80 und den Sprachfassungen, Abnahmeprogramm mit ETAG_SECONDS_APART; Owner-Zeile FREIGABE etag-befund antwort=weg-a-dokumentieren datum=2026-12-10; Produktgegenmittel ist 0.10.1-Kandidat
 SICHERHEIT threats=36 closed=33 open=3 offen_bis_push=3
+
+== Lauf /gsd:secure-phase 39 (2026-12-11, Hauptsitzung, State A, HEAD 5bff3f85)
+SECURE-PHASE ergebnis=zwei-belegfehler closed=33 open=3(planmaessig bis zum Push) implementierungsluecke=keine
+SECURE-BEFUND 1 T-39-08-01 zitierte Zeile "SCAN task4 treffer=0" fehlte in der Enddatei -> Scan über den Task-4-Abschnitt nachgeholt (treffer=0, Positivkontrolle greift) und als Zeile :405 geschrieben
+SECURE-BEFUND 2 T-39-QP-05 Beschreibung "nur ocs_get und ocs_post, keine ändernde Route" war am Code falsch: es gibt genau einen PATCH (clients/forms.py:279, feste Schlüsselmengen, Abweisung vor der Anfrage, in 37 auditiert) -> Text berichtigt, Minderung fehlte nicht
+SECURE-NACHTRAG AR-39-04 (ETag-Sekundengrenze), Status partial der Vorphase 37 benannt, Zitatfehler bei T-39-04-03 und T-39-07-02 berichtigt
+SECURE-NACHPRUEFUNG beide Befunde selbst gegengelesen: sed auf clients/forms.py:242-282 und :64-70 zeigt genau einen client.patch mit FORM_PATCH_KEYS und QUESTION_PATCH_KEYS; grep auf client.(get|post|put|patch|delete|request) in der Datei liefert genau diese eine Stelle
+SICHERHEIT nach_berichtigung threats=36 closed=33 open=3 offen_bis_push=3 threats_open=0

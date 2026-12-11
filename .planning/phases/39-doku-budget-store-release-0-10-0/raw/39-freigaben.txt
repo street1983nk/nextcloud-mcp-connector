@@ -28,3 +28,4 @@ FREIGABE sicht-ueberlauf-360 antwort=kandidat-0.10.1 datum=2026-12-11 grund=Besc
 ANTWORT wortlaut="Überlauf notieren für 10.1" datum=2026-12-11
 FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-11
 ANTWORT wortlaut="Ja" datum=2026-12-11 (Frage: Volltest NC34 und NC35 abnehmen, Zeile schreiben, 39-08 abschliessen, danach 39-09)
+FREIGABE secure-phase antwort=threats_open=0 lauf=2026-12-11 datum=2026-12-11 grund=State A, HEAD 5bff3f85; 33 CLOSED, 3 planmäßig offen bis zum Push; keine Implementierungslücke; zwei Belegfehler im Vertragstext gefunden und noch am selben Tag berichtigt (fehlende Zeile SCAN task4, falsche Routenbeschreibung bei T-39-QP-05)
