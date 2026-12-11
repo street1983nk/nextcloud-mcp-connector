@@ -48,3 +48,5 @@ FREIGABE kommentar-66 antwort=abschlusskommentar-und-geschlossen datum=2026-12-1
 FREIGABE kommentar-pr54 antwort=gepostet-bleibt-offen datum=2026-12-11 (issuecomment-7611663297, Text = Entwurf 38 mit einer Anpassung: "is being prepared now and will ship" zu "is out now and shipped", weil das Release inzwischen draussen ist)
 FREIGABE kommentar-59 antwort=statuskommentar datum=2026-12-11 (issuecomment-7611694361: Codebefund bestaetigt content-Schluessel-These, Testbuild mit text-Schluessel zugesagt wie am 26.11.; Kandidat 0.10.1)
 FREIGABE kommentar-53 antwort=nachfrage datum=2026-12-11 (issuecomment-7611694780: Rueckfrage ob die Warnung seit 0.9.0/0.10.0 weg ist, Schliessen erst nach Bestaetigung)
+FREIGABE push-runbook antwort=push datum=2026-12-11
+ANTWORT wortlaut="Go" datum=2026-12-11 (Frage: Nachtrag per Fast-Forward auf main und plan/release-0100 pushen; Empfehlung push, davor "Soll ich mit push fahren?")
