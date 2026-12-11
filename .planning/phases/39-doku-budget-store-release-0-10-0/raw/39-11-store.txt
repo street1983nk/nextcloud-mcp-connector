@@ -10,3 +10,5 @@ SUBMIT-LOG direct release: HTTP 201
 STORE-API erste Gegenprobe 05:50 UTC: appapi_apps.json listet noch 0.9.2 als neueste (Katalog-Cache laut Runbook ca. 12 Minuten), Store-Seite 200; Nachpruefung folgt
 SCRATCH geloescht=ja (Asset, .sig, pub.pem, sig.b64)
 STORE-API Nachpruefung: appapi_apps.json listet 0.10.0 (Hintergrund-Check 11.12. ca. 06:05 UTC); Store-Seite apps.nextcloud.com/apps/mcp_connector antwortet 200 und nennt 0.10.0 zwoelfmal
+SCAN schluessel bereich=phasenordner muster="BEGIN (RSA |EC )?PRIVATE KEY" treffer=0 positivkontrolle=meldet (nachgetragen 2026-12-11 nach secure-phase-Befund: der Grep lief beim Plan nur im verify, nicht als Protokollzeile)
+SCAN token bereich=raw/39-11-store.txt muster="ghp_|github_pat_|APPSTORE_TOKEN=|Bearer <wert>" treffer=0 positivkontrolle=meldet; die generische Klasse ab 40 Zeichen trifft nur den oeffentlichen sha256 des Assets in der DOWNLOAD-Zeile, kein Geheimnis (nachgetragen 2026-12-11)
