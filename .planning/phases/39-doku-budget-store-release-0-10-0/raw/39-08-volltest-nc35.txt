@@ -382,3 +382,23 @@ ABGLEICH nc35-aussage changelog=stimmt notiz=angepasst
 DOCKER ende eigene=0 (nach dem Abgleich erneut geprüft: docker ps leer)
 SCAN gesamt treffer=0 (ganzes Protokoll, raw/39-freigaben.txt, raw/39-05-release-notes.md und raw/39-05-pr-text.md je Env-Datei einzeln gegen alle Werte der fünf Env-Dateien wie SCAN task3 und den HaRP-Schlüssel von nc35, voll und in den ersten 12 Zeichen; Treffer nur bei öffentlichen Werten ohne Geheimnis: App-ID, Versionsnummern, lokale URLs; Positivkontrolle siehe SCAN task3)
 GATES verify pytest unit+contract 9694 passed, 35 skipped exit=0 (Stand HEAD 79f72d0c plus Textänderung; in 39-08 kein Code, kein CHANGELOG geändert)
+
+== Task 4: Gemeinsame Sichtprüfung DE/EN/FR (11.12.2026, nach unerwartetem Rechner-Neustart)
+LAUF datum=2026-12-11 anlass=Rechner-Neustart in der Nacht; nc35 mit docker start wieder hochgefahren (nc35-nc bis installed=true, dann nc35-harp, nc35-caddy, nc35-greenmail, nc_app_mcp_connector), kein Bootstrap, keine Neuregistrierung, Registrierung 0.10.0 aus diesem Protokoll unverändert
+DOCKER vor_lauf fremd=0 laufend=0; RAM frei_kib=4737368 schwelle=4194304 ergebnis=ok
+AUFNAHME werkzeug=Playwright chromium-headless-shell 160.0.8195.19 (uv run --with playwright, Hilfsprogramm Scratchpad p39sicht/shots.py); je Sprache 2 Seiten x 3 Breiten (360, 600, 1280) x 2 Modi (hell, dunkel) = 12 Abschnittsbilder plus 12 Umgebungsbilder, zusammen 72 Dateien; Seiten /settings/admin/security und /settings/user/security, aufgenommen wird der Abschnitt mit der Überschrift "MCP Connector"
+ABSCHNITT admin felder=11 sichtbar=11 (Öffentliche Adresse, Selbstregistrierung, eigenes Dokument, nur gelistete Apps, Liste, Talk senden, Aufzeichnung, Textdateien ändern, Aufgaben ändern, Profile Fields lesen, Formulare lesen und anlegen); der Schalter für Formulare aus 0.10.0 ist in allen drei Sprachen und allen sechs Darstellungen da
+ABSCHNITT personal felder=0 text=1 (Hinweistext mit Adresse der Verbindungsseite), Höhe 182 bis 272 px je Breite
+SICHT sprache=de breiten=3 modi=hell,dunkel befund=mangel: bei 360 px läuft die Beschreibung des Feldes "Public address of this connector" rechts aus dem Inhaltsbereich (scrollWidth 347 gegen clientWidth 300); 600 und 1280 px ok, hell und dunkel ok
+SICHT sprache=en breiten=3 modi=hell,dunkel befund=mangel: derselbe Überlauf bei 360 px, sonst ok
+SICHT sprache=fr breiten=3 modi=hell,dunkel befund=mangel: derselbe Überlauf bei 360 px, sonst ok
+MESSUNG ueberlauf breite=320 abschnitt_scroll=377 abschnitt_client=320 | 360: 377/360 (Beschreibung 347/300) | 480: 480/480 | 600: 600/600 | 768: 768/768 | 1280: 963/963 -> der Überlauf tritt erst unter 480 px auf
+BEFUND ueberlauf ursache=die Beispieladresse https://cloud.example.com/exapps/mcp_connector in der Beschreibung bricht nicht um; neu_in_0100=nein (Feld und Text stammen aus Phase 3/4, in 0.10.0 unverändert); erreichbar=ja (der Inhaltsbereich lässt sich waagerecht schieben, mainScroll 566 gegen clientWidth 360, wobei schon Kernabschnitte von Nextcloud auf derselben Seite breiter sind als 360 px); vorschlag=Kandidat 0.10.1
+HINWEIS texte=englisch in allen drei Sprachen: die Texte der ExApp sind bewusst nur englisch (src/mcp_connector/exapp/ui/strings.py, "v1 ships English only"); die Nextcloud-Umgebung war je Lauf übersetzt (Kernabschnitte der Sicherheitsseite auf de und fr geprüft), nur unser Abschnitt bleibt englisch
+HINWEIS dunkelmodus=ok: Standardtheme folgt prefers-color-scheme, Playwright colorScheme=dark; dunkle Fläche, lesbarer Text, Schalter erkennbar, keine weiße Kachel, kein abgeschnittener Text
+HINWEIS firstrunwizard: der Einrichtungsassistent von nc35 liegt als Dialog über der Seite und schnitt die ersten Aufnahmen ab; für die Aufnahmen nur clientseitig aus dem DOM entfernt (kein Klick auf Überspringen), der Serverzustand ist unverändert, die App bleibt aktiv
+HINWEIS admin-sprache: die Einstellung core lang existierte auf nc35 vorher nicht (Standard en); für die Sichtprüfung auf de und fr gesetzt und danach ausdrücklich auf en zurückgestellt, die Einstellung existiert jetzt also mit dem Wert en
+BILDER liegen im Scratchpad (p39sicht/shots, 72 Dateien), nicht im Repo; die Plandatei nennt keine Bildartefakte
+ADMIN-SPRACHE ende=en (occ user:setting admin core lang meldet en)
+DOCKER ende eigene=0 (nc_app_mcp_connector, nc35-greenmail, nc35-caddy, nc35-harp, nc35-nc per docker stop; kein down, kein rm; docker ps leer)
+ENTSCHEID ueberlauf-360 antwort=kandidat-0.10.1 datum=2026-12-11 (Owner: "Überlauf notieren für 10.1"; Zeile in raw/39-freigaben.txt, 0.10.0 wird dafür nicht angehalten)

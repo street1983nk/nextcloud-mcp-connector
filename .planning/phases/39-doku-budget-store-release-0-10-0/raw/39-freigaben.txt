@@ -24,3 +24,7 @@ FREIGABE volltest-nc35 antwort=option-a datum=2026-12-10
 ANTWORT wortlaut="option-a" datum=2026-12-10
 FREIGABE forms-nc35 antwort=entfaellt datum=2026-12-10 grund=forms-5.4.5-aktiv-stabil
 FREIGABE contacts-nc35 antwort=entfaellt datum=2026-12-10 grund=contacts-8.10.1-store-stabil-installiert
+FREIGABE sicht-ueberlauf-360 antwort=kandidat-0.10.1 datum=2026-12-11 grund=Beschreibung des Adressfelds laeuft unter 480 px rechts aus, nicht neu in 0.10.0
+ANTWORT wortlaut="Überlauf notieren für 10.1" datum=2026-12-11
+FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-11
+ANTWORT wortlaut="Ja" datum=2026-12-11 (Frage: Volltest NC34 und NC35 abnehmen, Zeile schreiben, 39-08 abschliessen, danach 39-09)
