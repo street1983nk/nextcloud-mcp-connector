@@ -6,3 +6,18 @@ VORAUS threats_open=0 secure_phase=2026-12-11
 VORAUS status_sauber=ja
 VORAUS head_hinter_origin_main=0
 VORAUS ueber_branch_nur_planung=ja-plus-datum
+# Task 2: Fast-Forward von main
+PRUEFUNG vor=push-main bereich=origin/main..HEAD commits=36 autor_committer_fremd=0 trailer=0 closes_woerter=0 (einzige Identitaet street1983nk <k.cherif@outlook.de>; Schliesswort-Grep mit Positivkontrolle, die den gepflanzten Satz meldet; 2026-12-11)
+PUSH plan/release-0100 c6b0ade9..fd75afa2, main 1e928b00..fd75afa2 (beide Fast-Forward, 2026-12-11 04:33 UTC)
+PR nummer=83 state=MERGED mergedAt=2026-12-11T04:33:58Z mergeCommit=fd75afa29966baf3676c793482a5765f598f3b35
+MAIN sha=fd75afa29966baf3676c793482a5765f598f3b35
+CI-MAIN unit conclusion=success run=48714191563
+CI-MAIN image conclusion=success run=48714191563
+CI-MAIN exapp conclusion=success run=48714191563
+CI-MAIN canary-nc35 conclusion=success run=48714191563
+CI-MAIN integration conclusion=success run=48714191563
+BEFUND security-main: Lauf 48714191587 (push, main, fd75afa2) von GitHub-Concurrency abgebrochen, Annotation "Canceling since a higher priority waiting request for security-refs/heads/main exists", alle drei Jobs cancelled nach 1-2 s; KEIN roter Job, kein Testergebnis. Derselbe Commit fd75afa2 hat im PR-Event-Lauf 48714193884 alle drei Jobs gruen (CodeQL, REUSE, pip-audit). Gleiches Abbruchmuster bereits am 09.12. (Lauf 48277402563). Rerun nur nach FREIGABE rerun-security.
+RERUN security run=48714191587 attempt=2 nach FREIGABE rerun-security (Attempt 1 cancelled durch GitHub-Concurrency, kein Testergebnis)
+CI-MAIN codeql conclusion=success run=48714191587
+CI-MAIN reuse conclusion=success run=48714191587
+CI-MAIN pip-audit conclusion=success run=48714191587
