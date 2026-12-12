@@ -1,0 +1,29 @@
+# 40-01 Eingang PR #54 (Kopf, Worktree, Herkunft, Gates)
+KOPF erwartet=e774faec88124adb5dcebe19ed5446cb511eea72 ist=e774faec88124adb5dcebe19ed5446cb511eea72
+ORIGIN-MAIN ist=78042dc8bb37409a74c8aacee3cc778bbd52eec9 erwartet=78042dc8bb37409a74c8aacee3cc778bbd52eec9 bewegt=nein
+WORKTREE pr54 kopf=e774faec88124adb5dcebe19ed5446cb511eea72 branch=keiner pfad=C:/Users/Student/nextcloud-mcp-connector-worktrees/pr54 ref=refs/review/pr54/v2 symbolic_ref_exit=1
+PR54 kopf=e774faec88124adb5dcebe19ed5446cb511eea72 mergeable=MERGEABLE state=OPEN basis=main autor=Excauboi checks=9 gruen/9
+BASIS merge_base=78042dc8bb37409a74c8aacee3cc778bbd52eec9 gleich_78042dc8=ja commits=1
+AUTOREN commits=1 autor=Jose Ruiberriz <180082712+Excauboi@users.noreply.github.com> committer=Jose Ruiberriz <180082712+Excauboi@users.noreply.github.com>
+HERKUNFT trailer=0 closes_woerter=0 claude_zeilen=0
+HERKUNFT-POSITIVKONTROLLE gepflanzt trailer=1 closes_woerter=1 claude_zeilen=1 (Muster erkennen gepflanzte Zeilen)
+UNVERAENDERT pflichtdateien=ja dateien=uv.lock,pyproject.toml,compose.exapp.yml,compose.nc35.yml,scripts/bootstrap_exapp.sh,src/mcp_connector/audit/allowlist.py,tests/contract/tool_classes.py,tests/unit/test_files_read.py gegen=78042dc8
+UVSYNC lock_unveraendert=ja befehl=uv-sync-frozen exit=0
+BRANCHES vorher=41 nachher=41
+UVSYNC-EXTRA befehl=uv-sync-frozen-extra-documents (CI-Form ci.yml:26, wie 39-01) grund=erster pytest-Lauf exit=2 mit 4 Sammelfehlern ModuleNotFoundError docx/pypdf/pptx/openpyxl exit=0 lock_unveraendert=ja
+VORAUSSETZUNG gates review=blockierend=0 tests_netz=ok (raw/40-01-review.txt) env_dateien=keine NC_-Variablen=0 PYTHONPATH=src PYTHONUTF8=1
+GATE kopf pytest-unit-contract exit=0 passed=9933 skipped=35 failed=0 warnings=3 (erster Lauf vor uv sync --extra documents exit=2, siehe UVSYNC-EXTRA)
+GATE kopf check_tool_budget exit=0 standard=28 alle=35 bytes_alle=26372/30000 bytes_standard=19550 groesstes=files_update:1386 files_update=1386/1400
+GATE kopf ruff-check exit=0 befund=All-checks-passed
+GATE kopf ruff-format exit=0 dateien=463 already-formatted
+GATE kopf pyright exit=0 errors=0 warnings=0 informations=0 version=latest
+GATE kopf vulture exit=0 meldungen=0
+GATE kopf pytest-matrix exit=0 passed=8 skipped=0 failed=0 warnings=1 (gezählt an den Fortschrittszeichen, addopts -q plus -q unterdrückt die Summenzeile)
+GATE kopf pytest-runbook exit=0 passed=9933 skipped=35 failed=0 warnings=3 gesammelt=9968 (Fortschrittszeichen gezählt: 9885 in Prozentzeilen plus 48 in der Zeile vor der vorbestehenden Ausgabe MESSWERT kettenbericht_bytes aus tests/unit/test_tasks_chain.py, unverändert im PR)
+GATE gemeldet pytest=9968 budget=26372/30000 matrix=8 roundtrip=10 nc=34.0.7
+GATE vergleich pytest gemessen=9933+35skipped=9968 gemeldet=9968 (Summe gleich; ohne Live-Umgebung überspringen sich 35) budget gleich=26372 matrix gleich=8 roundtrip=nicht-gemessen (Live, 40-04)
+BUDGET kopf standard=28 alle=35 bytes=26372 files_update=1386
+WARNUNGEN neu=0 art=PytestRemovedIn10Warning CallSpec2 aus anyio-Plugin (Fremdpaket, vorbestehend) und MCPDeprecationWarning validate_token_resource deps.py:247 (bekannt, FIX-03 Phase 41); keine Warnung aus Code oder Tests des PR
+WORKTREE sauber=ja (git -C pr54 status --porcelain --untracked-files=no leer, HEAD e774faec88124adb5dcebe19ed5446cb511eea72 losgelöst)
+DIFFBEWEIS-ROH basis=c3f166fb8372df36f5146f2e6265bf21591f7c8a ausserhalb_phasenordner=1 datei=.planning/STATE.md quelle=Hauptsitzungs-Commit 22abb931 docs(40): state on execution start (40-RULES B: Hauptsitzung pflegt STATE.md, nicht von diesem Plan)
+DIFFBEWEIS hauptrepo_ausserhalb=0 src_tests_docs=0 (ausserhalb des Phasenordners ohne die Hauptsitzungsdatei .planning/STATE.md: 0; git status --porcelain -- src tests scripts docs appinfo README.md CHANGELOG.md: 0)

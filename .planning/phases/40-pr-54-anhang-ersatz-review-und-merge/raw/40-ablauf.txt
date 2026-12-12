@@ -1,0 +1,3 @@
+# Ablauf Phase 40
+PLAN 40-01 start kopf=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=78042dc8bb37409a74c8aacee3cc778bbd52eec9
+PLAN 40-01 ende
