@@ -3,8 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-last_updated: "2026-12-12T18:00:00.000Z"
-last_activity: 2026-12-12
+stopped_at: Roadmap v1.10 geschrieben (ROADMAP.md, Traceability in REQUIREMENTS.md), Phase 40 nicht begonnen.
+last_updated: "2026-12-12T17:17:16.943Z"
+last_activity: 2026-12-12, Roadmap v1.10 erstellt (Phasen 40 bis 42, 13/13 Requirements zugeordnet)
 progress:
   total_phases: 3
   completed_phases: 0
@@ -24,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), not started
+Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Ready to plan (Roadmap v1.10 geschrieben)
-Last activity: 2026-12-12, Roadmap v1.10 erstellt (Phasen 40 bis 42, 13/13 Requirements zugeordnet)
+Status: Phase 40 in Ausfuehrung (5 Plaene, Wellen 1 bis 5 seriell; Plan-Check PASSED nach einer Revisionsrunde) (Roadmap v1.10 geschrieben)
+Last activity: 2026-12-12, Phase 40 geplant (c3f166fb + 1600b25f) und Ausfuehrung gestartet
 
 Progress: [░░░░░░░░░░] 0%
 
