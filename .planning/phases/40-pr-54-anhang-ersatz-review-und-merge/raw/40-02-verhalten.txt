@@ -45,7 +45,7 @@ ALTTEST tests/unit/test_exapp_config_values.py::test_the_keys_are_the_field_ids_
 ALTTEST tests/unit/test_exapp_config_values.py::test_every_key_maps_to_the_variable_the_existing_code_already_reads einordnung=erwartet-schalterliste grund=KEY_TO_ENV enthält zusätzlich files_update_attachment -> NC_MCP_FILES_UPDATE_ATTACHMENT quelle_test=tests/unit/test_exapp_config_values.py:105 quelle_code=src/mcp_connector/exapp/config_values.py:150
 ALTTEST tests/unit/test_exapp_config_values.py::test_one_request_asks_for_every_key einordnung=erwartet-formular grund=configKeys der Anfrage enthält den zwölften Schlüssel quelle_test=tests/unit/test_exapp_config_values.py:180 quelle_code=src/mcp_connector/exapp/config_values.py:133
 ALTTEST tests/unit/test_exapp_entry.py::test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environment einordnung=erwartet-schalterliste grund=At index 2 os.environ[config.ENV_FILES_UPDATE_ATTACHMENT] = ist neu (der Einstieg reicht den siebten Schalter durch) quelle_test=tests/unit/test_exapp_entry.py:2026 quelle_code=src/mcp_connector/entry_exapp.py:678
-ALTTEST tests/unit/test_echo_rule_guard.py::test_no_message_in_src_quotes_a_caller_value_without_the_rule einordnung=befund grund=vier nicht sanktionierte Echo-Stellen in tools/files.py: (_update_preconditions, target, f-string) Zeile 1234, (_attachment_check, target, f-string) und (check, target, f-string) Zeile 1302, (_expected_attachment_type, target, f-string) Zeile 1385 quelle_test=tests/unit/test_echo_rule_guard.py:1325 quelle_code=src/mcp_connector/tools/files.py:1234
+ALTTEST tests/unit/test_echo_rule_guard.py::test_no_message_in_src_quotes_a_caller_value_without_the_rule einordnung=erwartet-sanktionsliste grund=vier Echo-Stellen target (per dav.safe_path bereinigter Pfad) in tools/files.py, die SANCTIONED von 0.10.0 nicht kennt: _update_preconditions Zeile 1234 (verschobener 0.10.0-Code), _attachment_check und check Zeile 1302, _expected_attachment_type Zeile 1385; der PR zieht die Sanktionsliste nach quelle_test=tests/unit/test_echo_rule_guard.py:1154 quelle_code=src/mcp_connector/tools/files.py:1234 quelle_test_bereich=tests/unit/test_echo_rule_guard.py:1154-1157(PR) quelle_code_weitere=src/mcp_connector/tools/files.py:1302,1385 referenz_0100=base0100/src/mcp_connector/tools/files.py:1211+SANCTIONED("tools/files.py","update","target")@alt0100/tests/unit/test_echo_rule_guard.py:1153 alttest_zeile=tests/unit/test_echo_rule_guard.py:1325 freigabe=alttest-echo-guard
 #   Einordnung des Befunds (gelesen, nicht vermutet): die Abweichung erklärt sich weder aus dem zwölften Feld noch aus dem siebten Schalter, den SWITCHES
 #   oder neuen Doku-Zeilen, sie fällt also nach Plan unter befund und hält an. Inhaltlich: Zeile 1234 ist die Meldung "{target} is a folder, not a file."
 #   aus update von 0.10.0 (base0100 tools/files.py:1211, dort sanktioniert als ("tools/files.py", "update", "target"): "a file path"), wörtlich in die
@@ -53,7 +53,10 @@ ALTTEST tests/unit/test_echo_rule_guard.py::test_no_message_in_src_quotes_a_call
 #   Der PR ergänzt in seiner eigenen tests/unit/test_echo_rule_guard.py:1154-1157 genau diese vier Schlüssel mit der Begründung "a file path".
 #   Bewertung für den Owner: dieselbe Pfadklasse, die 0.10.0 an derselben Stelle schon zulässt; kein neuer Wert, der zitiert wird. Ob das als erwartete
 #   Abweichung (Sanktionsliste nachgezogen) gilt, entscheidet der Owner; bis dahin befund=1.
-ALTTESTS ergebnis passed=9684 failed=11 erwartet=10 befund=1 skipped=35 exit=1
+#   OWNER-ENTSCHEID 2026-12-12 (raw/40-freigaben.txt, FREIGABE alttest-echo-guard antwort=erwartet-sanktionsliste): erwartete Abweichung,
+#   "Sanktionsliste nachgezogen: vier Stellen zitieren dieselbe erlaubte Werteklasse (per dav.safe_path bereinigter Pfad), wie 0.10.0 sie an
+#   denselben Meldungstypen schon erlaubt; eine Stelle ist nur verschobener 0.10.0-Code". Kein neuer Messlauf, die Zahlen bleiben.
+ALTTESTS ergebnis passed=9684 failed=11 erwartet=11 befund=0 skipped=35 exit=1 (erwartet: 6 formular, 2 schalterliste, 2 doku-zahl, 1 sanktionsliste nach Owner-Entscheid)
 
 # (3) Aus-Wirkung laut Diff (git -C <wt> diff fd75afa2 HEAD -- src/): geänderte Zeilen außerhalb von files_update_attachment_enabled(), attachment_type.py,
 # update_attachment und den Schalter- und Formulardateien (config.py, config_values.py, admin_settings.py, exapp/ui/strings.py, entry_exapp.py).
@@ -76,4 +79,5 @@ AUS-WIRKUNG anzahl=8 ungemessen=0
 WORKTREE sauber=ja kopf=e774faec88124adb5dcebe19ed5446cb511eea72 (git -C <wt> status --porcelain --untracked-files=no leer; kein Programm unter src/ oder tests/ des Worktrees)
 DIFFBEWEIS-ROH basis=c3f166fb8372df36f5146f2e6265bf21591f7c8a ausserhalb_phasenordner=1 datei=.planning/STATE.md quelle=Hauptsitzungs-Commit 22abb931 docs(40): state on execution start (einziger Commit auf STATE.md seit der Basis)
 DIFFBEWEIS hauptrepo_ausserhalb=0 src_tests_docs=0 (ohne die Hauptsitzungsdatei .planning/STATE.md; git status --porcelain -- src tests scripts docs appinfo README.md CHANGELOG.md: 0)
-PLAN 40-02 angehalten grund=alttest-befund test_echo_rule_guard (befund=1, Owner-Entscheid nötig; alle anderen Messungen grün)
+PLAN 40-02 ende (Befund test_echo_rule_guard per Owner-Entscheid 2026-12-12 als erwartet-sanktionsliste eingeordnet, befund=0)
+VERIFY task1 exit=0 task2 exit=0 datum=2026-12-12 (beide automated-Blöcke aus 40-02-PLAN.md wörtlich nach dem Owner-Entscheid neu gelaufen; Worktree sauber, Kopf e774faec88124adb5dcebe19ed5446cb511eea72)
