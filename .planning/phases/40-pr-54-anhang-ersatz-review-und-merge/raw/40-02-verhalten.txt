@@ -1,0 +1,79 @@
+# Plan 40-02 Task 2: Laufzeitverhalten mit Schalter aus, alte v0.10.0-Tests gegen den Code des PR
+# Prüfling: Worktree pr54 auf e774faec88124adb5dcebe19ed5446cb511eea72; Referenz: <scratch>/p40/base0100 (git archive fd75afa2)
+
+# (1) Verhaltensprobe <scratch>/p40/verhalten_probe.py (eigenes Programm, Textkopie raw/40-02-verhalten_probe.py.txt)
+# respx-Mock einer Nextcloud mit festen Antworten, kein Netz: Tag-Liste ohne kein-ki (ein fremdes Tag), PROPFIND Depth 0 je Datei mit
+# getetag/getcontenttype/fileid, Versionsliste (zwei Einträge, nach angenommenem PUT drei), GET mit Range, PUT mit If-Match-Prüfung.
+# Jede Anfrage wird mit Methode, Pfad, If-Match, If-None-Match, Content-Type, Content-Length, Depth, Range, Körperlänge und Körper-SHA-256 protokolliert.
+# Schalter: NC_MCP_FILES_UPDATE=on, NC_MCP_FILES_UPDATE_ATTACHMENT nicht gesetzt (Fall f: beide nicht gesetzt). Je Fall ein frischer Prozess,
+# einmal mit PYTHONPATH=<scratch>/p40/base0100/src und einmal mit PYTHONPATH=src aus dem Worktree; IMPORTPFAD je Lauf auf stderr belegt
+# (basis: ...\p40\base0100\src\mcp_connector\__init__.py, pr: ...\nextcloud-mcp-connector-worktrees\pr54\src\mcp_connector\__init__.py).
+# Vergleich: cmp der ganzen kanonischen Ausgabe (Ergebnis bzw. Fehler plus vollständige Anfrageliste).
+VERHALTEN fall=a gleich=ja bytes=998 (download offset 0 PNG 520 Bytes: Ergebnis ohne etag in beiden, Anfragen PROPFIND systemtags, PROPFIND Datei, GET Range bytes=0-519)
+VERHALTEN fall=b gleich=ja bytes=1002 (download offset 100: 420 Bytes, GET Range bytes=100-519, kein etag)
+VERHALTEN fall=c gleich=ja bytes=762 (update docx: ToolError, Hinweis "files_update only replaces UTF-8 text files in v1." in beiden, kein PUT)
+VERHALTEN fall=d gleich=ja bytes=1369 (update txt Erfolg: PROPFIND systemtags, PROPFIND Datei, PROPFIND versions/103, PUT If-Match "etag-txt-1" Content-Type text/plain Content-Length 25 Körper-SHA 7932c9778d2b949c, PROPFIND versions/103; Ergebnis etag "etag-txt-2" size 25 versioned true)
+VERHALTEN fall=e gleich=ja bytes=1232 (PUT beantwortet 412: ConflictError "changed or was deleted before it could be updated", gleiche Anfragefolge bis zum PUT)
+VERHALTEN fall=f gleich=ja bytes=1369 (NC_MCP_FILES_UPDATE nicht gesetzt: tools.files.update schreibt in BEIDEN Ständen wie Fall d; der Schalter sperrt in 0.10.0 wie im PR die Registrierung, nicht die Funktion, belegt durch SCHEMA S0/S3 in raw/40-02-schema.txt)
+VERHALTEN positivkontrolle etag_mit_schalter_an=ja (Fall a im PR-Stand mit NC_MCP_FILES_UPDATE_ATTACHMENT=on: 1022 Bytes, Ergebnis trägt "etag":"\"etag-png-1\"" und weicht von v0.10.0 ab; derselbe Lauf im Basisstand ist byte-gleich zu basis Fall a, v0.10.0 kennt den Schalter nicht)
+# Keine Anfrage traf eine ungemockte Route (Markierung "unmocked" in keiner Ausgabe). Kein Fall gleich=wirkungsgleich nötig: auch die Anfrageform von
+# dav.update_file im Textweg (Kopfzeilen, Content-Length, Körper) ist byte-gleich.
+
+# (2) Alte Tests gegen neuen Code
+# Baum: git -C C:/Users/Student/nextcloud-mcp-connector archive fd75afa2 | tar -x -C <scratch>/p40/alt0100, danach <scratch>/p40/alt0100/src gelöscht.
+ALTTESTS importpfad=C:/Users/Student/nextcloud-mcp-connector-worktrees/pr54/src/mcp_connector/__init__.py
+#   (Importpfad-Test <scratch>/p40/importpfad.py mit cwd alt0100, PYTHONPATH=<wt>/src, uv run --no-sync --project <wt>; im pytest-Lauf selbst bestätigt durch die
+#    Warnung aus C:\Users\Student\nextcloud-mcp-connector-worktrees\pr54\src\mcp_connector\deps.py:247 in der warnings summary)
+# Befehl (cwd alt0100): PYTHONPATH=<wt>/src PYTHONUTF8=1 uv run --no-sync --project <wt> pytest tests/unit tests/contract -o addopts="" -m "not integration and not matrix" -p no:xdist -q --import-mode=importlib -rfE
+#
+# Lauf 1 (alt0100 ohne src, wie im Plan): Exit 1, 144 failed, 9551 passed, 35 skipped. Davon sind 133 Fehlschläge Artefakte der Aufrufform:
+#   Quelltext-Prüfungen der alten Tests lesen ROOT/src (FileNotFoundError 77-mal, "no production sources found under ...alt0100\src" 39-mal,
+#   "no tool modules found" 3-mal, is_file/exists False auf alt0100/src); betroffen u. a. test_no_destructive_calls.py (103), test_no_claim_leak.py (7),
+#   test_module_boundaries.py (6), test_echo_rule_guard.py (6), test_shared_names_users.py (4). Diese Prüfungen liefen also gar nicht gegen den PR-Code.
+#   ABWEICHUNG Rule 3 (blockierend für die Messung): <scratch>/p40/alt0100/src neu belegt mit git archive e774faec88124adb5dcebe19ed5446cb511eea72 src,
+#   damit die Quelltext-Prüfungen den Code des PR lesen; Byte-Gleichheit belegt: sha256 aller 138 Dateien von alt0100/src gleich git ls-files src im Worktree
+#   (cmp der beiden Listen Exit 0). Importe kommen weiter über PYTHONPATH aus <wt>/src (pyproject von v0.10.0 setzt pythonpath nur auf tests/*).
+# Lauf 2 (maßgeblich): Exit 1, 11 failed, 9684 passed, 35 skipped in 298 s; --collect-only 9730 = 11 + 9684 + 35.
+#   Ausgabe <scratch>/p40/alttests.txt, Lauf 1 als <scratch>/p40/alttests-lauf1-ohne-src.txt.
+ALTTEST tests/unit/test_docs_admin_form_truth.py::test_the_description_matches_the_form einordnung=erwartet-formular grund=no wording known for the new switch files_update_attachment (SWITCH_WORDING von 0.10.0 kennt den siebten Schalter nicht) quelle_test=tests/unit/test_docs_admin_form_truth.py:202 quelle_code=src/mcp_connector/exapp/admin_settings.py:224
+ALTTEST tests/unit/test_docs_admin_form_truth.py::test_a_new_field_without_wording_goes_red einordnung=erwartet-formular grund=KeyError 13: die Gegenprobe pflanzt ein Feld zu den nun zwölf, WORD_FOR von 0.10.0 reicht nur bis zwölf (der PR ergänzt "thirteen") quelle_test=tests/unit/test_docs_admin_form_truth.py:149 quelle_code=src/mcp_connector/exapp/config_values.py:133
+ALTTEST tests/unit/test_docs_admin_form_truth.py::test_the_oauth_setup_table_lists_every_field einordnung=erwartet-doku-zahl grund=Tabelle in docs/oauth-setup.md von 0.10.0 ohne files_update_attachment, das Formular des PR hat sie an Index 8 quelle_test=tests/unit/test_docs_admin_form_truth.py:263 quelle_code=docs/oauth-setup.md:139
+ALTTEST tests/unit/test_docs_admin_form_truth.py::test_the_oauth_setup_lead_counts_the_fields einordnung=erwartet-doku-zahl grund=assert [11] == [12]: Einleitung der Doku von 0.10.0 zählt elf Felder, der PR zwölf quelle_test=tests/unit/test_docs_admin_form_truth.py:273 quelle_code=docs/oauth-setup.md:126
+ALTTEST tests/unit/test_exapp_admin_settings.py::test_the_fields_are_the_config_keys_in_order einordnung=erwartet-formular grund=At index 8 files_update_attachment != tasks_update (zwölftes Feld) quelle_test=tests/unit/test_exapp_admin_settings.py:158 quelle_code=src/mcp_connector/exapp/admin_settings.py:135
+ALTTEST tests/unit/test_exapp_admin_settings.py::test_no_field_of_the_form_offers_a_level_of_recording einordnung=erwartet-formular grund=every field of the form is walked: assert 12 == 11 quelle_test=tests/unit/test_exapp_admin_settings.py:598 quelle_code=src/mcp_connector/exapp/admin_settings.py:224
+ALTTEST tests/unit/test_exapp_config_values.py::test_the_keys_are_the_field_ids_of_the_admin_form einordnung=erwartet-formular grund=At index 8 files_update_attachment != tasks_update in CONFIG_KEYS quelle_test=tests/unit/test_exapp_config_values.py:88 quelle_code=src/mcp_connector/exapp/config_values.py:133
+ALTTEST tests/unit/test_exapp_config_values.py::test_every_key_maps_to_the_variable_the_existing_code_already_reads einordnung=erwartet-schalterliste grund=KEY_TO_ENV enthält zusätzlich files_update_attachment -> NC_MCP_FILES_UPDATE_ATTACHMENT quelle_test=tests/unit/test_exapp_config_values.py:105 quelle_code=src/mcp_connector/exapp/config_values.py:150
+ALTTEST tests/unit/test_exapp_config_values.py::test_one_request_asks_for_every_key einordnung=erwartet-formular grund=configKeys der Anfrage enthält den zwölften Schlüssel quelle_test=tests/unit/test_exapp_config_values.py:180 quelle_code=src/mcp_connector/exapp/config_values.py:133
+ALTTEST tests/unit/test_exapp_entry.py::test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environment einordnung=erwartet-schalterliste grund=At index 2 os.environ[config.ENV_FILES_UPDATE_ATTACHMENT] = ist neu (der Einstieg reicht den siebten Schalter durch) quelle_test=tests/unit/test_exapp_entry.py:2026 quelle_code=src/mcp_connector/entry_exapp.py:678
+ALTTEST tests/unit/test_echo_rule_guard.py::test_no_message_in_src_quotes_a_caller_value_without_the_rule einordnung=befund grund=vier nicht sanktionierte Echo-Stellen in tools/files.py: (_update_preconditions, target, f-string) Zeile 1234, (_attachment_check, target, f-string) und (check, target, f-string) Zeile 1302, (_expected_attachment_type, target, f-string) Zeile 1385 quelle_test=tests/unit/test_echo_rule_guard.py:1325 quelle_code=src/mcp_connector/tools/files.py:1234
+#   Einordnung des Befunds (gelesen, nicht vermutet): die Abweichung erklärt sich weder aus dem zwölften Feld noch aus dem siebten Schalter, den SWITCHES
+#   oder neuen Doku-Zeilen, sie fällt also nach Plan unter befund und hält an. Inhaltlich: Zeile 1234 ist die Meldung "{target} is a folder, not a file."
+#   aus update von 0.10.0 (base0100 tools/files.py:1211, dort sanktioniert als ("tools/files.py", "update", "target"): "a file path"), wörtlich in die
+#   neue Funktion _update_preconditions verschoben; die drei anderen Stellen sind neue Meldungen des Anhangwegs mit demselben target = dav.safe_path(path).
+#   Der PR ergänzt in seiner eigenen tests/unit/test_echo_rule_guard.py:1154-1157 genau diese vier Schlüssel mit der Begründung "a file path".
+#   Bewertung für den Owner: dieselbe Pfadklasse, die 0.10.0 an derselben Stelle schon zulässt; kein neuer Wert, der zitiert wird. Ob das als erwartete
+#   Abweichung (Sanktionsliste nachgezogen) gilt, entscheidet der Owner; bis dahin befund=1.
+ALTTESTS ergebnis passed=9684 failed=11 erwartet=10 befund=1 skipped=35 exit=1
+
+# (3) Aus-Wirkung laut Diff (git -C <wt> diff fd75afa2 HEAD -- src/): geänderte Zeilen außerhalb von files_update_attachment_enabled(), attachment_type.py,
+# update_attachment und den Schalter- und Formulardateien (config.py, config_values.py, admin_settings.py, exapp/ui/strings.py, entry_exapp.py).
+AUS-WIRKUNG src/mcp_connector/nextcloud/clients/dav.py:21 from typing import Any, Literal (nur Typangabe) gemessen=fall
+AUS-WIRKUNG src/mcp_connector/nextcloud/clients/dav.py:1019 _count_versions umbenannt in count_versions gemessen=fall
+AUS-WIRKUNG src/mcp_connector/nextcloud/clients/dav.py:1053 update_file: data auch als Strom, content_length, versions_before="count", Kopfzeilen mit **length (leer bei bytes), size gemessen=fall
+AUS-WIRKUNG src/mcp_connector/server/__init__.py:68 Instruktion: alter Text im else-Zweig von files_update_attachment_enabled() gemessen=fall
+AUS-WIRKUNG src/mcp_connector/server/reg_files.py:264 Registrierungsbedingung files_update_enabled() and not files_update_attachment_enabled() gemessen=fall
+AUS-WIRKUNG src/mcp_connector/tools/files.py:23 neue Importe dataclasses, AsyncGenerator, Callable, asynccontextmanager, IO, ExclusionGuard, attachment_type (Modulimport von attachment_type: nur Standardbibliothek und Konstanten auf Modulebene) gemessen=fall
+AUS-WIRKUNG src/mcp_connector/tools/files.py:1088 _stage_attachment über neuen Kontextmanager _staged_attachment (Anhangweg von files_upload, auch mit Schalter aus aktiv) gemessen=alttest
+AUS-WIRKUNG src/mcp_connector/tools/files.py:1206 update: Vorprüfungen in _update_preconditions ausgelagert (Textweg) gemessen=fall
+#   Zuordnung: dav.py:21 und files.py:23 in allen Fällen a bis f (Modulimport, gleiche Ausgabe); dav.py:1019 und :1053 Fall d und e (PROPFIND versions vor und
+#   nach dem PUT, PUT-Kopfzeilen und Körper byte-gleich); server/__init__.py:68 und reg_files.py:264 über SCHEMA S1, S2, S3, S4 (instruktion_gleich=ja,
+#   files_update byte-gleich) in raw/40-02-schema.txt; files.py:1088 über die 33 Tests von test_files_upload.py auf fd75afa2 (darunter 8 Aufrufe von
+#   upload_attachment und das Monkeypatching von _stage_attachment in Zeile 651), alle grün in Lauf 2; files.py:1206 Fälle c bis f.
+#   Hinter dem Schalter und trotzdem gemessen: files.py:627 (etag in download, Fall a plus Positivkontrolle) und files.py:1259 (Hinweis, Fall c).
+AUS-WIRKUNG anzahl=8 ungemessen=0
+
+# (4) Abschluss
+WORKTREE sauber=ja kopf=e774faec88124adb5dcebe19ed5446cb511eea72 (git -C <wt> status --porcelain --untracked-files=no leer; kein Programm unter src/ oder tests/ des Worktrees)
+DIFFBEWEIS-ROH basis=c3f166fb8372df36f5146f2e6265bf21591f7c8a ausserhalb_phasenordner=1 datei=.planning/STATE.md quelle=Hauptsitzungs-Commit 22abb931 docs(40): state on execution start (einziger Commit auf STATE.md seit der Basis)
+DIFFBEWEIS hauptrepo_ausserhalb=0 src_tests_docs=0 (ohne die Hauptsitzungsdatei .planning/STATE.md; git status --porcelain -- src tests scripts docs appinfo README.md CHANGELOG.md: 0)
+PLAN 40-02 angehalten grund=alttest-befund test_echo_rule_guard (befund=1, Owner-Entscheid nötig; alle anderen Messungen grün)

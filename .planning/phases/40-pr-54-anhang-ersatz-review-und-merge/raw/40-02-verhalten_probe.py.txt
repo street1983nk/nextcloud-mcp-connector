@@ -1,0 +1,199 @@
+"""Phase 40-02 Task 2: runtime behaviour of files_download and files_update in one code tree.
+
+Own program, not copied from the pull request and importing nothing from its tests. A respx
+mock of one Nextcloud with fixed answers, no network. The code tree is chosen by PYTHONPATH;
+the switches come from the environment (every other NC_MCP_ key is removed first).
+
+Usage: verhalten_probe.py <case>   with case in a b c d e f
+  a  files_tools.download offset 0 on a PNG whose PROPFIND carries an ETag
+  b  download with offset > 0
+  c  files_tools.update on a docx (not text) with content
+  d  update on a txt with a valid ETag (success path; every request recorded)
+  e  update with an ETag the PUT answers 412 for (stale on the server side)
+  f  update on the txt with NC_MCP_FILES_UPDATE not set (the caller sets the env)
+
+Output on stdout: canonical JSON {case, outcome, requests}; the import path on stderr.
+"""
+
+import asyncio
+import base64
+import hashlib
+import json
+import os
+import sys
+
+for _key in list(os.environ):
+    if _key.startswith("NC_MCP_") and _key not in (
+        "NC_MCP_FILES_UPDATE",
+        "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    ):
+        del os.environ[_key]
+
+import httpx  # noqa: E402
+import respx  # noqa: E402
+
+BASE = "http://nc.test"
+USER = "probe"
+SECRET = "probe-secret"
+FILES = f"/remote.php/dav/files/{USER}"
+OC = "http://owncloud.org/ns"
+
+# Fixed, generated test bytes (no real file of anyone).
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 2  # 520 bytes
+DOCX_SIZE = 4096
+TXT_OLD = "alte Zeile\n".encode("utf-8")
+TXT_NEW = "neue Zeile mit Umlaut ä\n"
+
+ENTRIES = {
+    "/Bilder/bild.png": {"type": "image/png", "size": len(PNG), "etag": '"etag-png-1"', "fileid": "101"},
+    "/Docs/bericht.docx": {
+        "type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "size": DOCX_SIZE,
+        "etag": '"etag-docx-1"',
+        "fileid": "102",
+    },
+    "/Docs/notiz.txt": {"type": "text/plain", "size": len(TXT_OLD), "etag": '"etag-txt-1"', "fileid": "103"},
+}
+
+
+def canon(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def multistatus(*responses):
+    body = "".join(responses)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{OC}">{body}</d:multistatus>'
+    ).encode("utf-8")
+
+
+def response(href, props):
+    return (
+        f"<d:response><d:href>{href}</d:href><d:propstat><d:prop>{props}</d:prop>"
+        "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+    )
+
+
+class Nextcloud:
+    """State of the mock: versions grow by one after an accepted PUT."""
+
+    def __init__(self, case):
+        self.case = case
+        self.versions = 2
+        self.log = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        body = request.content
+        entry = {
+            "method": request.method,
+            "path": request.url.path,
+            "query": request.url.query.decode() if isinstance(request.url.query, bytes) else str(request.url.query),
+            "if_match": request.headers.get("if-match"),
+            "if_none_match": request.headers.get("if-none-match"),
+            "content_type": request.headers.get("content-type"),
+            "content_length": request.headers.get("content-length"),
+            "depth": request.headers.get("depth"),
+            "range": request.headers.get("range"),
+            "body_len": len(body),
+            "body_sha256": hashlib.sha256(body).hexdigest()[:16],
+        }
+        self.log.append(entry)
+        path = request.url.path
+        if request.method == "PROPFIND" and path == "/remote.php/dav/systemtags/":
+            # One foreign tag and no kein-ki tag: the guard answers untagged.
+            return httpx.Response(
+                207,
+                content=multistatus(
+                    response("/remote.php/dav/systemtags/", "<oc:display-name></oc:display-name>"),
+                    response("/remote.php/dav/systemtags/70", "<oc:id>70</oc:id><oc:display-name>projekt</oc:display-name>"),
+                ),
+                headers={"Content-Type": "application/xml; charset=utf-8"},
+            )
+        if request.method == "PROPFIND" and path.startswith("/remote.php/dav/versions/"):
+            items = [response(path, "<d:resourcetype><d:collection/></d:resourcetype>")]
+            items += [response(f"{path}/{n}", "<d:getcontentlength>1</d:getcontentlength>") for n in range(self.versions)]
+            return httpx.Response(207, content=multistatus(*items), headers={"Content-Type": "application/xml"})
+        if path.startswith(FILES):
+            rel = path[len(FILES):]
+            meta = ENTRIES.get(rel)
+            if meta is None:
+                return httpx.Response(404)
+            if request.method == "PROPFIND":
+                props = (
+                    f"<d:getcontentlength>{meta['size']}</d:getcontentlength>"
+                    f"<d:getcontenttype>{meta['type']}</d:getcontenttype>"
+                    "<d:getlastmodified>Fri, 11 Dec 2026 10:00:00 GMT</d:getlastmodified>"
+                    f"<d:getetag>{meta['etag']}</d:getetag>"
+                    f"<oc:fileid>{meta['fileid']}</oc:fileid>"
+                    "<oc:permissions>RGDNVW</oc:permissions><d:resourcetype/>"
+                )
+                return httpx.Response(207, content=multistatus(response(path, props)), headers={"Content-Type": "application/xml"})
+            if request.method == "GET":
+                data = PNG if rel.endswith(".png") else TXT_OLD
+                rng = request.headers.get("range")
+                if rng and rng.startswith("bytes="):
+                    a, _, b = rng[6:].partition("-")
+                    start, end = int(a), (int(b) if b else len(data) - 1)
+                    return httpx.Response(206, content=data[start : end + 1])
+                return httpx.Response(200, content=data)
+            if request.method == "PUT":
+                if self.case == "e" or request.headers.get("if-match") != meta["etag"]:
+                    return httpx.Response(412)
+                self.versions += 1
+                return httpx.Response(204, headers={"OC-ETag": '"etag-txt-2"', "ETag": '"etag-txt-2"'})
+        self.log[-1]["unmocked"] = True
+        return httpx.Response(599)
+
+
+def show(value):
+    if isinstance(value, bytes):
+        return {"bytes_len": len(value), "bytes_sha256": hashlib.sha256(value).hexdigest()[:16],
+                "bytes_b64_head": base64.b64encode(value[:24]).decode()}
+    if isinstance(value, dict):
+        return {k: show(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [show(v) for v in value]
+    return value
+
+
+async def run(case):
+    from mcp_connector.nextcloud import NcClients
+    from mcp_connector.nextcloud.credentials import Credentials
+    from mcp_connector.tools import files as files_tools
+
+    nc = Nextcloud(case)
+    clients = NcClients(client=httpx.AsyncClient(follow_redirects=False), creds=Credentials(BASE, USER, SECRET))
+    outcome = {}
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route().mock(side_effect=nc)
+        try:
+            if case == "a":
+                result = await files_tools.download(clients, path="/Bilder/bild.png", offset=0)
+            elif case == "b":
+                result = await files_tools.download(clients, path="/Bilder/bild.png", offset=100)
+            elif case == "c":
+                result = await files_tools.update(clients, path="/Docs/bericht.docx", content=TXT_NEW, etag='"etag-docx-1"')
+            elif case in ("d", "e", "f"):
+                result = await files_tools.update(clients, path="/Docs/notiz.txt", content=TXT_NEW, etag='"etag-txt-1"')
+            else:
+                raise SystemExit(f"unknown case {case}")
+            outcome = {"result": show(result)}
+        except Exception as exc:  # noqa: BLE001 - the error is the measured answer
+            outcome = {"error": {"class": type(exc).__name__, "message": getattr(exc, "message", str(exc)),
+                                 "hint": getattr(exc, "hint", None), "reason": getattr(exc, "reason", None)}}
+    await clients.client.aclose()
+    return {"case": case, "outcome": outcome, "requests": nc.log}
+
+
+def main():
+    import mcp_connector
+
+    print(f"IMPORTPFAD {mcp_connector.__file__}", file=sys.stderr)
+    switches = {k: os.environ[k] for k in ("NC_MCP_FILES_UPDATE", "NC_MCP_FILES_UPDATE_ATTACHMENT") if k in os.environ}
+    print(f"SCHALTER {canon(switches)}", file=sys.stderr)
+    print(canon(asyncio.run(run(sys.argv[1]))))
+
+
+if __name__ == "__main__":
+    main()

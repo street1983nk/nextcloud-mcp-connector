@@ -1,3 +1,5 @@
 # Ablauf Phase 40
 PLAN 40-01 start kopf=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=78042dc8bb37409a74c8aacee3cc778bbd52eec9
 PLAN 40-01 ende
+PLAN 40-02 start kopf=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=78042dc8bb37409a74c8aacee3cc778bbd52eec9
+PLAN 40-02 angehalten grund=alttest-befund test_echo_rule_guard befund=1 (Owner-Entscheid nötig, Details raw/40-02-verhalten.txt)

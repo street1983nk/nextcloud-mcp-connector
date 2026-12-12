@@ -1,0 +1,80 @@
+# Plan 40-02 Task 1: Schema, Budget, Decke, SWITCHES, Formular und Audit gegen v0.10.0
+# Prüfling: Worktree pr54, losgelöst auf refs/review/pr54/v2 = e774faec88124adb5dcebe19ed5446cb511eea72
+# Messprogramm: <scratch>/p40/surface_dump.py (eigenes Programm, Textkopie raw/40-02-surface_dump.py.txt)
+# Aufruf je Stand in frischem Prozess aus dem Worktree: uv run --no-sync python <scratch>/p40/surface_dump.py, PYTHONUTF8=1,
+# alle fünf Schalter und NC_MCP_DISABLED_TOOLS vorher per env -u entfernt, das Programm löscht jeden weiteren NC_MCP_-Schlüssel vor dem Import.
+# Kanonische Ausgabe: json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False) mit instructions (client.instructions),
+# tools (list_tools, model_dump(by_alias, exclude_none, mode=json), nach Name sortiert), Rest der tools/list-Antwort, prompts, resources, resource_templates.
+# Interpreter: Python 3.13.13 aus dem Worktree-venv (beide Bäume, gleiche Pakete).
+
+REFERENZ v0.10.0 commit=fd75afa29966baf3676c793482a5765f598f3b35 pfad=<scratch>/p40/base0100 (git archive fd75afa2 src scripts | tar -x)
+IMPORTPFAD basis=<scratch>/p40/base0100/src/mcp_connector/__init__.py pr=C:/Users/Student/nextcloud-mcp-connector-worktrees/pr54/src/mcp_connector/__init__.py
+  (stderr-Kopfzeile des Programms je Lauf, mcp_connector.__file__; alle 37 Läufe des Endlaufs zeigen den erwarteten Baum: 17 von 17 basis-Läufen base0100, 20 von 20 pr-Läufen pr54)
+
+# Stände: S0 alle aus; S1 NC_MCP_FILES_UPDATE=on; S2 S1 + NC_MCP_FILES_UPDATE_ATTACHMENT=off; S3 NC_MCP_FILES_UPDATE=off + NC_MCP_FILES_UPDATE_ATTACHMENT=on;
+# S4 S1 + NC_MCP_FILES_UPDATE_ATTACHMENT=vielleicht; S5 die vier Schalter von 0.10.0 an; S6 alle fünf an.
+# Referenzen auf v0.10.0: S0->S0, S1->S1, S2->S1, S3->S0, S4->S1, S5->S5.
+
+MESSUNG positivkontrolle=ok wiederholung_basis_gleich=ja wiederholung_pr_gleich=ja files_update_on_weicht_von_S0_ab=ja
+MESSUNG positivkontrolle_schalter basis_gleich_s1=ja pr_abweichend=ja (Schalter NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on; pr_bytes=21879 basis_s1_bytes=21293 erste_abweichung_byte=176)
+MESSUNG baum=basis prompts=0 resources=0 templates=0 stand=S6
+MESSUNG baum=pr prompts=0 resources=0 templates=0 stand=S6
+  (beide Bäume melden die Fähigkeiten und antworten mit leeren Listen; die drei Listen gehören zur kanonischen Ausgabe jedes Stands und damit zum cmp)
+
+SCHEMA gesamt stand=S0 referenz=S0 bytes=20286 werkzeuge=28 gleich=ja referenz_bytes=20286 instruktion_gleich=ja
+SCHEMA gesamt stand=S1 referenz=S1 bytes=21293 werkzeuge=29 gleich=ja referenz_bytes=21293 instruktion_gleich=ja
+SCHEMA gesamt stand=S2 referenz=S1 bytes=21293 werkzeuge=29 gleich=ja referenz_bytes=21293 instruktion_gleich=ja
+SCHEMA gesamt stand=S3 referenz=S0 bytes=20286 werkzeuge=28 gleich=ja referenz_bytes=20286 instruktion_gleich=ja
+SCHEMA gesamt stand=S4 referenz=S1 bytes=21293 werkzeuge=29 gleich=ja referenz_bytes=21293 instruktion_gleich=ja
+SCHEMA gesamt stand=S5 referenz=S5 bytes=26868 werkzeuge=35 gleich=ja referenz_bytes=26868 instruktion_gleich=ja
+  (zusätzlich cmp der Dateien pr-<S>.json gegen basis-<ref>.json: alle sechs Exit 0; ein zweiter vollständiger Lauf aller Stände ergab dieselben Bytes wie der erste)
+
+SCHEMA files_update stand=S0 vorhanden=nein referenz_vorhanden=nein
+SCHEMA files_update stand=S1 bytes=914 sha256=d1f6488332e2 gleich=ja referenz=S1 referenz_sha256=d1f6488332e2
+SCHEMA files_update stand=S2 bytes=914 sha256=d1f6488332e2 gleich=ja referenz=S1 referenz_sha256=d1f6488332e2
+SCHEMA files_update stand=S3 vorhanden=nein referenz_vorhanden=nein
+SCHEMA files_update stand=S4 bytes=914 sha256=d1f6488332e2 gleich=ja referenz=S1 referenz_sha256=d1f6488332e2
+SCHEMA files_update stand=S5 bytes=914 sha256=d1f6488332e2 gleich=ja referenz=S5 referenz_sha256=d1f6488332e2
+SCHEMA files_update stand=S6 bytes=1386 eigenschaften=content,etag,file,path file=ja fileparams=ja werkzeuge=35
+  (S6: _meta["openai/fileParams"] = ["file"]; Bytes des Werkzeugs kanonisch sortiert, gleich der Zahl von check_tool_budget.py)
+
+BUDGET basis standard=28 alle=35 bytes=25900
+BUDGET pr54 standard=28 alle=35 bytes=26372 files_update=1386 groesstes=files_update:1386
+DECKE files_update reserve=14
+  (scripts/check_tool_budget.py je Baum, Exit 0 beide; Basis mit cwd base0100 und PYTHONPATH=base0100/src, PR im Worktree mit PYTHONPATH=src;
+   Standardstand je 19550 Bytes. ANMERKUNG: der Kommentar im Skript von 0.10.0 nennt 25899 und 19549 Bytes, gemessen hier 25900 und 19550 in BEIDEN Bäumen
+   unter derselben Umgebung; die Abweichung von 1 Byte betrifft die Referenzzahl im Kommentar, nicht den Vergleich basis gegen pr, der byte-gleich ist)
+DECKE stand=S4 werkzeuge=29 max=files_upload:1377 ueber_1400=0
+  (gesamt_bytes=20465 files_update=914)
+DECKE stand=S5 werkzeuge=35 max=files_upload:1377 ueber_1400=0
+  (gesamt_bytes=25900 files_update=914)
+DECKE stand=S6 werkzeuge=35 max=files_update:1386 ueber_1400=0
+  (gesamt_bytes=26372 files_update=1386; deckt sich mit BUDGET pr54)
+
+# SWITCHES (git -C <wt> grep -n NC_MCP_FILES_UPDATE_ATTACHMENT -- scripts/check_tool_budget.py tests/contract/optional_surface.py scripts/acceptance_all_tools.py)
+#   scripts/check_tool_budget.py:28 im Tupel SWITCHES
+#   tests/contract/optional_surface.py:56 FILES_UPDATE_ATTACHMENT_SWITCH, in SWITCHES = frozenset(OPTIONAL_TOOLS.values()) | {TASKS_UPDATE_SWITCH, FILES_UPDATE_ATTACHMENT_SWITCH}
+#   scripts/acceptance_all_tools.py:131 im Tupel FORWARDED_SWITCHES (Zeilen 129 bis 135)
+#   git -C <wt> diff fd75afa2 HEAD -- scripts/check_tool_budget.py | grep -cE '^[+-](BUDGET_BYTES|MAX_TOOL_BYTES)' = 0
+#   BUDGET_BYTES = 30_000 und MAX_TOOL_BYTES = 1400 in beiden Ständen (fd75afa2 Zeilen 231/265, e774fae Zeilen 234/268, verschoben durch den Docstring)
+SWITCHES budget=ja contract=ja acceptance=ja grenzen_unveraendert=ja
+
+# Formular: eigene Zählung über exapp.admin_settings.form_scheme({}) (surface_dump.py --form). Schalter = Checkbox nach den ersten fünf Feldern,
+# wie ADMIN_SETTINGS_DESCRIPTION (exapp/ui/strings.py:690-699) es definiert ("Of the twelve fields, the first five are about connecting an assistant app.
+# The seven switches after them ..."). Die ersten fünf Felder sind public_url, oauth_dcr, oauth_cimd, oauth_allowlist_only, oauth_allowed_clients
+# (drei davon ebenfalls Checkboxen, keine Schalter im Sinn des Formulars; Checkboxen gesamt pr=10, basis=9).
+#   pr:    felder=12 schalter=7 switch_ids=talk_send,audit_log,files_update,files_update_attachment,tasks_update,profile_fields_read,forms
+#   basis: felder=11 schalter=6 switch_ids=talk_send,audit_log,files_update,tasks_update,profile_fields_read,forms
+# Tests: uv run --no-sync pytest tests/unit/test_docs_admin_form_truth.py tests/unit/test_exapp_admin_settings.py tests/unit/test_exapp_config_values.py -p no:xdist -q
+#   Exit 0; Zählung mit -o addopts="": 209 passed (doppeltes -q verschluckt sonst die Summenzeile)
+FORMULAR felder=12 schalter=7 erwartet=12/7 tests_exit=0
+# git -C <wt> grep -nE "eleven fields|six switches|elf Felder|sechs Schalter|onze champs|six interrupteurs" -- 'README*' docs 'CHANGELOG*' src: keine Fundstelle (Exit 1)
+ZAHLWORTE alt=0
+
+# Audit: uv run --no-sync pytest tests/contract/test_audit_surface.py -p no:xdist -q, Exit 0, mit -o addopts="" 13 passed.
+# Testcode gelesen: die Prüfungen laufen über switched_on_surface() aus tests/contract/optional_surface.py, also mit allen SWITCHES an
+# (inklusive NC_MCP_FILES_UPDATE_ATTACHMENT, optional_surface.py:56); files_update steht in OPTIONAL_WITHOUT_PARAMETER_RECORD
+# (test_audit_surface.py:47-52) und hat keinen Eintrag in audit/allowlist.py (Datei im PR unverändert, git grep files_update ohne Treffer).
+# Eigene Probe (surface_dump.py --audit, PR-Stand S6): set_parameter_names für files_update mit path, content, etag und file
+# (file mit signiert aussehender URL https://signed.invalid/SIGNEDMARK) ergibt [] ; Positivkontrolle files_download mit path und offset ergibt ["offset","path"].
+AUDIT files_update parameter=keine file_im_log=nein tests_exit=0

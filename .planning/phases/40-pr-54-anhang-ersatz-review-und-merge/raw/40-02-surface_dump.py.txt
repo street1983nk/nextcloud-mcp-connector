@@ -1,0 +1,146 @@
+"""Phase 40-02: own measurement of the MCP surface of one code tree.
+
+Not copied from the pull request. The switches are read from the environment only;
+every other NC_MCP_ key is removed before mcp_connector is imported, because the
+switches are read at import time. The output is canonical JSON on stdout:
+instruction, tools (sorted by name), prompts, resources, resource templates.
+
+Options:
+  --tool NAME   only the one tool (canonical JSON of its tools/list entry)
+  --sizes       bytes per tool and in total, measured like scripts/check_tool_budget.py
+                (model_dump(by_alias, exclude_none, mode=json), compact json, utf-8)
+  --form        count fields and checkboxes of exapp.admin_settings.form_scheme()
+
+The import path of mcp_connector is written to stderr as the first line.
+"""
+
+import asyncio
+import json
+import os
+import sys
+
+KEEP = (
+    "NC_MCP_FILES_UPDATE",
+    "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_PROFILE_FIELDS_READ",
+    "NC_MCP_FORMS",
+)
+
+for key in list(os.environ):
+    if key.startswith("NC_MCP_") and key not in KEEP:
+        del os.environ[key]
+
+
+def canon(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def compact(obj):
+    # Same encoding as check_tool_budget.sizes (no key sorting there).
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
+async def collect():
+    from mcp import Client
+
+    from mcp_connector.server import mcp
+
+    out = {}
+    async with Client(mcp, raise_exceptions=True) as client:
+        tools = await client.list_tools()
+        out["tools_payload"] = tools.model_dump(by_alias=True, exclude_none=True, mode="json")
+        out["instructions"] = client.instructions
+        for name, call in (
+            ("prompts", client.list_prompts),
+            ("resources", client.list_resources),
+            ("resource_templates", client.list_resource_templates),
+        ):
+            try:
+                res = await call()
+                out[name] = res.model_dump(by_alias=True, exclude_none=True, mode="json")
+            except Exception as exc:  # noqa: BLE001 - recorded, compared across trees
+                out[name] = {"error_class": type(exc).__name__}
+    return out
+
+
+def main(argv):
+    import mcp_connector
+
+    print(f"IMPORTPFAD {mcp_connector.__file__}", file=sys.stderr)
+    switches = {k: os.environ[k] for k in KEEP if k in os.environ}
+    print(f"SCHALTER {canon(switches)}", file=sys.stderr)
+
+    if argv and argv[0] == "--form":
+        from mcp_connector.exapp.admin_settings import form_scheme
+
+        form = form_scheme({})
+        fields = form["fields"]
+        boxes = [f for f in fields if f.get("type") == "checkbox"]
+        # The form description (exapp/ui/strings.py, ADMIN_SETTINGS_DESCRIPTION) says the
+        # first five fields are about connecting an assistant app and the fields after
+        # them are the switches; a switch is a checkbox after the first five fields.
+        switches = [f for f in fields[5:] if f.get("type") == "checkbox"]
+        print(canon({"fields": len(fields), "checkboxes": len(boxes),
+                     "checkbox_ids": [f["id"] for f in boxes],
+                     "switches": len(switches),
+                     "switch_ids": [f["id"] for f in switches],
+                     "first_five_ids": [f["id"] for f in fields[:5]]}))
+        return 0
+
+    if argv and argv[0] == "--audit":
+        # Own probe of the recorder: a files_update call with every argument set, the
+        # file argument carrying a signed looking URL; positive control files_download.
+        from types import SimpleNamespace
+
+        from mcp_connector.audit.record import set_parameter_names
+
+        def rec(tool, arguments):
+            ctx = SimpleNamespace(
+                request_context=SimpleNamespace(params={"name": tool, "arguments": arguments})
+            )
+            return set_parameter_names(ctx, tool)
+
+        fu = rec("files_update", {"path": "/a.docx", "content": "x", "etag": "e",
+                                  "file": {"download_url": "https://signed.invalid/SIGNEDMARK",
+                                           "file_id": "file_SIGNEDMARK"}})
+        dl = rec("files_download", {"path": "/a.png", "offset": 0})
+        print(canon({"files_update": fu, "files_download_control": dl}))
+        return 0
+
+    data = asyncio.run(collect())
+    payload = data["tools_payload"]
+    tools = sorted(payload["tools"], key=lambda t: t["name"])
+
+    if argv and argv[0] == "--tool":
+        hit = [t for t in tools if t["name"] == argv[1]]
+        if not hit:
+            print("NICHT-VORHANDEN")
+            return 0
+        print(canon(hit[0]))
+        return 0
+
+    if argv and argv[0] == "--sizes":
+        total = len(compact(payload).encode("utf-8"))
+        per = sorted(
+            ((len(compact(t).encode("utf-8")), t["name"]) for t in payload["tools"]),
+            reverse=True,
+        )
+        print(canon({"total": total, "count": len(per),
+                     "per_tool": [[n, s] for s, n in per]}))
+        return 0
+
+    rest = {k: v for k, v in payload.items() if k != "tools"}
+    print(canon({
+        "instructions": data["instructions"],
+        "tools": tools,
+        "tools_payload_rest": rest,
+        "prompts": data["prompts"],
+        "resources": data["resources"],
+        "resource_templates": data["resource_templates"],
+    }))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
