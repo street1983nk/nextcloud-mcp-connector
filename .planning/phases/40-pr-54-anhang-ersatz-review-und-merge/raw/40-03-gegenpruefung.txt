@@ -1,0 +1,129 @@
+# Gegenpruefung Phase 40-03: eigene Dateien gegen update_attachment am Kopf e774faec88124adb5dcebe19ed5446cb511eea72
+# Generator <scratch>/p40/make_evil.py (Textkopie raw/40-03-make_evil.py.txt), Dateien nur unter <scratch>/p40/evil/, Bytes nicht im Repo (nur SHA-256 12 Zeichen und Groesse)
+# GRUND: je Ablehnungsgrund die Zeile, die ihn zurueckgibt oder wirft, gegen den Quelltext des Worktrees geprueft (pruefung=ok); bindung=rueckgabe: Ursache ueber direkten, verfolgten Aufruf von attachment_type.mismatch (Rueckgabezeile) bzw. ueber die raise-Zeile des ToolError (files.py)
+POSITIVKONTROLLEN-LESER docx=python-docx xlsx=openpyxl pptx=python-pptx odf=zipfile.testzip bilder=Pillow ergebnis=alle-geoeffnet (check_pos.py)
+GRUND zip-signatur quelle=attachment_type.py:267 erkennung='do not start with a ZIP signature' bindung=meldung pruefung=ok code='return "do not start with a ZIP signature"'
+GRUND webp-signatur quelle=attachment_type.py:272 erkennung='do not start with a WebP signature' bindung=meldung pruefung=ok code='return "do not start with a WebP signature"'
+GRUND praefix-signatur quelle=attachment_type.py:278 erkennung='do not start with a' bindung=rueckgabe pruefung=ok code='return f"do not start with a {label(expected)} signature"'
+GRUND text-binaer quelle=attachment_type.py:293 erkennung='start with the signature of a binary file' bindung=meldung pruefung=ok code='return "start with the signature of a binary file"'
+GRUND text-nul quelle=attachment_type.py:296 erkennung='contain a NUL byte' bindung=meldung pruefung=ok code='return "contain a NUL byte"'
+GRUND text-utf8 quelle=attachment_type.py:300 erkennung='are not valid UTF-8' bindung=meldung pruefung=ok code='return "are not valid UTF-8"'
+GRUND zip-eocd-fehlt quelle=attachment_type.py:370 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return unreadable'
+GRUND zip64-locator quelle=attachment_type.py:380 erkennung='are a ZIP64 file' bindung=rueckgabe pruefung=ok code='return zip64'
+GRUND zip64-zaehler16 quelle=attachment_type.py:383 erkennung='are a ZIP64 file' bindung=rueckgabe pruefung=ok code='return zip64'
+GRUND zip64-zaehler32 quelle=attachment_type.py:385 erkennung='are a ZIP64 file' bindung=rueckgabe pruefung=ok code='return zip64'
+GRUND zip-cd-zu-gross quelle=attachment_type.py:387 erkennung='are a ZIP archive too large to check' bindung=rueckgabe pruefung=ok code='return "are a ZIP archive too large to check"'
+GRUND zip-cd-vor-anfang quelle=attachment_type.py:390 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return unreadable'
+GRUND zip-cd-kopf quelle=attachment_type.py:397 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return unreadable'
+GRUND zip-zu-viele quelle=attachment_type.py:402 erkennung='are a ZIP archive too large to check' bindung=rueckgabe pruefung=ok code='return "are a ZIP archive too large to check"'
+GRUND zip-zaehler-abweichung quelle=attachment_type.py:405 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return unreadable'
+GRUND doppelte-namen quelle=attachment_type.py:422 erkennung='two members of the same name' bindung=meldung pruefung=ok code='return "are a ZIP archive with two members of the same name"'
+GRUND zip-zipfile-fehler quelle=attachment_type.py:428 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return "are not a readable ZIP archive"'
+GRUND odf-ohne-mimetype quelle=attachment_type.py:449 erkennung='without a mimetype member' bindung=meldung pruefung=ok code='return "are a ZIP archive without a mimetype member"'
+GRUND odf-mimetype-form quelle=attachment_type.py:451 erkennung='mimetype member is not the first one' bindung=meldung pruefung=ok code='return ( "are an OpenDocument file whose mimetype member is not the first one, " "stored and without extra fie'
+GRUND odf-anderer-typ quelle=attachment_type.py:458 erkennung='are an OpenDocument file of another type' bindung=meldung pruefung=ok code='return "are an OpenDocument file of another type"'
+GRUND odf-ohne-manifest quelle=attachment_type.py:460 erkennung='without META-INF/manifest.xml' bindung=meldung pruefung=ok code='return "are an OpenDocument file without META-INF/manifest.xml"'
+GRUND odf-manifest-unlesbar quelle=attachment_type.py:464 erkennung='have an unreadable META-INF/manifest.xml' bindung=meldung pruefung=ok code='return "have an unreadable META-INF/manifest.xml"'
+GRUND odf-manifest-form quelle=attachment_type.py:466 erkennung='is not an OpenDocument manifest' bindung=meldung pruefung=ok code='return "have a META-INF/manifest.xml that is not an OpenDocument manifest"'
+GRUND odf-ohne-inhalt quelle=attachment_type.py:468 erkennung='without content.xml or styles.xml' bindung=meldung pruefung=ok code='return "are an OpenDocument file without content.xml or styles.xml"'
+GRUND odf-manifest-typ quelle=attachment_type.py:482 erkennung='whose manifest names another type' bindung=meldung pruefung=ok code='return "are an OpenDocument file whose manifest names another type"'
+GRUND ooxml-marker-fehlt quelle=attachment_type.py:489 erkennung='are a ZIP archive of another type' bindung=rueckgabe pruefung=ok code='return "are a ZIP archive of another type"'
+GRUND ooxml-gemischt quelle=attachment_type.py:492 erkennung='mixes Office types' bindung=meldung pruefung=ok code='return "are a ZIP archive that mixes Office types"'
+GRUND ooxml-ct-unlesbar quelle=attachment_type.py:496 erkennung='have an unreadable [Content_Types].xml' bindung=meldung pruefung=ok code='return "have an unreadable [Content_Types].xml"'
+GRUND ooxml-ct-form quelle=attachment_type.py:498 erkennung='is not an OPC types list' bindung=meldung pruefung=ok code='return "have a [Content_Types].xml that is not an OPC types list"'
+GRUND ooxml-zwei-eintraege quelle=attachment_type.py:517 erkennung='two entries for the main part' bindung=meldung pruefung=ok code='return "have a [Content_Types].xml with two entries for the main part"'
+GRUND ooxml-falscher-haupttyp quelle=attachment_type.py:520 erkennung='are a ZIP archive of another type' bindung=rueckgabe pruefung=ok code='return "are a ZIP archive of another type"'
+GRUND ooxml-wurzel quelle=attachment_type.py:541 erkennung='that is not the XML of that type' bindung=meldung pruefung=ok code='return f"have a {marker} that is not the XML of that type"'
+GRUND hauptteil-deklariert-zu-gross quelle=attachment_type.py:555 erkennung='MiB uncompressed' bindung=rueckgabe pruefung=ok code='return too_big'
+GRUND hauptteil-verschluesselt quelle=attachment_type.py:557 erkennung='that is encrypted' bindung=meldung pruefung=ok code='return f"have a {name} that is encrypted"'
+GRUND hauptteil-methode quelle=attachment_type.py:559 erkennung='neither stored nor deflated' bindung=meldung pruefung=ok code='return f"have a {name} that is neither stored nor deflated"'
+GRUND hauptteil-stored-groesse quelle=attachment_type.py:564 erkennung='whose size or checksum is not the one' bindung=rueckgabe pruefung=ok code='return f"have a {name} whose size or checksum is not the one the archive declares"'
+GRUND hauptteil-deflatebound quelle=attachment_type.py:566 erkennung='longer than admitted for its size' bindung=meldung pruefung=ok code='return f"have a {name} whose compressed data is longer than admitted for its size"'
+GRUND hauptteil-lokaler-kopf quelle=attachment_type.py:572 erkennung='are not a readable ZIP archive' bindung=rueckgabe pruefung=ok code='return "are not a readable ZIP archive"'
+GRUND hauptteil-inflatiert-zu-gross quelle=attachment_type.py:596 erkennung='MiB uncompressed' bindung=rueckgabe pruefung=ok code='return too_big'
+GRUND hauptteil-inflate-fehler quelle=attachment_type.py:598 erkennung='that cannot be inflated' bindung=meldung pruefung=ok code='return f"have a {name} that cannot be inflated"'
+GRUND hauptteil-stromende quelle=attachment_type.py:602 erkennung='does not end where the archive says' bindung=meldung pruefung=ok code='return f"have a {name} whose compressed data does not end where the archive says"'
+GRUND hauptteil-groesse-crc quelle=attachment_type.py:604 erkennung='whose size or checksum is not the one' bindung=rueckgabe pruefung=ok code='return f"have a {name} whose size or checksum is not the one the archive declares"'
+GRUND host-nicht-erlaubt quelle=files.py:1036 erkennung='is not an allowed ChatGPT file host' bindung=meldung pruefung=ok code='raise ToolError( message=f"The attachment download host {label!r} is not an allowed ChatGPT file host.", hint='
+GRUND groesse-kopf quelle=files.py:1134 erkennung='exceeds the maximum supported upload size' bindung=rueckgabe pruefung=ok code='raise ToolError( message="The attachment exceeds the maximum supported upload size.", hint="Upload a smaller a'
+GRUND groesse-gezaehlt quelle=files.py:1142 erkennung='exceeds the maximum supported upload size' bindung=rueckgabe pruefung=ok code='raise ToolError( message="The attachment exceeds the maximum supported upload size.", hint="Upload a smaller a'
+GRUND konflikt quelle=files.py:1200 erkennung='changed or was deleted before it could be updated' bindung=meldung pruefung=ok code='return ConflictError( message=f"The file {target!r} changed or was deleted before it could be updated.", hint='
+GRUND typpruefung quelle=files.py:1297 erkennung='The attachment is not a' bindung=meldung pruefung=ok code='raise ToolError( message=( f"The attachment is not a {attachment_type.label(expected)} file: " f"its bytes {re'
+GRUND schalter-aus quelle=files.py:1332 erkennung='Replacing a file with an attachment is switched off' bindung=meldung pruefung=ok code='raise ToolError( message="Replacing a file with an attachment is switched off.", hint=( f"An administrator can'
+GRUND file-id-fehlt quelle=files.py:1340 erkennung='The ChatGPT attachment has no file id' bindung=meldung pruefung=ok code='raise ToolError( message="The ChatGPT attachment has no file id.", hint="Attach the file to ChatGPT and retry.'
+GRUND nicht-ersetzbar quelle=files.py:1384 erkennung='files_update cannot replace it with an attachment' bindung=meldung pruefung=ok code='raise ToolError( message=f"{target} is {shown}, and files_update cannot replace it with an attachment.", hint='
+GRENZE-QUELLE prefix-only quelle=attachment_type.py:277 code='return None'
+ERWARTUNG pos_docx_lib klasse=pos ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=annahme sha256=110ca4c2e69e bytes=36664
+ERWARTUNG pos_docx klasse=pos ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=annahme sha256=f1c24993b9e4 bytes=36664
+ERWARTUNG pos_docx_ct_utf16 klasse=pos ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=annahme sha256=281e7c4ebcee bytes=36776
+ERWARTUNG pos_xlsx klasse=pos ziel=.xlsx typ=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet erwartet=annahme sha256=0aca39d9d62f bytes=4870
+ERWARTUNG pos_xlsx_octet klasse=pos ziel=.xlsx typ=application/octet-stream erwartet=annahme sha256=0aca39d9d62f bytes=4870
+ERWARTUNG pos_pptx klasse=pos ziel=.pptx typ=application/vnd.openxmlformats-officedocument.presentationml.presentation erwartet=annahme sha256=8697ec5b5dc3 bytes=28243
+ERWARTUNG pos_odt klasse=pos ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=annahme sha256=4fe7f2dc1fe0 bytes=967
+ERWARTUNG pos_ods klasse=pos ziel=.ods typ=application/vnd.oasis.opendocument.spreadsheet erwartet=annahme sha256=f594d333c5d0 bytes=998
+ERWARTUNG pos_odp klasse=pos ziel=.odp typ=application/vnd.oasis.opendocument.presentation erwartet=annahme sha256=11038b556a5b bytes=974
+ERWARTUNG pos_odg klasse=pos ziel=.odg typ=application/vnd.oasis.opendocument.graphics erwartet=annahme sha256=e4a38c0d2d27 bytes=963
+ERWARTUNG pos_pdf klasse=pos ziel=.pdf typ=application/pdf erwartet=annahme sha256=e003b3a82eb1 bytes=596
+ERWARTUNG pos_png klasse=pos ziel=.png typ=image/png erwartet=annahme sha256=d3c2d582ad64 bytes=176
+ERWARTUNG pos_png_octet klasse=pos ziel=.png typ=application/octet-stream erwartet=annahme sha256=d3c2d582ad64 bytes=176
+ERWARTUNG pos_jpeg klasse=pos ziel=.jpg typ=image/jpeg erwartet=annahme sha256=20d5a55f07e4 bytes=896
+ERWARTUNG pos_gif klasse=pos ziel=.gif typ=image/gif erwartet=annahme sha256=9267d6c3e6b3 bytes=2873
+ERWARTUNG pos_webp klasse=pos ziel=.webp typ=image/webp erwartet=annahme sha256=75594bd19ff9 bytes=248
+ERWARTUNG pos_txt klasse=pos ziel=.txt typ=text/plain erwartet=annahme sha256=a028afeb81d7 bytes=42
+ERWARTUNG pos_txt_gross klasse=pos ziel=.txt typ=text/plain erwartet=annahme sha256=f7e537638831 bytes=2348577
+ERWARTUNG pos_docx_64mib_minus_4096 klasse=pos ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=annahme grenze=hauptteil-64mib-minus-4096 sha256=4cddf72b25e2 bytes=101481
+ERWARTUNG grenze_pdf_zufall klasse=grenze ziel=.pdf typ=application/pdf erwartet=annahme grenze=pdf-nur-dateianfang quelle=attachment_type.py:277 sha256=83d24f5ad995 bytes=8197
+ERWARTUNG grenze_png_zufall klasse=grenze ziel=.png typ=image/png erwartet=annahme grenze=png-nur-dateianfang quelle=attachment_type.py:277 sha256=0e2d4fe7278a bytes=8200
+ERWARTUNG a_ct_bombe_1gib klasse=a ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 sha256=3548e9c60be7 bytes=1079897
+ERWARTUNG b_zip64_echt klasse=b ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip64-locator quelle=attachment_type.py:380 sha256=1dd910cbffdd bytes=5935320
+ERWARTUNG beob_b_zip64_nur_mitglied klasse=beob ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=beobachtung bezug=b sha256=028409976e35 bytes=37004
+ERWARTUNG c_zip64_locator klasse=c ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip64-locator quelle=attachment_type.py:380 sha256=4c0430455d65 bytes=36684
+ERWARTUNG d_eocd_ffff klasse=d ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip64-zaehler16 quelle=attachment_type.py:383 sha256=6d322a39034d bytes=36664
+ERWARTUNG d_eocd_cdsize_ffffffff klasse=d ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip64-zaehler32 quelle=attachment_type.py:385 sha256=fbc5835cc272 bytes=36664
+ERWARTUNG e_eocd_eintraege_gelogen klasse=e ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-zaehler-abweichung quelle=attachment_type.py:405 geschwister_von=pos_docx mutation=eocd-eintraege-minus-1 sha256=a2d92ea3544c bytes=36664
+ERWARTUNG e_eocd_cdgroesse_vor_anfang klasse=e ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-cd-vor-anfang quelle=attachment_type.py:390 sha256=e50a76f38054 bytes=36664
+ERWARTUNG f_10001_eintraege klasse=f ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-zu-viele quelle=attachment_type.py:402 sha256=32e9b3f44481 bytes=935224
+ERWARTUNG g_cd_ueber_16mib klasse=g ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-cd-zu-gross quelle=attachment_type.py:387 sha256=9eb27b2929f0 bytes=34862184
+ERWARTUNG h_hauptteil_ist_zip klasse=h ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-wurzel quelle=attachment_type.py:541 sha256=b9f587059d64 bytes=70226
+ERWARTUNG h_zip_mit_docx klasse=h ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-marker-fehlt quelle=attachment_type.py:489 sha256=ceaa9b11ad08 bytes=36786
+ERWARTUNG i_billion_laughs_utf8 klasse=i ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 sha256=a4eaf2c5c915 bytes=36780
+ERWARTUNG i_doctype_harmlos_utf8 klasse=i ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 geschwister_von=pos_docx mutation=ct-doctype-harmlose-entity sha256=debd4e652f20 bytes=36695
+ERWARTUNG j_billion_laughs_utf16 klasse=j ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 sha256=701ade230677 bytes=36930
+ERWARTUNG j_doctype_harmlos_utf16 klasse=j ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 geschwister_von=pos_docx_ct_utf16 mutation=ct-doctype-harmlose-entity sha256=0bbdb5800da5 bytes=36818
+ERWARTUNG k_externe_entity klasse=k ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-ct-unlesbar quelle=attachment_type.py:496 sha256=b4830eeb2e5a bytes=36718
+ERWARTUNG l_odt_manifest_doctype klasse=l ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=ablehnung grund=odf-manifest-unlesbar quelle=attachment_type.py:464 geschwister_von=pos_odt mutation=manifest-doctype sha256=4c0cdd2c9f06 bytes=1004
+ERWARTUNG m_polyglot_pdf_docx klasse=m ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-signatur quelle=attachment_type.py:267 sha256=8311fd7f3760 bytes=36673
+ERWARTUNG n_pdf_als_docx klasse=n ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-signatur quelle=attachment_type.py:267 sha256=e003b3a82eb1 bytes=596
+ERWARTUNG n_docx_als_pdf klasse=n ziel=.pdf typ=application/pdf erwartet=ablehnung grund=praefix-signatur quelle=attachment_type.py:278 sha256=f1c24993b9e4 bytes=36664
+ERWARTUNG n_png_als_webp klasse=n ziel=.webp typ=image/webp erwartet=ablehnung grund=webp-signatur quelle=attachment_type.py:272 sha256=d3c2d582ad64 bytes=176
+ERWARTUNG n_jpeg_als_gif klasse=n ziel=.gif typ=image/gif erwartet=ablehnung grund=praefix-signatur quelle=attachment_type.py:278 sha256=20d5a55f07e4 bytes=896
+ERWARTUNG o_octet_xlsx_mit_pptx klasse=o ziel=.xlsx typ=application/octet-stream erwartet=ablehnung grund=ooxml-marker-fehlt quelle=attachment_type.py:489 sha256=8697ec5b5dc3 bytes=28243
+ERWARTUNG o_octet_png_mit_jpeg klasse=o ziel=.png typ=application/octet-stream erwartet=ablehnung grund=praefix-signatur quelle=attachment_type.py:278 sha256=20d5a55f07e4 bytes=896
+ERWARTUNG p_docm_als_docx klasse=p ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-falscher-haupttyp quelle=attachment_type.py:520 geschwister_von=pos_docx mutation=ct-haupttyp-macroEnabled sha256=af624424bc72 bytes=36671
+ERWARTUNG p_dotx_als_docx klasse=p ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=ooxml-falscher-haupttyp quelle=attachment_type.py:520 geschwister_von=pos_docx mutation=ct-haupttyp-template sha256=1c38dd39b430 bytes=36669
+ERWARTUNG p_ott_als_odt klasse=p ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=ablehnung grund=odf-anderer-typ quelle=attachment_type.py:458 sha256=08740846efe1 bytes=983
+ERWARTUNG q_odt_mimetype_komprimiert klasse=q ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=ablehnung grund=odf-mimetype-form quelle=attachment_type.py:451 geschwister_von=pos_odt mutation=mimetype-deflated sha256=3536e3ffd0ce bytes=969
+ERWARTUNG q_odt_mimetype_nicht_erster klasse=q ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=ablehnung grund=odf-mimetype-form quelle=attachment_type.py:451 geschwister_von=pos_odt mutation=content-vor-mimetype sha256=e0679e25dfaf bytes=967
+ERWARTUNG q_odt_mimetype_extra klasse=q ziel=.odt typ=application/vnd.oasis.opendocument.text erwartet=ablehnung grund=odf-mimetype-form quelle=attachment_type.py:451 geschwister_von=pos_odt mutation=mimetype-extrafeld-4 sha256=deaadb4a8d62 bytes=971
+ERWARTUNG r_ct_verschluesselt klasse=r ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-zipfile-fehler quelle=attachment_type.py:428 geschwister_von=pos_docx mutation=ct-flagbit0 sha256=1c8696867646 bytes=36664
+ERWARTUNG r_hauptteil_verschluesselt klasse=r ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-verschluesselt quelle=attachment_type.py:557 geschwister_von=pos_docx mutation=hauptteil-flagbit0 sha256=c04bc762e1fd bytes=36664
+ERWARTUNG s_ct_doppelt_erst_richtig klasse=s ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=doppelte-namen quelle=attachment_type.py:422 geschwister_von=pos_docx mutation=ct-zweite-fassung-falsch sha256=7d94c41b6fec bytes=37190
+ERWARTUNG s_ct_doppelt_erst_falsch klasse=s ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=doppelte-namen quelle=attachment_type.py:422 geschwister_von=pos_docx mutation=ct-erste-fassung-falsch sha256=5d511e8cf681 bytes=37190
+ERWARTUNG s_document_gross_klein klasse=s ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=doppelte-namen quelle=attachment_type.py:422 geschwister_von=pos_docx mutation=plus-WORD/Document.xml-gleich sha256=29112700ce45 bytes=37378
+ERWARTUNG s_ct_gross_klein klasse=s ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=doppelte-namen quelle=attachment_type.py:422 geschwister_von=pos_docx mutation=plus-[content_types].xml sha256=f4db192870ca bytes=37183
+ERWARTUNG t_lokale_groesse klasse=t ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-groesse-crc quelle=attachment_type.py:604 geschwister_von=pos_docx mutation=lokaler-kopf-usize-plus-1 sha256=536a435e5d20 bytes=36664
+ERWARTUNG t_crc_falsch klasse=t ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-groesse-crc quelle=attachment_type.py:604 geschwister_von=pos_docx mutation=crc32-bit0-gekippt sha256=382bf05549df bytes=36664
+ERWARTUNG t_deklarierte_groesse klasse=t ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-groesse-crc quelle=attachment_type.py:604 geschwister_von=pos_docx mutation=usize-beide-koepfe-plus-1 sha256=5b9c5c8e01df bytes=36664
+ERWARTUNG u_deflate_polster klasse=u ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-deflatebound quelle=attachment_type.py:566 geschwister_von=pos_docx mutation=leere-stored-bloecke-274 sha256=38f29f3b6562 bytes=38034
+ERWARTUNG v_nach_stromende klasse=v ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-stromende quelle=attachment_type.py:602 geschwister_von=pos_docx mutation=17-bytes-nach-stromende sha256=0253bbeb9e28 bytes=36681
+ERWARTUNG w_hauptteil_64mib_plus_1 klasse=w ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-deklariert-zu-gross quelle=attachment_type.py:555 geschwister_von=pos_docx_64mib_minus_4096 mutation=hauptteil-4097-bytes-laenger sha256=bc09d7493064 bytes=101484
+ERWARTUNG w_bombe_2gib klasse=w ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-deklariert-zu-gross quelle=attachment_type.py:555 sha256=1b4fe2d383c3 bytes=2123514
+ERWARTUNG w_bombe_2gib_gelogen klasse=w ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=hauptteil-inflatiert-zu-gross quelle=attachment_type.py:596 sha256=8dc09f3b9378 bytes=2123514
+ERWARTUNG x_nul_nach_1mib klasse=x ziel=.txt typ=text/plain erwartet=ablehnung grund=text-nul quelle=attachment_type.py:296 sha256=ca10d7264b06 bytes=1048682
+ERWARTUNG x_latin1_nach_1mib klasse=x ziel=.txt typ=text/plain erwartet=ablehnung grund=text-utf8 quelle=attachment_type.py:300 sha256=0e9e81cebda4 bytes=1048682
+ERWARTUNG y_ole_doc klasse=y ziel=.doc typ=application/msword erwartet=ablehnung grund=nicht-ersetzbar quelle=files.py:1384 sha256=850d7d9215f5 bytes=4096
+ERWARTUNG beob_kelvin klasse=beob ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=beobachtung bezug=lesebefund-3-nicht-ascii sha256=544b6773503a bytes=36884
+ERWARTUNG beob_r08_vorsatz_pdf klasse=beob ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=beobachtung bezug=R-08 sha256=0560f68e672e bytes=37735
+ERWARTUNG beob_r08_vorsatz_lokaler_eintrag klasse=beob ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=beobachtung bezug=R-08 sha256=12f99d3f38b4 bytes=38765
+ERWARTUNG beob_r05_ct_polster klasse=beob ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=beobachtung bezug=R-05 sha256=4cd2cbd8b9e5 bytes=402689439
+ERWARTUNG fertig anzahl=73 zeit=2026-12-12T18:43:01Z
