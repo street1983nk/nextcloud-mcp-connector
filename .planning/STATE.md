@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 40 WARTET AUF DEN BEITRAGENDEN: Wellen 1 bis 3 gelaufen (40-01 complete, 40-02 complete nach Owner-Entscheid Echo-Guard, 40-03 angehalten mit blockierendem Befund lokaler ZIP-Kopf + Speicherspitze); Befunde am 12.12. als Kommentar 7657872439 auf PR #54 gepostet (Owner-Ok). 40-04/40-05 laufen erst auf dem neuen Kopf; main wird bis zum Merge nicht angefasst, damit der Beitragende nicht erneut rebasen muss
+Status: Phase 40 WARTET AUF DEN BEITRAGENDEN: Wellen 1 bis 3 gelaufen (40-01 complete, 40-02 complete nach Owner-Entscheid Echo-Guard, 40-03 angehalten mit blockierendem Befund lokaler ZIP-Kopf + Speicherspitze); Befunde am 12.12. als Kommentar 7657872439 auf PR #54 gepostet (Owner-Ok). 40-04/40-05 laufen erst auf dem neuen Kopf; main wird bis zum Merge nicht angefasst, damit der Beitragende nicht erneut rebasen muss. Phase 41 ist fertig GEPLANT (4 Plaene, Plan-Check PASSED nach zwei Revisionsrunden, Eingangs-Gate haelt maschinell bis zum Merge von PR #54)
 Last activity: 2026-12-12, Phase 40 Wellen 1 bis 3: Review blockierend=0, byte-gleich zu v0.10.0, Gegenpruefung fand lokalen ZIP-Kopf ungeprueft (46/47 abgelehnt, 1 angenommen mit PUT) und Speicherspitze 132 MiB; beide Befunde an Excauboi, Antwort abwarten
 
 Progress: [░░░░░░░░░░] 0%
