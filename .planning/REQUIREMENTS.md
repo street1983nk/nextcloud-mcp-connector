@@ -71,4 +71,20 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ## Traceability
 
-(wird vom Roadmapper gefuellt)
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| FUPD-01 | Phase 40 | Pending |
+| FUPD-02 | Phase 40 | Pending |
+| FUPD-03 | Phase 40 | Pending |
+| INST-01 | Phase 41 | Pending |
+| INST-02 | Phase 41 | Pending |
+| READK-01 | Phase 41 | Pending |
+| ETAG-01 | Phase 41 | Pending |
+| FIX-01 | Phase 41 | Pending |
+| FIX-02 | Phase 41 | Pending |
+| FIX-03 | Phase 41 | Pending |
+| REL-01 | Phase 42 | Pending |
+| REL-02 | Phase 42 | Pending |
+| REL-03 | Phase 42 | Pending |
+
+Abdeckung: 13/13 v1.10-Requirements genau einer Phase zugeordnet, keine Waisen, keine Doppelungen.

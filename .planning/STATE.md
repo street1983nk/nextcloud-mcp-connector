@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-last_updated: "2026-12-12T16:47:15.409Z"
+last_updated: "2026-12-12T18:00:00.000Z"
 last_activity: 2026-12-12
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,17 +17,19 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-27)
+See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer.
-**Current focus:** KEIN aktives Milestone: v1.9 ist geschlossen (11.12.2026, Release 0.10.0 im Store; Archiv milestones/v1.9-*.md, Eintrag in MILESTONES.md). Naechster Zyklus per /gsd:new-milestone; natuerlicher Kandidat ist 0.10.1 (PR #54 nach Rebase, ETag-Mitigation, #59 content-zu-text Testbuild ZUGESAGT, Kommentarfix, Ueberlauf 480 px, MCPDeprecationWarning). REQUIREMENTS.md ist archiviert und geloescht, bis /gsd:new-milestone eine neue anlegt.
+**Current focus:** Milestone v1.10 Community-Nacharbeiten (Release 0.10.1), Phasen 40 bis 42: Phase 40 PR #54 Anhang-Ersatz (Review und Merge), Phase 41 Melder-Themen #84, #59, ETag-Mitigation und drei kleine Befunde, Phase 42 Release 0.10.1. Nächstes nach v1.10: PII Redaction (Owner 12.12.).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-12 — Milestone v1.10 started
+Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), not started
+Plan: -
+Status: Ready to plan (Roadmap v1.10 geschrieben)
+Last activity: 2026-12-12, Roadmap v1.10 erstellt (Phasen 40 bis 42, 13/13 Requirements zugeordnet)
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -845,6 +847,7 @@ Recent decisions affecting current work:
 ### Roadmap Evolution
 
 - Phase 35 added (2026-11-19): Release 0.9.0 Profile Fields, Einzelphase ohne Milestone nach Merge von PR #49 (main 66ffa30d, CI grün)
+- v1.10 Roadmap (2026-12-12): Phasen 40 bis 42. Phase 38 (v1.9, zurückgestellt) bleibt mit Nummer und Ordner stehen, ihr Review-Material geht in Phase 40 auf; Phase 41 hängt an Phase 40, weil ETAG-01 auf dem gemergten `files_update` aufsetzt
 
 ### Pending Todos
 
@@ -924,9 +927,9 @@ Items acknowledged and deferred at milestone close on 2026-11-14 (v1.8):
 
 ## Session Continuity
 
-Last session: 2026-12-09T09:30:00.000Z
-Stopped at: Phase 37 abgeschlossen, /gsd:secure-phase 37 durch, ROADMAP und STATE abgehakt. Die 12 Commits auf plan/forms-37 sind NICHT gepusht und es gibt keinen PR.
-Nächster Schritt: Owner entscheidet über Push von plan/forms-37 und PR. Danach bleiben in v1.9 die Phasen 36.1, 38 und 39.
+Last session: 2026-12-12T18:00:00.000Z
+Stopped at: Roadmap v1.10 geschrieben (ROADMAP.md, Traceability in REQUIREMENTS.md), Phase 40 nicht begonnen.
+Nächster Schritt: `/gsd:discuss-phase 40` bzw. `/gsd:plan-phase 40` (PR #54, Kopf e774fae auf main 78042dc8, CI und Security grün; Material in .planning/phases/38-anhang-ersatz-aus-pr-54/).
 Resume file: None
 
 ## Operator Next Steps

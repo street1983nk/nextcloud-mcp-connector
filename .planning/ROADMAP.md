@@ -12,6 +12,7 @@
 - **v1.7 Ausschluss-Tag kein-ki**: Phasen 25-29 (shipped 2026-10-01; eine Datei oder ein Ordner mit dem System-Tag `kein-ki` erscheint in keiner Tool-Antwort mehr, fail-closed, ein REPORT je Antwort; noch nicht released, reist mit 0.4.0)
 - **v1.8 Tasks-Bundle und Ordner anlegen**: Phasen 30-34 (shipped 2026-11-14, Release 0.8.0 live im Store; Ordner anlegen nach Issue #44, Aufgaben suchen, lesen, anlegen, abhaken, ändern und verschieben nach Issue #32, kein Löschen; nebenläufig 0.7.0 bis 0.7.3)
 - **v1.9 Forms und Kontakte anlegen**: Phasen 36-39 (shipped 2026-12-11, Release 0.10.0 live im Store; Kontakt anlegen nach Issue #62, Forms lesen und anlegen nach Issue #61 aus PR #65 von Excauboi, geteilte Sammlungen ohne Eigentuemernamen; Phase 38/PR #54 zurueckgestellt auf 0.10.1; nebenlaeufig Einzelphase 35 mit 0.9.0, Quick-Releases 0.9.1 und 0.9.2)
+- **v1.10 Community-Nacharbeiten (Release 0.10.1)**: Phasen 40-42 (in Arbeit seit 2026-12-12; PR #54 nach vollem Review, Melder-Themen #84, #59 und ETag-Mitigation, drei kleine Befunde aus Phase 39, danach Release 0.10.1 und Antworten an die Melder)
 
 ## Phases
 
@@ -149,6 +150,49 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 
 </details>
 
+### v1.10 Community-Nacharbeiten (Phasen 40-42), in Arbeit
+
+- [ ] **Phase 40: PR #54 Anhang-Ersatz, Review und Merge** - `files_update` ersetzt eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang, hinter `NC_MCP_FILES_UPDATE_ATTACHMENT`, nach vollem Review gemergt
+- [ ] **Phase 41: Melder-Themen und kleine Befunde** - Server-Instructions halten den Assistenten auf den Tools (#84), Lesetools antworten mit `text` (#59), ETag-Mitigation für `files_update`, drei kleine Befunde aus Phase 39
+- [ ] **Phase 42: Release 0.10.1** - Doku und Faktencheck DE/EN/FR, Volltest, Tag, Store-Submit, Nachweise, danach Antworten an die Melder
+
+## Phase Details
+
+### Phase 40: PR #54 Anhang-Ersatz, Review und Merge
+**Goal**: Ein Assistent kann mit beiden Schaltern an eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen, nur mit gelesenem ETag, und jede als falscher Typ oder bösartig gebaute Datei wird vor dem ersten geschriebenen Byte abgelehnt; mit dem neuen Schalter aus verhält sich `files_update` byte-gleich zu 0.10.0. PR #54 von Excauboi ist nach vollem Review mit Owner-Freigabe gemergt.
+**Depends on**: Phase 39 (Release 0.10.0 auf main); Review-Material aus der zurückgestellten Phase 38 (.planning/phases/38-anhang-ersatz-aus-pr-54/, 38-CONTEXT.md, 38-RULES.md, Pläne 38-01 bis 38-07) wird übernommen, Phase 38 bleibt unverändert liegen
+**Requirements**: FUPD-01, FUPD-02, FUPD-03
+**Success Criteria** (what must be TRUE):
+  1. Mit `NC_MCP_FILES_UPDATE` und `NC_MCP_FILES_UPDATE_ATTACHMENT` an ersetzt `files_update` live gegen eine echte Nextcloud eine vorhandene Office-, OpenDocument-, PDF- oder Bilddatei aus einem ChatGPT-Anhang; mit veraltetem ETag wird der Ersatz abgelehnt und die Datei bleibt unverändert.
+  2. Mit `NC_MCP_FILES_UPDATE_ATTACHMENT` aus ist das Schema von `files_update` byte-gleich zu 0.10.0 (Schema-Vergleich gegen den Tag v0.10.0), und `tools/list` wächst im Standard nicht.
+  3. Selbst gebaute bösartige Dateien des Reviews (ZIP64, Grenzverletzung vor `zipfile`, Hauptpart über 64 MiB nach dem Inflatieren, doppelte Member-Namen in ASCII-Case-Faltung, XML mit DTD, Typ laut Name gegen Bytes vertauscht) werden alle abgelehnt, und keine davon erreicht Nextcloud.
+  4. Der Review des Kopfes e774fae (attachment_type.py, DAV-Änderungen, Tests) ist mit Befunden und Antworten dokumentiert, alle Gates und CI sind grün, `files_update` steht im Klassifikations-Freeze, und der Merge erfolgt erst nach wörtlicher Owner-Freigabe.
+**Plans**: TBD
+
+### Phase 41: Melder-Themen und kleine Befunde
+**Goal**: Die offenen Melder-Themen und die kleinen Befunde aus Phase 39 sind im Produkt geschlossen: der Assistent bleibt auf den Connector-Tools statt die Weboberfläche zu öffnen, die Lesetools antworten in derselben Form wie `fetch`, `files_update` nimmt einen veralteten ETag aus derselben Sekunde nicht mehr still an, und Kommentar, Adressfeld und Deprecation-Warnung sind bereinigt.
+**Depends on**: Phase 40 (ETAG-01 setzt auf dem gemergten `files_update` samt Anhang-Pfad auf; INST, READK und FIX hängen nicht an Phase 40, laufen aber auf demselben Stand, damit Gate-Dateien und Tool-Zahlen nur einmal nachgezogen werden)
+**Requirements**: INST-01, INST-02, READK-01, ETAG-01, FIX-01, FIX-02, FIX-03
+**Success Criteria** (what must be TRUE):
+  1. Die Server-Instructions sagen direkt nach dem ersten Satz, dass der Assistent nur über diese Tools arbeitet, bei Lücken benennt und stoppt und die Nextcloud-Weboberfläche nur auf ausdrückliche Bitte öffnet; der Satz steht mit allen Schaltern in den ersten 512 Zeichen, `tools/list` wächst nicht, und die beiden Hinweise "Open the file in Nextcloud" in documents/ sind geprüft, mit dokumentiertem Ergebnis.
+  2. `files_read`, `files_read_as_markdown` und `notes_read` antworten mit dem Schlüssel `text` statt `content`, in derselben Form wie `fetch`; `files_download` antwortet unverändert (Ausgangspunkt Branch test/261211-issue59-text-key).
+  3. Zwei Schreibvorgänge auf dieselbe Datei in derselben Sekunde: der zweite mit dem vor dem ersten gelesenen ETag wird abgelehnt statt still angenommen, live gemessen; die verbleibende ehrliche Grenze steht in Threat-Model, Privacy- und Hardening-Doku.
+  4. Die Beschreibung des Feldes "Public address of this connector" bleibt unter 480 px im Inhaltsbereich, belegt mit Playwright in drei Breiten, hell und dunkel.
+  5. Ein voller Suite-Lauf zeigt keine MCPDeprecationWarning zu `validate_token_resource` mehr (Ursache behoben, nicht unterdrückt), und der Kommentar in src/mcp_connector/server/__init__.py nennt die gemessene Werkzeuglage statt "frozen 27-tool".
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 42: Release 0.10.1
+**Goal**: Release 0.10.1 steht im Nextcloud App Store, mit Doku, die in allen drei Sprachen die ausgelieferten Fakten sagt, und mit derselben Beleg-Disziplin wie 0.10.0; danach sind die Melder beantwortet.
+**Depends on**: Phase 40, Phase 41; Ablauf nach dem erprobten Muster der Phase 39 (.planning/phases/39-*/raw/39-*, Runbook docs/store-submission.md)
+**Requirements**: REL-01, REL-02, REL-03
+**Success Criteria** (what must be TRUE):
+  1. READMEs, CHANGELOGs und Doku in DE/EN/FR tragen die 0.10.1-Fakten, jede Tool-Zahl ist vorher gemessen und an allen Stellen gleich, das Budget-Gate ist grün, das Umlaut-Audit ist durch, und der Volltest DE/EN/FR lief vor dem Tag gegen eine echte Instanz.
+  2. Tag v0.10.1 existiert, der Release-Workflow ist grün (Image amd64 und arm64), die Signatur über das heruntergeladene Asset meldet Verified OK, der Store-Submit antwortet HTTP 201, und Katalog und Detailseite zeigen 0.10.1.
+  3. Die Nachweise liegen mit Gegenprobe vor wie bei 0.10.0, jede Außenwirkung (Merge, Tag, Signatur, Submit, Push) hat eine eigene Owner-Freigabe in der Freigabe-Datei.
+  4. Nach dem Store-Release sind PR #54 (Dank und Merge-Hinweis), #84 (angenommen, Release-Hinweis, Bitte um Nachmessung) und #59 (Fix im Release, Rückfrage zum Testbuild) beantwortet; jeder Entwurf lag vor dem Posten dem Owner vor.
+**Plans**: TBD
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -193,8 +237,13 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 | 37. Forms aus PR #61 | v1.9 | 10/12 | Complete (Teil A geprüft und geschlossen, 37-07 und 37-08 gefahren, 37-08 zweimal: `option-b` im Prozess und `option-a` über die installierte Kette; 37-06 und 37-09 gegenstandslos; secure-phase 09.12.2026, `threats_open: 0`, FORM-07 vollständig belegt) | 2026-12-09 |
 | 38. Anhang-Ersatz aus PR #54 | v1.9 | 0/7 | Zurückgestellt (Q-38-01 option-c, 10.12.2026: PR #54 nicht in 0.10.0, Kandidat 0.10.1; am Milestone-Close als Deferred dokumentiert) | - |
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 12/12 | Complete (0.10.0 im Store, fuenf Nachweise zu, secure-phase zweimal: vor dem Push und nach dem Release, threats_open 0) | 2026-12-11 |
+| 40. PR #54 Anhang-Ersatz, Review und Merge | v1.10 | 0/TBD | Not started | - |
+| 41. Melder-Themen und kleine Befunde | v1.10 | 0/TBD | Not started | - |
+| 42. Release 0.10.1 | v1.10 | 0/TBD | Not started | - |
 
 ## Next
+
+v1.10 läuft (aufgesetzt 2026-12-12): drei Phasen 40 bis 42, 13 Requirements; nächster Schritt `/gsd:discuss-phase 40` bzw. `/gsd:plan-phase 40`. Phase 38 bleibt als zurückgestellte v1.9-Phase stehen, ihr Material geht in Phase 40 auf. Der Text darunter ist der Stand vor v1.10.
 
 v1.9 ist abgeschlossen (0.10.0 im Store, 2026-12-11). Der naechste Zyklus startet mit /gsd:new-milestone, sobald das Owner-Thema feststeht. Kandidatenliste 0.10.1: PR #54 nach Rebase (Phase 38 reaktivieren), ETag-Mitigation files_update, Kommentarfix frozen 27-tool, Adressfeld-Ueberlauf unter 480 px, Issue #59 content-zu-text (Testbuild dem Melder zugesagt), MCPDeprecationWarning validate_token_resource; danach files_move (Issue #52, zugesagt als opt-in) und notes_update (Issue #58). Stand davor: v1.8 ist abgeschlossen, Release 0.8.0 steht seit 2026-11-14 im Store. Am 2026-11-19 als Einzelphase ohne Milestone (wie die Releases 0.7.0 bis 0.7.3) dazugekommen: Phase 35, Release 0.9.0 mit dem Profile-Fields-Tool aus PR #49 (main 66ffa30d); abgeschlossen 2026-11-21, 0.9.0 im Store (Tag v0.9.0 auf b70a860f, store-submit HTTP 201, Katalog 0.9.0), dazu Fix für Issue #53. Vorgemerkt für 0.10.0: PR #54 mit eigenem Schalter; danach `files_move` (Issue #52). Der nächste Zyklus startet mit `/gsd:new-milestone`, sobald das Owner-Thema feststeht. Vorgemerkt: Tag-Alias `no-ai` neben `kein-ki` als eigene kleine Phase (Schreibweise beim Owner erfragen), Audit-Grund "unspecified" bei veraltetem ETag. files_update-Weiterentwicklung und die F13-Spur bleiben außerhalb (milestones/v1.6-REQUIREMENTS.md).
 
@@ -209,4 +258,4 @@ Plans:
 - [x] 35-01 bis 35-10 (Faktencheck, Store-Texte, Version und CHANGELOG, Volltest NC34 und NC35, Sicherheit und Push, Tag, Signatur und Store-Abgabe, Nachweise, Tool-Texte #53); Zusatzschritte 35-11 und 35-12 per Owner-Freigabe
 
 ---
-*Roadmap created: 2026-08-14 (granularity: coarse, mode: mvp); v1.0 abgeschlossen: 2026-08-20; v1.1 abgeschlossen: 2026-08-20 (Phase 7 deferred); v1.2 abgeschlossen: 2026-08-25 (Release 0.1.8 live); v1.3 abgeschlossen: 2026-08-26 (Release 0.1.9 live); v1.4 abgeschlossen: 2026-08-28 (Release 0.1.10 live); v1.5 abgeschlossen: 2026-08-31 (Release 0.1.11, openDesk-Spike, Audit-Log; Abschluss nachgetragen 2026-09-18); v1.6 aufgesetzt: 2026-09-18 (Phasen 20-24, 15 Requirements, granularity coarse); v1.6 abgeschlossen: 2026-09-26 (Token-Exchange-Pfad komplett, 15/15 Requirements, kein Release); v1.7 aufgesetzt: 2026-09-26 (Phasen 25-29, 14 Requirements, granularity coarse); v1.7 abgeschlossen: 2026-10-01 (kein-ki-Filter komplett, 14/14 Requirements, kein Release; Release 0.4.0 nach PR #14); v1.8 Roadmap geschrieben: 2026-11-11 (Phasen 30-34, 34 Requirements, granularity coarse; Owner-Entscheide E1 bis E14); v1.8 abgeschlossen: 2026-11-14 (Ordner anlegen und Tasks-Bundle, 33/33 Requirements, TMOD-07 Out of Scope; Release 0.8.0 live); v1.9 aufgesetzt: 2026-11-27 (Phasen 36-39, 24 Requirements); v1.9 abgeschlossen: 2026-12-11 (Release 0.10.0 live, 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt)*
+*Roadmap created: 2026-08-14 (granularity: coarse, mode: mvp); v1.0 abgeschlossen: 2026-08-20; v1.1 abgeschlossen: 2026-08-20 (Phase 7 deferred); v1.2 abgeschlossen: 2026-08-25 (Release 0.1.8 live); v1.3 abgeschlossen: 2026-08-26 (Release 0.1.9 live); v1.4 abgeschlossen: 2026-08-28 (Release 0.1.10 live); v1.5 abgeschlossen: 2026-08-31 (Release 0.1.11, openDesk-Spike, Audit-Log; Abschluss nachgetragen 2026-09-18); v1.6 aufgesetzt: 2026-09-18 (Phasen 20-24, 15 Requirements, granularity coarse); v1.6 abgeschlossen: 2026-09-26 (Token-Exchange-Pfad komplett, 15/15 Requirements, kein Release); v1.7 aufgesetzt: 2026-09-26 (Phasen 25-29, 14 Requirements, granularity coarse); v1.7 abgeschlossen: 2026-10-01 (kein-ki-Filter komplett, 14/14 Requirements, kein Release; Release 0.4.0 nach PR #14); v1.8 Roadmap geschrieben: 2026-11-11 (Phasen 30-34, 34 Requirements, granularity coarse; Owner-Entscheide E1 bis E14); v1.8 abgeschlossen: 2026-11-14 (Ordner anlegen und Tasks-Bundle, 33/33 Requirements, TMOD-07 Out of Scope; Release 0.8.0 live); v1.9 aufgesetzt: 2026-11-27 (Phasen 36-39, 24 Requirements); v1.9 abgeschlossen: 2026-12-11 (Release 0.10.0 live, 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt); v1.10 aufgesetzt: 2026-12-12 (Phasen 40-42, 13 Requirements, granularity coarse)*
