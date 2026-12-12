@@ -1,0 +1,74 @@
+---
+milestone: v1.10
+name: Community-Nacharbeiten (Release 0.10.1)
+created: 2026-12-12
+---
+
+# Requirements: MCP Connector, Milestone v1.10 (Release 0.10.1)
+
+Fortschreibung aus v1.9: FUPD-01 bis FUPD-03 reisen unveraendert aus
+milestones/v1.9-REQUIREMENTS.md mit (dort Pending, Phase 38 zurueckgestellt).
+Neue IDs setzen die bestehende Systematik fort.
+
+## Milestone-Entscheide am Start (2026-12-12)
+
+- Owner-Auftrag im Chat: "erledige alles im connector danach ist Pii wieder dran".
+  Umfang = Kandidatenliste 0.10.1 aus PROJECT.md plus das neue Issue #84.
+- `files_move` (#52) und `notes_update` (#58) bleiben draussen (eigene spaetere
+  Milestones): Umfang klein halten, PII wartet.
+- Research uebersprungen: alle Punkte sind bekannte, gemessene Nacharbeiten
+  (PR-Review-Stand, Issue-Messungen, eigene Phase-39-Befunde), kein neues Fachgebiet.
+- phases.clear uebersprungen: Phasenordner 25 bis 39 bleiben liegen
+  (Projektlinie seit v1.7, PROJECT.md nennt den Entscheid).
+
+## v1.10 Requirements
+
+### Ersetzen aus einem ChatGPT-Anhang, PR #54 (FUPD)
+
+- [ ] **FUPD-01**: Mit `NC_MCP_FILES_UPDATE` und `NC_MCP_FILES_UPDATE_ATTACHMENT` an kann `files_update` eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen, nur mit ETag; mit dem neuen Schalter aus ist `files_update` byte-gleich zu 0.10.0 (Schema-Vergleich).
+- [ ] **FUPD-02**: Die Typpruefung liest die Bytes (Office/OpenDocument ueber `[Content_Types].xml` bzw. Manifest, PDF und Bilder ueber die ersten Bytes), ZIP-Grenzen vor `zipfile`, ZIP64 abgelehnt, XML ueber expat ohne DTD, doppelte Member-Namen (ASCII-case-gefaltet) abgelehnt, Hauptpart real inflatiert mit 64-MiB-Deckel; vom Review mit eigenen boesartigen Dateien gegengeprueft.
+- [ ] **FUPD-03**: Voller Review des Kopfes e774fae (605 neue Zeilen attachment_type.py, DAV-Aenderungen, Tests), Gates und Live-Rundlauf gegen Nextcloud; Merge nur mit Owner-Freigabe.
+
+### Server-Instructions halten den Assistenten auf den Tools, Issue #84 (INST)
+
+- [ ] **INST-01**: Die Server-Instructions sagen direkt nach dem ersten Satz, dass der Assistent nur ueber diese Tools arbeitet, bei Luecken benennt und stoppt, und die Nextcloud-Weboberflaeche nur auf ausdrueckliche Nutzer-Bitte oeffnet; Wortlaut bleibt in den ersten 512 Zeichen mit allen Schaltern, `tools/list` waechst nicht, `BASE_INSTRUCTION` in tests/contract/test_tool_surface.py zieht mit.
+- [ ] **INST-02**: Die Hinweise "Open the file in Nextcloud to check it" (documents/__init__.py, documents/zipguard.py) sind geprueft und so formuliert, dass sie ein Modell nicht selbst zum Oeffnen der Weboberflaeche auffordern; Ergebnis dokumentiert, auch wenn der Wortlaut bleibt.
+
+### Lesetools antworten mit text statt content, Issue #59 (READK)
+
+- [ ] **READK-01**: `files_read`, `files_read_as_markdown` und `notes_read` antworten mit dem Top-Level-Schluessel `text` statt `content`, gleiche Form wie `fetch`; `files_download` bleibt unangetastet (Blob-Resource); beide fetch-Leser ziehen mit (Stand Testbuild-Branch test/261211-issue59-text-key).
+
+### ETag-Mitigation fuer files_update, Befund 39-06 (ETAG)
+
+- [ ] **ETAG-01**: `files_update` nimmt einen veralteten ETag aus derselben Sekunde nicht mehr stillschweigend an; die Mitigation ist gemessen (Zwei-Writes-in-einer-Sekunde-Szenario) und die ehrliche Restgrenze in Threat-Model/Privacy/Hardening nachgezogen.
+
+### Kleine Befunde aus Phase 39 (FIX)
+
+- [ ] **FIX-01**: Der Kommentar "frozen 27-tool" in src/mcp_connector/server/__init__.py (Zeilen um 280/283) nennt die heutige Werkzeuglage korrekt (Zahl vorher messen, Regel: alle Stellen pruefen).
+- [ ] **FIX-02**: Die Beschreibung des Feldes "Public address of this connector" laeuft unter 480 px nicht mehr rechts aus dem Inhaltsbereich (Playwright-Beleg in drei Breiten, hell und dunkel).
+- [ ] **FIX-03**: Der Lauf der Suite erzeugt keine MCPDeprecationWarning zu validate_token_resource mehr; die Ursache ist behoben, nicht unterdrueckt.
+
+### Release 0.10.1 (REL)
+
+- [ ] **REL-01**: READMEs, CHANGELOGs und Doku in DE/EN/FR tragen die 0.10.1-Fakten (Faktencheck je Datei, Tool-Zahlen gemessen), Budget-Gate gruen, Volltest DE/EN/FR vor dem Tag, Umlaut-Audit.
+- [ ] **REL-02**: Tag v0.10.1, Release-Workflow gruen (Image amd64+arm64, Signatur Verified OK), Store-Submit HTTP 201, Nachweise mit Gegenprobe wie bei 0.10.0.
+- [ ] **REL-03**: Nach dem Store-Release sind die Melder beantwortet: PR #54 (Dank + Merge-Hinweis), #84 (angenommen + Release-Hinweis + Bitte um Nachmessung), #59 (Fix im Release, Rueckfrage Testbuild), Entwuerfe vor dem Posten dem Owner zeigen.
+
+## Future Requirements (nicht in v1.10)
+
+- `files_move` als Opt-in (Issue #52, Owner-Zusage 17.11.)
+- `notes_update` (Issue #58)
+- Tag-Alias `no-ai` (Schreibweise beim Owner erfragen)
+- Audit-Grund "unspecified" bei veraltetem ETag (Phase 34-11); beruehrt ETAG-01, wird dort nur mitgeloest, wenn es ohne Mehrumfang geht
+
+## Out of Scope
+
+| Was | Warum |
+|-----|-------|
+| files_move / notes_update | Eigene Schreib-Features mit eigener Security-Phase; PII wartet (Owner 12.12.) |
+| Forum-Post 0.10.1 | Dauerregel: Forum-Posts gebuendelt, der Owner postet |
+| ghcr-Testimage fuer #59 | Nur auf Wunsch des Melders (braucht Versionssprung wegen image-tag==version-Test) |
+
+## Traceability
+
+(wird vom Roadmapper gefuellt)
