@@ -1,3 +1,5 @@
 # Freigaben Phase 40
 GRUNDLAGE aufnahme quelle=owner-zusage-pr54-2026-12-11+owner-auftrag-2026-12-12
 FREIGABE alttest-echo-guard antwort=erwartet-sanktionsliste datum=2026-12-12 quelle=owner-entscheid-im-chat-der-hauptsitzung-via-koordinator
+FREIGABE befund-1-zip-kopf antwort=nachbessern-beim-beitragenden datum=2026-12-12 quelle=owner-entscheid-im-chat-der-hauptsitzung
+FREIGABE befund-2-speicher antwort=mit-nachbessern datum=2026-12-12 quelle=owner-entscheid-im-chat-der-hauptsitzung
