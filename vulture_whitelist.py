@@ -428,3 +428,9 @@ background
 
 # --- Tool logic ahead of its registration, plan 36-05 ----------------------------------
 # Empty again: create left with plan 36-06, which registers contacts_create.
+
+# --- Handlers of the expat parser in tools/attachment_type.py -------------------------------
+# Assigned to the parser object and called by expat while it parses, never from our own code.
+StartDoctypeDeclHandler
+EntityDeclHandler
+StartElementHandler

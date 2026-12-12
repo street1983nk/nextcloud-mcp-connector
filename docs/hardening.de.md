@@ -85,6 +85,19 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   Datei sekundengenau (gemessen auf 34.0.3): zwei Schreibvorgänge in derselben
   Sekunde teilen sich ein ETag, die Sperre gegen ein veraltetes ETag greift bei
   `files_update` daher erst ab einer Sekunde Abstand,
+- das Ersetzen einer Binärdatei hat einen eigenen Schalter:
+  `NC_MCP_FILES_UPDATE_ATTACHMENT` ist ab Werk aus und wirkt nur zusammen mit
+  `NC_MCP_FILES_UPDATE`, sodass ein Admin Textänderungen erlauben kann, ohne das
+  Ersetzen von Word-, Excel- oder PDF-Dateien zu erlauben. Ist er an, muss der
+  ChatGPT-Anhang vom selben Typ wie die bestehende Datei sein, bevor etwas
+  geschrieben wird, gleich welchen Typ er angibt: Eine Office- oder
+  OpenDocument-Datei wird geöffnet und ihre Struktur geprüft (Verzeichnis der
+  ZIP-Datei innerhalb von Grenzen und ohne zwei Einträge gleichen Namens,
+  `[Content_Types].xml` oder `manifest.xml`, erstes Element des Hauptteils, und
+  der Hauptteil, aus seinen eigenen Bytes vollständig entpackt, höchstens 64 MiB
+  groß und mit der Größe und Prüfsumme, die die ZIP-Datei angibt), ein PDF oder Bild
+  nur an den ersten Bytes verglichen, und die älteren Dateien doc, xls und ppt
+  lassen sich nicht ersetzen,
 - Inhalte kommen mit ihrer Herkunft als Strukturfeldern zurück, der Client
   kann sehen, woher ein Text stammt,
 - der Ausgang lässt sich instanzweit schließen (Abschnitt 4).

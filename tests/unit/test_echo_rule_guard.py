@@ -1151,6 +1151,10 @@ SANCTIONED: dict[tuple[str, str, str], str] = {
     ("tools/files.py", "create_folder", "target"): "a folder path",
     ("tools/files.py", "_update_conflict", "target"): "a file path",
     ("tools/files.py", "update", "target"): "a file path",
+    ("tools/files.py", "_update_preconditions", "target"): "a file path",
+    ("tools/files.py", "_expected_attachment_type", "target"): "a file path",
+    ("tools/files.py", "_attachment_check", "target"): "a file path",
+    ("tools/files.py", "check", "target"): "a file path",
     # Parameters that take no id, URI, collection name or url.
     ("oauth/store.py", "_checked_state", "value"): "the OAuth state of a client",
     ("tools/calendar.py", "parse_instant", "value"): "a date and time",
