@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.9
-milestone_name: Forms und Kontakte anlegen (Release 0.10.0)
-status: milestone-complete
-last_updated: "2026-12-11T09:30:00.000Z"
-last_activity: 2026-12-11, Milestone v1.9 geschlossen (Owner-Entscheid): Archive, MILESTONES-Eintrag, PROJECT-Evolution, Retro; davor Release 0.10.0 im Store und Phase 39 abgehakt
+milestone: v1.10
+milestone_name: Community-Nacharbeiten (Release 0.10.1)
+status: planning
+last_updated: "2026-12-12T16:47:15.409Z"
+last_activity: 2026-12-12
 progress:
-  total_phases: 5
-  completed_phases: 4
-  total_plans: 54
-  completed_plans: 45
-  percent: 83
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -24,10 +24,10 @@ See: .planning/PROJECT.md (updated 2026-11-27)
 
 ## Current Position
 
-Phase: 39 complete (12/12, Release 0.10.0 im Store, Nachweise zu, threats_open 0, Nachtrag auf main 2c0c5fb6). Davor 37 complete (10 von 12 Plänen, 37-06 und 37-09 gegenstandslos), 36 complete (10/10), 36.1 complete (13/13), alle auf `main`; 38 ZURÜCKGESTELLT (0.10.1-Kandidat)
-Plan: keiner
-Status: 37 fertig und threat-secure (74 Einträge, 65 CLOSED, 9 ENTFALLEN, 0 OPEN, status partial; T-37-35 schloss mit Runde 2). Teil A komplett gefahren, 37-07 als Differenzrunde und 37-08 als Live-Validierung (144 von 144 Zellen gleich, kein Sicherheitsbefund); 37-06 und 37-09 gegenstandslos, weil PR #65 am 02.12.2026 gemergt wurde. Die installierte ExApp-Kette ist am 09.12.2026 in Runde 2 (`option-a`) nachgemessen: 72 von 72 Zellen gleich auf NC 34 und NC 35, beide zeichengleich, FORM-07 damit vollständig belegt. Offen bleibt nur die Admin-Parität ohne Admin-App-Kennwort. Nebenbefund: die Kette war auf beiden Instanzen unbenutzbar (HaRP-Schlüssel des Daemons älter als der des Containers), und ein gesetzter Schalter greift erst nach einem Neustart der App. 36 fertig, secure-phase durch (`status: closed`); 36.1 fertig seit 28.11.2026 und am 09.12. in der Buchführung nachgezogen, 13 Pläne, SHARE-01 bis SHARE-03 belegt. 38 ist ZURÜCKGESTELLT (Q-38-01 am 10.12.2026 mit option-c beantwortet: PR #54 reist nicht in 0.10.0, Kandidat 0.10.1; kein Rebase, Konflikte in 10 Dateien, vier Lesebefunde ungeklärt, keine Reaktion seit dem 09.12.; Freigabezeile in 38/raw/38-freigaben.txt, Commit 8c27be38). 39 (Release 0.10.0) ist damit frei; BERICHTIGT 10.12.: der Forms-PR ist längst da und gemergt (PR #65, Excauboi, 02.12.2026, forms_browse/forms_create auf main), der Stichtag E-v1.9-07 ist gegenstandslos; Umfang am Tor 39-01 nach Faktenlage: Kontakte + Forms, ohne PR #54
-Last activity: 2026-12-11, Phase 39 komplett: Fast-Forward main (PR #83 MERGED), Tag v0.10.0, release-Workflow gruen, Signatur Verified OK, Store-Submit HTTP 201, fuenf Nachweise, Sicherheitsvertrag mit 14 Nachtrag-Eintraegen (SECURED, fuenf Belegfehler noch am Tag berichtigt), Nachtrag auf main (2c0c5fb6, CI 8/8 gruen). Issues #61/#62/#66 geschlossen, PR #54 und #59/#53 kommentiert (Owner hob D-39-06 am 11.12. auf). Davor: 2026-12-10, Phase 38 zurückgestellt (Q-38-01 option-c, Owner; PR #54 nach 0.10.1, der Owner antwortet Excauboi selbst). Davor: 2026-12-09, drei PRs gemergt (a245e5d2, 8b2a8317, aefff9ed). Davor /gsd:secure-phase 37 in der Hauptsitzung: Register maschinell nachgezählt statt abgeschrieben, zwei veraltete Sign-Off-Zeilen berichtigt, Prüfspur fortgeschrieben, ROADMAP und STATE abgehakt. Davor: 2026-12-06, Quick-Task 261206-l23 (Dunkelmodus) im Store-Zweig gemergt; der Strang der Phasen 36 und 36.1 wird nach main integriert (Branch integrate/36-36.1-shared-names)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-12 — Milestone v1.10 started
 
 ## Performance Metrics
 

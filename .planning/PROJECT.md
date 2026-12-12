@@ -8,9 +8,19 @@ Ein schlankes MCP-only-ExApp für Nextcloud: Nutzer installieren es per Klick au
 
 Die zugänglichste und sauberste MCP-Anbindung für Nextcloud: per Klick installierbar, spec-konformes OAuth statt App-Passwort-Gebastel, und der Assistent sieht niemals mehr als der angemeldete Nutzer. Seit v1.7 auf Wunsch weniger: was das System-Tag `kein-ki` trägt, sieht er gar nicht.
 
-## Current Milestone: keines (v1.9 shipped 2026-12-11)
+## Current Milestone: v1.10 Community-Nacharbeiten (Release 0.10.1)
 
-Der naechste Zyklus startet mit /gsd:new-milestone, sobald das Owner-Thema feststeht. Kandidatenliste 0.10.1 und weitere Vormerkungen: siehe "Next Milestone Goals" und ROADMAP "Next".
+**Goal:** Die gesammelten Community-Nacharbeiten aus v1.9 als Release 0.10.1 in den Store bringen: PR #54 (files_update aus einem ChatGPT-Anhang) landet nach vollem Review, die drei offenen Melder-Themen (#84 Server-Instructions, #59 content-zu-text, ETag-Mitigation) und die drei kleinen Befunde aus Phase 39 werden geschlossen, danach Antworten an die Melder.
+
+**Target features:**
+- PR #54 von Excauboi mergen: `files_update` ersetzt eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang, hinter `NC_MCP_FILES_UPDATE_ATTACHMENT` (FUPD-01 bis FUPD-03 aus v1.9, Phase-38-Material; Rebase e774fae liegt vor, CI gruen)
+- Issue #84: ein Satz in den Server-Instructions haelt den Assistenten auf den Connector-Tools statt der Nextcloud-Weboberflaeche (Vorschlag mit Messung 3/3 zu 0/3 liegt vor); dazu die beiden Hinweise "Open the file in Nextcloud" in documents/ pruefen
+- Issue #59: `files_read`, `files_read_as_markdown` und `notes_read` antworten mit `text` statt `content` (Testbuild-Branch test/261211-issue59-text-key, dem Melder zugesagt)
+- ETag-Mitigation fuer `files_update` (sekundengenaue Nextcloud-ETags, Befund 39-06, Weg A dokumentiert, jetzt Produktgegenmittel)
+- Drei kleine Befunde: Kommentarfix "frozen 27-tool" (server/__init__.py), Adressfeld-Ueberlauf unter 480 px, MCPDeprecationWarning validate_token_resource
+- Release 0.10.1: Doku/READMEs/CHANGELOGs DE/EN/FR, Budget- und Faktencheck, Volltest, Tag, Store-Submit, Nachweise; Antworten an die Melder nach dem Store-Release
+
+**Out of scope:** `files_move` (Issue #52) und `notes_update` (Issue #58) bleiben eigene spaetere Milestones (Owner-Fokus: nach 0.10.1 ist PII Redaction dran).
 
 Die Phasenordner 25 bis 39 bleiben in .planning/phases/ liegen, weil Doku, Tests, Skripte und das Runbook auf sie verweisen (Entscheid beim v1.7-Abschluss, seitdem beibehalten).
 
@@ -43,8 +53,7 @@ BL-12 MUCGPT-Verprobung wartet auf it@M-Antwort).
 
 ## Next Milestone Goals
 
-Kandidaten nach v1.9 (Stand 2026-12-11):
-- **Release 0.10.1 (naechster natuerlicher Milestone):** PR #54 nach Rebase (Phase 38 reaktivieren, vier Review-Punkte offen, Antwort an Excauboi gepostet), ETag-Mitigation fuer `files_update`, Issue #59 content-zu-text (Testbuild dem Melder ZUGESAGT), Kommentarfix "frozen 27-tool", Adressfeld-Ueberlauf unter 480 px, MCPDeprecationWarning validate_token_resource
+Kandidaten nach v1.10 (Stand 2026-12-12; Release 0.10.1 ist jetzt Current Milestone):
 - **Zugesagte Feature-Wuensche:** `files_move` als opt-in (Issue #52, Owner-Zusage vom 17.11.), `notes_update` (Issue #58)
 
 Aeltere Kandidaten (Stand v1.8, unveraendert gueltig):
@@ -229,4 +238,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-27 beim Start von Milestone v1.9 (Forms und Kontakte anlegen, Release 0.10.0); davor 2026-11-14 nach Abschluss von Milestone v1.8 (Release 0.8.0 im Store)*
+*Last updated: 2026-12-12 beim Start von Milestone v1.10 (Community-Nacharbeiten, Release 0.10.1); davor 2026-11-27 beim Start von Milestone v1.9 (Forms und Kontakte anlegen, Release 0.10.0); davor 2026-11-14 nach Abschluss von Milestone v1.8 (Release 0.8.0 im Store)*
