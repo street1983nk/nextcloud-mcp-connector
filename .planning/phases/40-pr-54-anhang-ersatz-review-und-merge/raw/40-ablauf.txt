@@ -7,3 +7,4 @@ FREIGABE-EINGANG alttest-echo-guard antwort=erwartet-sanktionsliste datum=2026-1
 PLAN 40-02 ende
 PLAN 40-03 start kopf=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=78042dc8bb37409a74c8aacee3cc778bbd52eec9
 PLATTE frei_gib=62 ergebnis=ok laufwerk=C: ordner=<scratch>/p40/evil
+PLAN 40-03 angehalten grund=sicherheitsbefund t_lokale_groesse erwartet=ablehnung ergebnis=annahme put=1; befund=speicher max_peak_kib=135504 (Owner-Entscheid noetig, Details raw/40-03-gegenpruefung.txt)
