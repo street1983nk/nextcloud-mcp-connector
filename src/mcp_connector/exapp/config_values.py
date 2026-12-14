@@ -12,7 +12,8 @@ record about named people that an administrator never asked for is the failure t
 exists to prevent, so the end of this chain, the default in code, says no. The eighth to the
 tenth followed as opt-in switches that ship off as well: ``NC_MCP_FILES_UPDATE`` and
 ``NC_MCP_TASKS_UPDATE`` in phase 33, ``NC_MCP_PROFILE_FIELDS_READ`` in 0.9.0. The eleventh,
-``NC_MCP_FORMS``, joins with issue 61 and ships off as well.
+``NC_MCP_FORMS``, joins with issue 61 and ships off as well, and so does the twelfth,
+``NC_MCP_FILES_UPDATE_ATTACHMENT``, which joins with pull request 54.
 
 Three facts carry this module, and each of them is measured rather than assumed:
 
@@ -109,7 +110,7 @@ LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 #: is looking at, and a second spelling there would be a string that drifts silently.
 PUBLIC_URL_KEY = "public_url"
 
-#: The eleven keys, in the order the form declares its fields. They are the field ids of the
+#: The twelve keys, in the order the form declares its fields. They are the field ids of the
 #: admin form and the configuration keys at the same time (see the module docstring).
 #: ``oauth_cimd`` stands next to ``oauth_dcr`` because the code reads the two as one answer
 #: (``registry.client_policy``: this switch AND the DCR switch), and two coupled switches
@@ -118,7 +119,8 @@ PUBLIC_URL_KEY = "public_url"
 #: independent of all four OAuth values, and putting it between them would tear that grouping
 #: apart. ``audit_log`` joined in phase 18; it is about none of the six above, because it is
 #: about this app watching itself rather than about who may reach it. The opt-in switches
-#: ``files_update``, ``tasks_update``, ``profile_fields_read`` and ``forms`` follow it.
+#: ``files_update``, ``files_update_attachment`` (which hangs on the first), ``tasks_update``,
+#: ``profile_fields_read`` and ``forms`` follow it.
 CONFIG_KEYS: tuple[str, ...] = (
     PUBLIC_URL_KEY,
     "oauth_dcr",
@@ -128,6 +130,7 @@ CONFIG_KEYS: tuple[str, ...] = (
     "talk_send",
     "audit_log",
     "files_update",
+    "files_update_attachment",
     "tasks_update",
     "profile_fields_read",
     "forms",
@@ -144,6 +147,7 @@ KEY_TO_ENV: Mapping[str, str] = {
     "talk_send": config.ENV_TALK_SEND,
     "audit_log": config.ENV_AUDIT_LOG,
     "files_update": config.ENV_FILES_UPDATE,
+    "files_update_attachment": config.ENV_FILES_UPDATE_ATTACHMENT,
     "tasks_update": config.ENV_TASKS_UPDATE,
     "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
     "forms": config.ENV_FORMS,
@@ -167,6 +171,7 @@ SWITCH_KEYS: frozenset[str] = frozenset(
         "talk_send",
         "audit_log",
         "files_update",
+        "files_update_attachment",
         "tasks_update",
         "profile_fields_read",
         "forms",

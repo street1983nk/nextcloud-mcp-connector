@@ -42,6 +42,7 @@ NUMBER_WORDS = {
     "ten": 10,
     "eleven": 11,
     "twelve": 12,
+    "thirteen": 13,
 }
 WORD_FOR = {value: word for word, value in NUMBER_WORDS.items()}
 
@@ -52,6 +53,7 @@ SWITCH_WORDING = {
     "talk_send": "Talk message",
     "audit_log": "record of tool calls",
     "files_update": "text files",
+    "files_update_attachment": "attachment",
     "tasks_update": "tasks",
     "profile_fields_read": "Profile Fields",
     "forms": "create forms",
