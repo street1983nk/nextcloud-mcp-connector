@@ -1,0 +1,30 @@
+"""40-03b Nachtrag: z_vorsatz_ab_byte0 began with 'VORSATZ' and so was refused by the ZIP
+signature before any layout check (an expectation error of the generator). The corrected
+variant starts with a local header signature: 38 bytes before the first entry, every offset
+of the directory and the end record shifted with them (absolute, unlike R-08)."""
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_evil as m  # noqa: E402  (own generator, not the code under review)
+
+evil = Path(sys.argv[1])
+pos = (evil / "pos_docx.bin").read_bytes()
+base = m.entries_of(pos)
+assert m.build(base) == pos, "writer reproduces pos_docx"
+es = [e.copy() for e in base]
+es[0].gap_before = b"PK\x03\x04" + bytes(26) + b"VORSATZ!"
+blob = m.build(es)
+assert blob.startswith(b"PK\x03\x04") and blob[38:42] == b"PK\x03\x04"
+name = "z_vorsatz_pk_ab_byte0"
+(evil / f"{name}.bin").write_bytes(blob)
+rec = {"name": name, "klasse": "z", "ziel": ".docx", "typ": m.DOCX, "erwartet": "ablehnung",
+       "grund": "zip-bytes-ausserhalb", "geschwister_von": "pos_docx",
+       "mutation": "38-bytes-mit-PK-signatur-vor-erstem-eintrag-offsets-absolut",
+       "bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+print(f"ERWARTUNG {name} klasse=z ziel=.docx typ={m.DOCX} erwartet=ablehnung grund={rec['grund']} "
+      f"geschwister_von=pos_docx mutation={rec['mutation']} bezug=nachtrag-zu-z_vorsatz_ab_byte0 "
+      f"sha256={rec['sha256'][:12]} bytes={rec['bytes']}")
+(evil / "nachtrag.json").write_text(json.dumps([rec]), encoding="utf-8")
