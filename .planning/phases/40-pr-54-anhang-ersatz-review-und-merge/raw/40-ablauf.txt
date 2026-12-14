@@ -9,3 +9,4 @@ PLAN 40-03 start kopf=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=78042
 PLATTE frei_gib=62 ergebnis=ok laufwerk=C: ordner=<scratch>/p40/evil
 PLAN 40-03 angehalten grund=sicherheitsbefund t_lokale_groesse erwartet=ablehnung ergebnis=annahme put=1; befund=speicher max_peak_kib=135504 (Owner-Entscheid noetig, Details raw/40-03-gegenpruefung.txt)
 KOMMENTAR pr54 befunde gepostet=2026-12-12 kommentar=7657872439 phase=wartet-auf-neuen-kopf
+PLAN 40-03b start kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b eltern=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 umfang=9-dateien-wie-erwartet

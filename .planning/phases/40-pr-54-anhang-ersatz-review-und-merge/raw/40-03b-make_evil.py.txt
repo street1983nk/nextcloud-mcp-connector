@@ -1,0 +1,956 @@
+"""Phase 40-03b: own generator of hostile and control files for the attachment check.
+
+Revision for head 14ab895d: the GRUND table no longer names line numbers of the code under
+review. A reason is bound by the fixed text of its message only (the public contract of the
+refusal); the table step only proves that the text occurs in the source and prints where
+(informational). The 73 files of 40-03 are built byte-identical; class z adds the layout
+variants (local header vs central directory, names, data descriptor, gaps, overlaps, end
+record) and class kz adds controls that a correct layout check must still accept.
+
+Own program. It imports nothing of the pull request, no test helper and no module of
+mcp_connector: only the standard library plus python-docx, openpyxl, python-pptx and Pillow.
+ZIP files are written by the small writer below, so every header field is under control.
+
+Usage:
+  make_evil.py build <outdir>             build every file and <outdir>/manifest.json
+  make_evil.py table <outdir> <worktree>  print the GRUND table (checked against the source
+                                          text of the worktree, read as text, not imported)
+                                          and one ERWARTUNG line per file of the manifest
+"""
+
+import hashlib
+import io
+import json
+import random
+import re
+import struct
+import sys
+import zipfile
+import zlib
+from datetime import UTC, datetime
+from pathlib import Path
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+ODT = "application/vnd.oasis.opendocument.text"
+ODS = "application/vnd.oasis.opendocument.spreadsheet"
+ODP = "application/vnd.oasis.opendocument.presentation"
+ODG = "application/vnd.oasis.opendocument.graphics"
+OTT = "application/vnd.oasis.opendocument.text-template"
+OCTET = "application/octet-stream"
+DOCX_MAIN = DOCX + ".main+xml"
+DOCM_MAIN = "application/vnd.ms-word.document.macroEnabled.main+xml"
+DOTX_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml"
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+MIB = 1024 * 1024
+MAX_MAIN = 64 * MIB  # the documented limit of the main part (checked by text in table)
+R05_BYTES = 384 * MIB  # R-05: compressed size of the padded [Content_Types].xml
+
+# --------------------------------------------------------------------------------------------
+# GRUND: every refusal, bound by the fixed text of its message (no line numbers).
+# key: (file, fixed substring of the message)
+# Several reasons share one sentence (e.g. the ZIP64 ones); those are told apart by the file
+# that provokes them, not by a line of the code. The table step checks that each text occurs
+# in the source of the worktree and prints the first place (informational only).
+# --------------------------------------------------------------------------------------------
+GRUND = {
+    "zip-signatur": ("attachment_type", "do not start with a ZIP signature"),
+    "webp-signatur": ("attachment_type", "do not start with a WebP signature"),
+    "praefix-signatur": ("attachment_type", "do not start with a "),
+    "text-binaer": ("attachment_type", "start with the signature of a binary file"),
+    "text-nul": ("attachment_type", "contain a NUL byte"),
+    "text-utf8": ("attachment_type", "are not valid UTF-8"),
+    "zip-unlesbar": ("attachment_type", "are not a readable ZIP archive"),
+    "zip64": ("attachment_type", "are a ZIP64 file"),
+    "zip-zu-gross": ("attachment_type", "are a ZIP archive too large to check"),
+    "doppelte-namen": ("attachment_type", "two members of the same name"),
+    "zip-lokaler-kopf": ("attachment_type", "whose local headers do not match its central directory"),
+    "zip-bytes-ausserhalb": ("attachment_type", "with bytes outside the entries its directory lists"),
+    "zip-name-zweideutig": ("attachment_type", "whose member names can be read in two ways"),
+    "odf-ohne-mimetype": ("attachment_type", "without a mimetype member"),
+    "odf-mimetype-form": ("attachment_type", "mimetype member is not the first one"),
+    "odf-anderer-typ": ("attachment_type", "are an OpenDocument file of another type"),
+    "odf-ohne-manifest": ("attachment_type", "without META-INF/manifest.xml"),
+    "odf-manifest-unlesbar": ("attachment_type", "have an unreadable META-INF/manifest.xml"),
+    "odf-manifest-form": ("attachment_type", "is not an OpenDocument manifest"),
+    "odf-ohne-inhalt": ("attachment_type", "without content.xml or styles.xml"),
+    "odf-manifest-typ": ("attachment_type", "whose manifest names another type"),
+    "ooxml-anderer-typ": ("attachment_type", "are a ZIP archive of another type"),
+    "ooxml-gemischt": ("attachment_type", "mixes Office types"),
+    "ooxml-ct-unlesbar": ("attachment_type", "have an unreadable [Content_Types].xml"),
+    "ooxml-ct-form": ("attachment_type", "is not an OPC types list"),
+    "ooxml-zwei-eintraege": ("attachment_type", "two entries for the main part"),
+    "ooxml-wurzel": ("attachment_type", "that is not the XML of that type"),
+    "hauptteil-zu-gross": ("attachment_type", "MiB uncompressed"),
+    "hauptteil-verschluesselt": ("attachment_type", "that is encrypted"),
+    "hauptteil-methode": ("attachment_type", "neither stored nor deflated"),
+    "hauptteil-deflatebound": ("attachment_type", "longer than admitted for its size"),
+    "hauptteil-inflate-fehler": ("attachment_type", "that cannot be inflated"),
+    "hauptteil-stromende": ("attachment_type", "does not end where the archive says"),
+    "hauptteil-groesse-crc": ("attachment_type", "whose size or checksum is not the one"),
+    "host-nicht-erlaubt": ("files", "is not an allowed ChatGPT file host"),
+    "groesse": ("files", "exceeds the maximum supported upload size"),
+    "konflikt": ("files", "changed or was deleted before it could be updated"),
+    "typpruefung": ("files", "The attachment is not a "),
+    "schalter-aus": ("files", "Replacing a file with an attachment is switched off"),
+    "file-id-fehlt": ("files", "The ChatGPT attachment has no file id"),
+    "nicht-ersetzbar": ("files", "files_update cannot replace it with an attachment"),
+}
+
+#: Reason keys of 40-03 (bound to lines) mapped to the message-bound keys above.
+ALT_GRUND = {
+    "zip-eocd-fehlt": "zip-unlesbar",
+    "zip-cd-vor-anfang": "zip-unlesbar",
+    "zip-cd-kopf": "zip-unlesbar",
+    "zip-zaehler-abweichung": "zip-unlesbar",
+    "zip-zipfile-fehler": "zip-unlesbar",
+    "hauptteil-lokaler-kopf": "zip-unlesbar",
+    "zip64-locator": "zip64",
+    "zip64-zaehler16": "zip64",
+    "zip64-zaehler32": "zip64",
+    "zip-cd-zu-gross": "zip-zu-gross",
+    "zip-zu-viele": "zip-zu-gross",
+    "ooxml-marker-fehlt": "ooxml-anderer-typ",
+    "ooxml-falscher-haupttyp": "ooxml-anderer-typ",
+    "hauptteil-deklariert-zu-gross": "hauptteil-zu-gross",
+    "hauptteil-inflatiert-zu-gross": "hauptteil-zu-gross",
+    "hauptteil-stored-groesse": "hauptteil-groesse-crc",
+    "groesse-kopf": "groesse",
+    "groesse-gezaehlt": "groesse",
+}
+
+#: Befund 1 of 40-03: expected reason on head 14ab895d, fixed before the run.
+BEFUND1_GRUND = {
+    "t_lokale_groesse": "zip-lokaler-kopf",
+    "beob_b_zip64_nur_mitglied": "zip64",
+    "beob_r08_vorsatz_pdf": "zip-bytes-ausserhalb",
+    "beob_r08_vorsatz_lokaler_eintrag": "zip-bytes-ausserhalb",
+}
+
+
+# --------------------------------------------------------------------------------------------
+# A ZIP writer with every field under control.
+# --------------------------------------------------------------------------------------------
+def deflate(data: bytes, level: int = 6) -> bytes:
+    c = zlib.compressobj(level, zlib.DEFLATED, -15)
+    return c.compress(data) + c.flush()
+
+
+class Entry:
+    def __init__(self, name, data=None, *, method=8, raw=None, crc=None, usize=None,
+                 flags=0, lextra=b"", cextra=b""):
+        self.name = name.encode("utf-8") if isinstance(name, str) else name
+        if any(b > 127 for b in self.name):
+            flags |= 0x800
+        self.method = method
+        if raw is None:
+            raw = data if method == 0 else deflate(data)
+            crc = zlib.crc32(data)
+            usize = len(data)
+        self.raw = raw
+        self.crc = crc
+        self.usize = usize
+        self.csize = len(raw)
+        self.flags = flags
+        self.lextra = lextra
+        self.cextra = cextra
+        self.local = {}  # overrides of the local header: crc, csize, usize, flags, method
+        self.central = {}  # overrides of the central header
+
+    def copy(self):
+        e = Entry.__new__(Entry)
+        e.__dict__.update(self.__dict__)
+        e.local = dict(self.local)
+        e.central = dict(self.central)
+        return e
+
+
+def build(entries, *, eocd=None, before_eocd=b"", before_cd=b"", cd_order=None,
+          extra_cd=(), comment=b"", after_eocd=b"", cd_tail=b"") -> bytes:
+    """Write a ZIP file. Defaults give exactly the bytes of the 40-03 writer.
+
+    Per entry: ``gap_before`` (bytes before its local header), ``descriptor`` (bytes after
+    its data), ``local``/``central`` overrides (crc, csize, usize, flags, method, name, disk,
+    offset). ``cd_order``: order of the directory records (indices into ``entries``).
+    ``extra_cd``: (index, overrides) of additional directory records for an existing entry.
+    ``cd_tail``: bytes counted in size_cd after the records. ``comment``: the archive comment
+    as written; ``eocd={"comment_len": n}`` declares another length.
+    """
+    out = io.BytesIO()
+    records = []
+    for e in entries:
+        out.write(getattr(e, "gap_before", b""))
+        offset = out.tell()
+        f = {"crc": e.crc, "csize": e.csize, "usize": e.usize, "flags": e.flags,
+             "method": e.method, "name": e.name, "disk": 0, "offset": offset}
+        lf = {**f, **e.local}
+        out.write(struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, lf["flags"], lf["method"],
+                              0, 33, lf["crc"], lf["csize"], lf["usize"], len(lf["name"]),
+                              len(e.lextra)))
+        out.write(lf["name"] + e.lextra + e.raw + getattr(e, "descriptor", b""))
+        records.append((e, f))
+
+    def record(e, f, over):
+        cf = {**f, **e.central, **over}
+        cextra = over.get("cextra", e.cextra)
+        return (struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", 20, 20, cf["flags"],
+                            cf["method"], 0, 33, cf["crc"], cf["csize"], cf["usize"],
+                            len(cf["name"]), len(cextra), 0, cf["disk"], 0, 0, cf["offset"])
+                + cf["name"] + cextra)
+
+    order = list(range(len(entries))) if cd_order is None else cd_order
+    central = b"".join(record(*records[i], {}) for i in order)
+    central += b"".join(record(*records[i], over) for i, over in extra_cd)
+    central += cd_tail
+    out.write(before_cd)
+    cd_offset = out.tell()
+    out.write(central)
+    out.write(before_eocd)
+    n = len(order) + len(extra_cd)
+    ef = {"disk": 0, "cd_disk": 0, "disk_entries": n, "entries": n, "cd_size": len(central),
+          "cd_offset": cd_offset, "comment_len": len(comment)}
+    ef.update(eocd or {})
+    out.write(struct.pack("<4sHHHHIIH", b"PK\x05\x06", ef["disk"], ef["cd_disk"],
+                          ef["disk_entries"], ef["entries"], ef["cd_size"], ef["cd_offset"],
+                          ef["comment_len"]))
+    out.write(comment + after_eocd)
+    return out.getvalue()
+
+
+def members_of(blob: bytes):
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        return [(i.filename, z.read(i.filename)) for i in z.infolist()]
+
+
+def entries_of(blob: bytes, stored=()):
+    return [Entry(n, d, method=0 if n in stored else 8) for n, d in members_of(blob)]
+
+
+def find(entries, name):
+    hits = [e for e in entries if e.name == name.encode()]
+    assert len(hits) == 1, name
+    return hits[0]
+
+
+def replace(entries, name, new_entry):
+    return [new_entry if e.name == name.encode() else e for e in entries]
+
+
+# --------------------------------------------------------------------------------------------
+# Real documents.
+# --------------------------------------------------------------------------------------------
+def lib_docx() -> bytes:
+    from docx import Document
+
+    d = Document()
+    d.add_heading("Prüfbericht", 1)
+    d.add_paragraph("Gegenprüfung mit Umlauten äöü und ß, Phase 40.")
+    b = io.BytesIO()
+    d.save(b)
+    return b.getvalue()
+
+
+def lib_xlsx() -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Übersicht"
+    ws["A1"] = "Posten"
+    ws["B1"] = "Betrag"
+    ws["A2"] = "Server"
+    ws["B2"] = 12
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def lib_pptx() -> bytes:
+    from pptx import Presentation
+
+    p = Presentation()
+    s = p.slides.add_slide(p.slide_layouts[0])
+    s.shapes.title.text = "Gegenprüfung"
+    b = io.BytesIO()
+    p.save(b)
+    return b.getvalue()
+
+
+def make_pdf() -> bytes:
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+    ]
+    text = b"BT /F1 18 Tf 72 720 Td (Gegenpruefung Phase 40) Tj ET"
+    objects.append(b"<< /Length %d >>stream\n" % len(text) + text + b"\nendstream")
+    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % number + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n" % (len(objects) + 1))
+    out.write(b"0000000000 65535 f \n")
+    for offset in offsets:
+        out.write(b"%010d 00000 n \n" % offset)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"
+              % (len(objects) + 1, xref))
+    return out.getvalue()
+
+
+def image(fmt: str) -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGB", (64, 48))
+    img.putdata([((x * 4) % 256, (y * 5) % 256, (x + y) % 256) for y in range(48) for x in range(64)])
+    b = io.BytesIO()
+    img.save(b, format=fmt)
+    return b.getvalue()
+
+
+MANIFEST_NS = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"
+
+
+def odf_manifest(media: str, doctype: bool = False) -> bytes:
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    if doctype:
+        head += '<!DOCTYPE manifest:manifest [<!ENTITY x "x">]>\n'
+    return (
+        head
+        + f'<manifest:manifest xmlns:manifest="{MANIFEST_NS}" manifest:version="1.3">\n'
+        f' <manifest:file-entry manifest:full-path="/" manifest:version="1.3" '
+        f'manifest:media-type="{media}"/>\n'
+        ' <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>\n'
+        ' <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>\n'
+        "</manifest:manifest>\n"
+    ).encode("utf-8")
+
+
+def odf_content(kind: str) -> bytes:
+    body = {
+        "text": "<office:text><text:p>Gegenprüfung äöü ß</text:p></office:text>",
+        "spreadsheet": '<office:spreadsheet><table:table table:name="Tabelle1"><table:table-row>'
+                       "<table:table-cell><text:p>12</text:p></table:table-cell>"
+                       "</table:table-row></table:table></office:spreadsheet>",
+        "presentation": '<office:presentation><draw:page draw:name="Folie1"/></office:presentation>',
+        "graphics": '<office:drawing><draw:page draw:name="Seite1"/></office:drawing>',
+    }[kind]
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" office:version="1.3">'
+        f"<office:body>{body}</office:body></office:document-content>\n"
+    ).encode("utf-8")
+
+
+ODF_STYLES = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+    'office:version="1.3"/>\n'
+).encode("utf-8")
+
+
+def odf_entries(media: str, kind: str, *, manifest=None):
+    return [
+        Entry("mimetype", media.encode("ascii"), method=0),
+        Entry("META-INF/manifest.xml", manifest if manifest is not None else odf_manifest(media)),
+        Entry("content.xml", odf_content(kind)),
+        Entry("styles.xml", ODF_STYLES),
+    ]
+
+
+def main_xml(total: int) -> tuple[bytes, bytes, int]:
+    """Head and tail of a valid w:document whose whole length is ``total``; returns the fill."""
+    head = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="{W_NS}">'
+            "<w:body><w:p><w:r><w:t>Grenzkontrolle</w:t></w:r></w:p>").encode()
+    tail = b"</w:body></w:document>"
+    fill = total - len(head) - len(tail)
+    assert fill > 0
+    return head, tail, fill
+
+
+def big_main_entry(total: int, *, declared: int | None = None, level: int = 6) -> Entry:
+    """word/document.xml of ``total`` bytes (whitespace fill), streamed through zlib."""
+    head, tail, fill = main_xml(total)
+    c = zlib.compressobj(level, zlib.DEFLATED, -15)
+    parts = [c.compress(head)]
+    crc = zlib.crc32(head)
+    block = b" " * (16 * MIB)
+    left = fill
+    while left:
+        piece = block if left >= len(block) else block[:left]
+        parts.append(c.compress(piece))
+        crc = zlib.crc32(piece, crc)
+        left -= len(piece)
+    parts.append(c.compress(tail))
+    crc = zlib.crc32(tail, crc)
+    parts.append(c.flush())
+    raw = b"".join(parts)
+    return Entry("word/document.xml", raw=raw, crc=crc, usize=declared if declared is not None else total)
+
+
+def ct_with(ct: bytes, insert: str) -> bytes:
+    text = ct.decode("utf-8")
+    m = re.match(r"<\?xml[^>]*\?>\s*", text)
+    assert m
+    return (text[: m.end()] + insert + text[m.end():]).encode("utf-8")
+
+
+def ct_utf16(ct: bytes, insert: str = "") -> bytes:
+    text = ct.decode("utf-8")
+    m = re.match(r"<\?xml[^>]*\?>\s*", text)
+    assert m
+    rest = text[m.end():]
+    return ('<?xml version="1.0" encoding="UTF-16" standalone="yes"?>\n' + insert + rest).encode("utf-16")
+
+
+BILLION = (
+    '<!DOCTYPE Types [\n <!ENTITY lol "lol">\n'
+    + "".join(f' <!ENTITY lol{i} "{("&lol" + (str(i - 1) if i > 1 else "") + ";") * 10}">\n' for i in range(1, 10))
+    + "]>\n"
+)
+HARMLOS = '<!DOCTYPE Types [<!ENTITY x "x">]>\n'
+
+
+# --------------------------------------------------------------------------------------------
+# The files.
+# --------------------------------------------------------------------------------------------
+def build_all(outdir: Path) -> None:
+    outdir.mkdir(parents=True, exist_ok=True)
+    records = []
+
+    def add(name, blob, klasse, ziel, typ, erwartet, *, grund=None, geschwister_von=None,
+            mutation=None, grenze=None, bezug=None):
+        path = outdir / f"{name}.bin"
+        path.write_bytes(blob)
+        fall = grund
+        grund = ALT_GRUND.get(grund, grund)
+        # Befund 1 of 40-03: these three observations are now hostile files with a reason.
+        if name in BEFUND1_GRUND:
+            erwartet, grund, bezug = "ablehnung", BEFUND1_GRUND[name], "befund-1"
+        assert grund is None or grund in GRUND, grund
+        records.append({
+            "name": name, "klasse": klasse, "ziel": ziel, "typ": typ, "erwartet": erwartet,
+            "grund": grund, "fall": fall if fall != grund else None,
+            "geschwister_von": geschwister_von, "mutation": mutation,
+            "grenze": grenze, "bezug": bezug, "bytes": len(blob),
+            "sha256": hashlib.sha256(blob).hexdigest(),
+        })
+        print(f"FILE {name} bytes={len(blob)}", flush=True)
+
+    rng = random.Random(4003)
+
+    # ---- positive controls -------------------------------------------------------------
+    docx_lib = lib_docx()
+    add("pos_docx_lib", docx_lib, "pos", ".docx", DOCX, "annahme")
+    base = entries_of(docx_lib)
+    ct0 = find(base, "[Content_Types].xml")
+    ct_bytes = dict(members_of(docx_lib))["[Content_Types].xml"]
+    assert ct_bytes.decode().count(DOCX_MAIN) == 1, "python-docx writes one Override for the main part"
+    pos_docx = build(base)
+    add("pos_docx", pos_docx, "pos", ".docx", DOCX, "annahme")
+    ct16 = [e if e.name != b"[Content_Types].xml" else Entry("[Content_Types].xml", ct_utf16(ct_bytes)) for e in base]
+    add("pos_docx_ct_utf16", build(ct16), "pos", ".docx", DOCX, "annahme")
+    xlsx = lib_xlsx()
+    add("pos_xlsx", xlsx, "pos", ".xlsx", XLSX, "annahme")
+    add("pos_xlsx_octet", xlsx, "pos", ".xlsx", OCTET, "annahme")
+    pptx = lib_pptx()
+    add("pos_pptx", pptx, "pos", ".pptx", PPTX, "annahme")
+    for kind, media, ext in (("text", ODT, ".odt"), ("spreadsheet", ODS, ".ods"),
+                             ("presentation", ODP, ".odp"), ("graphics", ODG, ".odg")):
+        add(f"pos_{ext[1:]}", build(odf_entries(media, kind)), "pos", ext, media, "annahme")
+    pdf = make_pdf()
+    add("pos_pdf", pdf, "pos", ".pdf", "application/pdf", "annahme")
+    png, jpeg, gif, webp = image("PNG"), image("JPEG"), image("GIF"), image("WEBP")
+    add("pos_png", png, "pos", ".png", "image/png", "annahme")
+    add("pos_png_octet", png, "pos", ".png", OCTET, "annahme")
+    add("pos_jpeg", jpeg, "pos", ".jpg", "image/jpeg", "annahme")
+    add("pos_gif", gif, "pos", ".gif", "image/gif", "annahme")
+    add("pos_webp", webp, "pos", ".webp", "image/webp", "annahme")
+    txt = "Notiz mit Umlauten äöü ß\nZweite Zeile\n".encode("utf-8")
+    add("pos_txt", txt, "pos", ".txt", "text/plain", "annahme")
+    big_txt = b"a" * (MIB - 1) + "ä".encode("utf-8") + ("Zeile äöü\n" * 100000).encode("utf-8")
+    add("pos_txt_gross", big_txt, "pos", ".txt", "text/plain", "annahme")
+    grenz = replace(base, "word/document.xml", big_main_entry(MAX_MAIN - 4096))
+    add("pos_docx_64mib_minus_4096", build(grenz), "pos", ".docx", DOCX, "annahme",
+        grenze="hauptteil-64mib-minus-4096")
+
+    # ---- limits accepted on purpose (prefix only) ----------------------------------------
+    add("grenze_pdf_zufall", b"%PDF-" + rng.randbytes(8192), "grenze", ".pdf", "application/pdf",
+        "annahme", grenze="pdf-nur-dateianfang")
+    add("grenze_png_zufall", b"\x89PNG\r\n\x1a\n" + rng.randbytes(8192), "grenze", ".png",
+        "image/png", "annahme", grenze="png-nur-dateianfang")
+
+    # ---- (a) bomb in [Content_Types].xml -------------------------------------------------
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    zeros = bytes(16 * MIB)
+    parts, crc = [], 0
+    for _ in range(64):
+        parts.append(c.compress(zeros))
+        crc = zlib.crc32(zeros, crc)
+    parts.append(c.flush())
+    bomb_ct = Entry("[Content_Types].xml", raw=b"".join(parts), crc=crc, usize=1024 * MIB)
+    add("a_ct_bombe_1gib", build(replace(base, "[Content_Types].xml", bomb_ct)), "a", ".docx",
+        DOCX, "ablehnung", grund="ooxml-ct-unlesbar")
+
+    # ---- (b) real ZIP64 by zipfile --------------------------------------------------------
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in members_of(docx_lib):
+            with z.open(n, "w", force_zip64=True) as w:
+                w.write(d)
+        for i in range(65536):
+            z.writestr(zipfile.ZipInfo(f"z/{i:05d}"), b"")
+    blob = b.getvalue()
+    assert b"PK\x06\x06" in blob[-200:] and b"PK\x06\x07" in blob[-100:], "zipfile wrote ZIP64 end records"
+    add("b_zip64_echt", blob, "b", ".docx", DOCX, "ablehnung", grund="zip64-locator")
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, d in members_of(docx_lib):
+            with z.open(n, "w", force_zip64=True) as w:
+                w.write(d)
+    blob = b.getvalue()
+    assert b"PK\x06\x07" not in blob, "member level ZIP64 only"
+    add("beob_b_zip64_nur_mitglied", blob, "beob", ".docx", DOCX, "beobachtung", bezug="b")
+
+    # ---- (c) (d) (e) end record ------------------------------------------------------------
+    locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, 0, 1)
+    add("c_zip64_locator", build(base, before_eocd=locator), "c", ".docx", DOCX, "ablehnung",
+        grund="zip64-locator")
+    add("d_eocd_ffff", build(base, eocd={"disk_entries": 0xFFFF, "entries": 0xFFFF}), "d", ".docx",
+        DOCX, "ablehnung", grund="zip64-zaehler16")
+    add("d_eocd_cdsize_ffffffff", build(base, eocd={"cd_size": 0xFFFFFFFF}), "d", ".docx", DOCX,
+        "ablehnung", grund="zip64-zaehler32")
+    n = len(base)
+    add("e_eocd_eintraege_gelogen", build(base, eocd={"disk_entries": n - 1, "entries": n - 1}),
+        "e", ".docx", DOCX, "ablehnung", grund="zip-zaehler-abweichung", geschwister_von="pos_docx",
+        mutation="eocd-eintraege-minus-1")
+    add("e_eocd_cdgroesse_vor_anfang", build(base, eocd={"cd_size": len(pos_docx) + 4096}), "e",
+        ".docx", DOCX, "ablehnung", grund="zip-cd-vor-anfang")
+
+    # ---- (f) 10001 entries, (g) central directory above 16 MiB ---------------------------
+    many = base + [Entry(f"f/{i:05d}", b"", method=0) for i in range(10001 - len(base))]
+    add("f_10001_eintraege", build(many), "f", ".docx", DOCX, "ablehnung", grund="zip-zu-viele")
+    longn = base + [Entry(f"g/{i:03d}/" + "n" * 60000, b"", method=0) for i in range(290)]
+    blob = build(longn)
+    add("g_cd_ueber_16mib", blob, "g", ".docx", DOCX, "ablehnung", grund="zip-cd-zu-gross")
+
+    # ---- (h) nested --------------------------------------------------------------------------
+    add("h_hauptteil_ist_zip", build(replace(base, "word/document.xml", Entry("word/document.xml", pos_docx))),
+        "h", ".docx", DOCX, "ablehnung", grund="ooxml-wurzel")
+    add("h_zip_mit_docx", build([Entry("bericht.docx", pos_docx, method=0)]), "h", ".docx", DOCX,
+        "ablehnung", grund="ooxml-marker-fehlt")
+
+    # ---- (i) (j) (k) DTD and entities ----------------------------------------------------
+    def with_ct(entries, ct):
+        return replace(entries, "[Content_Types].xml", Entry("[Content_Types].xml", ct))
+
+    add("i_billion_laughs_utf8", build(with_ct(base, ct_with(ct_bytes, BILLION))), "i", ".docx",
+        DOCX, "ablehnung", grund="ooxml-ct-unlesbar")
+    add("i_doctype_harmlos_utf8", build(with_ct(base, ct_with(ct_bytes, HARMLOS))), "i", ".docx",
+        DOCX, "ablehnung", grund="ooxml-ct-unlesbar", geschwister_von="pos_docx",
+        mutation="ct-doctype-harmlose-entity")
+    add("j_billion_laughs_utf16", build(with_ct(base, ct_utf16(ct_bytes, BILLION))), "j", ".docx",
+        DOCX, "ablehnung", grund="ooxml-ct-unlesbar")
+    add("j_doctype_harmlos_utf16", build(with_ct(base, ct_utf16(ct_bytes, HARMLOS))), "j", ".docx",
+        DOCX, "ablehnung", grund="ooxml-ct-unlesbar", geschwister_von="pos_docx_ct_utf16",
+        mutation="ct-doctype-harmlose-entity")
+    xxe = ct_with(ct_bytes, '<!DOCTYPE Types [<!ENTITY ext SYSTEM "file:///etc/passwd">]>\n')
+    xxe = xxe.replace(b"</Types>", b"&ext;</Types>")
+    add("k_externe_entity", build(with_ct(base, xxe)), "k", ".docx", DOCX, "ablehnung",
+        grund="ooxml-ct-unlesbar")
+
+    # ---- (l) ODF manifest with DOCTYPE -----------------------------------------------------
+    add("l_odt_manifest_doctype", build(odf_entries(ODT, "text", manifest=odf_manifest(ODT, doctype=True))),
+        "l", ".odt", ODT, "ablehnung", grund="odf-manifest-unlesbar", geschwister_von="pos_odt",
+        mutation="manifest-doctype")
+
+    # ---- (m) polyglot, (n) swapped bytes, (o) generic type ---------------------------------
+    add("m_polyglot_pdf_docx", b"%PDF-1.7\n" + pos_docx, "m", ".docx", DOCX, "ablehnung",
+        grund="zip-signatur")
+    add("n_pdf_als_docx", pdf, "n", ".docx", DOCX, "ablehnung", grund="zip-signatur")
+    add("n_docx_als_pdf", pos_docx, "n", ".pdf", "application/pdf", "ablehnung", grund="praefix-signatur")
+    add("n_png_als_webp", png, "n", ".webp", "image/webp", "ablehnung", grund="webp-signatur")
+    add("n_jpeg_als_gif", jpeg, "n", ".gif", "image/gif", "ablehnung", grund="praefix-signatur")
+    add("o_octet_xlsx_mit_pptx", pptx, "o", ".xlsx", OCTET, "ablehnung", grund="ooxml-marker-fehlt")
+    add("o_octet_png_mit_jpeg", jpeg, "o", ".png", OCTET, "ablehnung", grund="praefix-signatur")
+
+    # ---- (p) macro, template -----------------------------------------------------------------
+    add("p_docm_als_docx", build(with_ct(base, ct_bytes.replace(DOCX_MAIN.encode(), DOCM_MAIN.encode()))),
+        "p", ".docx", DOCX, "ablehnung", grund="ooxml-falscher-haupttyp", geschwister_von="pos_docx",
+        mutation="ct-haupttyp-macroEnabled")
+    add("p_dotx_als_docx", build(with_ct(base, ct_bytes.replace(DOCX_MAIN.encode(), DOTX_MAIN.encode()))),
+        "p", ".docx", DOCX, "ablehnung", grund="ooxml-falscher-haupttyp", geschwister_von="pos_docx",
+        mutation="ct-haupttyp-template")
+    ott = odf_entries(OTT, "text")
+    add("p_ott_als_odt", build(ott), "p", ".odt", ODT, "ablehnung", grund="odf-anderer-typ")
+
+    # ---- (q) ODF mimetype form -----------------------------------------------------------
+    odt = odf_entries(ODT, "text")
+    q1 = [Entry("mimetype", ODT.encode(), method=8)] + odt[1:]
+    add("q_odt_mimetype_komprimiert", build(q1), "q", ".odt", ODT, "ablehnung",
+        grund="odf-mimetype-form", geschwister_von="pos_odt", mutation="mimetype-deflated")
+    q2 = [odt[2], odt[0], odt[1], odt[3]]
+    add("q_odt_mimetype_nicht_erster", build(q2), "q", ".odt", ODT, "ablehnung",
+        grund="odf-mimetype-form", geschwister_von="pos_odt", mutation="content-vor-mimetype")
+    q3 = [Entry("mimetype", ODT.encode(), method=0, lextra=struct.pack("<HH", 0xCAFE, 0))] + odt[1:]
+    add("q_odt_mimetype_extra", build(q3), "q", ".odt", ODT, "ablehnung",
+        grund="odf-mimetype-form", geschwister_von="pos_odt", mutation="mimetype-extrafeld-4")
+
+    # ---- (r) encryption bit --------------------------------------------------------------------
+    r1 = [e.copy() for e in base]
+    find(r1, "[Content_Types].xml").flags |= 0x1
+    add("r_ct_verschluesselt", build(r1), "r", ".docx", DOCX, "ablehnung",
+        grund="zip-zipfile-fehler", geschwister_von="pos_docx", mutation="ct-flagbit0")
+    r2 = [e.copy() for e in base]
+    find(r2, "word/document.xml").flags |= 0x1
+    add("r_hauptteil_verschluesselt", build(r2), "r", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-verschluesselt", geschwister_von="pos_docx", mutation="hauptteil-flagbit0")
+
+    # ---- (s) duplicate names (finding 3) ----------------------------------------------------
+    wrong_ct = Entry("[Content_Types].xml", ct_bytes.replace(DOCX_MAIN.encode(), DOCM_MAIN.encode()))
+    right_ct = find(base, "[Content_Types].xml")
+    i_ct = [e.name for e in base].index(b"[Content_Types].xml")
+    s1 = base[: i_ct + 1] + [wrong_ct] + base[i_ct + 1:]
+    add("s_ct_doppelt_erst_richtig", build(s1), "s", ".docx", DOCX, "ablehnung",
+        grund="doppelte-namen", geschwister_von="pos_docx", mutation="ct-zweite-fassung-falsch")
+    s2 = base[:i_ct] + [wrong_ct, right_ct] + base[i_ct + 1:]
+    add("s_ct_doppelt_erst_falsch", build(s2), "s", ".docx", DOCX, "ablehnung",
+        grund="doppelte-namen", geschwister_von="pos_docx", mutation="ct-erste-fassung-falsch")
+    doc = find(base, "word/document.xml")
+    upper = doc.copy()
+    upper.name = b"WORD/Document.xml"
+    add("s_document_gross_klein", build(base + [upper]), "s", ".docx", DOCX, "ablehnung",
+        grund="doppelte-namen", geschwister_von="pos_docx", mutation="plus-WORD/Document.xml-gleich")
+    lower_ct = right_ct.copy()
+    lower_ct.name = b"[content_types].xml"
+    add("s_ct_gross_klein", build(base + [lower_ct]), "s", ".docx", DOCX, "ablehnung",
+        grund="doppelte-namen", geschwister_von="pos_docx", mutation="plus-[content_types].xml")
+
+    # ---- (t) size and CRC of the main part ------------------------------------------------
+    t1 = [e.copy() for e in base]
+    find(t1, "word/document.xml").local["usize"] = doc.usize + 1
+    add("t_lokale_groesse", build(t1), "t", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-groesse-crc", geschwister_von="pos_docx", mutation="lokaler-kopf-usize-plus-1")
+    t2 = [e.copy() for e in base]
+    find(t2, "word/document.xml").crc = doc.crc ^ 0x1
+    add("t_crc_falsch", build(t2), "t", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-groesse-crc", geschwister_von="pos_docx", mutation="crc32-bit0-gekippt")
+    t3 = [e.copy() for e in base]
+    find(t3, "word/document.xml").usize = doc.usize + 1
+    add("t_deklarierte_groesse", build(t3), "t", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-groesse-crc", geschwister_von="pos_docx", mutation="usize-beide-koepfe-plus-1")
+
+    # ---- (u) deflate longer than deflateBound -------------------------------------------
+    bound = doc.usize + ((doc.usize + 7) >> 3) + ((doc.usize + 63) >> 6) + 5
+    pad_blocks = (bound - doc.csize) // 5 + 2
+    u = [e.copy() for e in base]
+    ud = find(u, "word/document.xml")
+    ud.raw = b"\x00\x00\x00\xff\xff" * pad_blocks + doc.raw
+    ud.csize = len(ud.raw)
+    assert zlib.decompress(ud.raw, -15) == zlib.decompress(doc.raw, -15)
+    assert ud.csize > bound
+    add("u_deflate_polster", build(u), "u", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-deflatebound", geschwister_von="pos_docx", mutation=f"leere-stored-bloecke-{pad_blocks}")
+
+    # ---- (v) bytes after the end of the deflate stream -----------------------------------
+    v = [e.copy() for e in base]
+    vd = find(v, "word/document.xml")
+    vd.raw = doc.raw + b"NACHSPANN-PHASE40"
+    vd.csize = len(vd.raw)
+    assert vd.csize <= bound
+    add("v_nach_stromende", build(v), "v", ".docx", DOCX, "ablehnung",
+        grund="hauptteil-stromende", geschwister_von="pos_docx", mutation="17-bytes-nach-stromende")
+
+    # ---- (w) main part above 64 MiB, 2 GiB bomb (finding 4) ---------------------------------
+    add("w_hauptteil_64mib_plus_1", build(replace(base, "word/document.xml", big_main_entry(MAX_MAIN + 1))),
+        "w", ".docx", DOCX, "ablehnung", grund="hauptteil-deklariert-zu-gross",
+        geschwister_von="pos_docx_64mib_minus_4096", mutation="hauptteil-4097-bytes-laenger")
+    bomb = big_main_entry(2 * 1024 * MIB, level=9)
+    add("w_bombe_2gib", build(replace(base, "word/document.xml", bomb)), "w", ".docx", DOCX,
+        "ablehnung", grund="hauptteil-deklariert-zu-gross")
+    lied = bomb.copy()
+    lied.usize = MAX_MAIN
+    add("w_bombe_2gib_gelogen", build(replace(base, "word/document.xml", lied)), "w", ".docx", DOCX,
+        "ablehnung", grund="hauptteil-inflatiert-zu-gross")
+
+    # ---- (x) text --------------------------------------------------------------------------
+    add("x_nul_nach_1mib", b"a" * (MIB + 100) + b"\x00" + b"rest\n", "x", ".txt", "text/plain",
+        "ablehnung", grund="text-nul")
+    add("x_latin1_nach_1mib", b"a" * (MIB + 100) + "Größe".encode("latin-1") + b"\n", "x", ".txt",
+        "text/plain", "ablehnung", grund="text-utf8")
+
+    # ---- (y) OLE -----------------------------------------------------------------------------
+    add("y_ole_doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + bytes(4088), "y", ".doc", "application/msword",
+        "ablehnung", grund="nicht-ersetzbar")
+
+    # ---- observations ------------------------------------------------------------------------
+    kel = base + [Entry("word/keep.xml", b"<k/>"), Entry("word/Keep.xml", b"<k/>")]
+    add("beob_kelvin", build(kel), "beob", ".docx", DOCX, "beobachtung", bezug="lesebefund-3-nicht-ascii")
+    # R-08: data before the archive (offsets stay relative to the docx, like cat prefix docx)
+    pre = b"PK\x03\x04" + bytes(26) + b"%PDF-1.7 Vorsatz " + rng.randbytes(1024)
+    add("beob_r08_vorsatz_pdf", pre + pos_docx, "beob", ".docx", DOCX, "beobachtung", bezug="R-08")
+    vba = build([Entry("word/vbaProject.bin", b"\xd0\xcf\x11\xe0" + rng.randbytes(2048), method=0)])
+    local_only = vba[: vba.index(b"PK\x01\x02")]
+    add("beob_r08_vorsatz_lokaler_eintrag", local_only + pos_docx, "beob", ".docx", DOCX,
+        "beobachtung", bezug="R-08")
+    # R-05: [Content_Types].xml padded with empty stored blocks to R05_BYTES compressed
+    pad = (R05_BYTES - ct0.csize) // 5
+    r05 = [e.copy() for e in base]
+    rc = find(r05, "[Content_Types].xml")
+    rc.raw = b"\x00\x00\x00\xff\xff" * pad + ct0.raw
+    rc.csize = len(rc.raw)
+    add("beob_r05_ct_polster", build(r05), "beob", ".docx", DOCX, "beobachtung", bezug="R-05")
+
+
+    # ---- (z) layout: the file must be what its central directory says (40-03b) ----------
+    def z(name, entries, grund, mutation, **kw):
+        add(name, build(entries, **kw), "z", ".docx", DOCX, "ablehnung", grund=grund,
+            geschwister_von="pos_docx", mutation=mutation)
+
+    def mut(fn):
+        es = [e.copy() for e in base]
+        fn(es)
+        return es
+
+    def upath(orig: bytes, shown: str) -> bytes:
+        data = struct.pack("<BI", 1, zlib.crc32(orig)) + shown.encode("utf-8")
+        return struct.pack("<HH", 0x7075, len(data)) + data
+
+    def desc(e, signed=True, crc=None, csize=None, usize=None):
+        body = struct.pack("<III", e.crc if crc is None else crc, e.csize if csize is None else csize,
+                           e.usize if usize is None else usize)
+        return (b"PK\x07\x08" if signed else b"") + body
+
+    def bit3(e, *, local_zero=True, **dkw):
+        e.flags |= 0x8
+        if local_zero:
+            e.local.update(crc=0, csize=0, usize=0)
+        e.descriptor = desc(e, **dkw)
+
+    i_doc = [x.name for x in base].index(b"word/document.xml")
+    # names
+    z("z_name_nul_zentral", base + [Entry(b"customXml/item.xml\x00.exe", b"<a/>")],
+      "zip-name-zweideutig", "plus-mitglied-name-mit-NUL")
+    z("z_name_nul_hauptteil", base + [Entry(b"word/document.xml\x00x", b"<a/>")],
+      "doppelte-namen", "plus-word/document.xml-NUL-x")
+    z("z_name_nul_nur_lokal", mut(lambda es: find(es, "word/document.xml").local.update(name=b"word/document.xml\x00x")),
+      "zip-lokaler-kopf", "lokaler-name-mit-NUL")
+    z("z_unicode_path_zentral", mut(lambda es: setattr(find(es, "word/styles.xml"), "cextra",
+                                                       upath(b"word/styles.xml", "word/vbaProject.bin"))),
+      "zip-name-zweideutig", "zentral-0x7075-anderer-name")
+    z("z_unicode_path_lokal", mut(lambda es: setattr(find(es, "word/styles.xml"), "lextra",
+                                                     upath(b"word/styles.xml", "word/vbaProject.bin"))),
+      "zip-name-zweideutig", "lokal-0x7075-anderer-name")
+    z("z_unicode_path_gleicher_name", mut(lambda es: setattr(find(es, "word/styles.xml"), "cextra",
+                                                             upath(b"word/styles.xml", "word/styles.xml"))),
+      "zip-name-zweideutig", "zentral-0x7075-gleicher-name")
+    z("z_lokaler_name_gross", mut(lambda es: find(es, "word/document.xml").local.update(name=b"WORD/document.xml")),
+      "zip-lokaler-kopf", "lokaler-name-grossbuchstaben")
+    # local header fields
+    z("z_lokaler_crc", mut(lambda es: find(es, "word/document.xml").local.update(crc=doc.crc ^ 1)),
+      "zip-lokaler-kopf", "lokaler-crc-bit0")
+    z("z_lokale_csize", mut(lambda es: find(es, "word/document.xml").local.update(csize=doc.csize - 1)),
+      "zip-lokaler-kopf", "lokale-csize-minus-1")
+    z("z_lokale_methode", mut(lambda es: find(es, "docProps/app.xml").local.update(method=0)),
+      "zip-lokaler-kopf", "lokale-methode-stored")
+    z("z_lokale_flags", mut(lambda es: find(es, "word/document.xml").local.update(flags=0x800)),
+      "zip-lokaler-kopf", "lokale-flags-0x800")
+    z("z_zip64_extra_zentral", mut(lambda es: setattr(find(es, "word/styles.xml"), "cextra",
+                                                      struct.pack("<HHQ", 1, 8, find(es, "word/styles.xml").usize))),
+      "zip64", "zentral-zip64-extra-8")
+    z("z_zip64_extra_lokal", mut(lambda es: setattr(find(es, "word/styles.xml"), "lextra",
+                                                    struct.pack("<HHQQ", 1, 16, find(es, "word/styles.xml").usize,
+                                                                find(es, "word/styles.xml").csize))),
+      "zip64", "lokal-zip64-extra-16")
+    # data descriptor
+    z("z_descriptor_crc_falsch", mut(lambda es: bit3(find(es, "word/document.xml"), crc=doc.crc ^ 1)),
+      "zip-lokaler-kopf", "bit3-deskriptor-crc-bit0")
+    z("z_descriptor_ohne_sig_crc_falsch", mut(lambda es: bit3(find(es, "word/document.xml"), signed=False, crc=doc.crc ^ 1)),
+      "zip-lokaler-kopf", "bit3-deskriptor-12-crc-bit0")
+    z("z_descriptor_usize_falsch", mut(lambda es: bit3(find(es, "word/document.xml"), usize=doc.usize + 1)),
+      "zip-lokaler-kopf", "bit3-deskriptor-usize-plus-1")
+    z("z_descriptor_csize_falsch", mut(lambda es: bit3(find(es, "word/styles.xml"), csize=find(es, "word/styles.xml").csize + 1)),
+      "zip-lokaler-kopf", "bit3-deskriptor-csize-plus-1")
+
+    def no_desc(es):
+        bit3(find(es, "word/document.xml"))
+        find(es, "word/document.xml").descriptor = b""
+    z("z_descriptor_fehlt", mut(no_desc), "zip-lokaler-kopf", "bit3-ohne-deskriptor")
+
+    def local_bit3_only(es):
+        e = find(es, "word/document.xml")
+        e.local.update(flags=0x8)
+        e.descriptor = desc(e)
+    z("z_bit3_nur_lokal", mut(local_bit3_only), "zip-lokaler-kopf", "bit3-nur-lokal")
+
+    def bit3_local_wrong(es):
+        bit3(find(es, "word/document.xml"), local_zero=False)
+        find(es, "word/document.xml").local.update(usize=doc.usize + 1)
+    z("z_bit3_lokal_usize_falsch", mut(bit3_local_wrong), "zip-lokaler-kopf", "bit3-lokal-usize-plus-1")
+
+    def desc_no_bit3(es):
+        find(es, "word/document.xml").descriptor = desc(doc)
+    z("z_deskriptor_ohne_bit3", mut(desc_no_bit3), "zip-bytes-ausserhalb", "deskriptor-ohne-bit3")
+    # gaps and overlaps
+    z("z_luecke_zwischen", mut(lambda es: setattr(es[i_doc], "gap_before", b"LUECKE!")),
+      "zip-bytes-ausserhalb", "7-bytes-vor-hauptteil")
+    z("z_luecke_vor_cd", base, "zip-bytes-ausserhalb", "9-bytes-vor-cd", before_cd=b"LUECKE-CD")
+    z("z_vorsatz_ab_byte0", mut(lambda es: setattr(es[0], "gap_before", b"VORSATZ")),
+      "zip-bytes-ausserhalb", "7-bytes-vor-erstem-eintrag-offsets-mitgeschoben")
+    z("z_ueberlappend_gleicher_offset", base, "zip-bytes-ausserhalb", "zweiter-cd-eintrag-auf-hauptteil",
+      extra_cd=[(i_doc, {"name": b"word/zweit.xml"})])
+
+    # B (a whole local entry) is the stored data of A; a second record points at B inside A
+    b_e = Entry("word/zweit.xml", b"<b/>", method=0)
+    b_local = struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, 0, 0, 33, b_e.crc, b_e.csize,
+                          b_e.usize, len(b_e.name), 0) + b_e.name + b_e.raw
+    a_e = Entry("customXml/huelle.bin", b_local, method=0)
+    ov = [*base, a_e]
+    with zipfile.ZipFile(io.BytesIO(build(ov))) as zz:
+        b_off = zz.getinfo("customXml/huelle.bin").header_offset + 30 + len(a_e.name)
+    z("z_ueberlappend_im_datenbereich", ov, "zip-bytes-ausserhalb", "eintrag-in-daten-eines-anderen",
+      extra_cd=[(len(ov) - 1, {"name": b_e.name, "crc": b_e.crc, "csize": b_e.csize,
+                               "usize": b_e.usize, "flags": 0, "method": 0, "offset": b_off})])
+    # end record and directory
+    z("z_kommentar_laenge_zu_kurz", base, "zip-bytes-ausserhalb", "kommentar-0-deklariert-10-geschrieben",
+      eocd={"comment_len": 0}, comment=b"KOMMENTAR!")
+    z("z_kommentar_laenge_zu_lang", base, "zip-bytes-ausserhalb", "kommentar-20-deklariert-10-geschrieben",
+      eocd={"comment_len": 20}, comment=b"KOMMENTAR!")
+    z("z_nach_eocd", base, "zip-bytes-ausserhalb", "16-bytes-nach-end-record", after_eocd=b"NACH-DEM-ENDE-16")
+    z("z_cd_offset_plus_1", base, "zip-bytes-ausserhalb", "eocd-cd-offset-plus-1",
+      eocd={"cd_offset": struct.unpack("<I", pos_docx[-6:-2])[0] + 1})
+    z("z_cd_nachspann", base, "zip-unlesbar", "8-bytes-in-size-cd-nach-den-records", cd_tail=b"NACHSPAN")
+    z("z_eocd_disk_1", base, "zip-unlesbar", "eocd-disk-und-cd-disk-1", eocd={"disk": 1, "cd_disk": 1})
+    z("z_eintrag_disk_1", mut(lambda es: es[i_doc].central.update(disk=1)), "zip-unlesbar", "cd-disk-start-1")
+    vba_e = Entry("word/vbaProject.bin", b"\xd0\xcf\x11\xe0" + rng.randbytes(512), method=0)
+    vba_e.central = {}
+    z("z_eintrag_nur_lokal_mitte", [*base[:i_doc], vba_e, *base[i_doc:]], "zip-bytes-ausserhalb",
+      "lokaler-eintrag-ohne-cd-record", cd_order=[i for i in range(len(base) + 1) if i != i_doc])
+
+    # ---- (kz) controls a correct layout check must accept (40-03b) ----------------------
+    def kz(name, entries, mutation, typ=DOCX, ziel=".docx", geschwister="pos_docx", **kw):
+        add(name, build(entries, **kw), "kz", ziel, typ, "annahme", geschwister_von=geschwister,
+            mutation=mutation)
+
+    def all_bit3(es, **kw):
+        for e in es:
+            bit3(e, **kw)
+        return es
+
+    kz("kz_bit3_alle_mit_signatur", all_bit3([e.copy() for e in base]), "alle-bit3-deskriptor-16")
+    kz("kz_bit3_alle_ohne_signatur", all_bit3([e.copy() for e in base], signed=False), "alle-bit3-deskriptor-12")
+
+    def word_style(es):
+        for e in es:
+            bit3(e)
+            e.local.update(usize=e.usize)
+        return es
+    kz("kz_bit3_lokal_nur_usize", word_style([e.copy() for e in base]), "alle-bit3-lokal-nur-usize")
+    kz("kz_cd_umgekehrt", base, "cd-reihenfolge-umgekehrt", cd_order=list(range(len(base)))[::-1])
+    kz("kz_archivkommentar", base, "archivkommentar-12", comment=b"Phase 40-03b")
+    kz("kz_fremdes_extra", mut(lambda es: setattr(es[i_doc], "lextra", struct.pack("<HH", 0xCAFE, 4) + b"\0\0\0\0")),
+       "hauptteil-lokales-extra-0xCAFE")
+    odt_b3 = all_bit3([e.copy() for e in odf_entries(ODT, "text")][1:])
+    kz("kz_odt_bit3", [odf_entries(ODT, "text")[0], *odt_b3], "odt-ausser-mimetype-bit3",
+       typ=ODT, ziel=".odt", geschwister="pos_odt")
+    zb = io.BytesIO()
+    with zipfile.ZipFile(zb, "w", zipfile.ZIP_DEFLATED) as zw:
+        for n, d in members_of(docx_lib):
+            zw.writestr(n, d)
+    add("kz_zipfile_neu_geschrieben", zb.getvalue(), "kz", ".docx", DOCX, "annahme", geschwister_von="pos_docx_lib", mutation="stdlib-zipfile-schreibt-neu")
+    us = io.BytesIO()
+
+    class NoSeek:
+        def __init__(self, raw):
+            self.raw = raw
+
+        def write(self, b):
+            return self.raw.write(b)
+
+        def flush(self):
+            pass
+
+        def tell(self):
+            raise OSError("no tell")
+
+        def seek(self, *a):
+            raise OSError("no seek")
+    with zipfile.ZipFile(NoSeek(us), "w", zipfile.ZIP_DEFLATED) as zw:
+        for n, d in members_of(docx_lib):
+            zw.writestr(n, d)
+    blob = us.getvalue()
+    assert struct.unpack("<H", blob[6:8])[0] & 0x8, "stdlib wrote data descriptors"
+    add("kz_zipfile_strom_bit3", blob, "kz", ".docx", DOCX, "annahme", geschwister_von="pos_docx_lib", mutation="stdlib-zipfile-ohne-seek-bit3")
+
+    # ---- observation: an end record inside the archive comment --------------------------
+    fake = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, 1, 1, 46, 0, 0)
+    add("beob_eocd_im_kommentar", build(base, comment=b"X" + fake), "beob", ".docx", DOCX, "beobachtung",
+        bezug="40-03b-eocd-im-kommentar")
+    (outdir / "manifest.json").write_text(json.dumps(records, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"MANIFEST files={len(records)}", flush=True)
+
+
+# --------------------------------------------------------------------------------------------
+# Table: each GRUND text found in the source text (read as text, not imported), then the
+# ERWARTUNG lines. The place printed is informational; nothing is bound to it.
+# --------------------------------------------------------------------------------------------
+def first_place(lines, needle):
+    """1-based line where the needle occurs, literal joins of adjacent strings removed."""
+    for k, line in enumerate(lines, start=1):
+        window = " ".join(s.strip() for s in lines[k - 1:k + 3])
+        joined = re.sub(r'"\s+f?"', "", window)
+        if needle.strip() in joined and needle.strip()[:12] in line:
+            return k
+    return None
+
+
+def table(outdir: Path, worktree: Path) -> None:
+    src = {
+        "attachment_type": (worktree / "src/mcp_connector/tools/attachment_type.py").read_text(encoding="utf-8").splitlines(),
+        "files": (worktree / "src/mcp_connector/tools/files.py").read_text(encoding="utf-8").splitlines(),
+    }
+    errors = 0
+    limit = [k for k, s in enumerate(src["attachment_type"], 1) if re.match(r"MAX_MAIN_PART = 64 \* 1024 \* 1024\b", s)]
+    print(f"GRENZWERT MAX_MAIN_PART=64MiB fundstelle={'attachment_type.py:%d' % limit[0] if limit else 'FEHLT'}")
+    errors += 0 if limit else 1
+    for key, (fname, needle) in GRUND.items():
+        place = first_place(src[fname], needle)
+        print(f"GRUND {key} datei={fname}.py erkennung={needle.strip()!r} bindung=meldung "
+              f"fundstelle={'%s.py:%d' % (fname, place) if place else '-'} pruefung={'ok' if place else 'FEHLER'}")
+        errors += 0 if place else 1
+    records = json.loads((outdir / "manifest.json").read_text(encoding="utf-8"))
+    for r in records:
+        parts = [f"ERWARTUNG {r['name']} klasse={r['klasse']} ziel={r['ziel']} typ={r['typ']} erwartet={r['erwartet']}"]
+        if r["grund"]:
+            parts.append(f"grund={r['grund']}")
+        if r.get("fall"):
+            parts.append(f"fall_40_03={r['fall']}")
+        if r["geschwister_von"]:
+            parts.append(f"geschwister_von={r['geschwister_von']} mutation={r['mutation']}")
+        if r["grenze"]:
+            parts.append(f"grenze={r['grenze']}")
+        if r["bezug"]:
+            parts.append(f"bezug={r['bezug']}")
+        parts.append(f"sha256={r['sha256'][:12]} bytes={r['bytes']}")
+        print(" ".join(parts))
+    print(f"ERWARTUNG fertig anzahl={len(records)} zeit={datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}")
+    if errors:
+        print(f"GRUND-PRUEFUNG fehler={errors}", file=sys.stderr)
+        sys.exit(3)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "build":
+        build_all(Path(sys.argv[2]))
+    elif sys.argv[1] == "table":
+        table(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        sys.exit("usage: make_evil.py build <outdir> | table <outdir> <worktree>")

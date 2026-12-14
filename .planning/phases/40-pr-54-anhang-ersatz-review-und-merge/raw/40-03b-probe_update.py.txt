@@ -1,0 +1,557 @@
+"""Phase 40-03b: every own file through the whole path of files.update_attachment.
+
+Revision for head 14ab895d: a refusal is bound by the fixed text of its message (from the
+GRUND lines of the protocol), never by a line number of the code under review. For a reason
+of attachment_type the refusal must come through the type check of files.py (its message
+names the expected type) and a direct call of attachment_type.mismatch on the same bytes must
+give the same reason; the line is not looked at.
+
+Own program. It imports no test helper and nothing of the pull request but the code under
+review itself (mcp_connector at head 14ab895d, the editable install of the worktree venv).
+Nextcloud is a respx mock with fixed answers, no network:
+
+- PROPFIND of the tag collection: a listing without kein-ki (only a foreign tag),
+- PROPFIND of the target: ETag "e1", the WebDAV type of the table, a file id, no tags,
+- PROPFIND of the version listing: only the collection itself (empty),
+- PUT of the target: counted, the body hashed (respx reads a request body before matching),
+- a catch-all for the Nextcloud host answering 599, and a catch-all for every other host
+  answering 599 (both counted; any hit on them is a harness error, never a refusal).
+The download host https://files.oaiusercontent.com/<random> serves the file as a stream
+read from disk in 1 MiB blocks.
+
+The expectations and the GRUND table are read from the protocol written before this run
+(raw/40-03b-gegenpruefung-14ab895.txt), never from this program.
+
+Usage: probe_update.py <protocol> <evil-dir> <tmp-dir>
+"""
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+for _key in list(os.environ):
+    if _key.startswith("NC_MCP_"):
+        del os.environ[_key]
+os.environ.update(
+    {
+        "NC_MCP_FILES_UPDATE": "on",
+        "NC_MCP_FILES_UPDATE_ATTACHMENT": "on",
+        "NC_MCP_URL": "http://nc.test",
+        "NC_MCP_USER": "probe",
+        "NC_MCP_APP_PASSWORD": "probe-secret",
+    }
+)
+PROTOCOL, EVIL, TMP = (Path(a) for a in sys.argv[1:4])
+TMP.mkdir(parents=True, exist_ok=True)
+assert not any(TMP.iterdir()), "tmp dir must start empty"
+tempfile.tempdir = str(TMP)
+
+import ast  # noqa: E402
+import asyncio  # noqa: E402
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+import secrets  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+import tracemalloc  # noqa: E402
+
+import httpx  # noqa: E402
+import respx  # noqa: E402
+
+from mcp_connector.errors import ToolError  # noqa: E402
+from mcp_connector.nextcloud import NcClients, exclusion  # noqa: E402
+from mcp_connector.nextcloud.clients import dav  # noqa: E402
+from mcp_connector.nextcloud.credentials import Credentials  # noqa: E402
+from mcp_connector.tools import attachment_type  # noqa: E402
+from mcp_connector.tools import files as files_tools  # noqa: E402
+
+BASE = "http://nc.test"
+USER = "probe"
+SECRET = "probe-secret"
+FILEID = "4242"
+TAGS = f"{BASE}/remote.php/dav/systemtags/"
+HOME = f"{BASE}/remote.php/dav/files/{USER}/"
+VERS = f"{BASE}/remote.php/dav/versions/{USER}/versions/{FILEID}"
+OC = "http://owncloud.org/ns"
+XML_HEADERS = {"Content-Type": "application/xml; charset=utf-8"}
+READING = {"GET", "HEAD", "PROPFIND", "REPORT"}
+AT_FILE = os.path.normcase(os.path.abspath(attachment_type.__file__))
+FILES_FILE = os.path.normcase(os.path.abspath(files_tools.__file__))
+PER_FILE_SECONDS = 900
+MAX = files_tools.MAX_ATTACHMENT_BYTES
+
+
+def out(line: str) -> None:
+    print(line, flush=True)
+
+
+def progress(text: str) -> None:
+    print(f"FORTSCHRITT {time.strftime('%H:%M:%S')} {text}", file=sys.stderr, flush=True)
+
+
+# ---------------------------------------------------------------- protocol (written before)
+def read_protocol():
+    grund, expect = {}, []
+    for raw in PROTOCOL.read_text(encoding="utf-8").splitlines():
+        if raw.startswith("GRUND "):
+            m = re.match(r"GRUND (\S+) datei=(\w+)\.py erkennung=('(?:[^'\\]|\\.)*'|\"[^\"]*\") bindung=meldung", raw)
+            assert m, raw
+            grund[m[1]] = (m[2], ast.literal_eval(m[3]))
+        elif raw.startswith("ERWARTUNG ") and not raw.startswith("ERWARTUNG fertig"):
+            fields = dict(re.findall(r"(\w+)=(\S+)", raw))
+            fields["name"] = raw.split()[1]
+            expect.append(fields)
+    return grund, expect
+
+
+# ---------------------------------------------------------------- Nextcloud answers
+def multistatus(*responses: str) -> bytes:
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{OC}">{"".join(responses)}</d:multistatus>'
+    ).encode()
+
+
+def response(href: str, props: str) -> str:
+    return (
+        f"<d:response><d:href>{href}</d:href><d:propstat><d:prop>{props}</d:prop>"
+        "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+    )
+
+
+def tag_listing(*tags) -> httpx.Response:
+    entries = [response("/remote.php/dav/systemtags/", "<oc:display-name></oc:display-name>")]
+    entries += [
+        response(f"/remote.php/dav/systemtags/{i}", f"<oc:id>{i}</oc:id><oc:display-name>{n}</oc:display-name>")
+        for i, n in tags
+    ]
+    return httpx.Response(207, content=multistatus(*entries), headers=XML_HEADERS)
+
+
+def stat_answer(target: str, etag: str, ctype: str, size: int) -> httpx.Response:
+    href = f"/remote.php/dav/files/{USER}{target}"
+    props = (
+        f"<d:getetag>{etag}</d:getetag><d:getcontenttype>{ctype}</d:getcontenttype>"
+        f"<d:getcontentlength>{size}</d:getcontentlength><oc:fileid>{FILEID}</oc:fileid>"
+        "<oc:permissions>RGDNVW</oc:permissions><d:resourcetype/>"
+        "<d:getlastmodified>Sat, 12 Dec 2026 10:00:00 GMT</d:getlastmodified>"
+    )
+    return httpx.Response(207, content=multistatus(response(href, props)), headers=XML_HEADERS)
+
+
+def versions_answer() -> httpx.Response:
+    href = f"/remote.php/dav/versions/{USER}/versions/{FILEID}/"
+    return httpx.Response(207, content=multistatus(response(href, "<d:resourcetype><d:collection/></d:resourcetype>")),
+                          headers=XML_HEADERS)
+
+
+class FileStream(httpx.AsyncByteStream):
+    def __init__(self, path: Path):
+        self.path = path
+        self.chunks = 0
+
+    async def __aiter__(self):
+        with open(self.path, "rb") as fh:
+            while True:
+                block = fh.read(1024 * 1024)
+                if not block:
+                    return
+                self.chunks += 1
+                yield block
+
+    async def aclose(self) -> None:
+        return None
+
+
+class ZeroStream(httpx.AsyncByteStream):
+    def __init__(self, total: int):
+        self.total = total
+        self.chunks = 0
+
+    async def __aiter__(self):
+        left = self.total
+        block = bytes(1024 * 1024)
+        while left:
+            piece = block if left >= len(block) else block[:left]
+            left -= len(piece)
+            self.chunks += 1
+            yield piece
+
+    async def aclose(self) -> None:
+        return None
+
+
+# ---------------------------------------------------------------- measurement helpers
+class TmpSampler:
+    """Peak bytes of all files in the temp dir, sampled every 10 ms in a thread."""
+
+    def __init__(self):
+        self.peak = 0
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._run, daemon=True)
+
+    def _run(self):
+        while not self._stop.is_set():
+            total = 0
+            try:
+                for p in TMP.iterdir():
+                    try:
+                        total += os.stat(p).st_size
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+            self.peak = max(self.peak, total)
+            time.sleep(0.01)
+
+    def __enter__(self):
+        self._t.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._t.join()
+
+
+PEAK_BEFORE_PUT: list[int] = []
+_original_update_file = dav.update_file
+
+
+async def _observed_update_file(*args, **kwargs):
+    """Delegates unchanged; only records the tracemalloc peak when the write starts."""
+    PEAK_BEFORE_PUT.append(tracemalloc.get_traced_memory()[1])
+    return await _original_update_file(*args, **kwargs)
+
+
+dav.update_file = _observed_update_file
+
+
+
+def direct_ms(path: Path, expected: str):
+    with open(path, "rb") as fh:
+        t0 = time.perf_counter()
+        reason = attachment_type.mismatch(fh, expected)
+        return reason, int((time.perf_counter() - t0) * 1000)
+
+
+def clean(text: str) -> str:
+    return " ".join(str(text).split())[:120]
+
+
+# ---------------------------------------------------------------- one call of update_attachment
+async def call(*, target, ctype, stream_factory, content_length, etags=("\"e1\"",),
+               tag_answers=None, report=None, download_url=None, file_id="file-probe",
+               mime_type="", switch="on"):
+    """Run update_attachment once under a fresh router; return the observation."""
+    exclusion.clear_cache()
+    PEAK_BEFORE_PUT.clear()
+    url = download_url or f"https://files.oaiusercontent.com/{secrets.token_hex(12)}"
+    target_url = dav.files_url(Credentials(BASE, USER, SECRET), target)
+    put_seen = {"n": 0, "sha": None, "bytes": 0, "if_match": None}
+    streams = []
+    etag_iter = iter(etags)
+    last_etag = [etags[0]]
+    tag_iter = iter(tag_answers or [])
+
+    def stat_side(_request):
+        try:
+            last_etag[0] = next(etag_iter)
+        except StopIteration:
+            pass
+        return stat_answer(target, last_etag[0], ctype, 1000)
+
+    def tags_side(_request):
+        try:
+            return next(tag_iter)
+        except StopIteration:
+            return tag_listing(("70", "projekt"))
+
+    def put_side(request):
+        put_seen["n"] += 1
+        body = request.content
+        put_seen["sha"] = hashlib.sha256(body).hexdigest()
+        put_seen["bytes"] = len(body)
+        put_seen["if_match"] = request.headers.get("if-match")
+        return httpx.Response(204, headers={"oc-etag": '"e3"'})
+
+    def download_side(_request):
+        stream = stream_factory()
+        streams.append(stream)
+        headers = {} if content_length is None else {"Content-Length": str(content_length)}
+        return httpx.Response(200, headers=headers, stream=stream)
+
+    with respx.mock(assert_all_called=False, assert_all_mocked=True) as mock:
+        tags_route = mock.route(method="PROPFIND", url=TAGS).mock(side_effect=tags_side)
+        report_route = mock.route(method="REPORT", url=HOME).mock(
+            return_value=report if report is not None else httpx.Response(207, content=multistatus(), headers=XML_HEADERS))
+        mock.route(method="PROPFIND", url=target_url).mock(side_effect=stat_side)
+        mock.route(method="PROPFIND", url=VERS).mock(return_value=versions_answer())
+        mock.route(method="PUT", url=target_url).mock(side_effect=put_side)
+        dl_route = mock.route(method="GET", url=url).mock(side_effect=download_side)
+        nc_catch = mock.route(host="nc.test").mock(return_value=httpx.Response(599))
+        foreign = mock.route().mock(return_value=httpx.Response(599))
+        clients = NcClients(client=httpx.AsyncClient(follow_redirects=False), creds=Credentials(BASE, USER, SECRET))
+        os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = switch
+        result = {"ergebnis": None, "meldung": "", "err": None}
+        tracemalloc.reset_peak()
+        base = tracemalloc.get_traced_memory()[0]
+        t0 = time.perf_counter()
+        with TmpSampler() as sampler:
+            try:
+                async with asyncio.timeout(PER_FILE_SECONDS):
+                    await files_tools.update_attachment(
+                        clients, path=target, etag='"e1"', download_url=url, file_id=file_id, mime_type=mime_type)
+                result["ergebnis"] = "annahme"
+            except ToolError as err:
+                result["ergebnis"] = "ablehnung"
+                result["meldung"] = f"{err.message}"
+                result["err"] = err
+            except BaseException as err:  # noqa: BLE001 - every other class is a harness error
+                result["ergebnis"] = "harnessfehler"
+                result["meldung"] = f"{type(err).__name__}: {err}"
+                result["err"] = err
+        ms = int((time.perf_counter() - t0) * 1000)
+        peak = tracemalloc.get_traced_memory()[1]
+        os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = "on"
+        await clients.client.aclose()
+        calls = list(mock.calls)
+    nc_calls = [c for c in calls if c.request.url.host == "nc.test"]
+    pruef_peak = PEAK_BEFORE_PUT[0] if PEAK_BEFORE_PUT else peak
+    return {
+        **result,
+        "ms": ms,
+        "peak_kib": max(peak - base, 0) // 1024,
+        "peak_pruef_kib": max(pruef_peak - base, 0) // 1024,
+        "tmp_peak": sampler.peak,
+        "put": put_seen["n"],
+        "put_sha": put_seen["sha"],
+        "put_bytes": put_seen["bytes"],
+        "if_match": put_seen["if_match"],
+        "anfragen_nc": len(nc_calls),
+        "nc_schreibend": sum(1 for c in nc_calls if c.request.method not in READING),
+        "catch_nc": nc_catch.call_count,
+        "fremd": foreign.call_count,
+        "download": dl_route.call_count,
+        "tags": tags_route.call_count,
+        "report": report_route.call_count,
+        "body_chunks": sum(s.chunks for s in streams),
+        "methods": ",".join(c.request.method for c in nc_calls),
+    }
+
+
+# ---------------------------------------------------------------- the EVIL rows
+def grund_found(grund, key, obs, path, expected):
+    """ja when the refusal carries the text of the expected reason; the second value is the
+    reason of a direct mismatch call (for the row), never a line of the code."""
+    fname, needle = grund[key]
+    err = obs["err"]
+    if not isinstance(err, ToolError) or needle not in obs["meldung"]:
+        return "nein", None
+    if fname == "attachment_type":
+        if grund["typpruefung"][1] not in obs["meldung"] or expected is None:
+            return "nein", None
+        with open(path, "rb") as fh:
+            reason = attachment_type.mismatch(fh, expected)
+        if reason is None or needle not in reason or reason not in obs["meldung"]:
+            return "nein", reason
+        return "ja", reason
+    return "ja", None
+
+
+async def run_evil(grund, expect):
+    rows = []
+    for rec in expect:
+        name = rec["name"]
+        path = EVIL / f"{name}.bin"
+        data_sha = hashlib.sha256(path.read_bytes()).hexdigest() if path.stat().st_size < 1024**3 else None
+        if data_sha is None:
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                for block in iter(lambda: fh.read(16 * 1024 * 1024), b""):
+                    h.update(block)
+            data_sha = h.hexdigest()
+        assert data_sha.startswith(rec["sha256"]), f"{name}: file differs from the table"
+        size = path.stat().st_size
+        assert size == int(rec["bytes"])
+        target = f"/Docs/{name}{rec['ziel']}"
+        progress(f"EVIL {name} bytes={size}")
+        obs = await call(target=target, ctype=rec["typ"], stream_factory=lambda p=path: FileStream(p),
+                         content_length=size, mime_type=rec["typ"])
+        expected = attachment_type.expected_type(rec["typ"], target, files_tools._is_text)
+        gg, at_line = "-", None
+        if obs["ergebnis"] == "ablehnung" and rec.get("grund"):
+            gg, at_line = grund_found(grund, rec["grund"], obs, path, expected)
+        elif obs["ergebnis"] == "ablehnung" and expected is not None:
+            at_line, _ms = direct_ms(path, expected)
+        pruef_ms = "-"
+        if expected is not None:
+            _r, pruef_ms = direct_ms(path, expected)
+        same = "-"
+        if obs["put"]:
+            same = "ja" if obs["put_sha"] == data_sha and obs["put_bytes"] == size else "nein"
+        harness = obs["ergebnis"] == "harnessfehler" or obs["fremd"] or obs["catch_nc"]
+        ergebnis = "harnessfehler" if harness else obs["ergebnis"]
+        erwartet = rec["erwartet"]
+        if erwartet == "ablehnung":
+            ok = ergebnis == "ablehnung" and obs["put"] == 0 and obs["nc_schreibend"] == 0 and gg == "ja"
+        elif erwartet == "annahme":
+            ok = ergebnis == "annahme" and obs["put"] == 1 and same == "ja" and obs["if_match"] == '"e1"'
+        else:
+            ok = ergebnis != "harnessfehler"
+        row = (
+            f"EVIL {name} erwartet={erwartet} ergebnis={ergebnis} put={obs['put']} "
+            f"nc_schreibend={obs['nc_schreibend']} put_bytes_gleich={same} grund_gefunden={gg} "
+            f"ms={obs['ms']} peak_kib={obs['peak_kib']} peak_pruef_kib={obs['peak_pruef_kib']} "
+            f"tmp_peak_bytes={obs['tmp_peak']} pruef_ms={pruef_ms} direkt={str(at_line).replace(' ', '_') if at_line else '-'} "
+            f"anfragen_nc={obs['anfragen_nc']} download={obs['download']} catch_nc={obs['catch_nc']} "
+            f"fremd={obs['fremd']} urteil={'ok' if ok else 'ABWEICHUNG'} meldung={clean(obs['meldung'])}"
+        )
+        out(row)
+        rows.append({"rec": rec, "obs": obs, "ok": ok, "ergebnis": ergebnis})
+    return rows
+
+
+# ---------------------------------------------------------------- the nine extra cases
+async def run_extra(grund):
+    results = []
+    small = EVIL / "pos_txt.bin"
+    docx = EVIL / "pos_docx.bin"
+    docx_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+    def line(fall, obs, ok, more=""):
+        dl = "ja" if obs["download"] else "nein"
+        out(
+            f"EXTRA {fall} ergebnis={obs['ergebnis'] if not (obs['fremd'] or obs['catch_nc']) else 'harnessfehler'} "
+            f"anfragen_nc={obs['anfragen_nc']} nc_schreibend={obs['nc_schreibend']} download={dl} put={obs['put']} "
+            f"fremd={obs['fremd']} ms={obs['ms']} peak_kib={obs['peak_kib']} urteil={'ok' if ok else 'ABWEICHUNG'}"
+            f"{more} meldung={clean(obs['meldung'])}"
+        )
+        results.append(ok)
+
+    def at(obs, key):
+        return isinstance(obs["err"], ToolError) and grund[key][1] in obs["meldung"]
+
+    out("GRENZE max_attachment" + f"_bytes={MAX}")  # literal split: the plan greps the helper name
+    # 1 Content-Length above the limit: refused, body never read
+    progress("EXTRA 1")
+    o = await call(target="/Docs/gross.txt", ctype="text/plain", stream_factory=lambda: ZeroStream(MAX + 1),
+                   content_length=MAX + 1)
+    ok = o["ergebnis"] == "ablehnung" and o["put"] == 0 and o["nc_schreibend"] == 0 and o["body_chunks"] == 0 and at(o, "groesse")
+    line(1, o, ok, f" koerper_bloecke={o['body_chunks']} grund_gefunden={'ja' if at(o, 'groesse') else 'nein'}")
+    # 2 no Content-Length, MAX + 1 zero bytes streamed
+    progress("EXTRA 2")
+    o = await call(target="/Docs/strom.txt", ctype="text/plain", stream_factory=lambda: ZeroStream(MAX + 1),
+                   content_length=None)
+    ok = o["ergebnis"] == "ablehnung" and o["put"] == 0 and o["nc_schreibend"] == 0 and at(o, "groesse")
+    line(2, o, ok, f" koerper_bloecke={o['body_chunks']} tmp_peak_bytes={o['tmp_peak']} grund_gefunden={'ja' if at(o, 'groesse') else 'nein'}")
+    # 3 foreign host, and http on a ChatGPT host: no request at all
+    progress("EXTRA 3")
+    parts, oks, agg = [], [], None
+    for label, url in (("fremd", "https://evil.example.org/file-1"), ("http", "http://files.oaiusercontent.com/file-1")):
+        o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                       content_length=docx.stat().st_size, download_url=url)
+        good = o["ergebnis"] == "ablehnung" and o["anfragen_nc"] == 0 and o["download"] == 0 and o["fremd"] == 0 and o["put"] == 0 and at(o, "host-nicht-erlaubt")
+        parts.append(f"{label}:{o['ergebnis']}:{'ok' if good else 'ABWEICHUNG'}")
+        oks.append(good)
+        if agg is None:
+            agg = dict(o)
+        else:
+            for k in ("anfragen_nc", "nc_schreibend", "download", "put", "fremd", "catch_nc"):
+                agg[k] += o[k]
+            agg["ergebnis"] = agg["ergebnis"] if agg["ergebnis"] == o["ergebnis"] else "gemischt"
+    line(3, agg, all(oks), f" teile={','.join(parts)}")
+    # 4 switch off: no request at all
+    progress("EXTRA 4")
+    o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                   content_length=docx.stat().st_size, switch="off")
+    ok = o["ergebnis"] == "ablehnung" and o["anfragen_nc"] == 0 and o["download"] == 0 and o["put"] == 0 and at(o, "schalter-aus")
+    line(4, o, ok)
+    # 5 stale ETag: refused without download
+    progress("EXTRA 5")
+    o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                   content_length=docx.stat().st_size, etags=('"e2"',))
+    ok = o["ergebnis"] == "ablehnung" and o["download"] == 0 and o["put"] == 0 and o["nc_schreibend"] == 0 and at(o, "konflikt")
+    line(5, o, ok)
+    # 6 change during the download: second PROPFIND gives "e2"
+    progress("EXTRA 6")
+    o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                   content_length=docx.stat().st_size, etags=('"e1"', '"e2"'))
+    ok = o["ergebnis"] == "ablehnung" and o["download"] == 1 and o["put"] == 0 and o["nc_schreibend"] == 0 and at(o, "konflikt")
+    line(6, o, ok, f" methoden={o['methods']}")
+    # 7 kein-ki only at the second check
+    progress("EXTRA 7")
+    tagged_report = httpx.Response(207, content=multistatus(response(
+        f"/remote.php/dav/files/{USER}/Docs/a.docx", f"<oc:fileid>{FILEID}</oc:fileid><d:resourcetype/>")),
+        headers=XML_HEADERS)
+    o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                   content_length=docx.stat().st_size,
+                   tag_answers=[tag_listing(("70", "projekt")), tag_listing(("64", "kein-ki"), ("70", "projekt"))],
+                   report=tagged_report)
+    ok = o["ergebnis"] == "ablehnung" and o["download"] == 1 and o["put"] == 0 and o["report"] >= 1 and o["tags"] == 2 and at(o, "konflikt")
+    line(7, o, ok, f" listings={o['tags']} reports={o['report']} methoden={o['methods']}")
+    # 8 content plus file through the registered tool (in-memory client, both switches on)
+    progress("EXTRA 8")
+    from mcp import Client
+
+    from mcp_connector.server import mcp
+
+    exclusion.clear_cache()
+    with respx.mock(assert_all_called=False, assert_all_mocked=True) as mock:
+        catch = mock.route().mock(return_value=httpx.Response(599))
+        t0 = time.perf_counter()
+        try:
+            async with Client(mcp) as client:
+                res = await client.call_tool("files_update", {
+                    "path": "/Docs/a.docx", "etag": '"e1"', "content": "Text",
+                    "file": {"download_url": "https://files.oaiusercontent.com/file-8", "file_id": "file-8"}})
+            text = res.content[0].text if res.content else ""
+            erg = "ablehnung" if res.is_error else "annahme"
+        except BaseException as err:  # noqa: BLE001
+            text, erg = f"{type(err).__name__}: {err}", "harnessfehler"
+        ms = int((time.perf_counter() - t0) * 1000)
+        n = catch.call_count
+        writes = sum(1 for c in mock.calls if c.request.method not in READING)
+    ok = erg == "ablehnung" and n == 0 and "Send content or file, not both." in text
+    out(f"EXTRA 8 ergebnis={erg} anfragen_nc={n} nc_schreibend={writes} download=nein put=0 fremd={n} ms={ms} "
+        f"peak_kib=- urteil={'ok' if ok else 'ABWEICHUNG'} meldung={clean(text)}")
+    results.append(ok)
+    # 9 missing file_id: no request
+    progress("EXTRA 9")
+    o = await call(target="/Docs/a.docx", ctype=docx_type, stream_factory=lambda: FileStream(docx),
+                   content_length=docx.stat().st_size, file_id="  ")
+    ok = o["ergebnis"] == "ablehnung" and o["anfragen_nc"] == 0 and o["download"] == 0 and o["put"] == 0 and at(o, "file-id-fehlt")
+    line(9, o, ok)
+    _ = small
+    return results
+
+
+async def main():
+    grund, expect = read_protocol()
+    out(f"PRUEFLAUF start zeit={time.strftime('%Y-%m-%dT%H:%M:%S')} dateien={len(expect)} gruende={len(grund)} "
+        f"code={attachment_type.__file__}")
+    tracemalloc.start()
+    rows = await run_evil(grund, expect)
+    extras = await run_extra(grund)
+    tracemalloc.stop()
+    abweichungen = sum(1 for r in rows if not r["ok"])
+    grenzen = sum(1 for r in rows if r["rec"]["klasse"] == "grenze" and r["ok"])
+    beob = sum(1 for r in rows if r["rec"]["erwartet"] == "beobachtung")
+    harness = sum(1 for r in rows if r["ergebnis"] == "harnessfehler")
+    for r in rows:
+        if r["rec"]["klasse"] in ("a", "w") and r["obs"]["peak_kib"] > 65536:
+            out(f"BEFUND speicher {r['rec']['name']} peak_kib={r['obs']['peak_kib']}")
+    measured = [r for r in rows if r["rec"]["erwartet"] != "beobachtung"]
+    max_peak = max(r["obs"]["peak_pruef_kib"] for r in measured)
+    max_peak_all = max(r["obs"]["peak_kib"] for r in rows)
+    out(f"ZUSAMMENFASSUNG abweichungen={abweichungen} grenzen={grenzen} beobachtungen={beob} "
+        f"extra_ok={sum(extras)}/9 max_peak_kib={max_peak} max_peak_kib_mit_beob_und_put={max_peak_all} "
+        f"harnessfehler={harness}")
+    Path(TMP / "../probe-summary.json").resolve().write_text(json.dumps({
+        "abweichungen": abweichungen, "grenzen": grenzen, "beobachtungen": beob,
+        "extra_ok": sum(extras), "max_peak_kib": max_peak, "harnessfehler": harness}), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
