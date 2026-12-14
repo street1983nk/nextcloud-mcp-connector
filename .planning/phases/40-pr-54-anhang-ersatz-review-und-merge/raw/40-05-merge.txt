@@ -1,0 +1,6 @@
+# Merge-Protokoll PR #54 (Plan 40-05)
+PRUEFUNG vor_merge kopf=14ab895d mergeable=MERGEABLE state=CLEAN checks=9/9 threats_open=0 origin_main=e00e56b0
+MERGE methode=squash match_head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b squash=d8fc506dddb8f4fae767dc8ce4521f67e7a8c348 datum=2026-12-14
+NACHKONTROLLE autor=Excauboi <ruiberriz@gmail.com> committer=GitHub trailer=0 closes_woerter=0
+NACHKONTROLLE baum_gleich=ja kandidat=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 origin_main_tree=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 (ausserhalb .planning diff leer, Baeume identisch)
+OFFEN ci_auf_main=laeuft (Waechter), T-40-24..27 schliessen nach gruener main-CI

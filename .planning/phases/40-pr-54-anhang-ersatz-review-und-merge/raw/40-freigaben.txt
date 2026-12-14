@@ -6,3 +6,6 @@ FREIGABE befund-2-speicher antwort=mit-nachbessern datum=2026-12-12 quelle=owner
 FREIGABE befund-kommentar antwort=claude-postet datum=2026-12-12 quelle=owner-ok-im-chat beleg=https://github.com/street1983nk/nextcloud-mcp-connector/pull/54#issuecomment-7657872439
 FREIGABE live-nc34 antwort=option-a datum=2026-12-14 quelle=Owner-Dialog
 FREIGABE live-nc35 antwort=option-a datum=2026-12-14 quelle=Owner-Dialog
+FREIGABE merge antwort=option-b kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b datum=2026-12-14 quelle=Owner-Dialog
+FREIGABE befund-docx-rest antwort=phase-41-selbst-fixen datum=2026-12-14 quelle=Owner-Dialog
+FREIGABE image-tag-0.10.0-vor40 antwort=behalten-bis-0.10.1 datum=2026-12-14 quelle=Owner-Dialog (Push des Tags war ungefragt, nachtraeglich gebilligt)
