@@ -23,7 +23,16 @@ generic one its extension. The bytes must then carry the signature of that famil
   archive) is inflated for real, in blocks, up to ``MAX_MAIN_PART`` bytes: a part that
   inflates above the limit is refused, and so is one whose size or CRC is not the one the
   archive declares, because ``zipfile`` stops at the declared size and a false one would go
-  unnoticed. Only stored and deflated parts are read; encrypted ones are refused.
+  unnoticed. Only stored and deflated parts are read; encrypted ones are refused. The part is
+  inflated in blocks of 1 MiB, so the memory it takes does not depend on what it inflates to.
+  The file read from its first byte to its last is exactly what the central directory
+  describes: the entries follow one another from byte 0 with nothing between them, and the
+  directory, where the end record says it is, and the end record close the file, all on one
+  disk. Every local header (name, method, flags, CRC
+  and sizes, with the data descriptor when bit 3 is set) agrees with its directory entry, and
+  a member name reads one way only: no NUL byte and no Unicode Path field (0x7075). ``zipfile``
+  checks only the name of the members it opens, so two readers could otherwise see different
+  archives.
 - ``%PDF-`` for PDF and the signatures of PNG, JPEG, GIF and WebP. These are compared on the
   first bytes only; the rest of the file is not parsed.
 - UTF-8 without a NUL byte for the text types ``files_update`` already accepts as ``content``,
@@ -95,6 +104,15 @@ _CENTRAL_HEADER = b"PK\x01\x02"
 _CENTRAL_HEADER_SIZE = 46
 _SENTINEL_16 = 0xFFFF
 _SENTINEL_32 = 0xFFFFFFFF
+_LOCAL_HEADER_SIZE = 30
+_DATA_DESCRIPTOR = b"PK\x07\x08"
+_ZIP64_EXTRA_ID = 0x0001
+_UNICODE_PATH_EXTRA_ID = 0x7075
+_ZIP64_REFUSED = "are a ZIP64 file, which a document of this size does not need"
+_NAME_AMBIGUOUS = "are a ZIP archive whose member names can be read in two ways"
+_UNREADABLE = "are not a readable ZIP archive"
+_LOCAL_MISMATCH = "are a ZIP archive whose local headers do not match its central directory"
+_OUTSIDE_ENTRIES = "are a ZIP archive with bytes outside the entries its directory lists"
 
 #: The start of a binary format. A text file does not begin like this, and several of them
 #: (PDF, GIF, ZIP) are valid UTF-8 for their first bytes.
@@ -355,11 +373,13 @@ def _zip_limit(staged: IO[bytes]) -> str | None:
 
     Only the end record and the headers of the central directory are read, and the entries
     are counted the way ``zipfile`` walks them (until ``size_cd`` is consumed), because the
-    counters of the end record are not what ``zipfile`` uses. A ZIP64 archive is refused:
+    counters of the end record are not what ``zipfile`` uses. The end record has to close the
+    file (its declared comment ends at the end), the directory has to start where it says
+    (``cd_offset``), on one disk, and the headers have to add up to exactly ``size_cd``.
+    A ZIP64 archive is refused:
     a document below the size limit with at most ``MAX_ZIP_ENTRIES`` entries does not need
     it, and its second set of counters is one more place for a lie.
     """
-    unreadable = "are not a readable ZIP archive"
     staged.seek(0, 2)
     size = staged.tell()
     tail_start = max(size - _EOCD_SEARCH, 0)
@@ -367,42 +387,50 @@ def _zip_limit(staged: IO[bytes]) -> str | None:
     tail = staged.read(_EOCD_SEARCH)
     at = tail.rfind(_EOCD)
     if at < 0 or len(tail) - at < _EOCD_SIZE:
-        return unreadable
+        return _UNREADABLE
     eocd_at = tail_start + at
-    disk, cd_disk, disk_entries, entries, cd_size, cd_offset, _comment = struct.unpack(
+    disk, cd_disk, disk_entries, entries, cd_size, cd_offset, comment = struct.unpack(
         "<HHHHIIH", tail[at + 4 : at + _EOCD_SIZE]
     )
     locator_at = max(eocd_at - _ZIP64_LOCATOR_SIZE, 0)
     staged.seek(locator_at)
     locator = staged.read(eocd_at - locator_at)
-    zip64 = "are a ZIP64 file, which a document of this size does not need"
     if locator.startswith(_ZIP64_LOCATOR):
-        return zip64
+        return _ZIP64_REFUSED
     # Each field has its own sentinel: 65535 is an ordinary offset or size.
     if _SENTINEL_16 in (disk, cd_disk, disk_entries, entries):
-        return zip64
+        return _ZIP64_REFUSED
     if _SENTINEL_32 in (cd_size, cd_offset):
-        return zip64
+        return _ZIP64_REFUSED
     if cd_size > MAX_CENTRAL_DIRECTORY:
         return "are a ZIP archive too large to check"
     start = eocd_at - cd_size
     if start < 0:
-        return unreadable
+        return _UNREADABLE
+    # One disk, and the directory where the end record says: ``zipfile`` would read a
+    # difference as data put before the archive, a reader that follows the offsets would not.
+    if disk != 0 or cd_disk != 0:
+        return _UNREADABLE
+    if cd_offset != start:
+        return _OUTSIDE_ENTRIES
+    # The end record is the last thing in the file: its comment, as declared, ends at the end.
+    if eocd_at + _EOCD_SIZE + comment != size:
+        return _OUTSIDE_ENTRIES
     staged.seek(start)
     walked = 0
     counted = 0
     while walked < cd_size:
         header = staged.read(_CENTRAL_HEADER_SIZE)
         if len(header) < _CENTRAL_HEADER_SIZE or not header.startswith(_CENTRAL_HEADER):
-            return unreadable
+            return _UNREADABLE
         name, extra, comment = struct.unpack("<HHH", header[28:34])
         walked += _CENTRAL_HEADER_SIZE + name + extra + comment
         counted += 1
         if counted > MAX_ZIP_ENTRIES:
             return "are a ZIP archive too large to check"
         staged.seek(name + extra + comment, 1)
-    if counted != disk_entries or counted != entries:
-        return unreadable
+    if walked != cd_size or counted != disk_entries or counted != entries:
+        return _UNREADABLE
     return None
 
 
@@ -421,11 +449,121 @@ def _zip_mismatch(staged: IO[bytes], expected: str) -> str | None:
                 if key in seen:
                     return "are a ZIP archive with two members of the same name"
                 seen.add(key)
+            layout = _layout_mismatch(archive, staged)
+            if layout is not None:
+                return layout
             if expected in _ODF:
                 return _odf_mismatch(archive, staged, expected)
             return _ooxml_mismatch(archive, staged, expected)
-    except (zipfile.BadZipFile, EOFError, OSError, ValueError, NotImplementedError, RuntimeError):
-        return "are not a readable ZIP archive"
+    except (
+        zipfile.BadZipFile,
+        zlib.error,
+        EOFError,
+        OSError,
+        ValueError,
+        NotImplementedError,
+        RuntimeError,
+    ):
+        return _UNREADABLE
+
+
+def _extra_ids(extra: bytes) -> set[int]:
+    """The ids of the records of an extra field: (id:2, size:2, data) records, read while the
+    four bytes of a record header are there; a record whose data runs past the end still counts."""
+    ids: set[int] = set()
+    at = 0
+    while at + 4 <= len(extra):
+        record_id, size = struct.unpack_from("<HH", extra, at)
+        ids.add(record_id)
+        at += 4 + size
+    return ids
+
+
+def _layout_mismatch(archive: zipfile.ZipFile, staged: IO[bytes]) -> str | None:
+    """Why the file is not exactly what its central directory describes, or None.
+
+    ``zipfile`` reads the directory and, for a member it opens, compares only the name with the
+    local header; the size, CRC, method and flags of a local header, an entry that exists only
+    locally and bytes before, between or after the entries are read by nobody. Another reader
+    (or a later one) may follow the local headers and see another archive. So the entries,
+    taken in the order of their offsets, must follow one another from byte 0 to the start of
+    the central directory with nothing in between, and each local header must say what its
+    directory entry says; a member name must read one way (no NUL byte, no Unicode Path
+    record). Offsets are the ones of the file: ``zipfile`` already adds the length of data
+    put before the archive, and each entry must start on disk 0. That the end record closes
+    the file and the directory is where the end record says is checked in ``_zip_limit``.
+    """
+    cursor = 0
+    for info in sorted(archive.infolist(), key=lambda entry: entry.header_offset):
+        if info.volume != 0:
+            return _UNREADABLE
+        if info.header_offset != cursor:
+            return _OUTSIDE_ENTRIES
+        staged.seek(info.header_offset)
+        header = staged.read(_LOCAL_HEADER_SIZE)
+        if len(header) < _LOCAL_HEADER_SIZE or not header.startswith(_ZIP):
+            return _UNREADABLE
+        flags, method, _time, _date, crc, csize, usize, name_length, extra_length = struct.unpack(
+            "<HHHHIIIHH", header[6:]
+        )
+        variable = staged.read(name_length + extra_length)
+        if len(variable) < name_length + extra_length:
+            return _UNREADABLE
+        encoding = "utf-8" if info.flag_bits & 0x800 else "cp437"
+        try:
+            local_name = variable[:name_length].decode(encoding)
+        except UnicodeDecodeError:
+            return _LOCAL_MISMATCH
+        if (
+            local_name != info.orig_filename
+            or method != info.compress_type
+            or flags != info.flag_bits
+        ):
+            return _LOCAL_MISMATCH
+        ids = _extra_ids(variable[name_length:]) | _extra_ids(info.extra)
+        if _ZIP64_EXTRA_ID in ids:
+            return _ZIP64_REFUSED
+        # ``zipfile`` cuts a name at its first NUL byte and takes the name of a Unicode Path
+        # record (0x7075) of the central directory; another reader may honour the local one.
+        if info.filename != info.orig_filename or _UNICODE_PATH_EXTRA_ID in ids:
+            return _NAME_AMBIGUOUS
+        central = (info.CRC, info.compress_size, info.file_size)
+        end = info.header_offset + _LOCAL_HEADER_SIZE + name_length + extra_length
+        end += info.compress_size
+        if flags & 0x8:
+            # The sizes follow the data. A writer may leave each local field at zero, or write
+            # the real value (some Word files give the uncompressed size and nothing else).
+            if any(
+                field not in (0, value)
+                for field, value in zip((crc, csize, usize), central, strict=True)
+            ):
+                return _LOCAL_MISMATCH
+            size = _descriptor_size(staged, end, central)
+            if size is None:
+                return _LOCAL_MISMATCH
+            end += size
+        elif (crc, csize, usize) != central:
+            return _LOCAL_MISMATCH
+        cursor = end
+    if cursor != archive.start_dir:
+        return _OUTSIDE_ENTRIES
+    return None
+
+
+def _descriptor_size(staged: IO[bytes], at: int, central: tuple[int, int, int]) -> int | None:
+    """The length of the data descriptor at ``at`` (16 bytes with its signature, 12 without)
+    when it carries the CRC and sizes of the directory, else None."""
+    staged.seek(at)
+    found = staged.read(16)
+    if (
+        len(found) == 16
+        and found.startswith(_DATA_DESCRIPTOR)
+        and struct.unpack("<III", found[4:]) == central
+    ):
+        return 16
+    if len(found) >= 12 and struct.unpack("<III", found[:12]) == central:
+        return 12
+    return None
 
 
 def _mimetype_is_first_and_plain(archive: zipfile.ZipFile, staged: IO[bytes]) -> bool:
@@ -546,8 +684,9 @@ def _part_size_mismatch(archive: zipfile.ZipFile, staged: IO[bytes], name: str) 
 
     ``zipfile`` stops reading at the size the entry declares, so a false size would hide how
     much the data inflates to. The compressed bytes are read from the archive itself, exactly
-    ``compress_size`` of them and in blocks, and inflated with a bound: never more than
-    ``MAX_MAIN_PART + 1`` bytes are produced. The name is unique (checked before).
+    ``compress_size`` of them and in blocks, and inflated in blocks of at most 1 MiB: never
+    more than ``MAX_MAIN_PART + 1`` bytes are produced, and never more than a block at once.
+    The name is unique (checked before).
     """
     info = archive.getinfo(name)
     too_big = f"have a {name} above {MAX_MAIN_PART // (1024 * 1024)} MiB uncompressed"
@@ -564,12 +703,11 @@ def _part_size_mismatch(archive: zipfile.ZipFile, staged: IO[bytes], name: str) 
         return f"have a {name} whose size or checksum is not the one the archive declares"
     if info.compress_size > _deflate_bound(info.file_size):
         return f"have a {name} whose compressed data is longer than admitted for its size"
-    # Opened and closed unread: zipfile checks the local header against the central one.
-    archive.open(info).close()
+    # The local header is the one the directory says (``_layout_mismatch``, before this).
     staged.seek(info.header_offset)
     header = staged.read(30)
     if len(header) < 30 or not header.startswith(_ZIP):
-        return "are not a readable ZIP archive"
+        return _UNREADABLE
     name_length, extra_length = struct.unpack("<HH", header[26:30])
     staged.seek(info.header_offset + 30 + name_length + extra_length)
     deflated = info.compress_type == zipfile.ZIP_DEFLATED
@@ -584,16 +722,21 @@ def _part_size_mismatch(archive: zipfile.ZipFile, staged: IO[bytes], name: str) 
                 break
             remaining -= len(block)
             data = block
-            while data:
+            while True:
                 if inflater is None:
-                    out, data = data, b""
+                    out = data
                 else:
-                    out = inflater.decompress(data, MAX_MAIN_PART + 1 - total)
-                    data = b"" if inflater.eof else inflater.unconsumed_tail
+                    # A bounded call: zlib may keep output it could not return yet even with
+                    # no input left, so the loop goes on with what is pending until it gives
+                    # nothing (the pattern of the ``zlib`` documentation).
+                    out = inflater.decompress(data, min(_READ_BLOCK, MAX_MAIN_PART + 1 - total))
                 total += len(out)
                 crc = zlib.crc32(out, crc)
                 if total > MAX_MAIN_PART:
                     return too_big
+                if inflater is None or not out:
+                    break
+                data = inflater.unconsumed_tail
     except zlib.error:
         return f"have a {name} that cannot be inflated"
     # The deflate stream has to end exactly where the compressed size does: bytes after it

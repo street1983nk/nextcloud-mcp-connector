@@ -96,7 +96,7 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   (répertoire du fichier ZIP dans des limites et sans deux entrées du même nom,
   `[Content_Types].xml` ou `manifest.xml`, premier élément de la partie
   principale, et partie principale entièrement décompressée à partir de ses
-  propres octets, 64 Mio au plus et avec la taille et la somme de contrôle que le fichier ZIP déclare), un PDF ou une image n'est comparé que sur ses premiers
+  propres octets, 64 Mio au plus, décompressé par blocs et avec la taille et la somme de contrôle que le fichier ZIP déclare ; et le fichier ZIP, de son premier à son dernier octet, ce que décrit son répertoire central : entrées contiguës dès l'octet 0, répertoire et enregistrement de fin fermant le fichier, chaque en-tête local correspondant à son entrée, et noms de membres qui ne se lisent que d'une façon, sans octet NUL ni champ Unicode Path), un PDF ou une image n'est comparé que sur ses premiers
   octets, et les anciens fichiers doc, xls et ppt ne sont pas remplaçables,
 - les contenus reviennent avec leur origine en champs structurés, le client
   peut voir d'où vient un texte,

@@ -8,6 +8,7 @@ attachment declares is not an input of these functions at all.
 import io
 import re
 import struct
+import tracemalloc
 import zipfile
 
 import attachment_bytes as ab
@@ -835,3 +836,298 @@ def test_an_odt_content_part_above_the_limit_is_refused(small_limit: int) -> Non
     )
 
     assert _mismatch(data, ab.ODT) == "have a content.xml above 1 MiB uncompressed"
+
+
+# --- the local headers and the layout of the file --------------------------------------------
+
+_LOCAL_MISMATCH = "are a ZIP archive whose local headers do not match its central directory"
+_OUTSIDE = "are a ZIP archive with bytes outside the entries its directory lists"
+_MAIN = "word/document.xml"
+
+
+def _plain_docx() -> bytes:
+    return ab.docx_bytes()
+
+
+def test_a_local_header_that_declares_another_size_is_refused() -> None:
+    data = ab.docx_with_compressed_main(ab.word_body())
+    size = zipfile.ZipFile(io.BytesIO(data)).getinfo(_MAIN).file_size
+
+    assert _mismatch(ab.with_local_field(data, _MAIN, "usize", size + 1), ab.DOCX) == (
+        _LOCAL_MISMATCH
+    )
+
+
+def test_a_local_header_that_declares_another_crc_is_refused() -> None:
+    data = _plain_docx()
+
+    assert _mismatch(ab.with_local_field(data, _MAIN, "crc", 0x12345678), ab.DOCX) == (
+        _LOCAL_MISMATCH
+    )
+
+
+def test_a_local_header_that_declares_another_method_is_refused() -> None:
+    data = _plain_docx()
+
+    assert _mismatch(ab.with_local_field(data, _MAIN, "method", zipfile.ZIP_DEFLATED), ab.DOCX) == (
+        _LOCAL_MISMATCH
+    )
+
+
+def test_a_local_header_with_other_flags_is_refused() -> None:
+    data = _plain_docx()
+
+    assert _mismatch(ab.with_local_field(data, _MAIN, "flags", 0x800), ab.DOCX) == _LOCAL_MISMATCH
+
+
+def test_a_member_the_check_does_not_open_is_compared_as_well() -> None:
+    data = ab.with_local_field(_plain_docx(), "_rels/.rels", "usize", 99)
+
+    assert _mismatch(data, ab.DOCX) == _LOCAL_MISMATCH
+
+
+def test_a_local_name_that_differs_from_the_central_one_is_refused() -> None:
+    data = ab.with_local_name(_plain_docx(), "_rels/.rels", b"_rels/.relz")
+
+    assert _mismatch(data, ab.DOCX) == _LOCAL_MISMATCH
+
+
+def test_a_zip64_extra_field_only_in_a_local_header_is_refused() -> None:
+    data = ab.docx_with_zip64_local_extra()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.read("_rels/.rels") == b"<Relationships/>"
+
+    assert _mismatch(data, ab.DOCX) == _ZIP64_REFUSED
+
+
+def test_bytes_before_the_first_entry_are_refused() -> None:
+    # Junk that starts with the signature gets past the first check; any other is refused by it.
+    data = b"PK\x03\x04junk" + _plain_docx()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert _MAIN in archive.namelist()
+
+    assert _mismatch(data, ab.DOCX) == _OUTSIDE
+    assert _mismatch(b"junk" + _plain_docx(), ab.DOCX) == "do not start with a ZIP signature"
+
+
+def test_an_entry_that_exists_only_locally_before_the_archive_is_refused() -> None:
+    other = ab.zip_bytes({"hidden.txt": "only here"})
+    with zipfile.ZipFile(io.BytesIO(other)) as archive:
+        local_entries = other[: archive.start_dir]
+    data = local_entries + _plain_docx()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert "hidden.txt" not in archive.namelist()
+
+    assert _mismatch(data, ab.DOCX) == _OUTSIDE
+
+
+def test_a_gap_before_the_central_directory_is_refused() -> None:
+    data = _plain_docx()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        start_dir = archive.start_dir
+    gapped = ab.with_spliced_bytes(data, start_dir, inserted=b"gap!")
+    with zipfile.ZipFile(io.BytesIO(gapped)) as archive:
+        assert archive.read(_MAIN) == ab.word_body().encode()
+
+    assert _mismatch(gapped, ab.DOCX) == _OUTSIDE
+
+
+def test_a_gap_between_two_entries_is_refused() -> None:
+    data = _plain_docx()
+    gapped = ab.with_spliced_bytes(data, ab.end_of_member(data, "_rels/.rels"), inserted=b"gap!")
+    with zipfile.ZipFile(io.BytesIO(gapped)) as archive:
+        assert archive.read(_MAIN) == ab.word_body().encode()
+
+    assert _mismatch(gapped, ab.DOCX) == _OUTSIDE
+
+
+def test_a_data_descriptor_field_that_is_neither_zero_nor_the_central_value_is_refused() -> None:
+    data = ab.with_local_field(ab.docx_streamed(), _MAIN, "crc", 0x12345678)
+
+    assert _mismatch(data, ab.DOCX) == _LOCAL_MISMATCH
+
+
+def test_a_data_descriptor_that_does_not_match_the_central_directory_is_refused() -> None:
+    data = bytearray(ab.docx_streamed())
+    descriptor = ab.end_of_member(bytes(data), _MAIN)
+    assert data[descriptor : descriptor + 4] == b"PK\x07\x08"
+    data[descriptor + 4] ^= 0xFF  # the CRC of the descriptor
+
+    assert _mismatch(bytes(data), ab.DOCX) == _LOCAL_MISMATCH
+
+
+def test_a_docx_written_to_a_stream_with_data_descriptors_passes() -> None:
+    data = ab.docx_streamed()
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert all(info.flag_bits & 0x8 for info in archive.infolist())
+
+    assert _mismatch(data, ab.DOCX) is None
+
+
+def test_a_data_descriptor_with_the_real_size_in_the_local_header_passes() -> None:
+    """Some Word versions leave the real uncompressed size and zero the rest."""
+    data = ab.docx_streamed()
+    size = zipfile.ZipFile(io.BytesIO(data)).getinfo(_MAIN).file_size
+
+    assert _mismatch(ab.with_local_field(data, _MAIN, "usize", size), ab.DOCX) is None
+
+
+def test_a_data_descriptor_without_a_signature_passes() -> None:
+    data = ab.docx_streamed()
+    for name in ("[Content_Types].xml", "_rels/.rels", _MAIN):
+        # Each removal moves the offsets that follow, so the end of the member is read again.
+        data = ab.with_spliced_bytes(data, ab.end_of_member(data, name), removed=4)
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.read(_MAIN) == ab.word_body().encode()
+    assert _mismatch(data, ab.DOCX) is None
+
+
+def test_a_valid_main_part_that_inflates_to_many_mib_passes_with_the_real_limit() -> None:
+    """The inflater is called in blocks and keeps output of its own: all of it is drained."""
+    data = ab.docx_with_compressed_main(ab.word_body("x" * (5 * 1024 * 1024)))
+
+    assert _mismatch(data, ab.DOCX) is None
+
+
+def test_inflating_a_bomb_above_the_limit_stays_far_below_the_limit_in_memory() -> None:
+    data = ab.docx_with_inflating_bomb(65 * 1024 * 1024, declared=100_000)
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        result = _mismatch(data, ab.DOCX)
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert result == "have a word/document.xml above 64 MiB uncompressed"
+    assert peak < 16 * 1024 * 1024
+
+
+# --- member names read one way, and the end record closing the file --------------------------
+
+_AMBIGUOUS = "are a ZIP archive whose member names can be read in two ways"
+
+
+def test_a_member_name_with_a_nul_byte_is_refused() -> None:
+    data = ab.zip_bytes(
+        {
+            "[Content_Types].xml": ab.content_types("word/document.xml", ab.DOCX + ".main+xml"),
+            "word/document.xmlQx": ab.word_body(),
+        }
+    ).replace(b"xmlQx", b"xml\x00x")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert _MAIN in archive.namelist()  # zipfile cuts the name at the NUL byte
+
+    assert _mismatch(data, ab.DOCX) == _AMBIGUOUS
+
+
+def test_a_unicode_path_record_in_the_central_directory_is_refused() -> None:
+    raw = b"x.xml"
+    data = ab.zip_bytes(
+        {
+            "[Content_Types].xml": ab.content_types("word/document.xml", ab.DOCX + ".main+xml"),
+            "x.xml": ab.word_body(),
+        },
+        extras={"x.xml": ab.unicode_path_extra(raw, _MAIN)},
+    )
+    data = ab.with_extra_id_changed(data, "x.xml", "local", 0x9999)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert _MAIN in archive.namelist()  # the hole: zipfile renames the member
+
+    assert _mismatch(data, ab.DOCX) == _AMBIGUOUS
+
+
+def test_a_unicode_path_record_only_in_a_local_header_is_refused() -> None:
+    data = ab.zip_bytes(
+        {
+            "[Content_Types].xml": ab.content_types("word/document.xml", ab.DOCX + ".main+xml"),
+            "_rels/.rels": "<Relationships/>",
+            "word/document.xml": ab.word_body(),
+        },
+        extras={"_rels/.rels": ab.unicode_path_extra(b"_rels/.rels", "other")},
+    )
+    data = ab.with_extra_id_changed(data, "_rels/.rels", "central", 0x9999)
+
+    assert _mismatch(data, ab.DOCX) == _AMBIGUOUS
+
+
+def test_bytes_after_the_end_record_are_refused() -> None:
+    data = _plain_docx() + b"junk"
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert _MAIN in archive.namelist()
+
+    assert _mismatch(data, ab.DOCX) == _OUTSIDE
+
+
+def test_an_entry_that_exists_only_locally_after_the_end_record_is_refused() -> None:
+    other = ab.zip_bytes({"hidden.txt": "only here"})
+    with zipfile.ZipFile(io.BytesIO(other)) as archive:
+        local_entries = other[: archive.start_dir]
+    data = _plain_docx() + local_entries
+
+    assert _mismatch(data, ab.DOCX) == _OUTSIDE
+
+
+def test_a_docx_with_a_declared_zip_comment_passes() -> None:
+    data = ab.with_zip_comment(_plain_docx(), b"made by a real tool")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.comment == b"made by a real tool"
+
+    assert _mismatch(data, ab.DOCX) is None
+
+
+def test_a_last_central_header_that_reads_on_into_the_end_record_is_refused() -> None:
+    data = ab.with_last_central_comment_longer(_plain_docx(), 4)
+
+    assert _mismatch(data, ab.DOCX) == "are not a readable ZIP archive"
+
+
+# --- where the directory is, one disk, and deflate data that cannot be inflated ----------------
+
+
+def test_a_directory_whose_offsets_are_all_shifted_together_is_refused() -> None:
+    data = ab.with_directory_shifted(_plain_docx(), 4)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.read(_MAIN) == ab.word_body().encode()  # the hole: zipfile compensates
+
+    assert _mismatch(data, ab.DOCX) == _OUTSIDE
+
+
+def test_an_end_record_with_a_disk_number_above_zero_is_refused() -> None:
+    assert _mismatch(ab.with_end_record_disk(_plain_docx(), 1), ab.DOCX) == (
+        "are not a readable ZIP archive"
+    )
+
+
+def test_a_central_header_that_starts_on_another_disk_is_refused() -> None:
+    data = ab.with_central_start_disk(_plain_docx(), _MAIN, 1)
+
+    assert _mismatch(data, ab.DOCX) == "are not a readable ZIP archive"
+
+
+def test_a_types_file_with_corrupt_deflate_data_is_refused_without_an_error() -> None:
+    data = ab.zip_pairs_bytes(
+        [
+            ("[Content_Types].xml", ab.content_types("word/document.xml", ab.DOCX + ".main+xml")),
+            (_MAIN, ab.word_body()),
+        ],
+        deflated=frozenset({"[Content_Types].xml"}),
+    )
+    data = ab.with_corrupt_deflate(data, "[Content_Types].xml")
+
+    assert _mismatch(data, ab.DOCX) == "are not a readable ZIP archive"
+
+
+def test_an_odf_manifest_with_corrupt_deflate_data_is_refused_without_an_error() -> None:
+    data = ab.zip_bytes(
+        {
+            "mimetype": ab.ODT,
+            "META-INF/manifest.xml": ab.manifest_xml(ab.ODT),
+            "content.xml": "<office:document-content/>",
+        },
+        deflated=frozenset({"META-INF/manifest.xml"}),
+    )
+    data = ab.with_corrupt_deflate(data, "META-INF/manifest.xml")
+
+    assert _mismatch(data, ab.ODT) == "are not a readable ZIP archive"

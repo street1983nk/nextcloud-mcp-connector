@@ -88,7 +88,7 @@ instead is bound the damage:
   or OpenDocument file is opened and its structure is checked (the directory of
   the ZIP file within limits and without two members of the same name,
   `[Content_Types].xml` or `manifest.xml`, the first element of the main part, and
-  the main part inflated in full from its own bytes, at most 64 MiB and with the size and checksum the ZIP file declares), a PDF or an image is compared on its
+  the main part inflated in full from its own bytes, at most 64 MiB, inflated in blocks, and with the size and checksum the ZIP file declares; and the ZIP file, from its first byte to its last, what its central directory describes: entries contiguous from byte 0, the directory and the end record closing the file, each local header matching its entry, and member names that read one way only, with no NUL byte and no Unicode Path field), a PDF or an image is compared on its
   first bytes only, and the older doc, xls and ppt files cannot be replaced,
 - content is returned with its origin as structured fields, so the client can
   tell where text came from,
