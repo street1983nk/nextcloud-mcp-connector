@@ -1,0 +1,13 @@
+# Merge-Kandidat Phase 40-05, gelesen am 2026-12-14 (nur lesend gegenueber GitHub)
+# Abweichung vom Plan: der gepruefte Kopf ist 14ab895d (ein Commit auf e774faec, Gegenpruefung 40-03b bestanden), nicht e774fae.
+# Ref refs/review/pr54/v3 nach 40-RULES B neu angelegt: git fetch origin pull/54/head:refs/review/pr54/v3, Positivkontrolle rev-parse=14ab895d6cc169a706ceaaeaca45a341c1bbba8b
+KANDIDAT kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3
+ORIGIN-MAIN bewegt code_gleich=ja (git diff --quiet 78042dc8 e00e56b0 -- . ':(exclude).planning', Exit 0; merge-base von origin/main und v3 ist 78042dc8)
+KANDIDAT baum=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 konfliktfrei=ja (git merge-tree --write-tree e00e56b0 refs/review/pr54/v3, Exit 0)
+KANDIDAT github kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b mergeable=MERGEABLE merge_state=CLEAN checks_gruen=9/9 (unit, integration, exapp, image, canary-nc35, pip-audit over the locked set, REUSE licensing lint, CodeQL, CodeQL (python))
+PRUEFUNG vor=merge bereich=e00e56b0..14ab895d commits=2 autoren=Jose Ruiberriz <180082712+Excauboi@users.noreply.github.com> (Autor und Committer beider Commits) trailer=0 closes_woerter=0
+PRUEFUNG einordnung: commits=2 statt 1 im Plan (e774faec feat + 14ab895d fix); ein Rebase-Merge braechte zwei Commits auf main, darunter einen Review-Nachtrag; Squash bleibt die Empfehlung
+PRUEFUNG gegenprobe closes-muster: gepflanzte Zeile 'x fixes #12' gemeldet=1 (Positivkontrolle desselben Musters)
+UEBERTRAG delta e774faec..14ab895d src=src/mcp_connector/tools/attachment_type.py anzahl_src=1 importiert_von=src/mcp_connector/tools/files.py:48 (einziger Import); Schema-, Schalter-, Audit- und Registrierungsdateien im Delta=0, daher gelten 40-01/40-02-Belege dazu am neuen Kopf weiter; Budget am neuen Kopf neu gemessen in 40-03b (26372/30000, 35 Tools)
+BELEG geprueft=75 fehlt=0 uebersprungen=3 (Nicht-Marker: Werkzeug- und Variablennamen) quelle=40-SECURITY.md methode=grep -F je Beleg in der genannten Datei, Positivkontrolle eines fehlenden Markers gemeldet
+SICHERHEIT 40-SECURITY.md threats_open=1 offen=T-40-22 (Live-Teil nur docx/ETag/Typ auf NC 34, Plan 40-04 nie gelaufen) audited_head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b status=open

@@ -1,0 +1,54 @@
+feat(files): files_update replaces an existing file of a known type from a ChatGPT attachment (#54)
+
+* feat(files): files_update replaces an existing file of a known type from a ChatGPT attachment
+
+files_update takes either content (UTF-8 text, unchanged) or file, a
+ChatGPT attachment (openai/fileParams), behind its own admin switch
+NC_MCP_FILES_UPDATE_ATTACHMENT: off by default and effective only
+together with NC_MCP_FILES_UPDATE. With it off, files_update is
+registered as before, and files_update and files_download answer as
+before, byte for byte.
+
+The ETag and the kein-ki exclusion are checked before the attachment is
+downloaded and again right before the PUT, with a fresh exclusion guard.
+The version count is read before that last check, so no other request
+sits between it and the PUT, which carries If-Match and streams the
+staged file. The existing content type is kept.
+
+The type the attachment declares is not read. Its bytes are checked
+against the type of the existing file (tools/attachment_type.py): docx,
+xlsx and pptx by [Content_Types].xml (the Override of the main part, or
+else the Default of its extension, as OPC reads it) and the first
+element of the main part; odt, ods, odp and odg by a stored first
+mimetype member and META-INF/manifest.xml; PDF, PNG, JPEG, GIF and WebP
+by their first bytes only; text as UTF-8 without NUL that does not start
+like a binary format. A ZIP is bounded from its end record and a walk of
+its central directory before zipfile opens it, ZIP64 is refused, two
+members whose names differ at most in ASCII case are refused, and XML is
+parsed with expat, which refuses any DTD or entity declaration. The main
+part (content.xml for OpenDocument) is inflated in full from its own
+bytes, whatever size the archive declares: stored or deflated, at most
+MAX_MAIN_PART (64 MiB) uncompressed, and with the declared size and CRC.
+doc, xls and ppt share one signature and are not replaceable.
+
+With the switch on, files_download returns the ETag in the first chunk
+only, so a binary file has a CAS handle and a file that changes between
+chunks ends in a conflict.
+
+* fix(files): the ZIP file must be exactly what its central directory describes; inflate in 1 MiB blocks
+
+Review of pull request 54 at e774fae:
+
+- Every entry, not only the parts the check opens, is compared with its local
+  header: name, method and flags, CRC and sizes (with bit 3 each local field is
+  zero or the central value, and the data descriptor must carry the central
+  values). Entries must follow one another from byte 0 to the central directory,
+  the directory must sit where the end record says, the end record and its
+  comment must end the file, and everything must be on disk 0. Prepended data,
+  gaps, overlaps and trailing bytes are refused.
+- ZIP64 extra fields in local or central headers are refused, and so are member
+  names that read two ways (a NUL byte, an Info-ZIP Unicode Path field).
+- The main part is inflated in calls of at most 1 MiB, draining pending output;
+  peak memory for a 2 GiB bomb drops from about 130 MiB to about 6 MiB.
+- Corrupt deflate data in [Content_Types].xml or manifest.xml no longer raises
+  zlib.error past the check.

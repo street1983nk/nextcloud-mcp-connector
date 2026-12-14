@@ -1,0 +1,15 @@
+# Live-Rundlauf 40-05 am Kopf 14ab895d gegen Nextcloud 34 (Ersatz fuer den nie gelaufenen Plan 40-04, nur der Rundlauf-Test des PR)
+# Befund vorab: Plan 40-04 ist nie ausgefuehrt worden (kein 40-04-SUMMARY.md, keine raw/40-04-live-nc34.txt oder raw/40-04-live-nc35.txt, STATE.md stopped_at nennt 40-04 offen).
+# Es gab daher keinen stehenden Aufbau; gestartet wurde der schlanke Teststapel compose.test.yml (kein ExApp, kein HaRP, keine Registry).
+GATE docker vor_start laufende_container=0 ram_frei_gib=5.3 von 15.7 fremde_container_beruehrt=0
+GATE compose.test.yml und scripts/bootstrap_test_nc.sh unveraendert gegen e00e56b0 (git diff --stat leer)
+STAPEL nc34 bild=nextcloud:34-apache version=34.0.2 projekt=nextcloud-mcp-connector volume=nextcloud-mcp-connector_nextcloud-test-data (bestand vorher) container=nc-mcp-test bindung=127.0.0.1:8080
+STAPEL abweichung 40-RULES B nennt nextcloud:34.0.3-apache; compose.test.yml des Repos zieht nextcloud:34-apache, lokal 34.0.2; der Beitragende mass 34.0.7
+BOOTSTRAP lauf1 exit=1 ursache=projektname (Worktree-Ordner pr54 ergibt Projekt pr54, docker compose exec fand den Dienst nicht; harnessfehler, kein Produktbefund)
+BOOTSTRAP lauf2 COMPOSE_PROJECT_NAME=nextcloud-mcp-connector ENV_FILE=<scratch>/p40c/env.test exit=0 (Env-Datei nur im Scratch, nie im Repo, nie im Protokoll)
+LIVE nc34 kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b importpfad=C:/Users/Student/nextcloud-mcp-connector-worktrees/pr54/src/mcp_connector/__init__.py
+LIVE nc34 test=tests/integration/test_files_roundtrip.py gesammelt=10 passed=10 failed=0 skipped=0 exit=0 dauer_s=12.00 warnungen=1 (anyio CallSpec2-Hinweis, kein Befund)
+LIVE nc34 anhang test_update_attachment_replaces_a_binary_and_guards_with_the_download_etag=passed (echte docx aus zipfile ersetzt und byte-gleich zurueckgelesen, Inhaltstyp bleibt; veraltetes ETag ConflictError; PDF-Bytes auf docx abgelehnt, Inhalt und ETag unveraendert; nur der ChatGPT-Dateihost per respx, Nextcloud per pass_through)
+LIVE nc34 rueckbau RUECKBAU modul=files_roundtrip pfade=10 geloescht=8 papierkorb=8 rest=0
+LIVE nc34 abdeckung_gegen_40-04 gemessen=docx-ersatz,etag-veraltet,falscher-typ auf nc34 ohne ExApp; NICHT gemessen=xlsx,pptx,odt,ods,pdf,png,jpeg live, kein-ki live, Schalter aus live, kombinierter Aufruf live, installierte ExApp-Kette (attachment an/aus, 28 Werkzeuge), Nextcloud 35
+DOCKER ende docker compose down (Container und Netz entfernt, Volume bleibt wie vor dem Lauf) laufende_container=0

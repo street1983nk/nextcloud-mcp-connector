@@ -15,3 +15,7 @@ PLAN 40-03b prueflauf feindlich=85 abgelehnt=85 put=0 kontrollen=30/30 grund_gef
 PLAN 40-03b speicher bombe_2gib_dekl_64mib_minus_4096 peak_kib=6238 valide_64mib_minus_4096 peak_kib=3313 (e774fae: 133153/131185) tabelle_beitragender=6183/3302 bestaetigt
 PLAN 40-03b gates ruff=0 format=0 pyright=0 vulture=0 budget=26372/30000 pytest=0 (9899 passed, 35 skipped) alt_rot=25/30 bestaetigt
 PLAN 40-03b ende ergebnis=bestanden befund_1=geschlossen befund_2=geschlossen pr_kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (unveraendert, nichts gepusht, kein Kommentar, kein Merge)
+PLAN 40-05 start kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (audited_head=14ab895d nach 40-03b; refs/review/pr54/v3 angelegt)
+PLAN 40-05 befund 40-04 nie ausgefuehrt (kein SUMMARY, keine raw/40-04-*); ersatzweise test_files_roundtrip.py auf 14ab895d gegen NC 34.0.2: 10/10 passed, rest=0 (raw/40-05-live-nc34.txt)
+PLAN 40-05 task1 kandidat=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 konfliktfrei=ja commits=2 trailer=0 closes_woerter=0 threats_open=1 (T-40-22) belege=75/75
+PLAN 40-05 angehalten vor task2 grund=owner-freigabe (merge und risiko-T-40-22 oder 40-04 nachholen); kein Merge, kein Push, kein Kommentar
