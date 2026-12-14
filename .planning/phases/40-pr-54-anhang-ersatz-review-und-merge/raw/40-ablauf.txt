@@ -10,3 +10,8 @@ PLATTE frei_gib=62 ergebnis=ok laufwerk=C: ordner=<scratch>/p40/evil
 PLAN 40-03 angehalten grund=sicherheitsbefund t_lokale_groesse erwartet=ablehnung ergebnis=annahme put=1; befund=speicher max_peak_kib=135504 (Owner-Entscheid noetig, Details raw/40-03-gegenpruefung.txt)
 KOMMENTAR pr54 befunde gepostet=2026-12-12 kommentar=7657872439 phase=wartet-auf-neuen-kopf
 PLAN 40-03b start kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b eltern=e774faec88124adb5dcebe19ed5446cb511eea72 origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 umfang=9-dateien-wie-erwartet
+PLATTE frei_gib=65 ergebnis=ok laufwerk=C: ordner=<scratch>/p40b/evil
+PLAN 40-03b prueflauf feindlich=85 abgelehnt=85 put=0 kontrollen=30/30 grund_gefunden=84/85 (z_vorsatz_ab_byte0 generatorfehler, nachtrag z_vorsatz_pk_ab_byte0 ok) extra_ok=9/9 harnessfehler=0
+PLAN 40-03b speicher bombe_2gib_dekl_64mib_minus_4096 peak_kib=6238 valide_64mib_minus_4096 peak_kib=3313 (e774fae: 133153/131185) tabelle_beitragender=6183/3302 bestaetigt
+PLAN 40-03b gates ruff=0 format=0 pyright=0 vulture=0 budget=26372/30000 pytest=0 (9899 passed, 35 skipped) alt_rot=25/30 bestaetigt
+PLAN 40-03b ende ergebnis=bestanden befund_1=geschlossen befund_2=geschlossen pr_kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (unveraendert, nichts gepusht, kein Kommentar, kein Merge)

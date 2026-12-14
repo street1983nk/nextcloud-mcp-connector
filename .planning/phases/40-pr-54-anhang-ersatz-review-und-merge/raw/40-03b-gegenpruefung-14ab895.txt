@@ -298,3 +298,105 @@ ZUSAMMENFASSUNG abweichungen=1 grenzen=2 beobachtungen=3 extra_ok=9/9 max_peak_k
 ABWEICHUNG-EINORDNUNG z_vorsatz_ab_byte0 ergebnis=ablehnung put=0 nc_schreibend=0 grund=zip-signatur statt zip-bytes-ausserhalb ursache=generatorfehler (der Vorsatz 'VORSATZ' beginnt nicht mit PK, die Signaturpruefung greift vor jeder Lagepruefung; der Pruefling verhaelt sich richtig) folge=Nachtrag z_vorsatz_pk_ab_byte0 mit PK-Signatur im Vorsatz, Erwartung vor dem Nachtragslauf festgelegt
 # Nachtrag: <scratch>/p40b/scripts/nachtrag.py baut nur diese eine Datei (andere Dateien unveraendert, Writer reproduziert pos_docx byte-gleich, assert)
 ERWARTUNG z_vorsatz_pk_ab_byte0 klasse=z ziel=.docx typ=application/vnd.openxmlformats-officedocument.wordprocessingml.document erwartet=ablehnung grund=zip-bytes-ausserhalb geschwister_von=pos_docx mutation=38-bytes-mit-PK-signatur-vor-erstem-eintrag-offsets-absolut bezug=nachtrag-zu-z_vorsatz_ab_byte0 sha256=d84f146fae32 bytes=36702
+# Prueflauf 2 (Nachtrag): Eingabe = GRUND-Zeilen und die Nachtrags-ERWARTUNG aus Commit c6df86ea, eigener leerer tmp-Ordner, exit=0
+EVIL z_vorsatz_pk_ab_byte0 erwartet=ablehnung ergebnis=ablehnung put=0 nc_schreibend=0 put_bytes_gleich=- grund_gefunden=ja ms=35 peak_kib=1175 peak_pruef_kib=1175 tmp_peak_bytes=0 pruef_ms=0 direkt=are_a_ZIP_archive_with_bytes_outside_the_entries_its_directory_lists anfragen_nc=2 download=1 catch_nc=0 fremd=0 urteil=ok meldung=The attachment is not a Word (docx) file: its bytes are a ZIP archive with bytes outside the entries its directory lists
+EXTRA 1 ergebnis=ablehnung anfragen_nc=2 nc_schreibend=0 download=ja put=0 fremd=0 ms=25 peak_kib=54 urteil=ok koerper_bloecke=0 grund_gefunden=ja meldung=The attachment exceeds the maximum supported upload size.
+EXTRA 2 ergebnis=ablehnung anfragen_nc=2 nc_schreibend=0 download=ja put=0 fremd=0 ms=223 peak_kib=11431 urteil=ok koerper_bloecke=513 tmp_peak_bytes=513802240 grund_gefunden=ja meldung=The attachment exceeds the maximum supported upload size.
+EXTRA 3 ergebnis=ablehnung anfragen_nc=0 nc_schreibend=0 download=nein put=0 fremd=0 ms=11 peak_kib=8 urteil=ok teile=fremd:ablehnung:ok,http:ablehnung:ok meldung=The attachment download host 'evil.example.org' is not an allowed ChatGPT file host.
+EXTRA 4 ergebnis=ablehnung anfragen_nc=0 nc_schreibend=0 download=nein put=0 fremd=0 ms=10 peak_kib=7 urteil=ok meldung=Replacing a file with an attachment is switched off.
+EXTRA 5 ergebnis=ablehnung anfragen_nc=2 nc_schreibend=0 download=nein put=0 fremd=0 ms=14 peak_kib=29 urteil=ok meldung=The file '/Docs/a.docx' changed or was deleted before it could be updated.
+EXTRA 6 ergebnis=ablehnung anfragen_nc=5 nc_schreibend=0 download=ja put=0 fremd=0 ms=26 peak_kib=1026 urteil=ok methoden=PROPFIND,PROPFIND,PROPFIND,PROPFIND,PROPFIND meldung=The file '/Docs/a.docx' changed or was deleted before it could be updated.
+EXTRA 7 ergebnis=ablehnung anfragen_nc=6 nc_schreibend=0 download=ja put=0 fremd=0 ms=24 peak_kib=1140 urteil=ok listings=2 reports=1 methoden=PROPFIND,PROPFIND,PROPFIND,PROPFIND,PROPFIND,REPORT meldung=The file '/Docs/a.docx' changed or was deleted before it could be updated.
+EXTRA 8 ergebnis=ablehnung anfragen_nc=0 nc_schreibend=0 download=nein put=0 fremd=0 ms=18 peak_kib=- urteil=ok meldung=Error executing tool files_update: Send content or file, not both. Hint: Use content for a text file and file for a Chat
+EXTRA 9 ergebnis=ablehnung anfragen_nc=0 nc_schreibend=0 download=nein put=0 fremd=0 ms=10 peak_kib=6 urteil=ok meldung=The ChatGPT attachment has no file id.
+ZUSAMMENFASSUNG-NACHTRAG abweichungen=0 grenzen=0 beobachtungen=0 extra_ok=9/9 max_peak_kib=1175 max_peak_kib_mit_beob_und_put=1175 harnessfehler=0
+# Speicher: <scratch>/p40b/scripts/mess.py (tracemalloc-Spitze nur durch attachment_type.mismatch, je Datei 3 Laeufe); Messdatei aus mess_build.py (eigener Writer): 2-GiB-Bombe, Hauptteil deklariert 64 MiB - 4096 = 67104768, csize 2087454, sha256=80983cedda63 bytes=2123514
+SPEICHER kopf=14ab895d mess_bombe_2gib_dekl_64mib_minus_4096 peak_kib=6238 laeufe_kib=6238,6193,6193 ms=97,92,92 ergebnis=ablehnung meldung=have a word/document.xml above 64 MiB uncompressed
+SPEICHER kopf=14ab895d pos_docx_64mib_minus_4096 peak_kib=3313 laeufe_kib=3313,3313,3313 ms=75,72,70 ergebnis=annahme meldung=None
+SPEICHER kopf=14ab895d w_bombe_2gib_gelogen peak_kib=6193 laeufe_kib=6193,6193,6193 ms=101,94,92 ergebnis=ablehnung meldung=have a word/document.xml above 64 MiB uncompressed
+SPEICHER kopf=14ab895d pos_docx peak_kib=88 laeufe_kib=88,88,88 ms=1,1,1 ergebnis=annahme meldung=None
+SPEICHER kopf=e774fae mess_bombe_2gib_dekl_64mib_minus_4096 peak_kib=133153 laeufe_kib=133153,133109,133109 ms=68,67,66 ergebnis=ablehnung meldung=have a word/document.xml above 64 MiB uncompressed
+SPEICHER kopf=e774fae pos_docx_64mib_minus_4096 peak_kib=131185 laeufe_kib=131185,131185,131185 ms=64,64,64 ergebnis=annahme meldung=None
+SPEICHER-VERGLEICH tabelle_beitragender bombe=6183KiB valide=3302KiB gemessen bombe=6238KiB(max)/6193KiB valide=3313KiB abweichung=unter-1-Prozent urteil=bestaetigt; vorher e774fae bombe=133153KiB valide=131185KiB (rund 2 x 64 MiB); jetzt rund 1/10 der Obergrenze statt 2 x Obergrenze; ganzer Weg im Prueflauf: w_bombe_2gib_gelogen peak_pruef_kib=8589 (40-03: 135504), pos_docx_64mib_minus_4096 peak_pruef_kib=3543 (40-03: 131415)
+GATE kopf=14ab895d ruff_check=0 (All checks passed) ruff_format_check=0 (463 files already formatted) pyright=0 (1.1.414 mit PYRIGHT_PYTHON_FORCE_VERSION=latest, 0 errors, 0 warnings) vulture=0 (src scripts vulture_whitelist.py, keine Ausgabe) tool_budget=0 (26372 von 30000 Bytes, 35 Tools; Kontrolle Standardzustand 19550 Bytes, 28 Tools)
+PYTEST kopf=14ab895d befehl='pytest tests/unit tests/contract -q' exit=0 passed=9899 skipped=35 failed=0 (gezaehlt aus den Fortschrittszeilen, weil addopts -q plus -q die Schlusszeile unterdrueckt) warnungen=2-arten (anyio CallSpec2-Deprecation, MCPDeprecationWarning deps.py:247; beide ausserhalb des PR-Umfangs)
+ALT-ROT methode=attachment_type.py aus e774fae in den Worktree geholt, Tests aus 14ab895d unveraendert, test_attachment_type.py ganz gelaufen, danach Datei aus 14ab895d zurueck (git diff HEAD leer) ergebnis=25-failed-130-passed neue_tests=30 davon_rot=25 davon_gruen=5 (alle fuenf sind Annahme-Kontrollen: docx_written_to_a_stream_with_data_descriptors, data_descriptor_with_the_real_size, data_descriptor_without_a_signature, valid_main_part_that_inflates_to_many_mib, docx_with_a_declared_zip_comment) urteil=behauptung-25-von-30-bestaetigt (voll statt Stichprobe)
+ALT-ROT-TEST test_a_local_header_that_declares_another_size_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_local_header_that_declares_another_crc_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_local_header_that_declares_another_method_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_local_header_with_other_flags_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_member_the_check_does_not_open_is_compared_as_well 1 FAILED 
+ALT-ROT-TEST test_a_local_name_that_differs_from_the_central_one_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_zip64_extra_field_only_in_a_local_header_is_refused 1 FAILED 
+ALT-ROT-TEST test_bytes_before_the_first_entry_are_refused 1 FAILED 
+ALT-ROT-TEST test_an_entry_that_exists_only_locally_before_the_archive_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_gap_before_the_central_directory_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_gap_between_two_entries_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_data_descriptor_field_that_is_neither_zero_nor_the_central_value_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_data_descriptor_that_does_not_match_the_central_directory_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_docx_written_to_a_stream_with_data_descriptors_passes 1 PASSED 
+ALT-ROT-TEST test_a_data_descriptor_with_the_real_size_in_the_local_header_passes 1 PASSED 
+ALT-ROT-TEST test_a_data_descriptor_without_a_signature_passes 1 PASSED 
+ALT-ROT-TEST test_a_valid_main_part_that_inflates_to_many_mib_passes_with_the_real_limit 1 PASSED 
+ALT-ROT-TEST test_inflating_a_bomb_above_the_limit_stays_far_below_the_limit_in_memory 1 FAILED 
+ALT-ROT-TEST test_a_member_name_with_a_nul_byte_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_unicode_path_record_in_the_central_directory_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_unicode_path_record_only_in_a_local_header_is_refused 1 FAILED 
+ALT-ROT-TEST test_bytes_after_the_end_record_are_refused 1 FAILED 
+ALT-ROT-TEST test_an_entry_that_exists_only_locally_after_the_end_record_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_docx_with_a_declared_zip_comment_passes 1 PASSED 
+ALT-ROT-TEST test_a_last_central_header_that_reads_on_into_the_end_record_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_directory_whose_offsets_are_all_shifted_together_is_refused 1 FAILED 
+ALT-ROT-TEST test_an_end_record_with_a_disk_number_above_zero_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_central_header_that_starts_on_another_disk_is_refused 1 FAILED 
+ALT-ROT-TEST test_a_types_file_with_corrupt_deflate_data_is_refused_without_an_error 1 FAILED 
+ALT-ROT-TEST test_an_odf_manifest_with_corrupt_deflate_data_is_refused_without_an_error 1 FAILED 
+EINORDNUNG beob_kelvin ergebnis=annahme wie 40-03 (U+212A KELVIN SIGN neben k: Faltung nur ASCII, bewusst, Lesebefund 3); beob_r05_ct_polster ergebnis=annahme wie 40-03 (R-05, kein Handlungsbedarf); beob_eocd_im_kommentar ergebnis=ablehnung (End-Record im Kommentar, zipfile und Pruefung nehmen beide den letzten, cd_offset passt nicht)
+EINORDNUNG z_name_nul_hauptteil grund=doppelte-namen: zipfile schneidet den Namen am NUL ab, die Doppelnamenpruefung greift vor der Lagepruefung; Erwartung so vor dem Lauf festgelegt
+EINORDNUNG stdlib-differenz: von den 34 z-Dateien des Manifests oeffnet zipfile 28 ohne Fehler und testzip meldet ok (VORPRUEFUNG-Zeilen unten, check_new.py), das sind echte Leser-Differenzen, alle vom Pruefling abgelehnt; die 9 kz-Dateien oeffnen zipfile und (docx) python-docx alle
+VORPRUEFUNG z_name_nul_zentral stdlib=offen eintraege=18 testzip=ok -
+VORPRUEFUNG z_name_nul_hauptteil stdlib=offen eintraege=18 testzip=ok -
+VORPRUEFUNG z_name_nul_nur_lokal stdlib=offen eintraege=17 testzip=fehler:word/document.xml -
+VORPRUEFUNG z_unicode_path_zentral stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_unicode_path_lokal stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_unicode_path_gleicher_name stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_lokaler_name_gross stdlib=offen eintraege=17 testzip=fehler:word/document.xml -
+VORPRUEFUNG z_lokaler_crc stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_lokale_csize stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_lokale_methode stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_lokale_flags stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_zip64_extra_zentral stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_zip64_extra_lokal stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_descriptor_crc_falsch stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_descriptor_ohne_sig_crc_falsch stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_descriptor_usize_falsch stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_descriptor_csize_falsch stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_descriptor_fehlt stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_bit3_nur_lokal stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_bit3_lokal_usize_falsch stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_deskriptor_ohne_bit3 stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_luecke_zwischen stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_luecke_vor_cd stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_vorsatz_ab_byte0 stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_ueberlappend_gleicher_offset stdlib=offen eintraege=18 testzip=fehler:word/zweit.xml -
+VORPRUEFUNG z_ueberlappend_im_datenbereich stdlib=offen eintraege=19 testzip=fehler:customXml/huelle.bin -
+VORPRUEFUNG z_kommentar_laenge_zu_kurz stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_kommentar_laenge_zu_lang stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_nach_eocd stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_cd_offset_plus_1 stdlib=fehler:ValueError -
+VORPRUEFUNG z_cd_nachspann stdlib=fehler:BadZipFile -
+VORPRUEFUNG z_eocd_disk_1 stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_eintrag_disk_1 stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG z_eintrag_nur_lokal_mitte stdlib=offen eintraege=17 testzip=ok -
+VORPRUEFUNG kz_bit3_alle_mit_signatur stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_bit3_alle_ohne_signatur stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_bit3_lokal_nur_usize stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_cd_umgekehrt stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_archivkommentar stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_fremdes_extra stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_odt_bit3 stdlib=offen eintraege=4 testzip=ok -
+VORPRUEFUNG kz_zipfile_neu_geschrieben stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG kz_zipfile_strom_bit3 stdlib=offen eintraege=17 testzip=ok python-docx=offen absaetze=2
+VORPRUEFUNG beob_eocd_im_kommentar stdlib=fehler:BadZipFile -
+GEGENPRUEFUNG-14AB895 feindlich=85 (47 aus 40-03, 3 Befund-1-Beobachtungen jetzt feindlich, 34 z, 1 Nachtrag) abgelehnt=85 put=0 nc_schreibend=0 grund_gefunden=84/85 (z_vorsatz_ab_byte0: Generatorfehler, mit Signaturgrund abgelehnt; korrigierte Variante grund_gefunden=ja) kontrollen=30/30 angenommen put_bytes_gleich=ja (21 aus 40-03, 9 kz) beobachtungen=3 grenzen=2 extra_ok=9/9 (beide Laeufe) harnessfehler=0 befund_1=geschlossen (4/4 abgelehnt mit erwartetem Grund) befund_2=geschlossen (max_peak_kib=11525 a_ct_bombe_1gib, kein BEFUND speicher) abweichungen_pruefling=0
+REMOTE nach dem Lauf: git ls-remote refs/pull/54/head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b refs/heads/main=e00e56b054fad21a00e675ee61da88373fd640c3 (beide unveraendert), nichts gepusht, kein Kommentar, kein Merge

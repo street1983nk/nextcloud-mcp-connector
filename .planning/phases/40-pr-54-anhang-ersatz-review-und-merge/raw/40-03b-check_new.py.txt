@@ -1,0 +1,29 @@
+"""Independent look at the new 40-03b files with the standard library and python-docx only."""
+import io
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+evil = Path(sys.argv[1])
+recs = json.loads((evil / "manifest.json").read_text(encoding="utf-8"))
+for r in recs:
+    if not (r["name"].startswith(("z_", "kz_", "beob_eocd"))):
+        continue
+    blob = (evil / f"{r['name']}.bin").read_bytes()
+    try:
+        with zipfile.ZipFile(io.BytesIO(blob)) as z:
+            bad = z.testzip()
+            names = len(z.namelist())
+        stdlib = f"stdlib=offen eintraege={names} testzip={'ok' if bad is None else 'fehler:' + bad}"
+    except Exception as err:  # noqa: BLE001
+        stdlib = f"stdlib=fehler:{type(err).__name__}"
+    lib = "-"
+    if r["ziel"] == ".docx" and r["name"].startswith("kz_"):
+        from docx import Document
+        try:
+            d = Document(io.BytesIO(blob))
+            lib = f"python-docx=offen absaetze={len(d.paragraphs)}"
+        except Exception as err:  # noqa: BLE001
+            lib = f"python-docx=fehler:{type(err).__name__}"
+    print(f"VORPRUEFUNG {r['name']} {stdlib} {lib}")

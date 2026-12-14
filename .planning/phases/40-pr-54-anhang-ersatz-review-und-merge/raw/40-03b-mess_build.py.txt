@@ -1,0 +1,18 @@
+"""40-03b memory: a 2 GiB bomb whose main part declares 64 MiB - 4096 (own writer)."""
+import hashlib
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_evil as m  # noqa: E402  (own generator, not the code under review)
+
+evil = Path(sys.argv[1])
+pos = (evil / "pos_docx.bin").read_bytes()
+base = m.entries_of(pos)
+assert m.build(base) == pos
+bomb = m.big_main_entry(2 * 1024 * m.MIB, declared=m.MAX_MAIN - 4096, level=9)
+blob = m.build(m.replace(base, "word/document.xml", bomb))
+name = "mess_bombe_2gib_dekl_64mib_minus_4096"
+(evil / f"{name}.bin").write_bytes(blob)
+print(f"MESSDATEI {name} bytes={len(blob)} sha256={hashlib.sha256(blob).hexdigest()[:12]} "
+      f"hauptteil_csize={bomb.csize} hauptteil_deklariert={bomb.usize} hauptteil_real={2 * 1024 * m.MIB}")

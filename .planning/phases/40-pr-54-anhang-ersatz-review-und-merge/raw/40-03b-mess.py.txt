@@ -1,0 +1,32 @@
+"""40-03b memory: tracemalloc peak of attachment_type.mismatch alone (the check, no download).
+
+Usage: mess.py <evil-dir> <name> [<name> ...]; each file three times, in this process only.
+"""
+import sys
+import time
+import tracemalloc
+from pathlib import Path
+
+from mcp_connector.tools import attachment_type
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+evil = Path(sys.argv[1])
+print(f"MESSUNG code={attachment_type.__file__}")
+tracemalloc.start()
+for name in sys.argv[2:]:
+    peaks, times, reasons = [], [], set()
+    for _ in range(3):
+        with open(evil / f"{name}.bin", "rb") as fh:
+            tracemalloc.reset_peak()
+            base = tracemalloc.get_traced_memory()[0]
+            t0 = time.perf_counter()
+            reason = attachment_type.mismatch(fh, DOCX)
+            ms = int((time.perf_counter() - t0) * 1000)
+            peak = tracemalloc.get_traced_memory()[1] - base
+        peaks.append(peak // 1024)
+        times.append(ms)
+        reasons.add(reason)
+    print(f"SPEICHER {name} peak_kib={max(peaks)} laeufe_kib={','.join(map(str, peaks))} "
+          f"ms={','.join(map(str, times))} ergebnis={'annahme' if reasons == {None} else 'ablehnung'} "
+          f"meldung={' | '.join(sorted(str(r) for r in reasons))}")
+tracemalloc.stop()
