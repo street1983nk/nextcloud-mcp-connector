@@ -65,10 +65,10 @@ Offen ist kein Threat. T-40-22 war bis zum 14.12.2026 offen, weil Plan 40-04 nie
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-40-24 | Elevation of Privilege | Merge ohne Owner-Freigabe | mitigate | open-bis-merge | Zeile `FREIGABE merge` steht noch nicht in raw/40-freigaben.txt; kein Merge erfolgt |
-| T-40-25 | Spoofing | Kopf ändert sich kurz vor dem Merge | mitigate | open-bis-merge | Merge nur mit `--match-head-commit 14ab895d6cc169a706ceaaeaca45a341c1bbba8b` |
-| T-40-26 | Repudiation | Urheberschaft auf main | mitigate | open-bis-merge | Vorschlag raw/40-05-squash-nachricht.txt ohne Trailer und Schließwort (grep je 0) |
-| T-40-27 | Tampering | main weicht vom geprüften Stand ab | mitigate | open-bis-merge | Kandidat raw/40-05-kandidat.txt `KANDIDAT baum=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 konfliktfrei=ja` |
+| T-40-24 | Elevation of Privilege | Merge ohne Owner-Freigabe | mitigate | closed | `FREIGABE merge antwort=option-b` vom 14.12. in raw/40-freigaben.txt; Merge erst danach (raw/40-05-merge.txt) |
+| T-40-25 | Spoofing | Kopf ändert sich kurz vor dem Merge | mitigate | closed | Merge lief mit `--match-head-commit 14ab895d...` und wurde angenommen (raw/40-05-merge.txt, squash d8fc506d) |
+| T-40-26 | Repudiation | Urheberschaft auf main | mitigate | closed | Squash d8fc506d: Autor Excauboi, Committer GitHub, Trailer- und Schließwort-grep je 0 (raw/40-05-merge.txt NACHKONTROLLE) |
+| T-40-27 | Tampering | main weicht vom geprüften Stand ab | mitigate | closed | origin/main-Baum nach dem Merge = e89c7ffd (identisch zum Kandidaten); main-CI, Security scans und Scorecard grün am 14.12. (raw/40-05-merge.txt) |
 
 ### Neue Einträge der Phase (ab T-40-29)
 
@@ -79,7 +79,7 @@ Offen ist kein Threat. T-40-22 war bis zum 14.12.2026 offen, weil Plan 40-04 nie
 
 | T-40-31 | Tampering | Prüfmittel 40-04: Wegwerf-CA im Vertrauensbündel des ExApp-Containers und Mock-Container mit dem Alias p40.oaiusercontent.com im Testnetz | mitigate | CLOSED | Nur im Container der PR-Registrierung angehängt (raw/40-04-live-nc34.txt und raw/40-04-live-nc35.txt `MOCK ca_im_exapp_container ... p40_ca_im_buendel=1`), private Schlüssel nur im Scratch und danach gelöscht (`TOKENDATEIEN geloescht=ja`), Mock-Container je `docker rm -f` entfernt (`MOCK entfernt`), Rückbau-Container ohne die CA (`EXAPP ende ... p40_ca_im_buendel=0`). Der Alias ist eine erfundene Unterdomain, ein Fehlgriff hätte keinen echten Host erreicht (`TLSCHECK fremdhost=ConnectError`) |
 
-`threats_open` zählt T-40-01 bis T-40-23 und T-40-28 bis T-40-31: offen ist keiner. T-40-22 ist mit 40-04 geschlossen; T-40-18 und T-40-19 sind mit dem ExApp-Bau aus PR-Code in 40-04 angefallen und mit Rückweg und Rückbau geschlossen. T-40-24 bis T-40-27 zählen erst nach dem Merge (open-bis-merge).
+`threats_open` zählt alle Einträge T-40-01 bis T-40-31: offen ist keiner. T-40-22 ist mit 40-04 geschlossen; T-40-18 und T-40-19 sind mit dem ExApp-Bau aus PR-Code in 40-04 angefallen und mit Rückweg und Rückbau geschlossen. T-40-24 bis T-40-27 sind nach dem Merge vom 14.12. mit den Belegen aus raw/40-05-merge.txt geschlossen.
 
 ## Beleg T-40-22 (40-04, Kopf 14ab895d)
 
