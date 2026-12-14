@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: Roadmap v1.10 geschrieben (ROADMAP.md, Traceability in REQUIREMENTS.md), Phase 40 nicht begonnen.
-last_updated: "2026-12-12T17:17:16.943Z"
-last_activity: 2026-12-12, Roadmap v1.10 erstellt (Phasen 40 bis 42, 13/13 Requirements zugeordnet)
+stopped_at: "Phase 40 steht mitten in der Welle: 5 Plaene, 3 SUMMARY, offen sind 40-04 (Live-Rundlauf) und 40-05 (Merge). PR #54 (Excauboi, Head e774faec) ist seit 2026-12-12 18:57 UTC unveraendert, letzter Beitrag ist unser Kommentar; der Merge braucht die woertliche Owner-Freigabe 'FREIGABE merge'. Phase 41 ist VOLLSTAENDIG GEPLANT (4 Plaene, 41-CONTEXT.md, 41-RULES.md), aber KEIN Plan davon ist ausfuehrbar: 41-RULES.md Abschnitt A ist ein Eingangs-Gate 'PR #54 ist gemergt' und gilt woertlich fuer JEDEN Plan der Phase, also auch fuer 41-01. Am 2026-12-14 wurde 41-01 angesetzt und am Gate gestoppt, drei von fuenf Pruefungen rot (attachment=128, betreff=1, 40-05-SUMMARY fehlt). Inhaltlich haengt 41-01 ebenfalls am Merge: der fuenfte Schalter files_update_attachment_enabled existiert in config.py nicht, das Messprogramm verlangt aber 32 Kombinationen aus fuenf Schaltern, heute sind 16 aus vier moeglich. Owner-Entscheid 2026-12-14: der sorgfaeltige Weg, also warten statt Gate aussetzen. Belegt ohne Merge: Werkzeugbudget 28 Tools im Standard und 35 mit allen Schaltern (scripts/check_tool_budget.py, Exit 0), und die 512-Zeichen-Grenze aus Issue 84 haengt nicht am Merge, weil der Satz vor allen Schalterzweigen steht (Rechnung: 53 + 307, Ende 360). Nebenbefund: die lokalen Referenzen auf PR #54 stehen auseinander, refs/review/pr54/v2 auf e774faec, remotes/pr/54 auf 7968c4b2. Fuenf Commits der Phase-41-Planung liegen lokal unveroeffentlicht (HEAD 57455e30, origin/main 78042dc8)."
+last_updated: "2026-12-14T08:20:00.000Z"
+last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 9
+  completed_plans: 3
   percent: 0
 ---
 
