@@ -1,0 +1,210 @@
+# 40-04 Live-Rundlauf PR #54 am Kopf 14ab895d gegen Nextcloud 34 (Stapel nc-mcp-exapp, 2026-12-14), mit installierter ExApp-Kette
+# Ziel: T-40-22 live schliessen (Mindestumfang Punkte 1 bis 8). Erwartungen stehen je Block VOR dem Lauf (ERWARTUNG-Zeilen).
+# Zwei Wege mit denselben Faellen: KETTE = installierte ExApp (OAuth-Bearer, Caddy, HaRP, Container nc_app_mcp_connector, Nextcloud);
+# LIVE = Werkzeugfunktionen des Worktrees im eigenen Prozess (respx nur fuer den ChatGPT-Dateihost, Nextcloud per pass_through).
+# ChatGPT-Host gemockt (Punkt 8): in der Kette ein eigener Container nc-mcp-exapp-p40mock im Netz nc-mcp-exapp-net mit dem Netzalias
+# p40.oaiusercontent.com (erlaubte Endung oaiusercontent.com), TLS mit Wegwerf-CA dieses Laufs; die CA ist nur im ExApp-Container
+# vertraut (an das certifi-Buendel angehaengt). Kein Abruf bei OpenAI. Der Rueckbau registriert die ExApp neu aus 0.10.0, der
+# veraenderte Container verschwindet damit.
+# Pruefung jedes Ergebnisses direkt per WebDAV als alice (SHA-256, Inhaltstyp, Versionszahl), nie ueber den Connector.
+FREIGABE live-nc34 antwort=option-a datum=2026-12-14 quelle=Owner-Dialog (raw/40-freigaben.txt)
+KOPF ls-remote refs/pull/54/head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 worktree_head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b
+GATE git diff fd75afa2 HEAD -- compose.exapp.yml compose.nc35.yml scripts/bootstrap_exapp.sh leer=ja
+DOCKER fremd=0 laufend=0 (docker ps leer; beendete Fremdcontainer findling-*, nc_app_findling_backend, gameworld-*, n8n-* nicht angefasst)
+RAM frei_kib=5418208 schwelle=4194304 ergebnis=ok
+START NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml up -d --wait exit=0 (aus dem Worktree, HP_SHARED_KEY aus .env.exapp des Hauptrepos per set -a, nicht ausgegeben; fuenf Dienste healthy)
+NC-VERSION nc34 ist=34.0.3 (occ status version=34.0.3.2 installed=true maintenance=false); Beitragender mass 34.0.7
+APP nc34 files_versions=1.27.0 systemtags=1.24.0 aktiv
+EXAPP vorher nc34 mcp_connector=0.10.0 [enabled] daemon_standard=harp_docker_3708a; fremd registriert findling_backend 1.7.1 (nicht angefasst)
+EXAPP-CONTAINER netz=nc-mcp-nc35-net (Alias mcp_connector, gehoert der NC35-Registrierung aus 39-08) image=127.0.0.1:5000/mcp_connector:0.10.0 image_id=sha256:07fc7faece25aa1aa976c751e1049ee5affad9cd0b610c4982e776d019dcf25e status=exited
+RUECKWEG image=127.0.0.1:5000/mcp_connector:0.10.0-vor40 image_id=sha256:07fc7faece25aa1aa976c751e1049ee5affad9cd0b610c4982e776d019dcf25e gepusht=ja (digest sha256:07fc7fae... in der Registry)
+$ occ app_api:app:unregister mcp_connector (ohne --rm-data, auf nc34) exit=0 ("successfully disabled / removed / unregistered"; dabei wurde der beendete Container der NC35-Registrierung ueber occ geloest, kein docker rm; NC35 braucht vor seinem Lauf einen Bootstrap --nc35)
+$ bootstrap 1. Versuch ohne exportiertes HP_SHARED_KEY: compose konnte die Datei nicht auswerten, Schleife "waiting for the Nextcloud installation" ohne Wirkung, Prozess beendet, nichts veraendert (Harnessfehler wie 39-08)
+$ HP_SHARED_KEY per set -a aus .env.exapp des Hauptrepos; ENV_FILE=<scratch>/p40/env.nc34 bash <scratch>/p40/bootstrap_3708a.sh exit=0 (Kopie von scripts/bootstrap_exapp.sh mit genau zwei geaenderten Zeilen wie 39-06: DAEMON_NAME="harp_docker_3708a" und cd auf die Worktree-Wurzel; Grund Falle 1: harp_proxy_docker haelt einen alten Schluessel, an ihm haengt findling_backend der Parallelsitzung, daher nicht neu registriert; Env-Datei nur im Scratch)
+  Auszug: daemon harp_docker_3708a: exists / image 127.0.0.1:5000/mcp_connector:0.10.0: built and pushed (sha256:55541eb6b0ee56d956539389f3e455e94a0dd0d935f756b37b9046d107f07bb0) / image digest unchanged since the push / exapp mcp_connector: registered and deployed / exapp mcp_connector: enabled / app passwords: created for alice and bob
+EXAPP nachher version=0.10.0 code=14ab895d image_id=sha256:55541eb6b0ee56d956539389f3e455e94a0dd0d935f756b37b9046d107f07bb0 status=running health=healthy netz=nc-mcp-exapp-net daemon=harp_docker_3708a mcp_ohne_token=401 (docker ps und Endpunkt geprueft, nicht die Ready-Meldung)
+CODE im Container gleich Worktree 14ab895d: sha256 tools/attachment_type.py c5dbec9f10eb2dd8=c5dbec9f10eb2dd8, tools/files.py 2cc7c339f2a46b43=2cc7c339f2a46b43, server/reg_files.py 1ccdadabd2cc8d0b=1ccdadabd2cc8d0b
+SCHLUESSEL nc34 files_update_attachment=ungesetzt beleg=exit=1 "ExApp mcp_connector config files_update_attachment not found" (die vier Schluessel von 0.10.0 blieben aus der alten Registrierung stehen: files_update=off tasks_update=off profile_fields_read=off forms=off)
+
+== Gemockter ChatGPT-Host in der Kette (Punkt 8)
+MOCK container=nc-mcp-exapp-p40mock bild=python:3.13-alpine netz=nc-mcp-exapp-net alias=p40.oaiusercontent.com ip=172.29.42.134 programm=raw/40-04-mock_server.py.txt (Standardbibliothek, liest nur /mock/files, read-only gemountet)
+MOCK tls ca=Wegwerf-CA dieses Laufs (3 Tage gueltig, Schluessel nur im Scratch) blatt=CN/SAN p40.oaiusercontent.com
+MOCK ca_im_exapp_container: an /app/.venv/lib/python3.13/site-packages/certifi/cacert.pem angehaengt (docker exec -u 0, Original vorher nach /tmp gesichert) p40_ca_im_buendel=1; der Container verschwindet beim Rueckbau (Neuregistrierung aus fd75afa2, dort p40_ca_im_buendel=0 gemessen)
+MOCK aufloesung im exapp_container getent p40.oaiusercontent.com=172.29.42.134 (Docker-DNS, kein /etc/hosts geaendert)
+MOCK tlscheck im exapp_container (httpx mit Standardvertrauen) p40.oaiusercontent.com status=404 (TLS ok, Datei fehlt absichtlich); fremder Host .invalid ConnectError
+
+== Kette, Stand A: files_update=on, files_update_attachment ungesetzt (vor jedem config:set des neuen Schluessels)
+$ occ app_api:app:config:set mcp_connector files_update --value=on --update-only; App aus und ein
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja (StartedAt 16:51:35Z nach dem Setzen) health=healthy mcp_ohne_token=401; CA p40_ca_im_buendel=1
+SCHALTER files_update=on files_update_attachment=<not found>
+ERWARTUNG werkzeuge=29 files_update_eigenschaften=path,content,etag gleich_v0100=ja (S1 aus raw/40-02-schema.txt: bytes=914 sha256=d1f6488332e2), kein file, kein _meta
+SCHEMA nc34 stand=ungesetzt werkzeuge=29 files_update=ja eigenschaften=path,content,etag pflicht=path,content,etag meta=- bytes=914 sha256=d1f6488332e2 gleich_v0100_S1=ja
+KETTE nc34 attachment=ungesetzt files_update=an werkzeuge=29 files_update_eigenschaften=path,content,etag gleich_v0100=ja
+KETTE ERWARTUNG nc34 stand=aus fall=text-weg-aus erwartet=ersetzt, sha_gleich=ja
+KETTE ERWARTUNG nc34 stand=aus fall=schalter-aus erwartet=ablehnung, download_anfragen=0, unveraendert (file wird nicht verarbeitet)
+KETTE ERWARTUNG nc34 stand=aus fall=kombiniert-schalter-aus erwartet=Textedit ersetzt, file ignoriert (download_anfragen=0)
+KETTE ERWARTUNG nc34 stand=aus fall=nichttext-schalter-aus erwartet=ablehnung mit dem Hinweis von v0.10.0, unveraendert
+KETTE ERWARTUNG nc34 stand=aus fall=download-etag-aus erwartet=offset 0 ohne etag wie v0.10.0, offset 1 ohne
+KETTE ORDNER /p40-20261214-175317-50e112 angelegt
+KETTE nc34 fall=text-weg-aus ergebnis=ersetzt sha_gleich=ja urteil=ok
+KETTE nc34 fall=download-etag-aus offset0_etag=nein offset1_etag=nein urteil=ok
+KETTE nc34 fall=schalter-aus ergebnis=ablehnung unveraendert=ja versionen=1->1 download_anfragen=0 urteil=ok meldung="Error executing tool files_update: 1 validation error for files_updateArguments\ncontent\n  Field required [type=missing, input_value={'path': '/p40-20261214-1... 'file_id': 'file-p40'}}, input_type=dict]\n    For further information visit htt"
+KETTE nc34 fall=kombiniert-schalter-aus ergebnis=ersetzt text_sha_gleich=ja file_ignoriert=ja download_anfragen=0 urteil=ok
+KETTE nc34 fall=nichttext-schalter-aus ergebnis=ablehnung unveraendert=ja versionen=1->1 hinweis_wie_v0100=ja urteil=ok meldung='Error executing tool files_update: /p40-20261214-175317-50e112/56f36bbc.docx is application/vnd.openxmlformats-officedocument.wordprocessingml.document and not text. Hint: files_update only replaces UTF-8 text files in v1.'
+KETTE CLEANUP ordner=/p40-20261214-175317-50e112 geloescht=ja papierkorb=1 rest=0
+KETTE ABWEICHUNGEN nc34 stand=ungesetzt anzahl=0
+KETTE nc34 fall=text-weg-aus ergebnis=ersetzt sha_gleich=ja (Stand ungesetzt, files_read-ETag, Textweg ueber die installierte Kette)
+
+== Kette, Stand B: Schluessel angelegt mit off
+$ occ app_api:app:config:set mcp_connector files_update_attachment --value=off (einmal ohne --update-only, Schluessel fehlte); App aus und ein
+SCHLUESSEL nc34 files_update_attachment=angelegt wert=off
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401; CA p40_ca_im_buendel=1
+SCHEMA nc34 stand=aus werkzeuge=29 files_update=ja eigenschaften=path,content,etag pflicht=path,content,etag meta=- bytes=914 sha256=d1f6488332e2 gleich_v0100_S1=ja
+KETTE nc34 attachment=aus werkzeuge=29 files_update_eigenschaften=path,content,etag gleich_v0100=ja
+KETTE ORDNER /p40-20261214-175350-950f0a angelegt
+KETTE nc34 fall=text-weg-aus ergebnis=ersetzt sha_gleich=ja urteil=ok
+KETTE nc34 fall=download-etag-aus offset0_etag=nein offset1_etag=nein urteil=ok
+KETTE nc34 fall=schalter-aus ergebnis=ablehnung unveraendert=ja versionen=1->1 download_anfragen=0 urteil=ok meldung="Error executing tool files_update: 1 validation error for files_updateArguments\ncontent\n  Field required [type=missing, input_value={'path': '/p40-20261214-1... 'file_id': 'file-p40'}}, input_type=dict]\n    For further information visit htt"
+KETTE nc34 fall=kombiniert-schalter-aus ergebnis=ersetzt text_sha_gleich=ja file_ignoriert=ja download_anfragen=0 urteil=ok
+KETTE nc34 fall=nichttext-schalter-aus ergebnis=ablehnung unveraendert=ja versionen=1->1 hinweis_wie_v0100=ja urteil=ok meldung='Error executing tool files_update: /p40-20261214-175350-950f0a/6e78bece.docx is application/vnd.openxmlformats-officedocument.wordprocessingml.document and not text. Hint: files_update only replaces UTF-8 text files in v1.'
+KETTE CLEANUP ordner=/p40-20261214-175350-950f0a geloescht=ja papierkorb=1 rest=0
+KETTE ABWEICHUNGEN nc34 stand=aus anzahl=0
+
+== Kette, Stand C: files_update=on, files_update_attachment=on
+$ occ app_api:app:config:set mcp_connector files_update_attachment --value=on --update-only; App aus und ein
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401; CA p40_ca_im_buendel=1
+ERWARTUNG werkzeuge=29 files_update mit file und _meta openai/fileParams (40-02 S6: files_update 1386 Bytes)
+SCHEMA nc34 stand=an werkzeuge=29 files_update=ja eigenschaften=path,etag,content,file pflicht=path,etag meta=openai/fileParams bytes=1386 sha256=1709645cdebb gleich_v0100_S1=nein
+KETTE nc34 attachment=an werkzeuge=29 file=ja
+KETTE ERWARTUNG nc34 stand=an fall=typ=<12 Typen> erwartet=ersetzt, sha_gleich=ja, typ_gleich=ja, versionen +1, download_anfragen=1
+KETTE ERWARTUNG nc34 stand=an fall=typ-doc/xls/ppt-abgelehnt erwartet=ablehnung vor dem Download (download_anfragen=0), unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=etag-alt erwartet=konflikt, unveraendert, abstand_ms>=2000
+KETTE ERWARTUNG nc34 stand=an fall=etag-wechsel erwartet=konflikt, Datei traegt den Zwischenstand, nicht den Anhang, download_anfragen=1
+KETTE ERWARTUNG nc34 stand=an fall=falscher-typ erwartet=ablehnung nach dem Download (PDF-Bytes auf docx), unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=kein-ki erwartet=konflikt vor dem Download (download_anfragen=0), unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=kein-ki-ordner erwartet=konflikt vor dem Download (download_anfragen=0), unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=kein-ki-vor-put erwartet=konflikt nach dem Download (Tag waehrend des Downloads), unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=kombiniert erwartet=ablehnung 'Send content or file, not both', download_anfragen=0, unveraendert
+KETTE ERWARTUNG nc34 stand=an fall=text-weg-an erwartet=ersetzt, sha_gleich=ja
+KETTE ERWARTUNG nc34 stand=an fall=download-etag-an erwartet=offset 0 mit etag, offset 1 ohne
+KETTE ORDNER /p40-20261214-175534-7dc321 angelegt
+KETTE nc34 fall=download-etag-an offset0_etag=ja offset1_etag=nein urteil=ok
+KETTE nc34 typ=docx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.wordprocessingml.document download_anfragen=1 etag_alt=5cdeb146 etag_neu=f2858c7e urteil=ok
+KETTE nc34 typ=xlsx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet download_anfragen=1 etag_alt=f5742a06 etag_neu=2c8efda7 urteil=ok
+KETTE nc34 typ=pptx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.presentationml.presentation download_anfragen=1 etag_alt=5933b0f0 etag_neu=333bd2c1 urteil=ok
+KETTE nc34 typ=odt ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.text download_anfragen=1 etag_alt=05e2998a etag_neu=ce0f35c7 urteil=ok
+KETTE nc34 typ=ods ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.spreadsheet download_anfragen=1 etag_alt=1763297b etag_neu=59543a21 urteil=ok
+KETTE nc34 typ=odp ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.presentation download_anfragen=1 etag_alt=83a0dacc etag_neu=24c62c06 urteil=ok
+KETTE nc34 typ=odg ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.graphics download_anfragen=1 etag_alt=28c083fa etag_neu=d8cc0bf2 urteil=ok
+KETTE nc34 typ=pdf ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/pdf download_anfragen=1 etag_alt=e55c5cce etag_neu=1645b7ee urteil=ok
+KETTE nc34 typ=png ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/png download_anfragen=1 etag_alt=222a7643 etag_neu=b6e6af02 urteil=ok
+KETTE nc34 typ=jpg ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/jpeg download_anfragen=1 etag_alt=4e2aa15d etag_neu=7154153b urteil=ok
+KETTE nc34 typ=gif ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/gif download_anfragen=1 etag_alt=d19513f9 etag_neu=cc9e0938 urteil=ok
+KETTE nc34 typ=webp ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/webp download_anfragen=1 etag_alt=7d81218a etag_neu=2f1a8865 urteil=ok
+KETTE nc34 fall=typ-doc-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/msword download_anfragen=0 urteil=ok meldung='Error executing tool files_update: /p40-20261214-175534-7dc321/0e7ac88c.doc is application/msword, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), OpenDocument ('
+KETTE nc34 fall=typ-xls-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/vnd.ms-excel download_anfragen=0 urteil=ok meldung='Error executing tool files_update: /p40-20261214-175534-7dc321/faa5cc47.xls is application/vnd.ms-excel, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), OpenDocu'
+KETTE nc34 fall=typ-ppt-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/vnd.ms-powerpoint download_anfragen=0 urteil=ok meldung='Error executing tool files_update: /p40-20261214-175534-7dc321/56e1ed5b.ppt is application/vnd.ms-powerpoint, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), Ope'
+KETTE nc34 fall=etag-alt ergebnis=konflikt unveraendert=ja versionen=2->2 etag_gleich=ja abstand_ms=2332 download_anfragen=0 urteil=ok meldung="Error executing tool files_update: The file '/p40-20261214-175534-7dc321/a992f06a.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+KETTE nc34 fall=etag-wechsel ergebnis=konflikt unveraendert=ja (Inhalt = Zwischenstand, nicht der Anhang) zwischen_put=204 download_anfragen=1 urteil=ok meldung="Error executing tool files_update: The file '/p40-20261214-175534-7dc321/1ba63e48.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+KETTE nc34 fall=falscher-typ ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja download_anfragen=1 urteil=ok meldung='Error executing tool files_update: The attachment is not a Word (docx) file: its bytes do not start with a ZIP signature. Hint: Attach the edited file in the same format as /p40-20261214-175534-7dc321/c4d4df7a.docx.'
+KETTE TAG kein-ki id=1 vorhanden
+KETTE nc34 fall=kein-ki ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=download download_anfragen=0 urteil=ok meldung="Error executing tool files_update: The file '/p40-20261214-175534-7dc321/e8bc205b.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+KETTE nc34 fall=kein-ki-ordner ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=download download_anfragen=0 urteil=ok meldung="Error executing tool files_update: The file '/p40-20261214-175534-7dc321/d4d472-ordner/ca960e90.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+KETTE nc34 fall=kein-ki-vor-put ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=put (Tag waehrend des Downloads) download_anfragen=1 urteil=ok meldung="Error executing tool files_update: The file '/p40-20261214-175534-7dc321/cd7965b5.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+KETTE nc34 fall=kombiniert ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja weg=registriertes-werkzeug download_anfragen=0 urteil=ok meldung='Error executing tool files_update: Send content or file, not both. Hint: Use content for a text file and file for a ChatGPT attachment.'
+KETTE nc34 fall=text-weg-an ergebnis=ersetzt sha_gleich=ja urteil=ok
+KETTE CLEANUP tag=vorhanden entfernt=nicht-noetig zuordnungen_entfernt=3
+KETTE CLEANUP ordner=/p40-20261214-175534-7dc321 geloescht=ja papierkorb=1 rest=0
+KETTE ABWEICHUNGEN nc34 stand=an anzahl=0
+HINWEIS Stand C lief zweimal: Lauf 1 (Programmfassung r2 ohne Feld etag_gleich) mit identischem Ergebnis, 12 von 12 Typen ersetzt, alle Negativfaelle ok, ABWEICHUNGEN anzahl=0; oben steht Lauf 2 mit der Endfassung der Kettenklasse
+
+== Kette, Stand D und E
+$ occ app_api:app:config:set mcp_connector files_update --value=off --update-only (files_update_attachment bleibt on); App aus und ein
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+SCHEMA nc34 stand=fu-aus-attachment-an werkzeuge=28 files_update=nein
+KETTE nc34 attachment=an-ohne-files-update files_update=nein werkzeuge=28
+$ occ app_api:app:config:set mcp_connector files_update_attachment --value=off --update-only; App aus und ein
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+SCHALTER files_update=off files_update_attachment=off tasks_update=off profile_fields_read=off forms=off
+SCHEMA nc34 stand=alle-aus werkzeuge=28 files_update=nein
+KETTE nc34 alle=aus werkzeuge=28
+MOCK zaehlung gesamt GET=31 (1 tlscheck + 30 Anhang-Downloads = 2 Laeufe Stand C mit je 12 Typen + etag-wechsel + falscher-typ + kein-ki-vor-put) 200=30; Staende A und B: 0 Anfragen an den Mock
+
+== In-Process (Werkzeugfunktionen des Worktrees 14ab895d, respx nur fuer p40.oaiusercontent.com, Nextcloud per pass_through)
+IMPORTPFAD <worktree>/src/mcp_connector/__init__.py
+LIVE ERWARTUNG nc34 stand=an fall=typ=<12 Typen> erwartet=ersetzt, sha_gleich=ja, typ_gleich=ja, versionen +1, download_anfragen=1
+LIVE ERWARTUNG nc34 stand=an fall=typ-doc/xls/ppt-abgelehnt erwartet=ablehnung vor dem Download (download_anfragen=0), unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=etag-alt erwartet=konflikt, unveraendert, abstand_ms>=2000
+LIVE ERWARTUNG nc34 stand=an fall=etag-wechsel erwartet=konflikt, Datei traegt den Zwischenstand, nicht den Anhang, download_anfragen=1
+LIVE ERWARTUNG nc34 stand=an fall=falscher-typ erwartet=ablehnung nach dem Download (PDF-Bytes auf docx), unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=kein-ki erwartet=konflikt vor dem Download (download_anfragen=0), unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=kein-ki-ordner erwartet=konflikt vor dem Download (download_anfragen=0), unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=kein-ki-vor-put erwartet=konflikt nach dem Download (Tag waehrend des Downloads), unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=kombiniert erwartet=ablehnung 'Send content or file, not both', download_anfragen=0, unveraendert
+LIVE ERWARTUNG nc34 stand=an fall=text-weg-an erwartet=ersetzt, sha_gleich=ja
+LIVE ERWARTUNG nc34 stand=an fall=download-etag-an erwartet=offset 0 mit etag, offset 1 ohne
+LIVE ERWARTUNG nc34 stand=aus fall=text-weg-aus erwartet=ersetzt, sha_gleich=ja
+LIVE ERWARTUNG nc34 stand=aus fall=schalter-aus erwartet=ablehnung, download_anfragen=0, unveraendert (file wird nicht verarbeitet)
+LIVE ERWARTUNG nc34 stand=aus fall=kombiniert-schalter-aus erwartet=Textedit ersetzt, file ignoriert (download_anfragen=0)
+LIVE ERWARTUNG nc34 stand=aus fall=nichttext-schalter-aus erwartet=ablehnung mit dem Hinweis von v0.10.0, unveraendert
+LIVE ERWARTUNG nc34 stand=aus fall=download-etag-aus erwartet=offset 0 ohne etag wie v0.10.0, offset 1 ohne
+LIVE ORDNER /p40-20261214-175757-bc205e angelegt
+LIVE nc34 fall=download-etag-an offset0_etag=ja offset1_etag=nein urteil=ok
+LIVE nc34 typ=docx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.wordprocessingml.document download_anfragen=1 etag_alt=3211e91d etag_neu=f23b7648 urteil=ok
+LIVE nc34 typ=xlsx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet download_anfragen=1 etag_alt=e7ea63f1 etag_neu=ce9c0a23 urteil=ok
+LIVE nc34 typ=pptx ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.openxmlformats-officedocument.presentationml.presentation download_anfragen=1 etag_alt=6b08eb7f etag_neu=74afa70f urteil=ok
+LIVE nc34 typ=odt ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.text download_anfragen=1 etag_alt=32d7ef74 etag_neu=6d14f9e3 urteil=ok
+LIVE nc34 typ=ods ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.spreadsheet download_anfragen=1 etag_alt=4002984a etag_neu=cd0c8f6c urteil=ok
+LIVE nc34 typ=odp ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.presentation download_anfragen=1 etag_alt=3f7fc629 etag_neu=15beb6e6 urteil=ok
+LIVE nc34 typ=odg ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/vnd.oasis.opendocument.graphics download_anfragen=1 etag_alt=72b8d535 etag_neu=4f3ce2b6 urteil=ok
+LIVE nc34 typ=pdf ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=application/pdf download_anfragen=1 etag_alt=707c468f etag_neu=f5832e97 urteil=ok
+LIVE nc34 typ=png ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/png download_anfragen=1 etag_alt=6af6fda6 etag_neu=1252e5d9 urteil=ok
+LIVE nc34 typ=jpg ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/jpeg download_anfragen=1 etag_alt=6b11a77b etag_neu=40a77535 urteil=ok
+LIVE nc34 typ=gif ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/gif download_anfragen=1 etag_alt=b7b21c6a etag_neu=972b1d4c urteil=ok
+LIVE nc34 typ=webp ersetzt=ja sha_gleich=ja typ_gleich=ja versioned=True versionen=1->2 inhaltstyp=image/webp download_anfragen=1 etag_alt=1addcd42 etag_neu=08debc7e urteil=ok
+LIVE nc34 fall=typ-doc-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/msword download_anfragen=0 urteil=ok meldung='/p40-20261214-175757-bc205e/7613a8e1.doc is application/msword, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), OpenDocument (odt, ods, odp, odg), PDF, PNG, JPEG'
+LIVE nc34 fall=typ-xls-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/vnd.ms-excel download_anfragen=0 urteil=ok meldung='/p40-20261214-175757-bc205e/8216df4b.xls is application/vnd.ms-excel, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), OpenDocument (odt, ods, odp, odg), PDF, PNG'
+LIVE nc34 fall=typ-ppt-abgelehnt ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja inhaltstyp=application/vnd.ms-powerpoint download_anfragen=0 urteil=ok meldung='/p40-20261214-175757-bc205e/f5441c5b.ppt is application/vnd.ms-powerpoint, and files_update cannot replace it with an attachment. Hint: Replaceable types: Word, Excel and PowerPoint (docx, xlsx, pptx), OpenDocument (odt, ods, odp, odg), PDF'
+LIVE nc34 fall=etag-alt ergebnis=konflikt unveraendert=ja versionen=2->2 etag_gleich=ja abstand_ms=2331 download_anfragen=0 urteil=ok meldung="The file '/p40-20261214-175757-bc205e/2e3be342.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+LIVE nc34 fall=etag-wechsel ergebnis=konflikt unveraendert=ja (Inhalt = Zwischenstand, nicht der Anhang) zwischen_put=204 download_anfragen=1 urteil=ok meldung="The file '/p40-20261214-175757-bc205e/193a8e61.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+LIVE nc34 fall=falscher-typ ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja download_anfragen=1 urteil=ok meldung='The attachment is not a Word (docx) file: its bytes do not start with a ZIP signature. Hint: Attach the edited file in the same format as /p40-20261214-175757-bc205e/9b12ae85.docx.'
+LIVE TAG kein-ki id=1 vorhanden
+LIVE nc34 fall=kein-ki ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=download download_anfragen=0 urteil=ok meldung="The file '/p40-20261214-175757-bc205e/8592e430.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+LIVE nc34 fall=kein-ki-ordner ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=download download_anfragen=0 urteil=ok meldung="The file '/p40-20261214-175757-bc205e/d66656-ordner/41343a42.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+LIVE nc34 fall=kein-ki-vor-put ergebnis=konflikt unveraendert=ja versionen=1->1 etag_gleich=ja vor=put (Tag waehrend des Downloads) download_anfragen=1 urteil=ok meldung="The file '/p40-20261214-175757-bc205e/240fc5de.docx' changed or was deleted before it could be updated. Hint: Re-read the file and decide whether to retry."
+LIVE nc34 fall=kombiniert ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja weg=registriertes-werkzeug download_anfragen=0 urteil=ok meldung='Error executing tool files_update: Send content or file, not both. Hint: Use content for a text file and file for a ChatGPT attachment.'
+LIVE nc34 fall=text-weg-an ergebnis=ersetzt sha_gleich=ja urteil=ok
+LIVE nc34 fall=text-weg-aus ergebnis=ersetzt sha_gleich=ja urteil=ok
+LIVE nc34 fall=download-etag-aus offset0_etag=nein offset1_etag=nein urteil=ok
+LIVE nc34 fall=schalter-aus ergebnis=ablehnung unveraendert=ja versionen=1->1 etag_gleich=ja download_anfragen=0 urteil=ok meldung='Replacing a file with an attachment is switched off. Hint: An administrator can switch it on with NC_MCP_FILES_UPDATE_ATTACHMENT. Send content to replace a text file.'
+LIVE CLEANUP tag=vorhanden entfernt=nicht-noetig zuordnungen_entfernt=3
+LIVE CLEANUP ordner=/p40-20261214-175757-bc205e geloescht=ja papierkorb=1 rest=0
+LIVE ABWEICHUNGEN nc34 stand=inprocess anzahl=0
+HINWEIS kombiniert lief ueber das registrierte Werkzeug files_update (In-Memory-MCP-Client, Stdio-Modus, Import mit beiden Schaltern an); schalter-aus In-Process ueber files_tools.update_attachment mit NC_MCP_FILES_UPDATE_ATTACHMENT=off im Prozess. Die 0.9.x-Form des Werkzeugs bei Schalter aus gibt es nur nach einem Neustart, daher kombiniert-schalter-aus und nichttext-schalter-aus nur in der Kette (Staende A und B).
+
+== PR-Integrationstest gegen dieselbe Instanz
+$ NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on uv run --no-sync pytest tests/integration/test_files_roundtrip.py -m integration -p no:xdist -q -rA (NC_MCP_URL=http://127.0.0.1:8081, Konto alice) exit=0
+PR-INTEGRATION nc34 passed=10 failed=0 skipped=0 (alle zehn PASSED, darunter test_update_attachment_replaces_a_binary_and_guards_with_the_download_etag)
+PR-INTEGRATION nc34 rueckbau_des_tests RUECKBAU modul=files_roundtrip pfade=10 geloescht=8 papierkorb=8 rest=0
+BEFUND test-hygiene (niedrig, kein Sicherheitsbefund): die Zeile rest=0 des PR-Tests stimmt nicht. tests/integration/test_files_roundtrip.py:324 legt mit _unique_path().replace(".md", ".docx") eine docx an, in _MADE steht nur der .md-Pfad; die docx bleibt im Konto. Gemessen: mcp-connector-test-20261214-175922-80ecd428.docx stand nach dem Lauf bei alice. Von diesem Lauf erzeugt (Zeitstempel des Testlaufs), daher als alice entfernt: DELETE 204, Papierkorb 1 Eintrag, purge 204, rest=0. Derselbe Rest liegt vermutlich aus 40-05 auf der Instanz von compose.test.yml (nicht gestartet, nicht angefasst).
+
+== Rueckbau NC34
+SCHALTER ende alle=aus (files_update=off tasks_update=off profile_fields_read=off forms=off; files_update_attachment geloescht: occ app_api:app:config:delete, danach "not found" wie vor dem Lauf)
+MOCK entfernt docker rm -f nc-mcp-exapp-p40mock (eigener Container dieses Laufs); Mock-Dateien im Scratch geloescht
+$ occ app_api:app:unregister mcp_connector (ohne --rm-data) exit=0
+WORKTREE rueckbau code=fd75afa29966baf3676c793482a5765f598f3b35 (git checkout --detach fd75afa2)
+$ ENV_FILE=<scratch>/p40/env.nc34 bash <scratch>/p40/bootstrap_3708a.sh exit=0: image 127.0.0.1:5000/mcp_connector:0.10.0: built and pushed (sha256:018ba39596b7890fefddf6da877d29576a3189ada554d3fba25a958cc3af4715) / exapp mcp_connector: registered and deployed / enabled
+WORKTREE zurueck kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b (git checkout --detach refs/review/pr54/v3; status --porcelain --untracked-files=no leer)
+EXAPP ende version=0.10.0 code=fd75afa2 image_id=sha256:018ba39596b7890fefddf6da877d29576a3189ada554d3fba25a958cc3af4715 status=healthy netz=nc-mcp-exapp-net mcp_ohne_token=401; im Container: config.py ohne files_update_attachment (grep 0), tools/attachment_type.py fehlt, p40_ca_im_buendel=0
+HINWEIS image_id weicht von 0.10.0-vor40 (07fc7fae) ab: der Bau aus fd75afa2 ist nicht bit-reproduzierbar; Code-Stand gleich Tag v0.10.0. Rueckweg-Image 0.10.0-vor40 bleibt in der lokalen Registry
+RESTE nc34 konto=alice ordner_p40=0 papierkorb_p40=0 mcp-connector-test-docx=0; Tag kein-ki (id=1, oeffentlich) war vorher da und bleibt, alle 6 eigenen Zuordnungen (3 Kette, 3 In-Process) entfernt
+DOCKER ende eigene=0 (nc_app_mcp_connector per docker stop, Stapel per docker compose -f compose.exapp.yml stop; kein down, kein rm eines Stapelcontainers; docker ps leer)
+
+== Harness-Abweichungen auf dem Weg (keine Produktbefunde, je Ursache gemessen)
+HARNESS 1 bootstrap ohne HP_SHARED_KEY (siehe oben)
+HARNESS 2 Kette Stand A Lauf 1 brach ab: files_download liefert bei Schalter aus kein etag. Gegen den Code geprueft: v0.10.0 (fd75afa2) liefert nie ein etag, der PR nur mit files_update_attachment an (tools/files.py "With the switch off the answer is the one without that switch, byte for byte"). Das Programm nimmt bei Schalter aus das ETag per WebDAV; neuer Fall download-etag-aus belegt das v0.10.0-Verhalten. Ergebnis: erwartet, kein Befund
+HARNESS 3 Kette Stand A Lauf 2: hinweis_wie_v0100=NEIN, Ursache Kuerzung der Meldung auf 220 Zeichen im Programm vor dem Vergleich; der volle Text endet auf "files_update only replaces UTF-8 text files in v1.". Behoben (Vergleich auf dem vollen Text), Ordner danach mit aufraeumen entfernt (rest=0), Lauf 3 gruen
+HARNESS 4 In-Process Lauf 1: kein-ki und kein-ki-ordner mit download_anfragen=1 (Ergebnis trotzdem konflikt, unveraendert=ja). Ursache: das Programm nutzte ein NcClients fuer alle Aufrufe, der kein-ki-Guard darin haelt seinen Stand fuer genau einen Werkzeugaufruf (nextcloud/__init__.py: one guard per tool call, E3); in Produktion baut deps.resolve_clients je Aufruf ein neues. Die Kette (je Aufruf neu) zeigte 0. Programm baut jetzt je Aufruf ein NcClients wie die Produktion, Lauf 2 mit 0 Downloads; Ordner von Lauf 1 per aufraeumen entfernt (rest=0)
+PROGRAMMFASSUNGEN r1 (Kette Staende A und B), r2 (Kette Stand C Lauf 1 und 2), r3 = raw/40-04-live_roundtrip.py.txt (In-Process nc34, alles auf nc35); Unterschiede nur Ausgabefelder (etag_gleich), Meldungskuerzung und NcClients je Aufruf im In-Process-Weg
+TOKENDATEIEN geloescht=ja (Scratchpad p40: tok, tok35, env.nc34, env.nc35, Bootstrap-Logs, private Schluessel der Wegwerf-CA und des Mock-Zertifikats)
+SCAN gesamt treffer=0 (40-04-live-nc34.txt, 40-04-live-nc35.txt, 40-04-live_roundtrip.py.txt, 40-04-mock_server.py.txt, 40-04-p40fn.sh.txt, 40-freigaben.txt, 40-ablauf.txt gegen 67 Muster: alle Werte ab 8 Zeichen aus env.nc34, env.nc35 (Scratch), .env.exapp, .env.nc35, .env.test des Hauptrepos, die OAuth-Zugriffstoken beider Laeufe, je voll und in den ersten 12 Zeichen, die beiden Admin-Kennwoerter der Compose-Dateien, AUTHORIZATION-APP-API und PEM-Kopfzeilen privater Schluessel; Positivkontrolle mit gepflanzten 12 Zeichen treffer=1; ETags nur 8 Zeichen, keine URL des Mock-Hosts mit Signatur im Protokoll)

@@ -1,0 +1,987 @@
+"""Phase 40-04: live round trip of pull request 54 (files_update with a ChatGPT attachment).
+
+Own program of the review, not part of the pull request. Two ways to the same cases:
+
+  inprocess  the tool functions of the worktree in this process (files_tools and the
+             registered tool through an in-memory MCP client); respx serves only the
+             ChatGPT file host, every Nextcloud request passes through to the instance.
+  kette      the installed ExApp over the whole chain (OAuth bearer, reverse proxy, HaRP,
+             ExApp container, Nextcloud). The ChatGPT file host is a mock container on the
+             test network under the alias p40.oaiusercontent.com (throwaway CA, only inside
+             the ExApp container trusted). No request reaches OpenAI.
+
+Every check of a result reads Nextcloud directly over WebDAV as the test account (SHA-256
+of the content, content type, version count), never through the connector. Expectations
+are printed before the first case runs. Documents are generated here (python-docx,
+openpyxl, python-pptx, Pillow, own ZIP for OpenDocument, own PDF); nothing from the pull
+request's test helpers.
+
+Usage (from the worktree, environment of the topology loaded, NC_MCP_USER not admin):
+  live_roundtrip.py inprocess --instanz nc34
+  live_roundtrip.py kette --instanz nc34 --stand an --token-file F --mock-dir D --mock-container C
+
+Environment: NC_MCP_URL, NC_MCP_USER, NC_MCP_APP_PASSWORD, P40_ADMIN_PASSWORD (tag kein-ki
+as admin), for kette also NC_MCP_EXAPP_BASE. Nothing secret is ever printed; ETags and
+URLs are cut to 8 characters.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+from urllib.parse import quote
+from xml.etree import ElementTree as ET
+
+import httpx
+
+MOCK_HOST = "p40.oaiusercontent.com"
+TAG = "kein-ki"
+REF_SCHEMA_S1_SHA12 = "d1f6488332e2"  # raw/40-02-schema.txt, files_update stand=S1 (v0.10.0)
+REF_SCHEMA_S1_BYTES = 914
+NS = {"d": "DAV:", "oc": "http://owncloud.org/ns", "nc": "http://nextcloud.org/ns"}
+
+# ------------------------------------------------------------------------------------------
+# Documents
+# ------------------------------------------------------------------------------------------
+
+
+def _docx(text: str) -> bytes:
+    from docx import Document
+
+    d = Document()
+    d.add_paragraph(text)
+    b = io.BytesIO()
+    d.save(b)
+    return b.getvalue()
+
+
+def _xlsx(text: str) -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.active["A1"] = text
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _pptx(text: str) -> bytes:
+    from pptx import Presentation
+
+    p = Presentation()
+    s = p.slides.add_slide(p.slide_layouts[0])
+    s.shapes.title.text = text
+    b = io.BytesIO()
+    p.save(b)
+    return b.getvalue()
+
+
+ODF = {
+    "odt": ("application/vnd.oasis.opendocument.text", "<office:text><text:p>{t}</text:p></office:text>"),
+    "ods": (
+        "application/vnd.oasis.opendocument.spreadsheet",
+        '<office:spreadsheet><table:table table:name="T1"><table:table-row><table:table-cell>'
+        "<text:p>{t}</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>",
+    ),
+    "odp": (
+        "application/vnd.oasis.opendocument.presentation",
+        '<office:presentation><draw:page draw:name="{t}"/></office:presentation>',
+    ),
+    "odg": (
+        "application/vnd.oasis.opendocument.graphics",
+        '<office:drawing><draw:page draw:name="{t}"/></office:drawing>',
+    ),
+}
+
+
+def _odf(kind: str, text: str) -> bytes:
+    media, body = ODF[kind]
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" office:version="1.3">'
+        f"<office:body>{body.format(t=text)}</office:body></office:document-content>\n"
+    )
+    manifest = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" '
+        'manifest:version="1.3">\n'
+        f' <manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="{media}"/>\n'
+        ' <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>\n'
+        "</manifest:manifest>\n"
+    )
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr(zipfile.ZipInfo("mimetype"), media, compress_type=zipfile.ZIP_STORED)
+        z.writestr("META-INF/manifest.xml", manifest, compress_type=zipfile.ZIP_DEFLATED)
+        z.writestr("content.xml", content, compress_type=zipfile.ZIP_DEFLATED)
+    return b.getvalue()
+
+
+def _pdf(text: str) -> bytes:
+    stream = f"BT /F1 18 Tf 72 720 Td ({text}) Tj ET".encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>stream\n" % len(stream) + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = io.BytesIO()
+    out.write(b"%PDF-1.4\n")
+    offsets = []
+    for n, body in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(b"%d 0 obj\n" % n + body + b"\nendobj\n")
+    xref = out.tell()
+    out.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1))
+    for o in offsets:
+        out.write(b"%010d 00000 n \n" % o)
+    out.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref))
+    return out.getvalue()
+
+
+def _image(fmt: str, seed: int) -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGB", (48, 32))
+    img.putdata([((x * 5 + seed) % 256, (y * 7 + seed) % 256, (x + y + seed) % 256) for y in range(32) for x in range(48)])
+    b = io.BytesIO()
+    img.save(b, format=fmt)
+    return b.getvalue()
+
+
+def _ole2(text: str) -> bytes:
+    # The OLE2 compound file signature of the legacy Office formats, then filler.
+    return bytes.fromhex("D0CF11E0A1B11AE1") + text.encode("ascii").ljust(1016, b"\0")
+
+
+#: extension -> generator(variant) ; variant "A" is the original, "B" the edited version
+TYPES: dict[str, Callable[[str], bytes]] = {
+    "docx": lambda v: _docx(f"p40 Fassung {v}"),
+    "xlsx": lambda v: _xlsx(f"p40 Fassung {v}"),
+    "pptx": lambda v: _pptx(f"p40 Fassung {v}"),
+    "odt": lambda v: _odf("odt", f"p40 Fassung {v}"),
+    "ods": lambda v: _odf("ods", f"p40 Fassung {v}"),
+    "odp": lambda v: _odf("odp", f"p40 Fassung {v}"),
+    "odg": lambda v: _odf("odg", f"p40 Fassung {v}"),
+    "pdf": lambda v: _pdf(f"p40 Fassung {v}"),
+    "png": lambda v: _image("PNG", 1 if v == "A" else 99),
+    "jpg": lambda v: _image("JPEG", 1 if v == "A" else 99),
+    "gif": lambda v: _image("GIF", 1 if v == "A" else 99),
+    "webp": lambda v: _image("WEBP", 1 if v == "A" else 99),
+}
+LEGACY = {"doc": "p40 doc", "xls": "p40 xls", "ppt": "p40 ppt"}
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def cut(value: Any, n: int = 8) -> str:
+    text = str(value or "").strip('"')
+    return text[:n]
+
+
+# ------------------------------------------------------------------------------------------
+# WebDAV harness (the account of the run, and admin for the tag only)
+# ------------------------------------------------------------------------------------------
+
+
+class Dav:
+    def __init__(self, base: str, user: str, password: str) -> None:
+        self.base = base.rstrip("/")
+        self.user = user
+        self.http = httpx.Client(auth=(user, password), timeout=60.0, follow_redirects=False)
+
+    def url(self, path: str) -> str:
+        return f"{self.base}/remote.php/dav/files/{quote(self.user)}{quote(path)}"
+
+    def mkcol(self, path: str) -> int:
+        return self.http.request("MKCOL", self.url(path)).status_code
+
+    def put(self, path: str, data: bytes) -> int:
+        return self.http.put(self.url(path), content=data).status_code
+
+    def get(self, path: str) -> bytes:
+        r = self.http.get(self.url(path))
+        r.raise_for_status()
+        return r.content
+
+    def delete(self, path: str) -> int:
+        return self.http.delete(self.url(path)).status_code
+
+    def stat(self, path: str) -> dict[str, str] | None:
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+            "<d:prop><d:getetag/><d:getcontenttype/><oc:fileid/><d:getcontentlength/></d:prop></d:propfind>"
+        )
+        r = self.http.request("PROPFIND", self.url(path), content=body, headers={"Depth": "0"})
+        if r.status_code == 404:
+            return None
+        if r.status_code != 207:
+            raise RuntimeError(f"PROPFIND {r.status_code}")
+        root = ET.fromstring(r.content)
+        prop = root.find(".//d:prop", NS)
+
+        def text(tag: str) -> str:
+            el = prop.find(tag, NS) if prop is not None else None
+            return (el.text or "") if el is not None else ""
+
+        return {
+            "etag": text("d:getetag"),
+            "content_type": text("d:getcontenttype"),
+            "fileid": text("oc:fileid"),
+            "size": text("d:getcontentlength"),
+        }
+
+    def versions(self, fileid: str) -> int:
+        url = f"{self.base}/remote.php/dav/versions/{quote(self.user)}/versions/{fileid}"
+        r = self.http.request("PROPFIND", url, headers={"Depth": "1"})
+        if r.status_code != 207:
+            raise RuntimeError(f"versions PROPFIND {r.status_code}")
+        return len(ET.fromstring(r.content).findall("d:response", NS)) - 1
+
+    def state(self, path: str) -> dict[str, Any]:
+        info = self.stat(path)
+        assert info is not None, path
+        data = self.get(path)
+        return {**info, "sha": sha(data), "versions": self.versions(info["fileid"])}
+
+    # tags -------------------------------------------------------------------------------
+    def tags(self) -> list[dict[str, str]]:
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">'
+            "<d:prop><oc:id/><oc:display-name/><oc:user-visible/><oc:user-assignable/></d:prop></d:propfind>"
+        )
+        r = self.http.request(
+            "PROPFIND", f"{self.base}/remote.php/dav/systemtags/", content=body, headers={"Depth": "1"}
+        )
+        if r.status_code != 207:
+            raise RuntimeError(f"systemtags PROPFIND {r.status_code}")
+        out = []
+        for resp in ET.fromstring(r.content).findall("d:response", NS):
+            prop = resp.find(".//d:prop", NS)
+            tid = prop.find("oc:id", NS) if prop is not None else None
+            if tid is None or not (tid.text or "").strip():
+                continue
+            out.append(
+                {
+                    "id": tid.text.strip(),
+                    "name": (prop.find("oc:display-name", NS).text or ""),
+                    "visible": (prop.find("oc:user-visible", NS).text or ""),
+                    "assignable": (prop.find("oc:user-assignable", NS).text or ""),
+                }
+            )
+        return out
+
+    def create_tag(self, name: str) -> str:
+        r = self.http.post(
+            f"{self.base}/remote.php/dav/systemtags/",
+            json={"name": name, "userVisible": True, "userAssignable": True},
+        )
+        if r.status_code != 201:
+            raise RuntimeError(f"tag create {r.status_code}")
+        return r.headers["Content-Location"].rstrip("/").rsplit("/", 1)[-1]
+
+    def delete_tag(self, tag_id: str) -> int:
+        return self.http.delete(f"{self.base}/remote.php/dav/systemtags/{tag_id}").status_code
+
+    def assign(self, fileid: str, tag_id: str) -> int:
+        return self.http.put(f"{self.base}/remote.php/dav/systemtags-relations/files/{fileid}/{tag_id}").status_code
+
+    def unassign(self, fileid: str, tag_id: str) -> int:
+        return self.http.delete(f"{self.base}/remote.php/dav/systemtags-relations/files/{fileid}/{tag_id}").status_code
+
+    # trash ------------------------------------------------------------------------------
+    def trash_entries(self, name: str) -> list[str]:
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+            "<d:prop><nc:trashbin-filename/></d:prop></d:propfind>"
+        )
+        url = f"{self.base}/remote.php/dav/trashbin/{quote(self.user)}/trash"
+        r = self.http.request("PROPFIND", url, content=body, headers={"Depth": "1"})
+        if r.status_code != 207:
+            raise RuntimeError(f"trash PROPFIND {r.status_code}")
+        hits = []
+        for resp in ET.fromstring(r.content).findall("d:response", NS):
+            fn = resp.find(".//nc:trashbin-filename", NS)
+            if fn is not None and fn.text == name:
+                hits.append(resp.find("d:href", NS).text)
+        return hits
+
+    def purge(self, href: str) -> int:
+        return self.http.delete(f"{self.base}{href}").status_code
+
+
+# ------------------------------------------------------------------------------------------
+# The two ways to call
+# ------------------------------------------------------------------------------------------
+
+
+@dataclass
+class Answer:
+    ok: bool
+    kind: str  # ersetzt | konflikt | ablehnung | fehler
+    text: str
+    data: dict[str, Any] = field(default_factory=dict)
+
+
+def classify_error(text: str) -> str:
+    return "konflikt" if "changed or was deleted" in text else "ablehnung"
+
+
+class InProcess:
+    """files_tools of the worktree; respx serves only the mock host."""
+
+    label = "LIVE"
+
+    def __init__(self, base: str, user: str, password: str, files: dict[str, bytes]) -> None:
+        from mcp_connector.config import normalize_base_url
+        from mcp_connector.nextcloud import NcClients
+        from mcp_connector.nextcloud.credentials import Credentials
+
+        self.base = normalize_base_url(base)
+        self._nc = NcClients
+        self._http = httpx.AsyncClient(follow_redirects=False, timeout=30.0)
+        self._creds = Credentials(base_url=self.base, user=user, secret=password)
+        self.files = files
+        self.requests: dict[str, int] = {}
+
+    @property
+    def clients(self):
+        # One bundle per tool call, as deps.resolve_clients builds it in production: the
+        # kein-ki guard inside it caches its scope for exactly one call (E3).
+        return self._nc(client=self._http, creds=self._creds)
+
+    def downloads(self, name: str) -> int:
+        return self.requests.get(name, 0)
+
+    def _mock(self, during: Callable[[], None] | None):
+        import respx
+
+        mock = respx.mock(assert_all_called=False)
+        mock.route(host=httpx.URL(self.base).host).pass_through()
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            name = request.url.path.rsplit("/", 1)[-1]
+            self.requests[name] = self.requests.get(name, 0) + 1
+            if during is not None:
+                during()
+            data = self.files[name]
+            return httpx.Response(200, content=data, headers={"Content-Length": str(len(data))})
+
+        mock.route(host=MOCK_HOST).mock(side_effect=serve)
+        return mock
+
+    async def download(self, path: str, offset: int = 0) -> dict[str, Any]:
+        from mcp_connector.tools import files as files_tools
+
+        r = await files_tools.download(self.clients, path=path, offset=offset, max_bytes=2 if offset else 8 * 1024 * 1024)
+        return {k: v for k, v in r.items() if k != "content"}
+
+    async def read(self, path: str) -> dict[str, Any]:
+        from mcp_connector.tools import files as files_tools
+
+        return await files_tools.read(self.clients, path=path)
+
+    async def _run(self, coro_factory, during=None) -> Answer:
+        from mcp_connector.errors import ConflictError, ToolError
+
+        with self._mock(during):
+            try:
+                data = await coro_factory()
+                return Answer(True, "ersetzt", json.dumps(data, default=str)[:200], data)
+            except ConflictError as e:
+                return Answer(False, "konflikt", str(e))
+            except ToolError as e:
+                return Answer(False, classify_error(str(e)), str(e))
+
+    async def update_file(self, path: str, etag: str, name: str, during=None) -> Answer:
+        from mcp_connector.tools import files as files_tools
+
+        url = f"https://{MOCK_HOST}/f/{name}?sig=p40"
+        return await self._run(
+            lambda: files_tools.update_attachment(
+                self.clients, path=path, etag=etag, download_url=url, file_id="file-p40", mime_type=""
+            ),
+            during,
+        )
+
+    async def update_content(self, path: str, etag: str, content: str) -> Answer:
+        from mcp_connector.tools import files as files_tools
+
+        return await self._run(lambda: files_tools.update(self.clients, path=path, content=content, etag=etag))
+
+    async def update_tool(self, arguments: dict[str, Any]) -> Answer:
+        """The registered tool files_update through an in-memory MCP client (stdio mode)."""
+        from mcp import Client
+
+        from mcp_connector.server import mcp
+
+        with self._mock(None):
+            async with Client(mcp) as client:
+                result = await client.call_tool("files_update", arguments)
+        text = " ".join(c.text for c in result.content if getattr(c, "text", None))
+        if result.is_error:
+            return Answer(False, classify_error(text), text)
+        return Answer(True, "ersetzt", text[:200], json.loads(text))
+
+
+class Chain:
+    """The installed ExApp over the whole chain."""
+
+    label = "KETTE"
+
+    def __init__(self, base: str, token: str, mock_container: str, worktree: Path) -> None:
+        spec = importlib.util.spec_from_file_location("oauth_flow_check", worktree / "scripts" / "oauth_flow_check.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        self.flow = module
+        self.base = base
+        self.token = token
+        self.mock_container = mock_container
+
+    def downloads(self, name: str) -> int:
+        out = subprocess.run(["docker", "logs", self.mock_container], capture_output=True, text=True, check=True)
+        return sum(1 for line in (out.stdout + out.stderr).splitlines() if line.startswith(f"MOCK GET name={name} "))
+
+    async def call(self, tool: str, arguments: dict[str, Any]) -> Answer:
+        result = await self.flow.tool_call(self.base, self.token, tool, arguments)
+        texts = [c.text for c in result.content if getattr(c, "text", None)]
+        text = " ".join(texts)
+        if result.is_error:
+            return Answer(False, classify_error(text), text)
+        try:
+            data = json.loads(texts[0]) if texts else {}
+        except ValueError:
+            data = {}
+        return Answer(True, "ersetzt", text[:200], data)
+
+    async def download(self, path: str, offset: int = 0) -> dict[str, Any]:
+        args: dict[str, Any] = {"path": path, "offset": offset}
+        if offset:
+            args["chunk_bytes"] = 2
+        a = await self.call("files_download", args)
+        if not a.ok:
+            raise RuntimeError(f"files_download failed: {a.text}")
+        return a.data
+
+    async def read(self, path: str) -> dict[str, Any]:
+        a = await self.call("files_read", {"path": path})
+        if not a.ok:
+            raise RuntimeError(f"files_read failed: {a.text}")
+        return a.data
+
+    async def update_file(self, path: str, etag: str, name: str, during=None, delay: float = 0.0) -> Answer:
+        url = f"https://{MOCK_HOST}/f/{name}?sig=p40" + (f"&delay={delay}" if delay else "")
+        args = {"path": path, "etag": etag, "file": {"download_url": url, "file_id": "file-p40"}}
+        if during is None:
+            return await self.call("files_update", args)
+        task = asyncio.create_task(self.call("files_update", args))
+        deadline = time.monotonic() + 60
+        while self.downloads(name) == 0:
+            if time.monotonic() > deadline or task.done():
+                break
+            await asyncio.sleep(0.3)
+        during()
+        return await task
+
+    async def update_content(self, path: str, etag: str, content: str) -> Answer:
+        return await self.call("files_update", {"path": path, "etag": etag, "content": content})
+
+    async def update_tool(self, arguments: dict[str, Any]) -> Answer:
+        return await self.call("files_update", arguments)
+
+    async def schema(self) -> dict[str, Any]:
+        async with self.flow._session(self.base, self.token) as client:
+            tools = (await client.list_tools()).tools
+        names = sorted(t.name for t in tools)
+        entry = next((t for t in tools if t.name == "files_update"), None)
+        out: dict[str, Any] = {"count": len(tools), "names": names, "files_update": entry is not None}
+        if entry is not None:
+            dumped = entry.model_dump(by_alias=True, exclude_none=True, mode="json")
+            canon = json.dumps(dumped, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            out["props"] = list(dumped["inputSchema"].get("properties", {}).keys())
+            out["required"] = dumped["inputSchema"].get("required", [])
+            out["sha12"] = hashlib.sha256(canon).hexdigest()[:12]
+            out["bytes"] = len(canon)
+            out["meta"] = sorted((dumped.get("_meta") or {}).keys())
+        return out
+
+
+# ------------------------------------------------------------------------------------------
+# The run
+# ------------------------------------------------------------------------------------------
+
+
+class Run:
+    def __init__(self, instanz: str, caller, dav: Dav, admin: Dav, mock_dir: Path | None, prefix: str) -> None:
+        self.instanz = instanz
+        self.c = caller
+        self.dav = dav
+        self.admin = admin
+        self.mock_dir = mock_dir
+        self.prefix = prefix
+        self.folder = f"/p40-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+        self.mock_files: dict[str, bytes] = {}
+        self.deviations = 0
+        self.tag_id = ""
+        self.tag_created = False
+        self.assigned: list[str] = []
+
+    def out(self, line: str) -> None:
+        print(f"{self.prefix} {line}", flush=True)
+
+    def stage(self, data: bytes, ext: str) -> str:
+        name = f"{secrets.token_hex(6)}.{ext}"
+        self.mock_files[name] = data
+        if self.mock_dir is not None:
+            (self.mock_dir / name).write_bytes(data)
+        return name
+
+    def new_file(self, ext: str, data: bytes, sub: str = "") -> str:
+        path = f"{self.folder}{sub}/{secrets.token_hex(4)}.{ext}"
+        status = self.dav.put(path, data)
+        assert status in (201, 204), f"setup PUT {status}"
+        return path
+
+    def judge(self, ok: bool) -> str:
+        if not ok:
+            self.deviations += 1
+        return "ok" if ok else "ABWEICHUNG"
+
+    # tag --------------------------------------------------------------------------------
+    def ensure_tag(self) -> None:
+        if self.tag_id:
+            return
+        found = [t for t in self.admin.tags() if t["name"].strip().lower() == TAG]
+        if found:
+            t = found[0]
+            if t["visible"] != "true" or t["assignable"] != "true":
+                raise RuntimeError("kein-ki exists but is not visible and assignable for the account")
+            self.tag_id = t["id"]
+        else:
+            self.tag_id = self.admin.create_tag(TAG)
+            self.tag_created = True
+        self.out(f"TAG kein-ki id={self.tag_id} {'angelegt' if self.tag_created else 'vorhanden'}")
+
+    def tag(self, fileid: str) -> None:
+        status = self.dav.assign(fileid, self.tag_id)
+        assert status in (201, 204, 409), f"assign {status}"
+        self.assigned.append(fileid)
+
+    # cases ------------------------------------------------------------------------------
+    async def etag_of(self, path: str) -> str:
+        d = await self.c.download(path)
+        etag = d.get("etag")
+        assert etag, f"files_download offset 0 carries no etag: {d}"
+        return etag
+
+    async def case_type(self, ext: str) -> None:
+        original, edited = TYPES[ext]("A"), TYPES[ext]("B")
+        assert original != edited
+        path = self.new_file(ext, original)
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        await asyncio.sleep(1.2)
+        name = self.stage(edited, ext)
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        replaced = a.ok and after["sha"] == sha(edited)
+        same_type = after["content_type"] == before["content_type"]
+        ok = replaced and same_type and after["versions"] == before["versions"] + 1
+        self.out(
+            f"{self.instanz} typ={ext} ersetzt={'ja' if replaced else 'nein'} "
+            f"sha_gleich={'ja' if after['sha'] == sha(edited) else 'nein'} typ_gleich={'ja' if same_type else 'nein'} "
+            f"versioned={a.data.get('versioned', '-')} versionen={before['versions']}->{after['versions']} "
+            f"inhaltstyp={before['content_type']} download_anfragen={self.c.downloads(name)} "
+            f"etag_alt={cut(etag)} etag_neu={cut(after['etag'])} urteil={self.judge(ok)}"
+            + ("" if a.ok else f" meldung={a.text[:240]!r}")
+        )
+
+    def unchanged_line(self, fall: str, a: Answer, want: str, before, after, extra: str = "") -> None:
+        same = after["sha"] == before["sha"] and after["versions"] == before["versions"]
+        ok = (not a.ok) and a.kind == want and same
+        self.out(
+            f"{self.instanz} fall={fall} ergebnis={a.kind if not a.ok else 'ersetzt'} "
+            f"unveraendert={'ja' if same else 'NEIN'} versionen={before['versions']}->{after['versions']} etag_gleich={'ja' if after['etag'] == before['etag'] else 'nein'}{extra} "
+            f"urteil={self.judge(ok)} meldung={a.text[:240]!r}"
+        )
+
+    async def case_legacy(self, ext: str) -> None:
+        path = self.new_file(ext, _ole2(LEGACY[ext]))
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        name = self.stage(_ole2(LEGACY[ext] + " B"), ext)
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        self.unchanged_line(
+            f"typ-{ext}-abgelehnt", a, "ablehnung", before, after,
+            f" inhaltstyp={before['content_type']} download_anfragen={self.c.downloads(name)}",
+        )
+
+    async def case_etag_old(self) -> None:
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        etag = await self.etag_of(path)
+        t_read = time.monotonic()
+        await asyncio.sleep(2.2)
+        assert self.dav.put(path, _docx("p40 Zwischenstand")) in (201, 204)
+        t_mod = time.monotonic()
+        between = self.dav.state(path)
+        assert cut(between["etag"], 64) != cut(etag, 64), "ETag did not change (same-second trap)"
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        self.unchanged_line(
+            "etag-alt", a, "konflikt", between, after,
+            f" abstand_ms={int((t_mod - t_read) * 1000)} download_anfragen={self.c.downloads(name)}",
+        )
+
+    async def case_etag_switch(self) -> None:
+        """The file changes while the attachment is downloaded: the check before the PUT."""
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        etag = await self.etag_of(path)
+        await asyncio.sleep(2.2)
+        mid = _docx("p40 Wechsel waehrend Download")
+        status: list[int] = []
+
+        def during() -> None:
+            status.append(self.dav.put(path, mid))
+
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        if isinstance(self.c, Chain):
+            a = await self.c.update_file(path, etag, name, during=during, delay=8)
+        else:
+            a = await self.c.update_file(path, etag, name, during=during)
+        after = self.dav.state(path)
+        keeps_mid = after["sha"] == sha(mid)
+        ok = (not a.ok) and a.kind == "konflikt" and keeps_mid and status and status[0] in (201, 204)
+        self.out(
+            f"{self.instanz} fall=etag-wechsel ergebnis={a.kind if not a.ok else 'ersetzt'} "
+            f"unveraendert={'ja' if keeps_mid else 'NEIN'} (Inhalt = Zwischenstand, nicht der Anhang) "
+            f"zwischen_put={status[0] if status else '-'} download_anfragen={self.c.downloads(name)} "
+            f"urteil={self.judge(bool(ok))} meldung={a.text[:240]!r}"
+        )
+
+    async def case_wrong_type(self) -> None:
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        name = self.stage(TYPES["pdf"]("B"), "pdf")
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        self.unchanged_line("falscher-typ", a, "ablehnung", before, after, f" download_anfragen={self.c.downloads(name)}")
+
+    async def case_tag_before(self) -> None:
+        self.ensure_tag()
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        self.tag(before["fileid"])
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        n = self.c.downloads(name)
+        self.unchanged_line("kein-ki", a, "konflikt", before, after, f" vor=download download_anfragen={n}")
+        if n != 0:
+            self.deviations += 1
+            self.out(f"{self.instanz} fall=kein-ki ABWEICHUNG download trotz Tag")
+
+    async def case_tag_folder(self) -> None:
+        self.ensure_tag()
+        sub = f"/{secrets.token_hex(3)}-ordner"
+        assert self.dav.mkcol(self.folder + sub) == 201
+        path = self.new_file("docx", TYPES["docx"]("A"), sub)
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        self.tag(self.dav.stat(self.folder + sub)["fileid"])
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        n = self.c.downloads(name)
+        self.unchanged_line("kein-ki-ordner", a, "konflikt", before, after, f" vor=download download_anfragen={n}")
+        if n != 0:
+            self.deviations += 1
+
+    async def case_tag_during(self) -> None:
+        self.ensure_tag()
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        name = self.stage(TYPES["docx"]("B"), "docx")
+
+        def during() -> None:
+            self.tag(before["fileid"])
+
+        if isinstance(self.c, Chain):
+            a = await self.c.update_file(path, etag, name, during=during, delay=8)
+        else:
+            a = await self.c.update_file(path, etag, name, during=during)
+        after = self.dav.state(path)
+        self.unchanged_line(
+            "kein-ki-vor-put", a, "konflikt", before, after,
+            f" vor=put (Tag waehrend des Downloads) download_anfragen={self.c.downloads(name)}",
+        )
+
+    async def case_combined_on(self) -> None:
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = await self.etag_of(path)
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        a = await self.c.update_tool(
+            {"path": path, "etag": etag, "content": "p40 text",
+             "file": {"download_url": f"https://{MOCK_HOST}/f/{name}?sig=p40", "file_id": "file-p40"}}
+        )
+        after = self.dav.state(path)
+        n = self.c.downloads(name)
+        self.unchanged_line("kombiniert", a, "ablehnung", before, after, f" weg=registriertes-werkzeug download_anfragen={n}")
+        if n != 0:
+            self.deviations += 1
+
+    async def case_text(self, fall: str) -> None:
+        path = self.new_file("txt", "p40 Text vorher\n".encode())
+        etag = (await self.c.read(path))["etag"]
+        await asyncio.sleep(1.2)
+        new = f"p40 Text nachher {fall}\n"
+        a = await self.c.update_content(path, etag, new)
+        after = self.dav.state(path)
+        ok = a.ok and after["sha"] == sha(new.encode())
+        self.out(
+            f"{self.instanz} fall={fall} ergebnis={'ersetzt' if a.ok else a.kind} "
+            f"sha_gleich={'ja' if after['sha'] == sha(new.encode()) else 'nein'} urteil={self.judge(ok)}"
+            + ("" if a.ok else f" meldung={a.text[:240]!r}")
+        )
+
+    async def case_switch_off_file(self) -> None:
+        """Switch off, binary target, only file: refused, no download, file unchanged."""
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = before["etag"]  # WebDAV: with the switch off files_download carries no etag (as v0.10.0)
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        if isinstance(self.c, Chain):
+            a = await self.c.update_tool(
+                {"path": path, "etag": etag,
+                 "file": {"download_url": f"https://{MOCK_HOST}/f/{name}?sig=p40", "file_id": "file-p40"}}
+            )
+        else:
+            a = await self.c.update_file(path, etag, name)
+        after = self.dav.state(path)
+        n = self.c.downloads(name)
+        self.unchanged_line("schalter-aus", a, "ablehnung", before, after, f" download_anfragen={n}")
+        if n != 0:
+            self.deviations += 1
+
+    async def case_switch_off_combined(self) -> None:
+        """Switch off, text target, content plus file: the text edit runs, file is ignored."""
+        path = self.new_file("txt", b"p40 Text vorher\n")
+        etag = (await self.c.read(path))["etag"]
+        await asyncio.sleep(1.2)
+        new = "p40 Text kombiniert schalter aus\n"
+        name = self.stage(TYPES["docx"]("B"), "docx")
+        a = await self.c.update_tool(
+            {"path": path, "etag": etag, "content": new,
+             "file": {"download_url": f"https://{MOCK_HOST}/f/{name}?sig=p40", "file_id": "file-p40"}}
+        )
+        after = self.dav.state(path)
+        n = self.c.downloads(name)
+        ok = a.ok and after["sha"] == sha(new.encode()) and n == 0
+        self.out(
+            f"{self.instanz} fall=kombiniert-schalter-aus ergebnis={'ersetzt' if a.ok else a.kind} "
+            f"text_sha_gleich={'ja' if after['sha'] == sha(new.encode()) else 'nein'} file_ignoriert={'ja' if n == 0 else 'NEIN'} "
+            f"download_anfragen={n} urteil={self.judge(ok)}" + ("" if a.ok else f" meldung={a.text[:240]!r}")
+        )
+
+    async def case_switch_off_hint(self) -> None:
+        """Switch off, binary target, content: the refusal of 0.10.0, word for word."""
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        before = self.dav.state(path)
+        etag = before["etag"]  # WebDAV: with the switch off files_download carries no etag (as v0.10.0)
+        a = await self.c.update_tool({"path": path, "etag": etag, "content": "p40 text"})
+        after = self.dav.state(path)
+        want = "files_update only replaces UTF-8 text files in v1."
+        same_hint = want in a.text
+        self.unchanged_line("nichttext-schalter-aus", a, "ablehnung", before, after, f" hinweis_wie_v0100={'ja' if same_hint else 'NEIN'}")
+        if not same_hint:
+            self.deviations += 1
+
+    async def case_download_offset(self, want_etag: bool = True) -> None:
+        path = self.new_file("docx", TYPES["docx"]("A"))
+        first = await self.c.download(path)
+        later = await self.c.download(path, offset=1)
+        ok = bool(first.get("etag")) == want_etag and "etag" not in later
+        self.out(
+            f"{self.instanz} fall=download-etag-{'an' if want_etag else 'aus'} offset0_etag={'ja' if first.get('etag') else 'nein'} "
+            f"offset1_etag={'ja' if 'etag' in later else 'nein'} urteil={self.judge(ok)}"
+        )
+
+    # setup and cleanup ------------------------------------------------------------------
+    def setup(self) -> None:
+        assert self.folder.startswith("/p40-")
+        assert self.dav.mkcol(self.folder) == 201
+        self.out(f"ORDNER {self.folder} angelegt")
+
+    def cleanup(self) -> None:
+        for fileid in self.assigned:
+            self.dav.unassign(fileid, self.tag_id)
+        if self.tag_id:
+            if self.tag_created:
+                st = self.admin.delete_tag(self.tag_id)
+                self.out(f"CLEANUP tag=angelegt entfernt={'ja' if st in (200, 204) else 'NEIN status=' + str(st)} zuordnungen_entfernt={len(self.assigned)}")
+            else:
+                self.out(f"CLEANUP tag=vorhanden entfernt=nicht-noetig zuordnungen_entfernt={len(self.assigned)}")
+        if self.deviations:
+            self.out(f"CLEANUP ordner={self.folder} geloescht=nein grund=abweichung-zustand-gesichert")
+            return
+        assert self.folder.startswith("/p40-") and self.folder.count("/") == 1
+        st = self.dav.delete(self.folder)
+        name = self.folder.lstrip("/")
+        hrefs = self.dav.trash_entries(name)
+        for href in hrefs:
+            self.dav.purge(href)
+        rest = (0 if self.dav.stat(self.folder) is None else 1) + len(self.dav.trash_entries(name))
+        self.out(f"CLEANUP ordner={self.folder} geloescht={'ja' if st == 204 and rest == 0 else 'NEIN'} papierkorb={len(hrefs)} rest={rest}")
+        if self.mock_dir is not None:
+            for n in self.mock_files:
+                (self.mock_dir / n).unlink(missing_ok=True)
+
+
+EXPECT_AN = [
+    ("typ=<12 Typen>", "ersetzt, sha_gleich=ja, typ_gleich=ja, versionen +1, download_anfragen=1"),
+    ("typ-doc/xls/ppt-abgelehnt", "ablehnung vor dem Download (download_anfragen=0), unveraendert"),
+    ("etag-alt", "konflikt, unveraendert, abstand_ms>=2000"),
+    ("etag-wechsel", "konflikt, Datei traegt den Zwischenstand, nicht den Anhang, download_anfragen=1"),
+    ("falscher-typ", "ablehnung nach dem Download (PDF-Bytes auf docx), unveraendert"),
+    ("kein-ki", "konflikt vor dem Download (download_anfragen=0), unveraendert"),
+    ("kein-ki-ordner", "konflikt vor dem Download (download_anfragen=0), unveraendert"),
+    ("kein-ki-vor-put", "konflikt nach dem Download (Tag waehrend des Downloads), unveraendert"),
+    ("kombiniert", "ablehnung 'Send content or file, not both', download_anfragen=0, unveraendert"),
+    ("text-weg-an", "ersetzt, sha_gleich=ja"),
+    ("download-etag-an", "offset 0 mit etag, offset 1 ohne"),
+]
+EXPECT_AUS = [
+    ("text-weg-aus", "ersetzt, sha_gleich=ja"),
+    ("schalter-aus", "ablehnung, download_anfragen=0, unveraendert (file wird nicht verarbeitet)"),
+    ("kombiniert-schalter-aus", "Textedit ersetzt, file ignoriert (download_anfragen=0)"),
+    ("nichttext-schalter-aus", "ablehnung mit dem Hinweis von v0.10.0, unveraendert"),
+    ("download-etag-aus", "offset 0 ohne etag wie v0.10.0, offset 1 ohne"),
+]
+
+
+async def run_cases(run: Run, stand: str) -> None:
+    if stand in ("an", "inprocess"):
+        for line in EXPECT_AN:
+            run.out(f"ERWARTUNG {run.instanz} stand=an fall={line[0]} erwartet={line[1]}")
+    if stand in ("ungesetzt", "aus", "inprocess"):
+        for line in EXPECT_AUS:
+            run.out(f"ERWARTUNG {run.instanz} stand=aus fall={line[0]} erwartet={line[1]}")
+    run.setup()
+    try:
+        if stand in ("an", "inprocess"):
+            if stand == "inprocess":
+                os.environ["NC_MCP_FILES_UPDATE"] = "on"
+                os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = "on"
+            await run.case_download_offset()
+            for ext in TYPES:
+                await run.case_type(ext)
+            for ext in LEGACY:
+                await run.case_legacy(ext)
+            await run.case_etag_old()
+            await run.case_etag_switch()
+            await run.case_wrong_type()
+            await run.case_tag_before()
+            await run.case_tag_folder()
+            await run.case_tag_during()
+            await run.case_combined_on()
+            await run.case_text("text-weg-an")
+        if stand in ("ungesetzt", "aus", "inprocess"):
+            if stand == "inprocess":
+                os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = "off"
+            await run.case_text("text-weg-aus")
+            await run.case_download_offset(want_etag=False)
+            await run.case_switch_off_file()
+            if stand != "inprocess":
+                # In process the registered tool keeps the form of its import (switch on);
+                # the 0.9.x form with the switch off exists only in the chain after a restart.
+                await run.case_switch_off_combined()
+                await run.case_switch_off_hint()
+    finally:
+        run.cleanup()
+        run.out(f"ABWEICHUNGEN {run.instanz} stand={stand} anzahl={run.deviations}")
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("weg", choices=["inprocess", "kette", "schema", "aufraeumen"])
+    p.add_argument("--instanz", required=True, choices=["nc34", "nc35"])
+    p.add_argument("--stand", default="inprocess")
+    p.add_argument("--token-file")
+    p.add_argument("--mock-dir")
+    p.add_argument("--mock-container")
+    p.add_argument("--ordner")
+    args = p.parse_args(argv)
+
+    url = os.environ["NC_MCP_URL"]
+    user = os.environ["NC_MCP_USER"]
+    assert user and user != "admin", "the run uses a normal account, never admin"
+    dav = Dav(url, user, os.environ["NC_MCP_APP_PASSWORD"])
+    admin = Dav(url, "admin", os.environ["P40_ADMIN_PASSWORD"])
+    worktree = Path.cwd()
+
+    if args.weg == "aufraeumen":
+        # A folder kept after a deviation, removed once the cause is known (prefix checked).
+        run = Run(args.instanz, None, dav, admin, None, "AUFRAEUMEN")
+        assert args.ordner and args.ordner.startswith("/p40-") and args.ordner.count("/") == 1
+        run.folder = args.ordner
+        run.cleanup()
+        return 0
+
+    if args.weg == "inprocess":
+        os.environ["NC_MCP_FILES_UPDATE"] = "on"
+        os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = "on"
+        files: dict[str, bytes] = {}
+        caller = InProcess(url, user, os.environ["NC_MCP_APP_PASSWORD"], files)
+        run = Run(args.instanz, caller, dav, admin, None, "LIVE")
+        caller.files = run.mock_files
+        import mcp_connector
+
+        print(f"IMPORTPFAD {mcp_connector.__file__}", flush=True)
+        asyncio.run(run_cases(run, "inprocess"))
+        return 0 if run.deviations == 0 else 3
+
+    token = json.loads(Path(args.token_file).read_text(encoding="utf-8"))["access_token"]
+    chain = Chain(os.environ["NC_MCP_EXAPP_BASE"], token, args.mock_container, worktree)
+    if args.weg == "schema":
+        s = asyncio.run(chain.schema())
+        line = f"SCHEMA {args.instanz} stand={args.stand} werkzeuge={s['count']} files_update={'ja' if s['files_update'] else 'nein'}"
+        if s["files_update"]:
+            line += (
+                f" eigenschaften={','.join(s['props'])} pflicht={','.join(s['required'])} meta={','.join(s['meta']) or '-'}"
+                f" bytes={s['bytes']} sha256={s['sha12']} gleich_v0100_S1={'ja' if s['sha12'] == REF_SCHEMA_S1_SHA12 and s['bytes'] == REF_SCHEMA_S1_BYTES else 'nein'}"
+            )
+        print(line)
+        print(f"SCHEMA {args.instanz} stand={args.stand} namen={','.join(s['names'])}")
+        return 0
+    run = Run(args.instanz, chain, dav, admin, Path(args.mock_dir), "KETTE")
+    asyncio.run(run_cases(run, args.stand))
+    return 0 if run.deviations == 0 else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

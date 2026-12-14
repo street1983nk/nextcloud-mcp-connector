@@ -1,0 +1,36 @@
+# Helper functions of phase 40-04, sourced by the shell of the run. NCC names the Nextcloud
+# container of the active instance (nc-mcp-exapp-nc or nc35-nc), BASE the public URL.
+export MSYS_NO_PATHCONV=1
+P40=C:/Users/Student/AppData/Local/Temp/claude/s/842486257931/scratchpad/p40
+WT=C:/Users/Student/nextcloud-mcp-connector-worktrees/pr54
+
+occ() { docker exec -u www-data "$NCC" php occ "$@"; }
+
+# App off and on, then wait until the container is healthy and the MCP endpoint answers 401
+# without a token (the right state of a standing chain, Falle 5).
+app_restart() {
+  local before after
+  before=$(docker inspect nc_app_mcp_connector --format "{{.State.StartedAt}}")
+  occ app_api:app:disable mcp_connector >/dev/null 2>&1
+  occ app_api:app:enable mcp_connector >/dev/null 2>&1
+  local i health code
+  for i in $(seq 1 90); do
+    health=$(docker inspect nc_app_mcp_connector --format '{{.State.Health.Status}}' 2>/dev/null)
+    code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/exapps/mcp_connector/mcp")
+    if [ "$health" = "healthy" ] && [ "$code" = "401" ]; then
+      after=$(docker inspect nc_app_mcp_connector --format "{{.State.StartedAt}}")
+      echo "NEUSTART app_aus_ein=ja container_neu_gestartet=$([ "$before" != "$after" ] && echo ja || echo NEIN) health=$health mcp_ohne_token=$code"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "NEUSTART FEHLER health=$health mcp_ohne_token=$code"
+  return 1
+}
+
+CA_MARK=$(sed -n 2p "$P40/mock/tls/ca.pem")
+ca_state() {
+  local f
+  f=$(docker exec nc_app_mcp_connector sh -c 'ls /app/.venv/lib/python3*/site-packages/certifi/cacert.pem 2>/dev/null || find / -path "*certifi/cacert.pem" 2>/dev/null | head -n1')
+  echo "CA datei=$f p40_ca_im_buendel=$(docker exec nc_app_mcp_connector grep -c "$CA_MARK" "$f")"
+}

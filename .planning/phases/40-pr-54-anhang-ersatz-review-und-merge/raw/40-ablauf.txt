@@ -19,3 +19,9 @@ PLAN 40-05 start kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e5
 PLAN 40-05 befund 40-04 nie ausgefuehrt (kein SUMMARY, keine raw/40-04-*); ersatzweise test_files_roundtrip.py auf 14ab895d gegen NC 34.0.2: 10/10 passed, rest=0 (raw/40-05-live-nc34.txt)
 PLAN 40-05 task1 kandidat=e89c7ffd57c146554071e3c088ad8aa2bd0d84b6 konfliktfrei=ja commits=2 trailer=0 closes_woerter=0 threats_open=1 (T-40-22) belege=75/75
 PLAN 40-05 angehalten vor task2 grund=owner-freigabe (merge und risiko-T-40-22 oder 40-04 nachholen); kein Merge, kein Push, kein Kommentar
+PLAN 40-04 start kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (Plan nennt e774fae; seit 40-03b gilt refs/review/pr54/v3 = 14ab895d nach 40-RULES B, Worktree steht darauf; Ziel: T-40-22 live schliessen)
+PLAN 40-04 nc34 kette=ungesetzt/aus/an/fu-aus/alle-aus inprocess=ja typen=12/12 negativ=alle unveraendert pr_integration=10/10 abweichungen=0 rueckbau=EXAPP ende 0.10.0 aus fd75afa2 docker_ende=0
+PLAN 40-04 nc35 kette=ungesetzt/aus/an/fu-aus/alle-aus inprocess=ja typen=12/12 negativ=alle unveraendert pr_integration=10/10 abweichungen=0 rueckbau=EXAPP ende 0.10.0 aus fd75afa2 docker_ende=0
+PLAN 40-04 befund test-hygiene: tests/integration/test_files_roundtrip.py:324 laesst die docx liegen, RUECKBAU-Zeile meldet trotzdem rest=0 (niedrig, kein Sicherheitsbefund, fuer den Beitragenden nach Owner-Entscheid)
+PLAN 40-04 security T-40-22=CLOSED T-40-18=CLOSED T-40-19=CLOSED T-40-31=CLOSED threats_open=0 (40-SECURITY.md)
+PLAN 40-04 ende kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (unveraendert, nichts gepusht, kein Kommentar, kein Merge) worktree=14ab895d sauber docker_laufend=0
