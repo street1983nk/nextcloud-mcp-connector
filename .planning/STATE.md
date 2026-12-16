@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01 KOMPLETT (16.12., Parser-Fixes FIXL-02..04, Gates 10227/35 gruen, 20 Commits lokal ungepusht). Phase 41 SECURED (cb6d0099). NAECHSTES: 42-02 (18 Oeffnen-Hinweise, FREIGABE ae60f624), dann 42-03..13 seriell; Owner-Checkpoints ab 42-05 (store-text), 42-07/08 Volltests brauchen Docker (aktuell beim PII-Projekt). p41-shots + p4105-shots loeschen in 42-13; NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T13:58:04.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01+42-02 KOMPLETT (16.12., FIXL-01..04 erledigt; 42-02: 18 Oeffnen-Hinweise an den Nutzer gerichtet, Vertragstest test_hints_address_the_user, 26 Commits lokal ungepusht). NAECHSTES: 42-03 Doku-Nachtraege, dann 42-04..13 seriell; Owner-Checkpoints ab 42-05 (store-text N/K); 42-07/08 Volltests brauchen Docker. OFFEN fuer Owner: 2 Em-Dashes im Altbestand (clients/forms.py:160, tools/forms.py:35). NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T14:36:16.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 11
+  completed_plans: 12
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-01 komplett, 42-02 naechster
-Status: Phase 41 SECURED; Phase 42 Plan 1 von 13 fertig (Parser-Fixes FIXL-02..04)
-Last activity: 2026-12-16 -- 42-01 komplett (RED 23, GREEN 323, L-41-04 Faktor 6448 schneller bei 20000 Eintraegen)
+Plan: 42-02 komplett, 42-03 naechster
+Status: Phase 42 Plan 2 von 13 fertig (FIXL-01: 18 Hinweise an den Nutzer, Vertragstest haelt)
+Last activity: 2026-12-16 -- 42-02 komplett (grep/AST vorher 15+3, nachher 0; Gates 10232/35 gruen)
 
 Progress: [███░░░░░░░] 33%
 

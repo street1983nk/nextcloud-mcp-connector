@@ -196,7 +196,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 
 Plans:
 - [x] 42-01-PLAN.md - Eingang, Referenzmessung, Hostlisten-Parser ohne IPv4-Schlupfloch, ASCII zuerst, linear (FIXL-02..04, TDD)
-- [ ] 42-02-PLAN.md - Öffnen-Hinweise an den Nutzer richten, Vertragstest (FIXL-01)
+- [x] 42-02-PLAN.md - Öffnen-Hinweise an den Nutzer richten, Vertragstest (FIXL-01)
 - [ ] 42-03-PLAN.md - Doku-Nachträge: n8n, exchange-evidence, client-setup, exapp-install, hardening EN/DE/FR, threat-model (REL-04)
 - [ ] 42-04-PLAN.md - README-Faktencheck EN/DE/FR und CHANGELOG-Nachträge (REL-01, REL-04)
 - [ ] 42-05-PLAN.md - Budget am Endstand, Store-Text-Entwurf mit Owner-Freigabe, Pin (REL-01)
@@ -256,7 +256,7 @@ Plans:
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 12/12 | Complete (0.10.0 im Store, fuenf Nachweise zu, secure-phase zweimal: vor dem Push und nach dem Release, threats_open 0) | 2026-12-11 |
 | 40. PR #54 Anhang-Ersatz, Review und Merge | v1.10 | 0/TBD | Not started | - |
 | 41. Melder-Themen und kleine Befunde | v1.10 | 0/TBD | Not started | - |
-| 42. Release 0.10.1 | v1.10 | 1/13 | In progress (16.12.2026) | - |
+| 42. Release 0.10.1 | v1.10 | 2/13 | In progress (16.12.2026) | - |
 
 ## Next
 

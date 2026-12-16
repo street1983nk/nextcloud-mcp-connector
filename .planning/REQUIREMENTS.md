@@ -64,7 +64,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### LOW-Befunde aus 41-SECURITY.md (FIXL), Owner-Entscheid 16.12.2026: in 0.10.1 beheben
 
-- [ ] **FIXL-01**: Kein Fehler- oder Folgehinweis unter src/ fordert das Modell mehr auf, die Nextcloud-Weboberfläche, eine App oder einen Browser zu öffnen; die gemessenen 15 Hinweise in 7 Dateien (L-41-01 plus Bestand, gezählt bei der Planung mit zwei Mustern) richten sich an den Nutzer und behalten ihre Diagnose; ein Vertragstest mit Positivkontrolle hält das. Grenzfälle "Check the share permissions" nach Q-42-01.
+- [x] **FIXL-01**: Kein Fehler- oder Folgehinweis unter src/ fordert das Modell mehr auf, die Nextcloud-Weboberfläche, eine App oder einen Browser zu öffnen; die gemessenen 15 Hinweise in 7 Dateien (L-41-01 plus Bestand, gezählt bei der Planung mit zwei Mustern) richten sich an den Nutzer und behalten ihre Diagnose; ein Vertragstest mit Positivkontrolle hält das. Grenzfälle "Check the share permissions" nach Q-42-01.
 - [x] **FIXL-02**: Der Hostlisten-Parser (Variable und Admin-Feld) verwirft jede IPv4-Schreibweise, auch Hex-, Oktal- und Kurzformen wie 127.0x1 oder 1.2.3.0x4 (letztes Label muss mit einem Buchstaben beginnen) (L-41-02).
 - [x] **FIXL-03**: Die ASCII-Prüfung läuft vor der Kleinschreibung; ein Eintrag mit Kelvinzeichen U+212A verwirft den ganzen Wert (L-41-03).
 - [x] **FIXL-04**: Die Prüfung der Liste ist linear: Set statt Liste, Abbruch beim 21. eindeutigen Eintrag vor der Label-Prüfung, belegt mit Messung vorher/nachher (L-41-04).
@@ -107,7 +107,7 @@ Neue IDs setzen die bestehende Systematik fort.
 | REL-02 | Phase 42 | Pending |
 | REL-03 | Phase 42 | Pending |
 | REL-04 | Phase 42 | Pending |
-| FIXL-01 | Phase 42 | Pending |
+| FIXL-01 | Phase 42 | Complete (42-02, 16.12.2026) |
 | FIXL-02 | Phase 42 | Complete (42-01, 16.12.2026) |
 | FIXL-03 | Phase 42 | Complete (42-01, 16.12.2026) |
 | FIXL-04 | Phase 42 | Complete (42-01, 16.12.2026) |
