@@ -104,6 +104,11 @@ without the window.
 
 ## Measurement 1: each account creates and reads its own file
 
+> Note (2026-12-16): the answers on this page were recorded with 0.2.1 on 2026-09-24 and
+> stay as they were recorded. Since 0.10.1, `files_read`, `files_read_as_markdown` and
+> `notes_read` return the text they read under `text` instead of `content`; the recorded
+> `"content"` keys of `files_read` below are the shape of 0.2.1.
+
 ```
 files_upload({"content": "# exchange-alice-1a377c064b\n...", "path": "/exchange-alice-1a377c064b.md"}) -> ANSWERED | {"path":"/exchange-alice-1a377c064b.md","etag":"...","created":true}
 files_read({"path": "/exchange-alice-1a377c064b.md"}) -> ANSWERED | {"path":"/exchange-alice-1a377c064b.md","content":"# exchange-alice-1a377c064b\n...","size":68,"content_type":"text/markdown"}
