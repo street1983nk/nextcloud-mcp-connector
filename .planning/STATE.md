@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-03 KOMPLETT (16.12.; 42-03 Doku-Nachtraege: n8n ohne starre Zahl, exchange-evidence datiert, client-setup/exapp-install/hardening EN/DE/FR/threat-model mit Admin-Liste + Restrisiko 7; REL-04 erst nach 42-04 komplett). NAECHSTES: 42-04 README-Faktencheck + CHANGELOG (Issue-84-Satz, eastus2/3, Admin-Liste; zehn-Familien-Angabe gegen 12 Registry-Bundles pruefen), dann 42-05 Store-Text (Owner N/K). 31 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T15:26:29.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-04 KOMPLETT (16.12.; REL-04 fertig: READMEs+CHANGELOG EN/DE/FR, Unreleased 13 Eintraege je Sprache; ten app families bestaetigt gegen 12 Bundles). NAECHSTES: 42-05 Store-Text (OWNER-CHECKPOINT N/K) + Budget am Endstand, dann 42-06..13. 36 Commits lokal ungepusht. BEFUND 42-04-01: docs/screenshots/admin-settings.png veraltet (zeigt 10 Felder, heute 13); Vorschlag Neuaufnahme im Volltest 42-07/08 mit versioniertem Bildnamen, Owner-Entscheid offen. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T15:57:42.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 13
+  completed_plans: 14
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-03 komplett, 42-04 naechster
-Status: Phase 42 Plan 3 von 13 fertig (Doku-Nachtraege; REL-04 offen bis 42-04)
-Last activity: 2026-12-16 -- 42-03 komplett (Werkzeugzahlen 28/35 gemessen + Draht-Gegenprobe, Gates 10232/35 gruen)
+Plan: 42-04 komplett, 42-05 naechster (Owner-Checkpoint Store-Text)
+Status: Phase 42 Plan 4 von 13 fertig (REL-04 komplett; CHANGELOG-Paritaet 13/13/13)
+Last activity: 2026-12-16 -- 42-04 komplett (README-Faktencheck 3 Sprachen, Gates 10232/35 gruen)
 
 Progress: [███░░░░░░░] 33%
 
