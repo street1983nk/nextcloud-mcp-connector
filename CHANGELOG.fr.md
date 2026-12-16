@@ -13,6 +13,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
 ### Ajouté
 
 - `files_update` peut remplacer un fichier existant d'un type connu (docx, xlsx, pptx,
@@ -366,7 +368,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
   voyait jamais (#42). Un test maintient désormais les déclarations identiques à
   la liste dans laquelle le code les lit.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1

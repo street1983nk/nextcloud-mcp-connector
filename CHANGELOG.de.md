@@ -12,6 +12,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-16
+
 ### Hinzugefügt
 
 - `files_update` kann eine bestehende Datei bekannten Typs (docx, xlsx, pptx, OpenDocument,
@@ -351,7 +353,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Ein Test hält die Deklarationen jetzt gleich mit der Liste, aus der der Code sie
   liest.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.0...v0.9.1

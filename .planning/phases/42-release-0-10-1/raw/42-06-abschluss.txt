@@ -1,0 +1,41 @@
+# Phase 42, Plan 06: Runbook-Schritte 1 bis 3 für 0.10.1
+
+AUSGANG main=7d7ef62ba4809ea2fed44951d0b58dfafd21253b origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=42 datum=2026-12-16
+
+# Runbook Schritt 1: Version
+MESSUNG versionsstellen befehl="grep -rn 0\.10\.0 ohne .planning/.git/.venv, Env-Dateien ausgenommen" treffer_aktiv=5 (pyproject.toml:3, src/mcp_connector/__init__.py:7, appinfo/info.xml:116 <version>, appinfo/info.xml:196 <image-tag>, uv.lock:613); bewusst unverändert: info.xml:72/89/106 ("New in 0.10.0" im Store-Text, FREIGABE store-text antwort=K, Pin ec397832), scripts/check_tool_budget.py:226/232 (datierte Messkommentare), tests/unit/test_store_texts_frozen.py:17/18/49 (Pin FROZEN_AT "release 0.10.0", Store-Text unverändert), docs/store-submission.md (Historie), CHANGELOG-Blöcke 0.10.0
+MESSUNG readme-statuszeile vorhanden=nein (grep "Version 0." und "0.10" in README*.md ohne Treffer, wie 39-05)
+BEFUND env-dateien .env.exapp:38 und .env.nc35:38 tragen APP_VERSION=0.10.0; beide git-ignoriert, von scripts/bootstrap_exapp.sh aus info.xml erzeugt (app_version(), Zeile 1485); nicht angefasst (42-RULES E); die Fundstelle kam aus dem breiten grep dieser Messung, gelesen wurde nur diese eine Zeile; der nächste Bootstrap in 42-07 schreibt 0.10.1
+VERSION pyproject.toml:3=0.10.1
+VERSION src/mcp_connector/__init__.py:7=0.10.1
+VERSION appinfo/info.xml:116 <version>=0.10.1
+VERSION appinfo/info.xml:196 <image-tag>=0.10.1
+VERSION uv.lock:613=0.10.1
+VERSION import=0.10.1 infoxml=0.10.1 gleich=ja (Skript version_check.py: Import mcp_connector.__version__, info.xml per ElementTree inkl. external-app/docker-install/image-tag, pyproject.toml und uv.lock per tomllib; alle fünf gleich; Kontrolle mit gepflanztem image-tag 0.10.0 meldet gleich=nein)
+ZEILENENDEN crlf_erhalten=ja (pyproject.toml, __init__.py, info.xml, CHANGELOG*.md weiter CRLF laut file; git diff --numstat nur geänderte Zeilen: info.xml 2/2, pyproject 1/1, __init__ 1/1)
+UVLOCK-LAUF uv lock (uv 0.11.7) exit=0 "Updated nextcloud-mcp-connector v0.10.0 -> v0.10.1"; Ergebnis des Werkzeugs übernommen (Auftrag: uv.lock nur über das Werkzeug, nicht von Hand)
+UVLOCK nur_version=nein geaendert=3 (revision 5->3, Marker von cffi->pycparser, Projekteintrag 0.10.0->0.10.1); wie in 39-05 gemessen schreibt uv 0.11.7 das ältere Lock-Format, Dependabot hatte revision 5 geschrieben
+UVLOCK-WIRKUNG marker_alt="implementation_name != 'PyPy'" marker_neu="(python_full_version < '3.14' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" auf CPython 3.13 beide wahr (gleiche Auflösung); uv lock --check exit=0 (69 Pakete); CI, Dockerfile und security.yml nutzen uv sync/export --frozen (Lock wird gelesen, nicht neu aufgelöst); im Index steht uv.lock mit LF (i/lf, text=auto), Arbeitskopie vom Werkzeug als LF geschrieben, Commit-Inhalt gleich
+ABWEICHUNG uvlock: Plan und 42-RULES verlangten "git diff uv.lock zeigt nur die Projektversion" (in 39-05 per Byte-Ersetzung erreicht); der Auftrag dieser Ausführung untersagt die Handbearbeitung. Werkzeug-Ergebnis committet, Wirkung oben belegt; Rückweg wäre ein uv ab revision 5 oder die Byte-Ersetzung nach Owner-Entscheid
+
+# Runbook Schritt 2: CHANGELOG
+CHANGELOG kopf=## [0.10.1] - 2026-12-16 unreleased_leer_darueber=ja dateien=CHANGELOG.md,CHANGELOG.de.md,CHANGELOG.fr.md (Datum = geplantes Tag-Datum Stand heute; 42-10 prüft es vor Fast-Forward und Tag und zieht es mit eigenem Commit nach, Lehre 39-10)
+CHANGELOG abschnitte en=Added,Changed,Fixed de=Hinzugefügt,Geändert,Behoben fr=Ajouté,Modifié,Corrigé
+BLOCK inhalt_gleich_head_unreleased=ja in allen drei Dateien (Skript changelog_check.py liest HEAD per git show und vergleicht den Text; Kontrolle mit entferntem DE-Eintrag meldet gleich=nein)
+CHANGELOG-PARITAET 0.10.1 en=13 de=13 fr=13 gleich=ja je_abschnitt=[5, 4, 4]
+LINKS [Unreleased]: compare/v0.10.1...HEAD und [0.10.1]: compare/v0.10.0...v0.10.1 in allen drei Dateien; [0.10.0]: compare/v0.9.2...v0.10.0 unverändert darunter
+
+# Runbook Schritt 3: Gates (42-RULES C)
+GATE 42-06 pytest-unit-contract exit=0 passed=10232 skipped=35 failed=0 dauer=545s
+GATE 42-06 pytest-voll exit=0 passed=10232 skipped=35 failed=0 error=0 summe=10267 gesammelt=10267 (Summenzeile vom doppelten -q unterdrückt, gezählt mit raw/42-04-count_run.py.txt, Gegenprobe --collect-only)
+GATE 42-06 versionstests exit=0 passed=189 (tests/unit/test_exapp_env_setup.py mit Manifest-Versionsgleichheit und image-tag, tests/unit/test_store_texts_frozen.py: Pin grün, info.xml-Version ist kein Store-Text)
+GATE 42-06 check_tool_budget exit=0 standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 budget=30000 groesstes=files_upload:1398
+GATE 42-06 ruff-check exit=0 funde=0
+GATE 42-06 ruff-format-check exit=0 dateien=467
+GATE 42-06 pyright exit=0 errors=0 warnings=0
+GATE 42-06 vulture exit=0 funde=0
+WARNUNGEN 42-06 neu=0 art=nur anyio CallSpec2 (bekannt)
+ABGLEICH budget referenz_42-01 gleich=ja (28/35, 19571/26394, files_upload:1398; "0.10.0" und "0.10.1" sind gleich lang)
+TOOLS 42-06 standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 anzahl_standard=28 anzahl_alle=35 (raw/42-01-tools_sha.py.txt; Kontrolle gepflanzte_aenderung_erkannt=ja)
+BEFUND tools-sha: beide SHA weichen von der Referenz aus 42-01 ab, bei gleichen Bytes. Ursache gemessen (Skript sha_version_cause.py, liest den Draht über tools_sha.child): im ganzen tools/list-JSON steht "0.10.1" genau einmal, im Pfad /_meta/io.modelcontextprotocol/serverInfo/version; setzt man diese eine Stelle auf "0.10.0" zurück, sind beide SHA gleich der Referenz (standard und alle: zurueckgesetzt_gleich_referenz=ja); Kontrolle mit zusätzlich geänderter Beschreibung meldet nein. Werkzeugfläche (Namen, Beschreibungen, Schemata) unverändert; die neue SHA ist Folge des Versionssprungs wie der Byte-Befund in 39-05
+REFERENZ ab 42-06 TOOLS standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 (für 42-07 bis 42-09)
