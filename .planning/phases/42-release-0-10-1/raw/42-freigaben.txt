@@ -1,0 +1,2 @@
+# Freigaben Phase 42
+FREIGABE 42-02-umfang antwort=alle 15 Oeffnen-Hinweise plus die 3 Grenzfaelle dav.py:994/1283/1339 mitnehmen (Owner 16.12., Fragen "15 statt 11" und Q-42-01) datum=2026-12-16
