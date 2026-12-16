@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-05 KOMPLETT (16.12.; Store-Text OWNER-ENTSCHEID K: bleibt minimalistisch, Pin ec397832 unveraendert; Admin-Bild wird in 42-07/08 NEU aufgenommen, versionierter Name, FREIGABE-Zeile steht). NAECHSTES: 42-06 Version 0.10.1 + CHANGELOG-Block + Release-Notiz (Breaking Change text statt content ZUERST nennen) + PR-Text + 5 Antwortentwuerfe, dann 42-07/08 Volltests (Docker noetig, liegt beim PII-Projekt bis Altfehler-Fix fertig). 41 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T16:36:59.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-06 KOMPLETT (16.12.; Version 0.10.1 an 5 Stellen, CHANGELOG-Block 13/13/13, Release-Notiz Breaking zuerst, PR-Text, 5 Antwortentwuerfe in raw/). NEUE TOOLS-REFERENZ ab 42-06 (serverInfo/version): Standard f372b656..., alle Schalter c012f0af... NAECHSTES: 42-07 Volltest NC34 (Docker; Admin-Bild neu, FREIGABE 42-07-adminbild; Checkpoint volltest-nc34), dann 42-08..13. 46 Commits lokal ungepusht. OFFEN Owner: uv.lock revision 3 (Werkzeug-Ergebnis) + Formulierung invalid entry makes/causes; 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T17:18:59.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 15
+  completed_plans: 16
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-05 komplett (Store-Text K), 42-06 naechster
-Status: Phase 42 Plan 5 von 13 fertig; Owner-Entscheide Store-Text K + Admin-Bild-Neuaufnahme liegen vor
-Last activity: 2026-12-16 -- 42-05 komplett (Budget 28/35 am Endstand, SHAs = 42-01, Pin bleibt)
+Plan: 42-06 komplett, 42-07 naechster (Volltest NC34, Docker)
+Status: Phase 42 Plan 6 von 13 fertig; Release-Texte stehen als Entwuerfe in raw/
+Last activity: 2026-12-16 -- 42-06 komplett (Version 0.10.1, Sprachdurchsicht 7 Befunde behoben, Gates 10232/35)
 
 Progress: [███░░░░░░░] 33%
 
