@@ -63,7 +63,15 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   `manifest.xml`, premier élément de la partie principale, partie principale de 64 Mio au plus
   une fois décompressée), un PDF ou une image n'est comparé que sur ses premiers octets, et
   les anciens fichiers doc, xls et ppt ne sont pas remplaçables. L'ETag est revérifié juste
-  avant l'écriture.
+  avant l'écriture. `files_upload` crée aussi un nouveau fichier à partir d'une pièce jointe
+  ChatGPT (alors seulement `path` et `file`, et le type vient de la pièce jointe). Les deux
+  outils ne téléchargent une pièce jointe qu'en https depuis `*.oaiusercontent.com` et trois
+  comptes Azure Blob d'OpenAI nommés exactement (`oaisdmntprdenmarkeast`, `oaisdmntpreastus2`
+  et `oaisdmntpreastus3` sous `blob.core.windows.net`). Un administrateur peut ajouter
+  d'autres noms d'hôte exacts dans le champ « Extra hosts for ChatGPT attachments » sous
+  Paramètres d'administration, Sécurité, MCP Connector, ou dans `NC_MCP_ATTACHMENT_HOSTS` ;
+  les deux sont vides par défaut. Les règles :
+  [docs/client-setup.md](docs/client-setup.md#host-allow-list) (en anglais).
 - Les tâches existantes restent inchangées tant que l'administrateur n'active pas
   l'interrupteur « Autoriser la modification des tâches existantes » (en anglais dans
   l'interface : « Allow changing existing tasks », `NC_MCP_TASKS_UPDATE`) :
@@ -118,7 +126,7 @@ qu'un nom ou un niveau diverge.
 | `files_read` | read | Le contenu d'un fichier |
 | `files_download` | read | Un fichier de toute taille en blocs de ressource intégrés et limités |
 | `files_read_as_markdown` | read | Un fichier DOCX, XLSX, PPTX ou PDF converti en Markdown, par tranches |
-| `files_upload` | create-only | Un nouveau fichier texte ou un envoi binaire de toute taille en blocs Base64 ; un chemin existant est refusé, jamais écrasé |
+| `files_upload` | create-only | Un nouveau fichier texte, un envoi binaire de toute taille en blocs Base64 ou un nouveau fichier à partir d'une pièce jointe ChatGPT ; un chemin existant est refusé, jamais écrasé |
 | `files_create_folder` | create-only | Un nouveau dossier, au besoin avec ses dossiers parents manquants (au plus 10 par appel) ; un dossier existant répond created false, rien n'est écrasé |
 | `files_update` | conditional-update | Remplace un fichier texte UTF-8 existant uniquement avec son ETag lu auparavant, et avec `NC_MCP_FILES_UPDATE_ATTACHMENT` aussi un fichier d'un type connu par une pièce jointe ChatGPT ; disponible seulement si l'admin active `NC_MCP_FILES_UPDATE` |
 | `calendar_list_events` | read | Les événements d'une plage de temps explicite, avec un fuseau horaire explicite |

@@ -62,7 +62,15 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   `[Content_Types].xml` oder `manifest.xml`, erstes Element des Hauptteils, der Hauptteil
   entpackt höchstens 64 MiB groß), ein PDF oder Bild nur an den ersten Bytes verglichen, und
   die älteren Dateien doc, xls und ppt lassen sich nicht ersetzen. Das ETag wird unmittelbar
-  vor dem Schreiben erneut geprüft.
+  vor dem Schreiben erneut geprüft. `files_upload` legt außerdem eine neue Datei aus einem
+  ChatGPT-Anhang an (dann nur `path` und `file`, der Typ kommt aus dem Anhang). Beide Tools
+  laden einen Anhang nur über https von `*.oaiusercontent.com` und von drei genau benannten
+  Azure-Blob-Konten von OpenAI (`oaisdmntprdenmarkeast`, `oaisdmntpreastus2` und
+  `oaisdmntpreastus3` unter `blob.core.windows.net`). Weitere exakte Hostnamen trägt ein
+  Admin im Feld "Extra hosts for ChatGPT attachments" unter Administrationseinstellungen,
+  Sicherheit, MCP Connector ein oder setzt sie in `NC_MCP_ATTACHMENT_HOSTS`; beides ist ab
+  Werk leer. Die Regeln: [docs/client-setup.md](docs/client-setup.md#host-allow-list)
+  (englisch).
 - Bestehende Aufgaben bleiben unverändert, solange der Admin den Schalter
   "Bestehende Aufgaben ändern erlauben" (in der Oberfläche englisch "Allow changing existing
   tasks", `NC_MCP_TASKS_UPDATE`) nicht einschaltet; ab Werk ist er aus.
@@ -116,7 +124,7 @@ abweicht.
 | `files_read` | read | Der Inhalt einer Datei |
 | `files_download` | read | Eine beliebig große Datei in begrenzten eingebetteten Ressourcenblöcken |
 | `files_read_as_markdown` | read | Eine DOCX-, XLSX-, PPTX- oder PDF-Datei, in Markdown umgewandelt, in Abschnitten |
-| `files_upload` | create-only | Eine neue Textdatei oder ein Binär-Upload beliebiger Größe in Base64-Blöcken; ein vorhandener Pfad wird abgelehnt, nie überschrieben |
+| `files_upload` | create-only | Eine neue Textdatei, ein Binär-Upload beliebiger Größe in Base64-Blöcken oder eine neue Datei aus einem ChatGPT-Anhang; ein vorhandener Pfad wird abgelehnt, nie überschrieben |
 | `files_create_folder` | create-only | Ein neuer Ordner, auf Wunsch samt fehlender Elternordner (höchstens 10 je Aufruf); ein vorhandener Ordner antwortet mit created false, nichts wird überschrieben |
 | `files_update` | conditional-update | Ersetzt eine bestehende UTF-8-Textdatei nur mit ihrem zuvor gelesenen ETag, mit `NC_MCP_FILES_UPDATE_ATTACHMENT` auch eine Datei bekannten Typs durch einen ChatGPT-Anhang; nur verfügbar, wenn der Admin `NC_MCP_FILES_UPDATE` aktiviert |
 | `calendar_list_events` | read | Termine in einem expliziten Zeitraum, mit expliziter Zeitzone |
