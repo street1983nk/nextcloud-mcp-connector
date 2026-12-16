@@ -13,3 +13,6 @@ GATE-EINGANG 41-04 attachment=0 betreff=0 summary=0 ancestor=0 kontrolle_v0100=1
 PLAN 41-04 start main=939cb76bed6a849b82db71b7add10966180bf20a origin_main=c51c872272bdf58bc58b4aa3896f57e95890142f pr54=gemergt
 PLAN 41-04 checkpoint main=32aeac67647d3d962291acd21f01be632efbf291 commits=3dab3507,32aeac67 offen=gemeinsame Owner-Abnahme FIX-02 (Task 3), danach FREIGABE-Zeile und PLAN 41-04 ende durch die Hauptsitzung gepusht=nein
 PLAN 41-04 ende main=8c4ca46bb2f7b68d5676b902a43a59d6e6169494 commits=3dab3507,32aeac67,a43b6f3c,baa52f32,8c4ca46b gepusht=nein abnahme=Abgenommen 2026-12-16
+GATE-EINGANG 41-05 attachment=0 betreff=0 summary=0 ancestor=0 kontrolle_v0100=128
+PLAN 41-05 start main=4e9b252efb667f4b78e84913512fd8e969abbd04 origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b pr54=gemergt
+PLAN 41-05 halt grund=budget-files_update (auch files_upload; neue Beschreibung passt nicht ohne Umformulierung bestehender Sätze oder Lockern von MAX_TOOL_BYTES) schritt=task1-7 owner-frage=offen datum=2026-12-16

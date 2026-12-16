@@ -1,0 +1,84 @@
+"""Gegenprobe 41-05: hostile attachment URLs over the registered files_upload tool (wire).
+
+Calls tools/call through the in-memory MCP client; respx intercepts EVERY outgoing
+request. Nextcloud (nc.test) is answered by a mock; any other host is counted as a
+request to a source host. --kontrolle weakens the host check by monkeypatching
+config.attachment_hosts into a suffix rule and expects the matrix to report leaks.
+usage: host_matrix.py [--kontrolle]
+"""
+import asyncio, os, sys
+os.environ.update({"NC_MCP_URL": "http://nc.test", "NC_MCP_USER": "alice",
+                   "NC_MCP_APP_PASSWORD": "matrix-dummy", "NC_MCP_ATTACHMENT_HOSTS": "files.example.org"})
+import httpx, respx
+from mcp import Client
+from mcp_connector.server import mcp
+from mcp_connector.tools import files as files_tools
+from mcp_connector.nextcloud import exclusion
+
+
+async def _untagged(_c):
+    return exclusion.UNTAGGED
+
+
+exclusion.load_scope = _untagged  # guard answers untagged without a request
+
+E2, E3, X = ("oaisdmntpreastus2.blob.core.windows.net",
+             "oaisdmntpreastus3.blob.core.windows.net", "files.example.org")
+HOSTILE = [
+    f"https://{E2}.evil.test/f", f"https://evil-{E2}/f", f"https://x{E3}/f",
+    f"https://{X}.evil.test/f", f"https://evil{X}/f", f"https://a.{E2}/f",
+    f"https://sub.{X}/f", "https://example.org/f", "https://oaisdmntpreastus4.blob.core.windows.net/f",
+    "https://oaisdmntpreastus.blob.core.windows.net/f", "https://attacker.blob.core.windows.net/f",
+    f"https://{E2}./f", f"https://{X}./f", "https://oaisdmntpr\u0435astus2.blob.core.windows.net/f",
+    "https://" + "oaisdmntpr\u0435astus2".encode("idna").decode() + ".blob.core.windows.net/f",
+    "https://files.\uff45xample.org/f", "https://files\uff0eexample.org/f",
+    f"https://{E2}:8443/f", f"https://{X}:80/f", f"https://{E3}:0/f", f"https://{E3}:99999/f",
+    f"http://{E2}/f", f"ftp://{X}/f", f"//{E2}/f", f"https:/{E2}/f",
+    f"https://evil.test@{E2}/f", f"https://{E2}@evil.test/f", f"https://evil.test\\@{X}/f",
+    "https://%6f%61isdmntpreastus2.blob.core.windows.net/f", f"https://{E3}/f#x",
+    "https://20.60.0.1/f", "https://[::1]/f", "https://evil.blob.core.windows.net/f",
+]
+ALLOWED = [f"https://{E2}/f", f"https://{E3}/f", "https://oaisdmntprdenmarkeast.blob.core.windows.net/f",
+           "https://files.oaiusercontent.com/f", f"https://{X}/f", "https://FILES.Example.ORG/f",
+           f"https://{X}:443/f"]
+
+
+async def run_case(client, url, n):
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route(host="nc.test").mock(return_value=httpx.Response(201))
+        src = mock.route().mock(return_value=httpx.Response(
+            200, content=b"matrix", headers={"Content-Length": "6"}))
+        res = await client.call_tool("files_upload", {
+            "path": f"/m41/case-{n}.txt", "file": {"download_url": url, "file_id": "file_m"}})
+        text = " ".join(getattr(c, "text", "") for c in res.content)
+        refused = "not an allowed ChatGPT file host" in text
+        got = "ab" if refused else ("an" if src.call_count else "fehler")
+        return got, src.call_count
+
+
+async def main(weak):
+    if weak:
+        real = files_tools.config.attachment_hosts
+        class Weak(frozenset):
+            def __contains__(self, h):
+                return isinstance(h, str) and h.endswith("blob.core.windows.net") or frozenset.__contains__(self, h)
+        files_tools.config.attachment_hosts = lambda env=None: Weak(real(env))
+    lines, leaked, netf, acc = [], 0, 0, 0
+    async with Client(mcp, raise_exceptions=False) as client:
+        for n, url in enumerate(HOSTILE):
+            got, net = await run_case(client, url, n)
+            leaked += got != "ab"; netf += net
+            lines.append(f"MATRIX fall=f{n:02d} erwartet=ab ergebnis={got} netz={net}")
+        for n, url in enumerate(ALLOWED):
+            got, net = await run_case(client, url, 100 + n)
+            acc += got == "an" and net == 1
+            lines.append(f"MATRIX fall=a{n:02d} erwartet=an ergebnis={got} netz={net}")
+    if weak:
+        print(f"KONTROLLE matrix schwach=gemeldet durchgelassen={leaked}" if leaked else
+              "KONTROLLE matrix schwach=NICHT-gemeldet durchgelassen=0")
+    else:
+        print("\n".join(lines))
+        print(f"MATRIX gesamt feindlich={len(HOSTILE)} durchgelassen={leaked} netz_feindlich={netf} "
+              f"erlaubt={len(ALLOWED)} angenommen={acc}")
+
+asyncio.run(main("--kontrolle" in sys.argv))

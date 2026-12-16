@@ -1,0 +1,58 @@
+# 41-05 Anhang-Hosts (Issues 88 und 89), Protokoll
+BUDGET 41-05 vorher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_upload=1377 files_update=1386
+TOOLS vorher standard_sha=5b34a13c0d2f9047 alle_sha=2ac1a064c1fc5089
+PIN src/mcp_connector/server/reg_files.py:181 text=Binary MIME type
+PIN src/mcp_connector/server/reg_files.py:186 text=Create a new file from text, base64 or a ChatGPT attachment.
+PIN src/mcp_connector/server/reg_files.py:313 text=Replace an existing file only when its ETag still matches.
+PIN src/mcp_connector/nextcloud/clients/dav.py:1062 text=Replace an existing file only when its ETag (Funktionsdocstring, kein Tool-Text) befund=kein-test-pin
+RED 41-05-hosts fehlgeschlagen=249 grund=config.ENV_ATTACHMENT_HOSTS/attachment_hosts/parse_attachment_hosts fehlen, eastus2/eastus3 nicht eingebaut
+ENTSCHEID hosts max=20 grund=owner=2026-12-16; OpenAI nutzt bisher einen Host je Speicherregion, 20 liegt weit darüber und hält die Liste eine kurze, lesbare Allowlist
+ENTSCHEID hosts ungueltig=ganzer-wert grund=owner=2026-12-16; ein Tippfehler darf nie zu einer teilweise angewandten Liste führen, die der Admin nicht bemerkt
+GREEN 41-05-hosts passed=500 dateien=test_attachment_hosts,test_files_upload,test_config
+MATRIX fall=f00 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f01 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f02 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f03 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f04 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f05 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f06 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f07 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f08 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f09 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f10 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f11 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f12 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f13 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f14 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f15 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f16 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f17 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f18 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f19 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f20 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f21 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f22 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f23 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f24 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f25 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f26 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f27 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f28 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f29 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f30 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f31 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=f32 erwartet=ab ergebnis=ab netz=0
+MATRIX fall=a00 erwartet=an ergebnis=an netz=1
+MATRIX fall=a01 erwartet=an ergebnis=an netz=1
+MATRIX fall=a02 erwartet=an ergebnis=an netz=1
+MATRIX fall=a03 erwartet=an ergebnis=an netz=1
+MATRIX fall=a04 erwartet=an ergebnis=an netz=1
+MATRIX fall=a05 erwartet=an ergebnis=an netz=1
+MATRIX fall=a06 erwartet=an ergebnis=an netz=1
+MATRIX gesamt feindlich=33 durchgelassen=0 netz_feindlich=0 erlaubt=7 angenommen=7
+KONTROLLE matrix schwach=gemeldet durchgelassen=10
+BUDGET 41-05 nachfix standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_upload=1377 files_update=1386
+TOOLS nachfix geaendert=keine standard_sha=5b34a13c0d2f9047 alle_sha=2ac1a064c1fc5089 (Host-Fix ändert tools/list nicht)
+MESSUNG beschreibung files_upload plan-wortlaut=1478 minimal=1411 grenze=1400 spielraum=23
+MESSUNG beschreibung files_update plan-wortlaut=1428 grenze=1400 spielraum=14 (allein 'only path, etag and file' sind 24 Bytes)
+PLAN 41-05 halt grund=budget-files_update (auch files_upload) schritt=task1-7 owner-frage=offen
