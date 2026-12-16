@@ -127,9 +127,19 @@ _UPLOAD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 #: A file id as Nextcloud hands it out: ASCII digits only (``str.isdigit`` takes more).
 _FILE_ID = re.compile(r"[0-9]+")
 
-# Restrict multi-tenant Azure to the verified OpenAI account from a live upload.
+# Restrict multi-tenant Azure to the verified OpenAI accounts, named exactly: account names
+# under blob.core.windows.net can be registered by anyone, so there is no suffix rule for
+# it. OpenAI names them oaisdmntpr<region>. denmarkeast comes from a live upload; eastus2
+# from issue 88 (AppAPI, Nextcloud 35.0.4) and eastus3 from issue 89 (stdio, Nextcloud
+# 35.0.3). Further exact hosts come from config.attachment_hosts() on every call.
 _OPENAI_FILE_HOST_SUFFIXES = ("oaiusercontent.com",)
-_OPENAI_AZURE_HOSTS = frozenset({"oaisdmntprdenmarkeast.blob.core.windows.net"})
+_OPENAI_AZURE_HOSTS = frozenset(
+    {
+        "oaisdmntprdenmarkeast.blob.core.windows.net",
+        "oaisdmntpreastus2.blob.core.windows.net",
+        "oaisdmntpreastus3.blob.core.windows.net",
+    }
+)
 _OPENAI_FILE_TIMEOUT = httpx.Timeout(120.0, connect=10.0)
 _OPENAI_TOTAL_SECONDS = 300.0
 MAX_ATTACHMENT_BYTES = 512 * 1024 * 1024
@@ -1022,8 +1032,12 @@ def _openai_download_url(value: str) -> str:
         parsed = None
         port = None
     host = (parsed.hostname or "").lower() if parsed is not None else ""
-    trusted_host = host in _OPENAI_AZURE_HOSTS or any(
-        host == suffix or host.endswith(f".{suffix}") for suffix in _OPENAI_FILE_HOST_SUFFIXES
+    trusted_host = (
+        host in _OPENAI_AZURE_HOSTS
+        or host in config.attachment_hosts()
+        or any(
+            host == suffix or host.endswith(f".{suffix}") for suffix in _OPENAI_FILE_HOST_SUFFIXES
+        )
     )
     if (
         parsed is None
@@ -1037,7 +1051,11 @@ def _openai_download_url(value: str) -> str:
         label = host or "<missing>"
         raise ToolError(
             message=f"The attachment download host {label!r} is not an allowed ChatGPT file host.",
-            hint="Attach the file to the ChatGPT message and retry the upload.",
+            hint=(
+                "Attach the file to the ChatGPT message and retry the upload. An administrator "
+                "can add this exact host in the MCP Connector settings or in "
+                "NC_MCP_ATTACHMENT_HOSTS."
+            ),
         )
     return raw
 

@@ -50,6 +50,7 @@ ENV_TALK_SEND = "NC_MCP_TALK_SEND"
 ENV_FILES_ROOT = "NC_MCP_FILES_ROOT"
 ENV_FILES_UPDATE = "NC_MCP_FILES_UPDATE"
 ENV_FILES_UPDATE_ATTACHMENT = "NC_MCP_FILES_UPDATE_ATTACHMENT"
+ENV_ATTACHMENT_HOSTS = "NC_MCP_ATTACHMENT_HOSTS"
 ENV_TASKS_UPDATE = "NC_MCP_TASKS_UPDATE"
 ENV_PROFILE_FIELDS_READ = "NC_MCP_PROFILE_FIELDS_READ"
 ENV_FORMS = "NC_MCP_FORMS"
@@ -769,6 +770,85 @@ def files_update_attachment_enabled(env: Mapping[str, str] | None = None) -> boo
         ", ".join(sorted(_FALSE_VALUES)),
     )
     return False
+
+
+#: The most extra attachment hosts one value may name. Twenty is far above any real need
+#: (OpenAI so far uses one host per storage region) and keeps the list a short, readable
+#: allowlist instead of a place to park whole networks.
+MAX_ATTACHMENT_HOSTS = 20
+_HOST_LABEL = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
+
+
+def _host_entry_reason(entry: str) -> str | None:
+    """Why one lower-cased entry is not an exact ASCII host name, or None if it is one.
+
+    A plain loop over characters and labels, no regular expression, so a long value costs
+    linear time. The reason never contains the entry itself.
+    """
+    if not entry.isascii():
+        return "an entry contains a character outside ASCII"
+    if len(entry) > 253:
+        return "an entry is longer than 253 characters"
+    labels = entry.split(".")
+    if len(labels) < 2:
+        return "an entry is not a host name with at least two labels"
+    for label in labels:
+        if not label:
+            return "an entry has an empty label (a leading, double or trailing dot)"
+        if len(label) > 63:
+            return "an entry has a label longer than 63 characters"
+        if any(char not in _HOST_LABEL for char in label):
+            return (
+                "an entry contains a character other than letters, digits, hyphens and dots "
+                "(no wildcard, scheme, port, path, user or percent sign)"
+            )
+        if label.startswith("-") or label.endswith("-"):
+            return "an entry has a label that starts or ends with a hyphen"
+    if labels[-1].isdigit():
+        return "an entry looks like an IP address, only host names are allowed"
+    return None
+
+
+def parse_attachment_hosts(raw: str) -> tuple[frozenset[str], str | None]:
+    """The exact extra hosts of one value, and the reason the value was refused.
+
+    The one rule for ``NC_MCP_ATTACHMENT_HOSTS`` and the ``attachment_hosts`` admin field.
+    Entries are separated by commas, trimmed and lower-cased; empty entries and repeats
+    drop out. One invalid entry refuses the whole value (empty set plus a reason): a typo
+    must never leave a partly applied list the administrator does not notice. The reason
+    names the rule that failed and never quotes the value.
+    """
+    entries: list[str] = []
+    for part in (raw or "").split(","):
+        entry = part.strip().lower()
+        if entry and entry not in entries:
+            entries.append(entry)
+    if len(entries) > MAX_ATTACHMENT_HOSTS:
+        return frozenset(), f"more than {MAX_ATTACHMENT_HOSTS} entries"
+    for entry in entries:
+        reason = _host_entry_reason(entry)
+        if reason is not None:
+            return frozenset(), reason
+    return frozenset(entries), None
+
+
+def attachment_hosts(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """Exact extra hosts ChatGPT attachments may be downloaded from (issues 88 and 89).
+
+    Read from the process environment on every call, never kept in a module constant, so
+    the value the ExApp entry point passes on from the admin form takes effect. The shipped
+    state is empty: only the built-in OpenAI hosts are trusted. A refused value is named by
+    its variable and the reason, never quoted, and leaves the list empty (fail closed).
+    """
+    source = os.environ if env is None else env
+    hosts, reason = parse_attachment_hosts(source.get(ENV_ATTACHMENT_HOSTS) or "")
+    if reason is not None:
+        logger.warning(
+            "%s is ignored as a whole, so no extra attachment host is trusted: %s.",
+            ENV_ATTACHMENT_HOSTS,
+            reason,
+        )
+    return hosts
 
 
 def tasks_update_enabled(env: Mapping[str, str] | None = None) -> bool:
