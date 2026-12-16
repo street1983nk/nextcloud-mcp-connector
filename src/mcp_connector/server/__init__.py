@@ -290,10 +290,11 @@ def _load_registrations() -> None:
     for name in names:
         if name not in disabled:
             importlib.import_module(f"{__name__}.reg_{name}")
-    # This optional bundle stays outside the frozen 27-tool default registry.
+    # This optional bundle stays outside the default registry of 28 tools (pinned by
+    # tests/contract/test_tool_surface.py).
     if config.profile_fields_read_enabled():
         importlib.import_module(f"{__name__}.opt_profile_fields")
-    # The two Forms tools stay outside the frozen 27-tool default registry as well, behind
+    # The two Forms tools stay outside the default registry of 28 tools as well, behind
     # their own switch (issue 61).
     if config.forms_enabled():
         importlib.import_module(f"{__name__}.opt_forms")
