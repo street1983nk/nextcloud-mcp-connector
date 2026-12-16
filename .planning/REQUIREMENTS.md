@@ -45,8 +45,8 @@ Neue IDs setzen die bestehende Systematik fort.
 ### Kleine Befunde aus Phase 39 (FIX)
 
 - [x] **FIX-01**: Der Kommentar "frozen 27-tool" in src/mcp_connector/server/__init__.py (Zeilen um 280/283) nennt die heutige Werkzeuglage korrekt (Zahl vorher messen, Regel: alle Stellen pruefen).
-- [ ] **FIX-02**: Die Beschreibung des Feldes "Public address of this connector" laeuft unter 480 px nicht mehr rechts aus dem Inhaltsbereich (Playwright-Beleg in drei Breiten, hell und dunkel).
-- [ ] **FIX-03**: Der Lauf der Suite erzeugt keine MCPDeprecationWarning zu validate_token_resource mehr; die Ursache ist behoben, nicht unterdrueckt.
+- [x] **FIX-02**: Die Beschreibung des Feldes "Public address of this connector" laeuft unter 480 px nicht mehr rechts aus dem Inhaltsbereich (Playwright-Beleg in drei Breiten, hell und dunkel).
+- [x] **FIX-03**: Der Lauf der Suite erzeugt keine MCPDeprecationWarning zu validate_token_resource mehr; die Ursache ist behoben, nicht unterdrueckt.
 
 ### Release 0.10.1 (REL)
 
@@ -81,8 +81,8 @@ Neue IDs setzen die bestehende Systematik fort.
 | READK-01 | Phase 41 | Complete (16.12.2026, 41-02; Live-Beleg folgt in 41-03/42) |
 | ETAG-01 | Phase 41 | Complete (16.12.2026, 41-03; 158/158 abgelehnt, Restgrenze dokumentiert) |
 | FIX-01 | Phase 41 | Complete (16.12.2026, 41-01) |
-| FIX-02 | Phase 41 | Pending |
-| FIX-03 | Phase 41 | Pending |
+| FIX-02 | Phase 41 | Complete (16.12.2026, 41-04; Owner-Abnahme, 30/30 Messwerte ohne Ueberlauf) |
+| FIX-03 | Phase 41 | Complete (16.12.2026, 41-04; Warnung an der Ursache, 0 neue Warnungen) |
 | REL-01 | Phase 42 | Pending |
 | REL-02 | Phase 42 | Pending |
 | REL-03 | Phase 42 | Pending |

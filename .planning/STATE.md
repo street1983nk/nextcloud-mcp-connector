@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 41: 41-01 bis 41-03 KOMPLETT (16.12.). 41-03: Gleiche-Sekunde-ETag-Luecke gemessen (159/159 durch) und geschlossen (V2 ueber getlastmodified gegen Date derselben PROPFIND-Antwort, 158/158 abgelehnt, 80/80 Normalfaelle durch); Restgrenze ehrlich dokumentiert (threat-model/privacy/hardening DE/EN/FR, client-setup, 3 CHANGELOGs); R-07 eigener Commit. 5 Commits lokal ungepusht (bis 2c89eeea). NAECHSTES: 41-04 (FIX-02 Adressfeld-Text unter 480px mit Playwright-Abnahme beim Owner, FIX-03 MCPDeprecationWarning an der Ursache); danach B-41-anhang-hosts+B-41-docx-rest einplanen, dann Phase 42"
-last_updated: "2026-12-16T15:00:00.000Z"
+stopped_at: "PHASE 41: 41-01 bis 41-04 KOMPLETT (16.12., FIX-02 vom Owner abgenommen). 13 Commits lokal ungepusht. OFFEN: 41-05 planen+bauen (B-41-anhang-hosts aus #88/#89 mit Owner-Entscheid a+b+c, B-41-docx-rest), dann /gsd:secure-phase 41, dann Phase 42 Release 0.10.1 (CHANGELOG-Nachtraege FIX-02/03, exchange-evidence-Mitschnitte, n8n-23-tools, 11 Oeffnen-Hinweise-Entscheid). p41-shots nach Phasenende loeschen"
+last_updated: "2026-12-16T18:30:00.000Z"
 last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 41 Wellen 1 bis 3 fertig, Welle 4 (41-04) startet
-Last activity: 2026-12-16 -- 41-03 komplett, ETAG-01 abgehakt
+Status: Phase 41 Plaene 41-01 bis 41-04 fertig; 41-05 (Befunde-Eingang) wird geplant
+Last activity: 2026-12-16 -- 41-04 komplett mit Owner-Abnahme, FIX-02/03 abgehakt
 
 Progress: [░░░░░░░░░░] 0%
 
