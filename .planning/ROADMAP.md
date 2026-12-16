@@ -172,7 +172,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 ### Phase 41: Melder-Themen und kleine Befunde
 **Goal**: Die offenen Melder-Themen und die kleinen Befunde aus Phase 39 sind im Produkt geschlossen: der Assistent bleibt auf den Connector-Tools statt die Weboberfläche zu öffnen, die Lesetools antworten in derselben Form wie `fetch`, `files_update` nimmt einen veralteten ETag aus derselben Sekunde nicht mehr still an, und Kommentar, Adressfeld und Deprecation-Warnung sind bereinigt.
 **Depends on**: Phase 40 (ETAG-01 setzt auf dem gemergten `files_update` samt Anhang-Pfad auf; INST, READK und FIX hängen nicht an Phase 40, laufen aber auf demselben Stand, damit Gate-Dateien und Tool-Zahlen nur einmal nachgezogen werden)
-**Requirements**: INST-01, INST-02, READK-01, ETAG-01, FIX-01, FIX-02, FIX-03
+**Requirements**: INST-01, INST-02, READK-01, ETAG-01, FIX-01, FIX-02, FIX-03, ATTH-01, ATTH-02, ATTH-03, TESTH-01 (41-05, Befunde-Eingang #88/#89 + docx-Rest, Owner 15./16.12.2026)
 **Success Criteria** (what must be TRUE):
   1. Die Server-Instructions sagen direkt nach dem ersten Satz, dass der Assistent nur über diese Tools arbeitet, bei Lücken benennt und stoppt und die Nextcloud-Weboberfläche nur auf ausdrückliche Bitte öffnet; der Satz steht mit allen Schaltern in den ersten 512 Zeichen, `tools/list` wächst nicht, und die beiden Hinweise "Open the file in Nextcloud" in documents/ sind geprüft, mit dokumentiertem Ergebnis.
   2. `files_read`, `files_read_as_markdown` und `notes_read` antworten mit dem Schlüssel `text` statt `content`, in derselben Form wie `fetch`; `files_download` antwortet unverändert (Ausgangspunkt Branch test/261211-issue59-text-key).
