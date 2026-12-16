@@ -1,0 +1,12 @@
+"""Plan 42-07: replace one exact byte sequence in a file (must occur exactly once)."""
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+old = Path(sys.argv[2]).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+new = Path(sys.argv[3]).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+data = p.read_bytes()
+n = data.count(old)
+assert n == 1, f"found {n} times"
+p.write_bytes(data.replace(old, new))
+print(p.name, "ersetzt")

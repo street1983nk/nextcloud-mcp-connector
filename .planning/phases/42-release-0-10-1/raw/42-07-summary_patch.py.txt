@@ -1,0 +1,51 @@
+"""Plan 42-07: lift the SUMMARY from checkpoint to complete (text edits on the scratch draft)."""
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+t = p.read_text(encoding="utf-8")
+rep = [
+    ("status: checkpoint", "status: complete"),
+    ("  - docs/screenshots/admin-settings-0.10.1.png und die drei README-Referenzen darauf\n",
+     "  - docs/screenshots/admin-settings-0.10.1.png und die drei README-Referenzen darauf (altes Bild entfernt)\n"
+     "  - Fix BEFUND 42-07-01: eigener Fehlertext bei Abruffehler der Anhangquelle (tools/files.py), CHANGELOG EN/DE/FR, Release-Notiz\n"),
+    ("  modified:\n    - README.md\n",
+     "  modified:\n    - src/mcp_connector/tools/files.py\n    - tests/unit/test_files_upload.py\n    - CHANGELOG.md\n    - CHANGELOG.de.md\n    - CHANGELOG.fr.md\n"
+     "    - .planning/phases/42-release-0-10-1/raw/42-06-release-notes.md\n    - .planning/phases/42-release-0-10-1/raw/42-freigaben.txt\n    - README.md\n"),
+    ('  - "Owner-Checkpoint volltest-nc34 am Planende statt vor Task 2 (Auftrag der Hauptsitzung); die FREIGABE-Zeile schreibt erst die Owner-Antwort"\n  - "Altes Bild docs/screenshots/admin-settings.png bleibt liegen (versionierter Name, Altlinks gültig); Löschen nur mit Owner-Entscheid"\n  - "BEFUND 42-07-01 (LOW): Abruffehler der Anhangquelle meldet \'Could not reach Nextcloud\'; nicht in 0.10.1 behoben, Owner-Entscheid"\n',
+     '  - "Owner-Checkpoint volltest-nc34 am Planende (Auftrag der Hauptsitzung); Owner hat abgenommen (FREIGABE volltest-nc34 antwort=Abgenommen)"\n  - "Owner: 404-Hinweis bleibt ans Modell gerichtet (Arbeitsanweisungen erlaubt, nur Öffnen-Imperative an den Nutzer)"\n  - "Owner: BEFUND 42-07-01 in 0.10.1 behoben; altes Bild admin-settings.png gelöscht"\n'),
+    ("duration: ca. 50 min Arbeit plus ca. 25 min Gate-Läufe (18:15 bis 19:10)",
+     "duration: ca. 50 min plus 45 min Nachtrag, dazu zwei Gate-Läufe (18:15 bis 19:10, Nachtrag 19:15 bis 20:50)"),
+    ("Owner-Abnahme volltest-nc34 offen.",
+     "Owner hat abgenommen; danach BEFUND 42-07-01 auf Owner-Entscheid in 0.10.1 behoben (RED/GREEN, Livebeleg NC34) und das alte Bild gelöscht."),
+]
+for old, new in rep:
+    assert t.count(old) == 1, old[:60]
+    t = t.replace(old, new)
+cut = t.index("## Für den Owner am Checkpoint volltest-nc34")
+end = t.index("## Threat-Register")
+nachtrag = """## Nachtrag nach der Owner-Abnahme
+
+- FREIGABE volltest-nc34 antwort=Abgenommen; dazu FREIGABE 42-07-pfadhinweis (so lassen), 42-07-befund-01 (jetzt beheben), 42-07-altbild (löschen).
+- Fix fd699f11: `_staged_attachment` fängt `httpx.TimeoutException` und `httpx.RequestError` der Anhangquelle; Texte "The ChatGPT attachment could not be downloaded from its source." bzw. "The source of the ChatGPT attachment did not answer in time.", Hinweis "Ask the user to attach the file to the ChatGPT message again, then retry ...", ohne Host und Link. RED 6 rot, GREEN 538 grün (Datei plus Vertragstests).
+- Vorher/nachher am Draht (NC34): vorher "Could not reach Nextcloud. Hint: check the configured Nextcloud URL and that the server is online."; nachher bei TLS-Fehler und bei fehlender Verbindung "The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file to the ChatGPT message again, then retry; ...", Datei unverändert, kein Host im Text und im Log.
+- docx-Ersatz nach dem Fix grün (Mock-GET 1, SHA gleich), alter ETag weiter abgelehnt vor dem Abruf, exakter Admin-Host weiter angenommen.
+- CHANGELOG 647d6d82: Eintrag unter Fixed in EN/DE/FR, Parität 14/14/14 je [5, 4, 5] gemessen; Release-Notiz unter Fixed ergänzt.
+- Altes Bild cdde2d9c: Referenz-Grep außerhalb .planning leer, git rm.
+- Gates danach: 10238 passed, 35 skipped, 10273 gesammelt; Budget 28/35, 19571/26394; TOOLS-SHA unverändert (f372b656/c012f0af); ruff, format, pyright 0/0, vulture grün.
+- VORFALL: im ersten Versuch "keine Verbindung" war der Mock gestoppt, der echte Azure-Name löste öffentlich auf; zwei GETs mit Zufallspfad und `sig=p42`, ohne Token und ohne Inhalt, gingen an oaisdmntpreastus2.blob.core.windows.net (HTTP 400). Fall verworfen und über den nicht auflösbaren Admin-Host p42.anhang.test wiederholt. Lehre: einen eingebauten Host nie durch Stoppen des Mocks unerreichbar machen.
+- Fehltritt: ein leerer `uv run python -`-Aufruf rutschte in einen Befehl (Hausregel verletzt); er hatte keine Wirkung und wurde beendet.
+
+## Offene Punkte für 42-08
+
+- NC34 läuft auf Auftrag weiter (Stapel und nc_app_mcp_connector, 0.10.1 Image 9fbeac86b431, Schalter aus). Vor dem NC35-Bootstrap: NC34 stoppen (42-RULES D, eine Instanz) und den Containernamen freigeben (occ app_api:app:unregister mcp_connector --force auf NC34, Falle 6); die Registry nc-mcp-exapp-registry muss für NC35 laufen.
+- Auf NC35 dieselben Live-Fälle inklusive des neuen Falls "Anhangquelle nicht erreichbar" (nur über den Admin-Host, nie über einen eingebauten Host mit gestopptem Mock), Wegwerf-CA mit keyUsage, Container nach dem Anhängen der CA neu starten.
+- Zusatzliste "aufgaben" von alice auf NC34 vor einem stdio-Lauf sichern und entfernen (NC35 hat sie laut 39-08 nicht).
+- Release-Notiz Abschnitt "Tested" aus 42-07 und 42-08 füllen.
+
+"""
+t = t[:cut] + nachtrag + t[end:]
+t = t.replace("## Self-Check: PASSED\n\nCommits fc323dfd und 3753e207 vorhanden;",
+              "## Self-Check: PASSED\n\nCommits fc323dfd, 3753e207, f1e35bb3, fd699f11, 647d6d82, cdde2d9c vorhanden;")
+p.write_text(t, encoding="utf-8")
+print("ok")

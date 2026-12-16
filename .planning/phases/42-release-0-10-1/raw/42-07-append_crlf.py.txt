@@ -1,0 +1,11 @@
+"""Plan 42-07: append a text block to a CRLF file, as CRLF bytes."""
+import sys
+from pathlib import Path
+
+target, block = Path(sys.argv[1]), Path(sys.argv[2]).read_bytes()
+data = target.read_bytes()
+add = block.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+if not data.endswith(b"\r\n"):
+    data += b"\r\n"
+target.write_bytes(data + add.lstrip(b"\r\n").join([b"", b""]) if False else data + add[2:] if add.startswith(b"\r\n") else data + add)
+print(target.name, len(data), len(add))

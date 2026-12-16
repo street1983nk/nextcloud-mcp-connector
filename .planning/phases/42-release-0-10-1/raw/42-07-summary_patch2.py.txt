@@ -1,0 +1,23 @@
+"""Plan 42-07: second SUMMARY edit (state after the addendum)."""
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+t = p.read_text(encoding="utf-8")
+rep = [
+    ("CRLF erhalten; altes Bild bleibt.", "CRLF erhalten; altes Bild nach Owner-Entscheid gelöscht (cdde2d9c)."),
+    ("Live belegt ist stattdessen der Nutzer-Hinweis bei fehlendem Schreibrecht. Owner-Sicht erbeten.",
+     "Live belegt ist stattdessen der Nutzer-Hinweis bei fehlendem Schreibrecht. Owner-Entscheid: so lassen."),
+    ("10. **DIFFBEWEIS:** zusätzlich zu files_modified 15 Textkopien der eigenen Programme (42-RULES B), Bild, drei README-Zeilen und diese SUMMARY.",
+     "10. **DIFFBEWEIS:** zusätzlich zu files_modified 18 Textkopien der eigenen Programme (42-RULES B), Bild (neu und gelöscht), drei README-Zeilen, der Fix in tools/files.py mit Tests, drei CHANGELOGs, die Release-Notiz, 42-freigaben.txt und diese SUMMARY, alles auf Owner-Entscheid.\n11. **Commits ohne roten Zwischenstand:** RED nur im Protokoll belegt; Test und Fix in einem fix(42-07)-Commit, weil kein Commit rot sein darf (42-RULES B).\n12. **NC34 läuft am Ende** auf Auftrag der Hauptsitzung (für 42-08), abweichend von 42-RULES D."),
+    ("Vorschlag 0.10.2: eigener ToolError in _staged_attachment. Owner-Entscheid.",
+     "Auf Owner-Entscheid in 0.10.1 behoben (fd699f11), siehe Nachtrag."),
+    ("- Laufend: nichts (docker ps leer). NC34-Stapel und nc_app_mcp_connector gestoppt, nichts entfernt.",
+     "- Laufend (auf Auftrag für 42-08): nc-mcp-exapp-nc, -harp, -caddy, -registry, -greenmail und nc_app_mcp_connector; Mock entfernt; nichts sonst entfernt."),
+    ("Image 127.0.0.1:5000/mcp_connector:0.10.1 (a57341049c02)", "Image 127.0.0.1:5000/mcp_connector:0.10.1 (9fbeac86b431, Stand cdde2d9c)"),
+]
+for old, new in rep:
+    assert t.count(old) == 1, old[:60]
+    t = t.replace(old, new)
+p.write_text(t, encoding="utf-8")
+print("ok")

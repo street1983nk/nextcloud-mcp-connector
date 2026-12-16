@@ -24,3 +24,6 @@ PLAN 42-07 start main=ab1adfcf71682befef102861036894fc65fb6e89 origin_main=2d3f5
 UMLAUT raw/42-07-volltest-nc34.txt geprueft=51 fehler=0 (Fundstellen ae/oe/ue sind ASCII-Marker, englische Wörter oder der Fixture-Betreff "Gruesse aus Hamburg"; ein Marker bündel_sha auf buendel_sha korrigiert)
 DIFFBEWEIS 42-07 fremd=0 (außer docs/screenshots/admin-settings-0.10.1.png und je einer Zeile README.md/.de.md/.fr.md nach FREIGABE 42-07-adminbild, Commit fc323dfd, sowie 15 Pflicht-Textkopien der eigenen Programme und 42-07-SUMMARY.md)
 PLAN 42-07 checkpoint main_vor_abschluss=3753e207 commits=fc323dfd,3753e207 offen=FREIGABE volltest-nc34 (Owner-Abnahme mit Bild, BEFUND 42-07-01, Abweichung pfad-fehlt, altes Bild) gepusht=nein datum=2026-12-16
+FREIGABE-EINTRAG 42-07 volltest-nc34 antwort=Abgenommen, pfadhinweis=so lassen, befund-01=jetzt beheben, altbild=loeschen datum=2026-12-16
+GATE 42-07 nachtrag unit=10238/35 gesamt=10238/35 gesammelt=10273 budget=28/35 19571/26394 tools_sha=gleich ruff=0 format=0 pyright=0 vulture=0
+PLAN 42-07 ende main_vor_abschluss=cdde2d9c commits=fc323dfd,3753e207,f1e35bb3,fd699f11,647d6d82,cdde2d9c abschluss=docs(42-07) complete full test plan (dieser Commit) nc34=laeuft-fuer-42-08 gepusht=nein datum=2026-12-16

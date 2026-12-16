@@ -1,0 +1,27 @@
+"""Plan 42-07: parity of the 0.10.1 block in EN/DE/FR, entries per section counted by regex;
+the new entry must be one entry of the third section (Fixed) in each language and name both tools.
+--kontrolle drops one entry of the DE block (must report nein)."""
+import re
+import sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+FILES = ("CHANGELOG.md", "CHANGELOG.de.md", "CHANGELOG.fr.md")
+kontrolle = sys.argv[1:] == ["--kontrolle"]
+res = {}
+last_ok = True
+for name in FILES:
+    t = (REPO / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+    a = t.index("## [0.10.1]")
+    b = t.index("\n## [0.10.0]", a)
+    body = t[a:b]
+    if kontrolle and name == "CHANGELOG.de.md":
+        body = body.replace("\n- Scheitert", "\nScheitert", 1)
+    parts = re.split(r"(?m)^### .*$", body)[1:]
+    res[name] = [len(re.findall(r"(?m)^- ", p)) for p in parts]
+    entries = re.split(r"(?m)^- ", parts[-1])[1:]
+    last_ok &= any("`files_upload`" in e and "`files_update`" in e and "TLS" in e for e in entries)
+gleich = len({tuple(v) for v in res.values()}) == 1
+print(f"CHANGELOG-PARITAET 0.10.1 en={sum(res['CHANGELOG.md'])} de={sum(res['CHANGELOG.de.md'])} "
+      f"fr={sum(res['CHANGELOG.fr.md'])} je_abschnitt={res['CHANGELOG.md']} gleich={'ja' if gleich else 'nein'} "
+      f"neuer_eintrag_in_fixed={'ja' if last_ok else 'nein'} kontrolle={'ja' if kontrolle else 'nein'}")

@@ -5,3 +5,8 @@ ANTWORT wortlaut="Store Text soll nach wievor minimalistisch bleiben und auf Git
 FREIGABE 42-07-adminbild antwort=neu aufnehmen im Volltest mit versioniertem Bildnamen (BEFUND 42-04-01) datum=2026-12-16
 FREIGABE 42-06-uvlock antwort=Werkzeug-Ergebnis behalten (revision 3, uv 0.11.7) datum=2026-12-16
 FREIGABE 42-06-wortlaut antwort=so lassen, Verbesserung 'causes the whole value to be ignored' als Notiz fuer 0.10.2 datum=2026-12-16
+FREIGABE volltest-nc34 antwort=Abgenommen datum=2026-12-16
+ANTWORT wortlaut="ABGENOMMEN" datum=2026-12-16 (Frage: Owner-Checkpoint volltest-nc34; uebermittelt durch die Hauptsitzung)
+FREIGABE 42-07-pfadhinweis antwort=so lassen (404-Hinweis "List the parent folder first" bleibt ans Modell gerichtet; Arbeitsanweisungen fuer den naechsten Tool-Schritt sind erlaubt, nur Oeffnen-Imperative mussten an den Nutzer) datum=2026-12-16
+FREIGABE 42-07-befund-01 antwort=jetzt in 0.10.1 beheben (eigener Fehlertext in _staged_attachment, an den Nutzer gerichtet, keine Host-/Wertdetails; RED/GREEN, Livebeleg NC34, CHANGELOG EN/DE/FR, Release-Notiz) datum=2026-12-16
+FREIGABE 42-07-altbild antwort=loeschen (git rm docs/screenshots/admin-settings.png nach Referenz-Grep) datum=2026-12-16

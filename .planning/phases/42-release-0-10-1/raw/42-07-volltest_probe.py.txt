@@ -404,6 +404,49 @@ async def m_hinweis(chain: Chain, chain_bob: Chain) -> int:
     return 0 if bad == 0 else 3
 
 
+async def m_quelle(chain: Chain, ursache: str, mock_dir: Path | None, container: str | None, host: str = EASTUS2) -> int:
+    """BEFUND 42-07-01: the attachment source fails (TLS or no connection); upload and update
+    must name the attachment source, address the user, and write nothing."""
+    a = Account("alice")
+    base = stamp()
+    bad = 0
+    name = f"{secrets.token_hex(6)}.docx"
+    if mock_dir is not None:
+        (mock_dir / name).write_bytes(minimal_docx(f"p42 quelle {base}"))
+    url = f"https://{host}/f/{name}?sig=p42"
+    before = mock_count(container) if container else 0
+    up = f"/{base}-quelle-up.docx"
+    ok1, t1, _ = await chain.call("files_upload", {
+        "path": up, "file": {"download_url": url, "file_id": "file-p42q", "mime_type": DOCX_TYPE}})
+    target = f"/{base}-quelle-upd.docx"
+    original = minimal_docx(f"p42 vorher {base}")
+    assert a.put(target, original) in (201, 204)
+    await asyncio.sleep(1.1)
+    ok, text, first = await chain.call("files_download", {"path": target})
+    assert ok and first.get("etag"), f"files_download gave no etag: {text[:200]}"
+    ok2, t2, _ = await chain.call("files_update", {
+        "path": target, "etag": first["etag"],
+        "file": {"download_url": url, "file_id": "file-p42q", "mime_type": DOCX_TYPE}})
+    delta = (mock_count(container) - before) if container else "-"
+    for tool, okx, tx, path, expect_file in (("files_upload", ok1, t1, up, None), ("files_update", ok2, t2, target, original)):
+        h = hint_of(tx)
+        names_source = "ChatGPT attachment" in tx.split(" Hint: ")[0]
+        old_text = "Could not reach Nextcloud" in tx
+        leak = host in tx or "sig=" in tx or name in tx
+        got = a.get(path)
+        unchanged = (got is None) if expect_file is None else (got == expect_file)
+        good = (not okx) and names_source and not old_text and h.startswith("Ask the user") and not leak and unchanged
+        bad += 0 if good else 1
+        print(f"QUELLE ursache={ursache} tool={tool} ok={okx} nennt_anhangquelle={'ja' if names_source else 'nein'} "
+              f"alter_text={'ja' if old_text else 'nein'} hint_an_nutzer={'ja' if h.startswith('Ask the user') else 'nein'} "
+              f"host_oder_link_im_text={'ja' if leak else 'nein'} datei_unveraendert={'ja' if unchanged else 'nein'} "
+              f"mock_get_delta={delta} meldung={tx[:200]!r}")
+    for p in (up, target):
+        a.remove(p)
+    print(f"RUECKBAU quelle dateien=2 rest={sum(1 for p in (up, target) if a.exists(p))}")
+    return 0 if bad == 0 else 3
+
+
 def m_kontrolle() -> int:
     """Positive controls of the verdicts on planted values."""
     planted = "x" * 600 + SENTENCE_START + " y " + SENTENCE_END
@@ -420,7 +463,7 @@ def m_kontrolle() -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("modus", choices=["token", "revoke", "baseline", "tools", "instructions", "textkey", "docx",
-                                     "hosts", "hinweis", "kontrolle"])
+                                     "hosts", "hinweis", "quelle", "kontrolle"])
     p.add_argument("--konto", choices=sorted(KONTO))
     p.add_argument("--out")
     p.add_argument("--token-file")
@@ -432,6 +475,8 @@ def main(argv=None) -> int:
     p.add_argument("--stand")
     p.add_argument("--mock-dir")
     p.add_argument("--mock-container")
+    p.add_argument("--ursache")
+    p.add_argument("--host")
     a = p.parse_args(argv)
     if a.modus == "token":
         flow = flow_module()
@@ -464,6 +509,8 @@ def main(argv=None) -> int:
         return asyncio.run(m_docx(chain, Path(a.mock_dir), a.mock_container))
     if a.modus == "hosts":
         return asyncio.run(m_hosts(chain, a.stand, Path(a.mock_dir), a.mock_container))
+    if a.modus == "quelle":
+        return asyncio.run(m_quelle(chain, a.ursache, Path(a.mock_dir) if a.mock_dir else None, a.mock_container, a.host or EASTUS2))
     if a.modus == "hinweis":
         return asyncio.run(m_hinweis(chain, Chain(a.token_file_bob)))
     return 2

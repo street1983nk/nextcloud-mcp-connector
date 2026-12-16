@@ -295,3 +295,59 @@ SCAN gesamt treffer=0 kontrolle=1 (Protokoll, alle raw/42-07-Textkopien, 42-abla
 TOKENDATEIEN geloescht=ja (tok-alice.json, tok-bob.json, Wegwerf-CA-Schlüssel und Blatt-Schlüssel, Mock-Nutzdateien, Sicherung der Aufgabenliste im Scratchpad gelöscht)
 
 VOLLTEST nc34 ergebnis=gruen weg=option-a(owner-freigabe-offen) kette=gruen schalterfolge=10/10 live=gruen stdio_an=OK(50/50) stdio_aus=OK(40/40) admin_bild=13_felder | BEFUND 42-07-01 (LOW, Meldetext bei Abruffehler der Anhangquelle) offen für Owner; Abweichung Plan-Zeile pfad-fehlt siehe EINORDNUNG; verworfene Versuche (Bootstrap 0, docx 1 und 2, stdio 1) bleiben als Beleg stehen
+
+== Nachtrag nach der Owner-Abnahme (2026-12-16, Antworten über die Hauptsitzung, raw/42-freigaben.txt)
+FREIGABE volltest-nc34 antwort=Abgenommen datum=2026-12-16
+OWNER-ENTSCHEID pfadhinweis: der 404-Hinweis "List the parent folder first ..." bleibt ans Modell gerichtet; Arbeitsanweisungen für den nächsten Tool-Schritt sind erlaubt, nur Öffnen-Imperative mussten an den Nutzer (FREIGABE 42-07-pfadhinweis)
+OWNER-ENTSCHEID befund-01: BEFUND 42-07-01 jetzt in 0.10.1 beheben (FREIGABE 42-07-befund-01)
+OWNER-ENTSCHEID altbild: docs/screenshots/admin-settings.png löschen (FREIGABE 42-07-altbild)
+
+== Fix BEFUND 42-07-01 (src/mcp_connector/tools/files.py, _staged_attachment)
+RED tests/unit/test_files_upload.py -k unreachable_attachment_source fehlgeschlagen=6 grund=rohe httpx.ConnectError/ReadError/ConnectTimeout verlässt _staged_attachment (Server macht daraus "Could not reach Nextcloud")
+UMSETZUNG zwei Zweige nach except TimeoutError: httpx.TimeoutException -> "The source of the ChatGPT attachment did not answer in time." / hint "Ask the user to attach the file to the ChatGPT message again, then retry." reason=timeout; httpx.RequestError -> "The ChatGPT attachment could not be downloaded from its source." / hint "Ask the user to attach the file to the ChatGPT message again, then retry; if it keeps failing, an administrator can check that this server reaches the ChatGPT file host." reason=unreachable; kein Host, kein Link im Text; der Schreibweg zu Nextcloud liegt außerhalb des try (nach dem yield) und bleibt unberührt
+GREEN tests/unit/test_files_upload.py plus tests/contract passed=538 (darin test_hints_address_the_user und test_no_destructive_calls)
+GEGENPROBE RED-Lauf gegen den Stand ohne Fix ist die Positivkontrolle der neuen Tests (6 rot, dann 6 grün)
+CHANGELOG-PARITAET 0.10.1 en=14 de=14 fr=14 je_abschnitt=[5, 4, 5] gleich=ja neuer_eintrag_in_fixed=ja (p42/changelog_paritaet.py; Kontrolle mit entferntem DE-Eintrag meldet gleich=nein)
+RELEASE-NOTIZ raw/42-06-release-notes.md Fixed um einen Eintrag ergänzt (Dash 0, Schließwort 0)
+ALTBILD git grep "admin-settings.png" außerhalb .planning treffer=0, danach git rm docs/screenshots/admin-settings.png (nur historische .planning-Dateien nennen den Namen)
+TOOLS g2 standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 gleich_referenz=ja (keine Werkzeugbeschreibung geändert)
+GATE 42-07 nachtrag unit exit=0 passed=10238 skipped=35 failed=0
+GATE 42-07 nachtrag budget exit=0 standard=28 alle=35 standard_bytes=19571 alle_bytes=26394 groesstes=files_upload:1398
+GATE 42-07 nachtrag ruff exit=0
+GATE 42-07 nachtrag format exit=0 dateien=467
+GATE 42-07 nachtrag pyright exit=0 errors=0 warnings=0
+GATE 42-07 nachtrag vulture exit=0
+GATE 42-07 nachtrag gesamt exit=0 passed=10238 skipped=35 failed=0 gesammelt=10273 (collect-only gegengezählt)
+WARNUNGEN 42-07 nachtrag neu=0 art=nur anyio CallSpec2
+COMMITS fd699f11 fix(42-07) Code und Tests, 647d6d82 docs(42-07) CHANGELOG EN/DE/FR und Release-Notiz, cdde2d9c docs(42-07) altes Bild entfernt
+
+== Livebeleg des Fixes auf NC34 (HEAD cdde2d9c)
+DOCKER fremd=0 laufend=0 RAM frei_kib=5936168 ergebnis=ok; START compose up --wait exit=0
+BOOTSTRAP nr=2 instanz=nc34 code=cdde2d9c arbeitsbaum=sauber ergebnis=ok (git archive HEAD, Scratch-Kopie harp_docker_3708a, vorher unregister --force; image 127.0.0.1:5000/mcp_connector:0.10.1 sha256:9fbeac86b431; tools/files.py, config.py, server/__init__.py im Container gleich HEAD; neuer Text im Container vorhanden; POST /mcp ohne Token 401)
+SCHALTER files_update=on files_update_attachment=on, App aus und ein; neue Wegwerf-CA (keyUsage), Mock wie oben
+QUELLE ursache=tls-unbekannte-ca tool=files_upload ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=0 meldung='Error executing tool files_upload: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file t
+QUELLE ursache=tls-unbekannte-ca tool=files_update ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=0 meldung='Error executing tool files_update: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file t
+VORFALL keine-verbindung versuch1 ungueltig: der Mock wurde gestoppt, damit eastus2 nicht erreichbar ist; der echte Name oaisdmntpreastus2.blob.core.windows.net löste dann über das öffentliche DNS auf, und je ein GET von files_upload und files_update ging an den echten Azure-Host (Pfad /f/<Zufallsname>.docx?sig=p42, ohne Token, ohne Inhalt, Antwort HTTP 400 "The attachment download failed with HTTP 400"). Außenwirkung zwei Anfragen ohne Daten; Fall verworfen. Wiederholung ohne Außenwirkung über den Admin-Host p42.anhang.test, der ohne Mock nicht auflöst (getent exit=2 vor dem Lauf geprüft)
+QUELLE-VERWORFEN ursache=keine-verbindung tool=files_upload ok=False nennt_anhangquelle=nein alter_text=nein hint_an_nutzer=nein host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_upload: The attachment download failed with HTTP 400. Hint: Retry the original attachment.'
+QUELLE-VERWORFEN ursache=keine-verbindung tool=files_update ok=False nennt_anhangquelle=nein alter_text=nein hint_an_nutzer=nein host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_update: The attachment download failed with HTTP 400. Hint: Retry the original attachment.'
+QUELLE ursache=keine-verbindung-dns tool=files_upload ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_upload: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the fil
+QUELLE ursache=keine-verbindung-dns tool=files_update ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_update: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the fil
+LOG quelle host_p42=0 host_eastus2=0 sig_p42=0 alter_text=0 (docker logs der letzten 15 min des ExApp-Containers)
+LIVE quelle-nicht-erreichbar tls=neue_meldung keine_verbindung=neue_meldung hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja
+DOCX ersatz ok=True host=eastus2 mock_get_delta=1 webdav_sha_gleich_quelle=ja dokument_xml_neu=ja (nach dem Fix, CA vertraut, Container neu gestartet)
+DOCX etag_alt ok=False abgelehnt=ja host=eastus3 mock_get_delta=0 webdav_sha_gleich_vorher=ja
+LIVE files_update-anhang nach_fix docx ersetzt=ja etag_alt abgelehnt=ja datei_unveraendert=ja
+HOSTS nach_fix stand=exakt host=p42.anhang.test ergebnis=angelegt mock_get_delta=1 sha_gleich=ja
+RUECKBAU nachtrag quelle dateien=4 rest=0 docx dateien=1 rest=0 hosts dateien=1 rest=0
+REVOKE konto=alice status=200
+CA ende buendel_sha=50f79f98dac1 gleich_original=ja
+MOCK entfernt=ja
+SCHALTER ende alle=aus (files_update=off, files_update_attachment und attachment_hosts nicht gesetzt, tasks_update/profile_fields_read/forms off)
+ANHANGHOSTS ende=leer
+ADMIN-SPRACHE ende=en
+BASELINE nc34 konto=alice calendars=3 objekte=6 geloescht=0 shares=0 abos=0 phase=nachher2 gleich=ja
+BASELINE nc34 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=nachher2 gleich=ja
+BASELINE-DATEN nc34 konto=alice dateien_wurzel=51 namen_sha=edab00bd08b3 papierkorb=13 notizen=15 karten_contacts=2 formulare=0 phase=nachher2 gleich=ja
+DOCKER ende nachtrag eigene=6 laufend (nc-mcp-exapp-nc, -harp, -caddy, -registry, -greenmail, nc_app_mcp_connector) auf Auftrag der Hauptsitzung für 42-08 lauffähig gelassen (Abweichung von 42-RULES D "am Planende keine eigene Instanz"); NC34 mcp_connector 0.10.1 (9fbeac86b431) [enabled], Schalter aus; NC35 ohne Registrierung
+TOKENDATEIEN geloescht=ja (nachtrag)
+VOLLTEST nc34 nachtrag ergebnis=gruen befund_42-07-01=behoben livebeleg=quelle(tls,keine-verbindung)+docx+etag_alt+hosts_exakt
