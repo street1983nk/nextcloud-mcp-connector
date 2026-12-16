@@ -27,7 +27,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
   `NC_MCP_FILES_UPDATE`, si bien qu'un administrateur peut autoriser les modifications de
   texte sans autoriser les remplacements binaires. Il figure dans Paramètres d'administration,
   Sécurité, MCP Connector et est déclaré comme variable d'environnement. Une modification
-  prend effet après avoir désactivé puis réactivé cette app. Désactivé, `files_update` dans la
+  prend effet une fois l'application désactivée puis réactivée. Commutateur désactivé, `files_update` dans la
   liste des outils est celui de la 0.9.0.
 - La pièce jointe est vérifiée par rapport au type du fichier existant, et non au type qu'elle
   déclare. Un fichier docx, xlsx, pptx ou OpenDocument est ouvert et sa structure vérifiée. Le
@@ -62,9 +62,9 @@ dans [CHANGELOG.md](CHANGELOG.md).
   partagent une signature et ne se distinguent pas par leurs premiers octets : ils ne sont pas
   remplaçables. Un fichier existant d'un type sans signature connue est refusé avant le
   téléchargement, avec la liste des types remplaçables.
-- Lorsque l'interrupteur est activé, `files_download` renvoie l'ETag du fichier dans le
+- Lorsque le commutateur est activé, `files_download` renvoie l'ETag du fichier dans le
   premier tronçon, de sorte qu'un fichier binaire dispose d'une référence pour `files_update`.
-  Les tronçons suivants ne le portent pas ; interrupteur désactivé, la réponse de
+  Les tronçons suivants ne le portent pas ; commutateur désactivé, la réponse de
   `files_download` est inchangée.
 - Les administrateurs peuvent nommer d'autres hôtes exacts depuis lesquels les pièces jointes
   ChatGPT peuvent être téléchargées, dans le champ « Extra hosts for ChatGPT attachments »
@@ -94,7 +94,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
   s'arrête lorsqu'une demande exige quelque chose que les outils n'offrent pas, et n'ouvre
   l'interface web de Nextcloud dans un navigateur que si l'utilisateur le demande
   explicitement, car ouvrir un fichier à cet endroit peut le modifier (issue 84). La phrase
-  se termine dans les 512 premiers caractères quelle que soit la combinaison d'interrupteurs,
+  se termine dans les 512 premiers caractères quelle que soit la combinaison de commutateurs,
   et la liste des outils est inchangée.
 - Les indications d'erreur et de suite ne demandent plus à l'assistant d'ouvrir Nextcloud,
   l'une de ses applications ou un navigateur. Elles s'adressent à la place à l'utilisateur,

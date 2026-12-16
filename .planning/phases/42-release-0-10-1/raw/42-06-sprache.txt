@@ -1,0 +1,57 @@
+# Phase 42, Plan 06, Task 2: Sprachdurchsicht aller seit v0.10.0 geänderten Texte (DE/EN/FR)
+
+FLAECHE befehl="git diff --name-only v0.10.0 HEAD -- README*.md CHANGELOG*.md docs appinfo src/mcp_connector/exapp/ui/strings.py" dateien=20 stand=HEAD nach Task 1 (Block 0.10.1)
+VORGEHEN je Datei die hinzugefügten und geänderten Abschnitte vollständig gelesen (git diff -U0 bzw. --word-diff gegen v0.10.0, CHANGELOG-Block 0.10.1 als Ganzes), nicht nur per Grep; Einstufung nach 39-07 (rechtschreibung, grammatik, umlaut, typografie, uneinheitlich). Gelesen = hinzugefügte Zeilen laut git diff --numstat.
+
+SPRACHE CHANGELOG.md sprache=en gelesen=100 befunde=0
+SPRACHE CHANGELOG.de.md sprache=de gelesen=108 befunde=0
+SPRACHE CHANGELOG.fr.md sprache=fr gelesen=116 befunde=3
+SPRACHBEFUND CHANGELOG.fr.md:30 art=grammatik text="prend effet après avoir désactivé puis réactivé cette app" (Infinitiv ohne passendes Subjekt: Subjekt ist "Une modification") vorschlag="prend effet une fois l'application désactivée puis réactivée" (Wendung des Bestands, 0.10.0 und 0.9.0) status=behoben
+SPRACHBEFUND CHANGELOG.fr.md:30 art=grammatik text="Désactivé, `files_update` dans la liste des outils est celui de la 0.9.0" (hängendes Partizip: bezieht sich auf den Schalter, steht vor files_update) vorschlag="Commutateur désactivé, `files_update` ..." (Form wie "interrupteur désactivé, la réponse" im selben Block) status=behoben
+SPRACHBEFUND CHANGELOG.fr.md:25/65/67/97 art=uneinheitlich text="Le commutateur" und "l'interrupteur"/"interrupteur désactivé"/"combinaison d'interrupteurs" für denselben Schalter im selben Block vorschlag=im Block einheitlich "commutateur" (erste Nennung im Block, Form der Blöcke 0.10.0 und 0.9.0) status=behoben
+SPRACHE README.md sprache=en gelesen=21 befunde=0
+SPRACHE README.de.md sprache=de gelesen=24 befunde=0
+SPRACHE README.fr.md sprache=fr gelesen=22 befunde=0
+SPRACHE appinfo/info.xml sprache=en gelesen=10 befunde=0 (nur die zwei neuen Umgebungsvariablen; Store-Texte summary/description seit v0.10.0 unverändert, Pin ec397832)
+SPRACHE docs/client-setup.md sprache=en gelesen=26 befunde=0
+SPRACHE docs/exapp-install.md sprache=en gelesen=16 befunde=0
+SPRACHE docs/exchange-evidence.md sprache=en gelesen=5 befunde=0
+SPRACHE docs/faq.md sprache=en gelesen=4 befunde=0
+SPRACHE docs/hardening.md sprache=en gelesen=47 befunde=0
+SPRACHE docs/hardening.de.md sprache=de gelesen=55 befunde=1
+SPRACHBEFUND docs/hardening.de.md:133 art=grammatik text="sodass kein zusätzlicher Host vertraut wird" ("vertrauen" verlangt den Dativ; der CHANGELOG sagt richtig "keinem zusätzlichen Host") vorschlag="sodass keinem zusätzlichen Host vertraut wird" status=behoben
+SPRACHE docs/hardening.fr.md sprache=fr gelesen=55 befunde=3
+SPRACHBEFUND docs/hardening.fr.md:92 art=grammatik text="dans 158 sur 158 cas" vorschlag="dans 158 cas sur 158" (übliche Zählweise) status=behoben
+SPRACHBEFUND docs/hardening.fr.md:104 art=grammatik text="Une fois activé, la pièce jointe ChatGPT doit être ..." (hängendes Partizip: activé meint den Schalter, Subjekt ist la pièce jointe) vorschlag="Une fois l'interrupteur activé, la pièce jointe ..." (Begriff der Datei: "a son propre interrupteur" zwei Zeilen davor) status=behoben
+SPRACHBEFUND docs/hardening.fr.md:110 art=grammatik text="partie principale ..., 64 Mio au plus, décompressé par blocs" (Kongruenz mit "partie", feminin) vorschlag="décompressée par blocs" status=behoben
+SPRACHE docs/n8n-setup.md sprache=en gelesen=7 befunde=0
+SPRACHE docs/oauth-setup.md sprache=en gelesen=5 befunde=0
+SPRACHE docs/privacy.md sprache=en gelesen=22 befunde=0
+SPRACHE docs/store-submission.md sprache=en gelesen=2 befunde=0
+SPRACHE docs/threat-model.md sprache=en gelesen=42 befunde=0
+SPRACHE src/mcp_connector/exapp/ui/strings.py sprache=en gelesen=57 befunde=0 (Admin-Formular: Feld attachment_hosts, Schalter files_update_attachment, Adressfeld; das Formular ist nur englisch, DE/FR-Fassungen gibt es nicht: grep nach den Feldnamen findet sie nur zitiert in Doku und CHANGELOG)
+
+STILHINWEIS kein_befund ort=strings.py ADMIN_FIELD_ATTACHMENT_HOSTS_DESCRIPTION, appinfo/info.xml NC_MCP_ATTACHMENT_HOSTS, CHANGELOG.md, docs/client-setup.md, docs/exapp-install.md, docs/hardening.md, docs/threat-model.md text="an invalid entry makes the whole value ignored" einstufung=verständlich und nicht falsch, aber unidiomatisch (üblich: "causes the whole value to be ignored"); nicht geändert, weil src/ und info.xml einen eigenen Owner-Entscheid brauchen (42-RULES, Plan Task 2) und eine Änderung nur in der Doku die Texte auseinanderlaufen ließe; dem Owner als Frage vorgelegt
+NUR-QUELLTEXT kein_befund CHANGELOG.fr.md und docs/hardening.fr.md/.de.md tragen Zeilenumbrüche mitten im Satz ("de cette partie" / "principale", "ein PDF oder" / "Bild", "16" / "Mio"); Markdown setzt dort ein Leerzeichen, die Ausgabe ist korrekt
+
+# Umlaut- und Französisch-Audit (Skript umlaut_fr_audit.py, hinzugefügte Zeilen seit v0.10.0, Code in Backticks ausgenommen; Kontrolle mit gepflanztem "Groesse" bzw. "x: y" erkannt)
+UMLAUT README.de.md geprueft=5 fehler=0 (echt: lassen, muss, neue(3))
+UMLAUT CHANGELOG.de.md geprueft=31 fehler=0 (echt: Adresse, Assistent, Assistenten, Ausschluss-Tag, Beispieladresse, Gemessen, IP-Adresse, Issue(4), Issues, Konfigurationsschlüssel, Schlüssel, address (in "Public address of this connector"), dass, lassen(3), muss(6), müssen, passen, passiert, sodass(2), stattdessen)
+UMLAUT docs/hardening.de.md geprueft=16 fehler=0 (echt: -Adresse, Adresse, Assistenten, Vertrauensgrenze, bewusst, gemessen, lassen(3), lässt, muss(2), passt, sodass(2), vertrauenswürdigen); die Korrektur "keinem zusätzlichen" bringt keine neue Fundstelle
+FRANZ README.fr.md geprueft=6 fehler=0 (alle : ; ? ! mit Leerzeichen davor; ein Doppelpunkt steht am Zeilenanfang nach "déclare", das Leerzeichen liefert der Zeilenumbruch)
+FRANZ CHANGELOG.fr.md geprueft=23 fehler=0 (21 Satzzeichen mit Leerzeichen; 2 ohne sind die Markdown-Linkdefinitionen "[Unreleased]:" und "[0.10.1]:", Syntax statt Prosa); « » mit Leerzeichen wie im Bestand, Apostrophe gerade
+FRANZ docs/hardening.fr.md geprueft=10 fehler=0
+DASH sprache geaenderte_dateien=CHANGELOG.fr.md,docs/hardening.de.md,docs/hardening.fr.md treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+PARITAET nach_korrektur en=13 de=13 fr=13 je_abschnitt=[5, 4, 4] (Korrekturen ändern nur Wörter innerhalb bestehender Einträge)
+
+SPRACHE gesamt dateien=20 befunde=7 offen=0
+
+# Gates nach den Sprachkorrekturen (42-RULES C)
+GATE 42-06 sprache-pytest-unit-contract exit=0 passed=10232 skipped=35 failed=0 dauer=383s
+GATE 42-06 sprache-pytest-voll exit=0 passed=10232 skipped=35 failed=0 summe=10267 gesammelt=10267
+GATE 42-06 sprache-check_tool_budget exit=0 standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 budget=30000
+GATE 42-06 sprache-ruff-check exit=0 funde=0
+GATE 42-06 sprache-ruff-format-check exit=0 dateien=467
+GATE 42-06 sprache-pyright exit=0 errors=0 warnings=0
+GATE 42-06 sprache-vulture exit=0 funde=0
+WARNUNGEN 42-06 neu=0 art=nur anyio CallSpec2 (bekannt)

@@ -89,7 +89,7 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   tant que la dernière modification du fichier tombe dans la seconde en cours
   du serveur (comparée au Date de la même réponse), avec la même phrase de
   conflit que pour un ETag périmé. Ces écritures périmées ont été refusées
-  dans 158 sur 158 cas (décompte mesuré sur Nextcloud 34 et 35), et le
+  dans 158 cas sur 158 (décompte mesuré sur Nextcloud 34 et 35), et le
   fichier a gardé le contenu de l'autre auteur. Il reste : une mise à jour qui arrive dans une seconde
   ultérieure, avec un ETag lu dans la même seconde qu'une autre écriture, passe
   toujours, car rien dans Nextcloud ne la signale. Les mises à jour au moins
@@ -101,13 +101,13 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   `NC_MCP_FILES_UPDATE_ATTACHMENT` est désactivé par défaut et n'agit qu'avec
   `NC_MCP_FILES_UPDATE`, si bien qu'un administrateur peut autoriser les
   modifications de texte sans autoriser le remplacement de fichiers Word, Excel ou
-  PDF. Une fois activé, la pièce jointe ChatGPT doit être du même type que le
+  PDF. Une fois l'interrupteur activé, la pièce jointe ChatGPT doit être du même type que le
   fichier existant avant toute écriture, quel que soit le type qu'elle déclare :
   un fichier Office ou OpenDocument est ouvert et sa structure vérifiée
   (répertoire du fichier ZIP dans des limites et sans deux entrées du même nom,
   `[Content_Types].xml` ou `manifest.xml`, premier élément de la partie
   principale, et partie principale entièrement décompressée à partir de ses
-  propres octets, 64 Mio au plus, décompressé par blocs et avec la taille et la somme de contrôle que
+  propres octets, 64 Mio au plus, décompressée par blocs et avec la taille et la somme de contrôle que
   le fichier ZIP déclare ; et le fichier ZIP, de son premier à son dernier octet, ce que décrit son
   répertoire central : entrées contiguës dès l'octet 0, répertoire et enregistrement de fin fermant le
   fichier, chaque en-tête local correspondant à son entrée, et noms de membres qui ne se lisent que

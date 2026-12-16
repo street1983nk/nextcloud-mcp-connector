@@ -130,7 +130,7 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   Buchstaben beginnen; das lehnt eine IPv4-Adresse in jeder Schreibweise ab,
   dezimal mit Punkten ebenso wie oktal, hexadezimal und Kurzformen wie
   `127.0x1`. Ein ungültiger Eintrag verwirft den ganzen Wert und protokolliert
-  die verletzte Regel, sodass kein zusätzlicher Host vertraut wird. Was bleibt:
+  die verletzte Regel, sodass keinem zusätzlichen Host vertraut wird. Was bleibt:
   Die Liste prüft den Namen, nicht die Adresse, zu der er aufgelöst wird. Ein
   Admin, der bewusst einen internen DNS-Namen einträgt, lässt den Connector von
   diesem Host laden; die Vertrauensgrenze ist hier das Admin-Recht. Die Liste
