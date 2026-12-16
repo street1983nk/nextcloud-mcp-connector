@@ -776,17 +776,22 @@ def files_update_attachment_enabled(env: Mapping[str, str] | None = None) -> boo
 #: (OpenAI so far uses one host per storage region) and keeps the list a short, readable
 #: allowlist instead of a place to park whole networks.
 MAX_ATTACHMENT_HOSTS = 20
-_HOST_LABEL = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
+_HOST_LETTER = frozenset("abcdefghijklmnopqrstuvwxyz")
+_HOST_LABEL = _HOST_LETTER | frozenset("0123456789-")
+_NON_ASCII_REASON = "an entry contains a character outside ASCII"
 
 
 def _host_entry_reason(entry: str) -> str | None:
     """Why one lower-cased entry is not an exact ASCII host name, or None if it is one.
 
     A plain loop over characters and labels, no regular expression, so a long value costs
-    linear time. The reason never contains the entry itself.
+    linear time. The last label has to start with a letter, as every top level domain does:
+    that refuses each spelling an IPv4 parser accepts, dotted decimal as well as octal, hex
+    and short forms such as ``127.0x1`` or ``1.2.3.0x4``. The reason never contains the
+    entry itself.
     """
     if not entry.isascii():
-        return "an entry contains a character outside ASCII"
+        return _NON_ASCII_REASON
     if len(entry) > 253:
         return "an entry is longer than 253 characters"
     labels = entry.split(".")
@@ -804,7 +809,7 @@ def _host_entry_reason(entry: str) -> str | None:
             )
         if label.startswith("-") or label.endswith("-"):
             return "an entry has a label that starts or ends with a hyphen"
-    if labels[-1].isdigit():
+    if labels[-1][0] not in _HOST_LETTER:
         return "an entry looks like an IP address, only host names are allowed"
     return None
 
@@ -813,18 +818,30 @@ def parse_attachment_hosts(raw: str) -> tuple[frozenset[str], str | None]:
     """The exact extra hosts of one value, and the reason the value was refused.
 
     The one rule for ``NC_MCP_ATTACHMENT_HOSTS`` and the ``attachment_hosts`` admin field.
-    Entries are separated by commas, trimmed and lower-cased; empty entries and repeats
-    drop out. One invalid entry refuses the whole value (empty set plus a reason): a typo
-    must never leave a partly applied list the administrator does not notice. The reason
-    names the rule that failed and never quotes the value.
+    Entries are separated by commas and trimmed; an entry with a character outside ASCII
+    refuses the value before lower-casing, so a sign such as KELVIN SIGN cannot fold into
+    an ASCII letter. The rest is lower-cased; empty entries and repeats drop out. Reading
+    stops at the first unique entry above the limit, before any label is checked, so the
+    cost stays linear in the length of the value. One invalid entry refuses the whole value
+    (empty set plus a reason): a typo must never leave a partly applied list the
+    administrator does not notice. The reason names the rule that failed and never quotes
+    the value.
     """
+    seen: set[str] = set()
     entries: list[str] = []
     for part in (raw or "").split(","):
-        entry = part.strip().lower()
-        if entry and entry not in entries:
-            entries.append(entry)
-    if len(entries) > MAX_ATTACHMENT_HOSTS:
-        return frozenset(), f"more than {MAX_ATTACHMENT_HOSTS} entries"
+        stripped = part.strip()
+        if not stripped:
+            continue
+        if not stripped.isascii():
+            return frozenset(), _NON_ASCII_REASON
+        entry = stripped.lower()
+        if entry in seen:
+            continue
+        seen.add(entry)
+        entries.append(entry)
+        if len(entries) > MAX_ATTACHMENT_HOSTS:
+            return frozenset(), f"more than {MAX_ATTACHMENT_HOSTS} entries"
     for entry in entries:
         reason = _host_entry_reason(entry)
         if reason is not None:
