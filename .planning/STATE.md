@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 41: 41-01 bis 41-05 KOMPLETT (16.12., Admin-Feld-Galerie vom Owner abgenommen, ATTH-01..03 + TESTH-01 erfuellt). Alle Commits lokal ungepusht. OFFEN: /gsd:secure-phase 41 (T-41-22..33 neu, T-41-24 accept=Doku-Restgrenze), dann Phase 42 Release 0.10.1 (CHANGELOG-Nachtraege FIX-02/03, exchange-evidence-Mitschnitte, n8n-23-tools, 11 Oeffnen-Hinweise-Entscheid; NEU aus 41-05: client-setup.md:198f Hostliste, exapp-install.md:54 NC_MCP_ATTACHMENT_HOSTS, hardening+threat-model Admin-Liste+T-41-24, README DE/EN/FR Anhang-Aussagen). p41-shots + p4105-shots nach Phasenende loeschen; NC35 braucht naechsten Lauf bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T12:17:41.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01 KOMPLETT (16.12., Parser-Fixes FIXL-02..04, Gates 10227/35 gruen, 20 Commits lokal ungepusht). Phase 41 SECURED (cb6d0099). NAECHSTES: 42-02 (18 Oeffnen-Hinweise, FREIGABE ae60f624), dann 42-03..13 seriell; Owner-Checkpoints ab 42-05 (store-text), 42-07/08 Volltests brauchen Docker (aktuell beim PII-Projekt). p41-shots + p4105-shots loeschen in 42-13; NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T13:58:04.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 10
+  completed_plans: 11
   percent: 33
 ---
 
@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 41 of 42 (Melder-Themen und kleine Befunde), Plaene fertig, secure-phase offen
-Plan: -
-Status: Phase 41 Plaene 41-01 bis 41-05 fertig und abgenommen; naechster Schritt /gsd:secure-phase 41, danach Phase 42 (Release 0.10.1)
-Last activity: 2026-12-16 -- 41-05 komplett mit Owner-Abnahme des Admin-Felds, ATTH-01..03 + TESTH-01 erfuellt
+Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
+Plan: 42-01 komplett, 42-02 naechster
+Status: Phase 41 SECURED; Phase 42 Plan 1 von 13 fertig (Parser-Fixes FIXL-02..04)
+Last activity: 2026-12-16 -- 42-01 komplett (RED 23, GREEN 323, L-41-04 Faktor 6448 schneller bei 20000 Eintraegen)
 
 Progress: [███░░░░░░░] 33%
 
