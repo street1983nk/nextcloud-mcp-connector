@@ -54,6 +54,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With the switch on, `files_download` returns the ETag of the file in the first chunk, so a
   binary file has a handle for `files_update`. A later chunk does not carry it, and with the
   switch off the answer of `files_download` is unchanged.
+- Administrators can name further exact hosts that ChatGPT attachments may be downloaded
+  from, in the field "Extra hosts for ChatGPT attachments" (Administration settings,
+  Security, MCP Connector; config key `attachment_hosts`) or in the environment variable
+  `NC_MCP_ATTACHMENT_HOSTS` (issues 88 and 89). Both are empty by default. Entries are
+  separated by commas, at most 20; each is an ASCII host name with at least two labels,
+  without wildcard, scheme, port, path, user or percent sign, and never an IP address in any
+  spelling, also not a hex, octal or short form such as `127.0x1`. An entry with a character
+  outside ASCII is refused before it is lower-cased, so a sign such as the Kelvin sign cannot
+  turn into an ASCII letter. Reading stops at the 21st distinct entry, before any label is
+  checked, so a long value costs linear time. One invalid entry makes the whole value
+  ignored, so no extra host is trusted; the log names the rule, never the value. A change in
+  the form takes effect after you disable and enable this app again.
 
 ### Changed
 
@@ -62,6 +74,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that reads `content` from these three answers has to read `text` instead. `files_download`
   is unchanged, and so is the `content` input of `files_update`, `files_upload` and
   `notes_create`.
+- The server instructions say right after their first sentence that the assistant works on
+  this Nextcloud only through these tools, tells the user what is missing and stops when a
+  request needs something the tools do not offer, and opens the Nextcloud web interface in a
+  browser only when the user explicitly asks for it, because opening a file there can modify
+  it (issue 84). The sentence ends within the first 512 characters in every combination of
+  switches, and the tool list is unchanged.
+- Error and follow-up hints no longer tell the assistant to open Nextcloud, one of its apps
+  or a browser. They address the user instead, for example "Ask the user to check the file in
+  Nextcloud", and keep their diagnosis word for word; a contract test holds this.
+- The descriptions of `files_upload` and `files_update` state the attachment mode:
+  `files_upload` with a ChatGPT attachment takes only `path` and `file`, and the type comes
+  from the attachment; `files_update` with an attachment (with
+  `NC_MCP_FILES_UPDATE_ATTACHMENT` on) takes only `path`, `etag` and `file`.
 
 ### Fixed
 
@@ -71,6 +96,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   into the server's current second, with the usual conflict sentence; re-read the file and
   retry a second later. An update that arrives in a later second with an ETag read in the
   same second as another write still passes (docs/threat-model.md).
+- ChatGPT attachments from two more Azure Blob accounts of OpenAI are accepted,
+  `oaisdmntpreastus2.blob.core.windows.net` (issue 88) and
+  `oaisdmntpreastus3.blob.core.windows.net` (issue 89); until now an attachment from them was
+  refused. They are named exactly, next to `oaisdmntprdenmarkeast.blob.core.windows.net` and
+  `*.oaiusercontent.com`; there is still no rule for other accounts under
+  `blob.core.windows.net`, which anyone can register.
+- The description of the field "Public address of this connector" in the admin form no longer
+  runs out of the content area below 480 px: it gives the example address in two parts that
+  wrap, the address of the Nextcloud and the app path `/exapps/mcp_connector`. Measured on
+  Nextcloud 34 at 320, 360 and 480 px.
+- With a static bearer token (`NC_MCP_STATIC_BEARER`), the server no longer causes an
+  `MCPDeprecationWarning` about `validate_token_resource` at start. The setting is now
+  explicitly off, which is how it behaved before, so the static token keeps working when the
+  MCP SDK changes the default in 3.0.
 
 ## [0.10.0] - 2026-12-11
 

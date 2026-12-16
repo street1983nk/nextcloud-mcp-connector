@@ -64,6 +64,21 @@ dans [CHANGELOG.md](CHANGELOG.md).
   premier tronçon, de sorte qu'un fichier binaire dispose d'une référence pour `files_update`.
   Les tronçons suivants ne le portent pas ; interrupteur désactivé, la réponse de
   `files_download` est inchangée.
+- Les administrateurs peuvent nommer d'autres hôtes exacts depuis lesquels les pièces jointes
+  ChatGPT peuvent être téléchargées, dans le champ « Extra hosts for ChatGPT attachments »
+  (Paramètres d'administration, Sécurité, MCP Connector ; clé de configuration
+  `attachment_hosts`) ou dans la variable d'environnement `NC_MCP_ATTACHMENT_HOSTS` (issues
+  88 et 89). Les deux sont vides par défaut. Les entrées sont séparées par des virgules, 20
+  au plus ; chacune est un nom d'hôte ASCII d'au moins deux étiquettes, sans joker, schéma,
+  port, chemin, utilisateur ni signe de pourcentage, et jamais une adresse IP, quelle qu'en
+  soit l'écriture, pas non plus sous forme hexadécimale, octale ou abrégée comme `127.0x1`.
+  Une entrée contenant un caractère hors ASCII est refusée avant la mise en minuscules, de
+  sorte qu'un signe comme le signe kelvin ne peut pas devenir une lettre ASCII. La lecture
+  s'arrête à la 21e entrée distincte, avant toute vérification des étiquettes, si bien qu'une
+  valeur longue coûte un temps linéaire. Une seule entrée invalide fait ignorer toute la
+  valeur, si bien qu'aucun hôte supplémentaire n'est approuvé ; le journal nomme la règle,
+  jamais la valeur. Un changement dans le formulaire prend effet une fois l'application
+  désactivée puis réactivée.
 
 ### Modifié
 
@@ -72,6 +87,21 @@ dans [CHANGELOG.md](CHANGELOG.md).
   (issue 59). Un client qui lit `content` dans ces trois réponses doit lire `text` à la
   place. `files_download` est inchangé, de même que l'entrée `content` de `files_update`,
   `files_upload` et `notes_create`.
+- Les instructions du serveur disent juste après leur première phrase que l'assistant ne
+  travaille sur ce Nextcloud qu'avec ces outils, dit à l'utilisateur ce qui manque et
+  s'arrête lorsqu'une demande exige quelque chose que les outils n'offrent pas, et n'ouvre
+  l'interface web de Nextcloud dans un navigateur que si l'utilisateur le demande
+  explicitement, car ouvrir un fichier à cet endroit peut le modifier (issue 84). La phrase
+  se termine dans les 512 premiers caractères quelle que soit la combinaison d'interrupteurs,
+  et la liste des outils est inchangée.
+- Les indications d'erreur et de suite ne demandent plus à l'assistant d'ouvrir Nextcloud,
+  l'une de ses applications ou un navigateur. Elles s'adressent à la place à l'utilisateur,
+  par exemple « Ask the user to check the file in Nextcloud », et gardent leur diagnostic mot
+  pour mot ; un test de contrat le garantit.
+- Les descriptions de `files_upload` et `files_update` précisent le mode pièce jointe :
+  `files_upload` avec une pièce jointe ChatGPT ne prend que `path` et `file`, et le type
+  vient de la pièce jointe ; `files_update` avec une pièce jointe (avec
+  `NC_MCP_FILES_UPDATE_ATTACHMENT` activé) ne prend que `path`, `etag` et `file`.
 
 ### Corrigé
 
@@ -82,6 +112,22 @@ dans [CHANGELOG.md](CHANGELOG.md).
   phrase de conflit habituelle ; relire le fichier et réessayer une seconde plus tard. Une
   mise à jour qui arrive dans une seconde ultérieure avec un ETag lu dans la même seconde
   qu'une autre écriture passe toujours (docs/threat-model.md).
+- Les pièces jointes ChatGPT de deux autres comptes Azure Blob d'OpenAI sont acceptées,
+  `oaisdmntpreastus2.blob.core.windows.net` (issue 88) et
+  `oaisdmntpreastus3.blob.core.windows.net` (issue 89) ; jusqu'ici, une pièce jointe venant
+  de ces comptes était refusée. Ils sont nommés exactement, à côté de
+  `oaisdmntprdenmarkeast.blob.core.windows.net` et de `*.oaiusercontent.com` ; il n'y a
+  toujours aucune règle pour les autres comptes sous `blob.core.windows.net`, que n'importe
+  qui peut enregistrer.
+- La description du champ « Public address of this connector » du formulaire d'administration
+  ne déborde plus de la zone de contenu sous 480 px : elle donne l'adresse d'exemple en deux
+  parties qui passent à la ligne, l'adresse du Nextcloud et le chemin de l'application
+  `/exapps/mcp_connector`. Mesuré sur Nextcloud 34 à 320, 360 et 480 px.
+- Avec un jeton bearer statique (`NC_MCP_STATIC_BEARER`), le serveur ne provoque plus
+  d'`MCPDeprecationWarning` sur `validate_token_resource` au démarrage. Le réglage est
+  désormais explicitement désactivé, ce qui correspond au comportement d'avant, si bien que
+  le jeton statique continue de fonctionner quand le SDK MCP change la valeur par défaut en
+  3.0.
 
 ## [0.10.0] - 2026-12-11
 
