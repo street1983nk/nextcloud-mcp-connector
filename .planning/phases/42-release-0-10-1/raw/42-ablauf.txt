@@ -27,3 +27,8 @@ PLAN 42-07 checkpoint main_vor_abschluss=3753e207 commits=fc323dfd,3753e207 offe
 FREIGABE-EINTRAG 42-07 volltest-nc34 antwort=Abgenommen, pfadhinweis=so lassen, befund-01=jetzt beheben, altbild=loeschen datum=2026-12-16
 GATE 42-07 nachtrag unit=10238/35 gesamt=10238/35 gesammelt=10273 budget=28/35 19571/26394 tools_sha=gleich ruff=0 format=0 pyright=0 vulture=0
 PLAN 42-07 ende main_vor_abschluss=cdde2d9c commits=fc323dfd,3753e207,f1e35bb3,fd699f11,647d6d82,cdde2d9c abschluss=docs(42-07) complete full test plan (dieser Commit) nc34=laeuft-fuer-42-08 gepusht=nein datum=2026-12-16
+GATE-EINGANG 42-08 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-08 start main=36bebc3323c0a66843b605c35f7b4847dfbebe40 origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=56 datum=2026-12-16
+UMLAUT raw/42-08-volltest-nc35.txt geprueft=294 fehler=0 (Fundstellen ae/oe/ue/ss sind ASCII-Marker, englische Woerter, Hexwerte oder echte deutsche Woerter wie dass, Adresse, Prozessstart)
+DIFFBEWEIS 42-08 fremd=0 (ausser 16 Pflicht-Textkopien der eigenen Programme, der Release-Notiz nach Auftrag der Hauptsitzung und 42-08-SUMMARY.md)
+PLAN 42-08 checkpoint main_vor_abschluss=9f1823fa commits=9f1823fa offen=FREIGABE volltest-nc35 und FREIGABE volltest (gemeinsame Sichtpruefung mit dem Owner, NC35 laeuft) gepusht=nein datum=2026-12-16
