@@ -286,7 +286,7 @@ offers on one page, in the order to apply them on confidential data:
 threat with the test that holds its mitigation: [docs/threat-model.md](docs/threat-model.md).
 The switches sit under Settings, Administration, Security:
 
-![Admin settings of the MCP Connector](docs/screenshots/admin-settings.png)
+![Admin settings of the MCP Connector](docs/screenshots/admin-settings-0.10.1.png)
 
 ## Installation
 

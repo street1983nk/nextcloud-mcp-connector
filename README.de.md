@@ -314,7 +314,7 @@ Angreifer und jede Bedrohung mit dem Test, der die Gegenmaßnahme hält:
 [docs/threat-model.md](docs/threat-model.md) (englisch). Die
 Schalter liegen unter Einstellungen, Administration, Sicherheit:
 
-![Admin-Einstellungen des MCP Connectors](docs/screenshots/admin-settings.png)
+![Admin-Einstellungen des MCP Connectors](docs/screenshots/admin-settings-0.10.1.png)
 
 ## Installation
 

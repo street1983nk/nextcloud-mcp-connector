@@ -326,7 +326,7 @@ chaque menace avec le test qui tient sa contre-mesure :
 [docs/threat-model.md](docs/threat-model.md) (en anglais). Les interrupteurs se trouvent sous
 Paramètres, Administration, Sécurité :
 
-![Paramètres d'administration du MCP Connector](docs/screenshots/admin-settings.png)
+![Paramètres d'administration du MCP Connector](docs/screenshots/admin-settings-0.10.1.png)
 
 ## Installation
 
