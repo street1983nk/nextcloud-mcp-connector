@@ -16,3 +16,4 @@ PLAN 41-04 ende main=8c4ca46bb2f7b68d5676b902a43a59d6e6169494 commits=3dab3507,3
 GATE-EINGANG 41-05 attachment=0 betreff=0 summary=0 ancestor=0 kontrolle_v0100=128
 PLAN 41-05 start main=4e9b252efb667f4b78e84913512fd8e969abbd04 origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b pr54=gemergt
 PLAN 41-05 halt grund=budget-files_update (auch files_upload; neue Beschreibung passt nicht ohne Umformulierung bestehender Sätze oder Lockern von MAX_TOOL_BYTES) schritt=task1-7 owner-frage=offen datum=2026-12-16
+PLAN 41-05 ende main=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 commits=56bb1d91,76cff7c5,a02f0c44,a70ca9a3 gepusht=nein technisch=fertig abnahme=offen datum=2026-12-16

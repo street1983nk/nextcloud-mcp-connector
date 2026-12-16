@@ -1,0 +1,346 @@
+"""Plan 41-05: live chain of the ChatGPT attachment hosts (issues 88 and 89).
+
+Own program of the plan, not part of the product. Two ways:
+
+  exapp      the installed ExApp over the whole chain (OAuth bearer, reverse proxy, HaRP,
+             ExApp container, Nextcloud). The ChatGPT file host is a mock container on the
+             test network under the aliases p41.anhang.test and the two built-in Azure
+             names (throwaway CA, trusted only inside the ExApp container). No request
+             reaches Azure or OpenAI; the caller checks the name resolution first.
+  inprocess  the tool function of this repository in this process, with
+             NC_MCP_ATTACHMENT_HOSTS set in the process environment; respx serves only the
+             source host, every Nextcloud request passes through to the instance.
+
+Every result is checked directly over WebDAV as the test account (SHA-256 of the content),
+never through the connector. The mock is counted on the wire: every GET it receives is a
+line in its docker log, and each case reports the delta over ALL hosts.
+
+  live_hosts.py token --out F                  (OAuth connection, token file in the scratchpad)
+  live_hosts.py revoke --token-file F
+  live_hosts.py exapp --instanz nc34 --stand S --token-file F --mock-container C --mock-dir D
+                [--nur-eastus2] [--nur-upload]
+  live_hosts.py inprocess --instanz nc34
+
+Environment: NC_MCP_URL, NC_MCP_USER, NC_MCP_APP_PASSWORD, for token also
+NC_MCP_EXAPP_BASE and NC_MCP_TEST_PASSWORD. Nothing secret is printed; ETags are cut.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import importlib.util
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+ADMIN_HOST = "p41.anhang.test"
+EASTUS2 = "oaisdmntpreastus2.blob.core.windows.net"
+EASTUS3 = "oaisdmntpreastus3.blob.core.windows.net"
+REFUSED = "is not an allowed ChatGPT file host"
+
+#: Hostile variants against the list "p41.anhang.test" (subdomain, suffix, trailing dot,
+#: port, http, substring before and after). The mock resolves none of the made-up names,
+#: so an accepted one would show up as a download error instead of a refusal.
+HOSTILE = [
+    ("unterdomaene", "https://sub.p41.anhang.test/f/{name}"),
+    ("suffix", "https://anhang.test/f/{name}"),
+    ("punkt-am-ende", "https://p41.anhang.test./f/{name}"),
+    ("port-8443", "https://p41.anhang.test:8443/f/{name}"),
+    ("http", "http://p41.anhang.test/f/{name}"),
+    ("teilstring-vorne", "https://xp41.anhang.test/f/{name}"),
+    ("teilstring-hinten", "https://p41.anhang.test.evil.test/f/{name}"),
+    ("userinfo", "https://evil.test@p41.anhang.test/f/{name}"),
+]
+
+
+def flow_module():
+    spec = importlib.util.spec_from_file_location("oauth_flow_check", REPO / "scripts" / "oauth_flow_check.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class Dav:
+    def __init__(self) -> None:
+        self.url = os.environ["NC_MCP_URL"].rstrip("/")
+        self.user = os.environ["NC_MCP_USER"]
+        assert self.user and self.user != "admin", "a normal account, never admin"
+        self.http = httpx.Client(auth=(self.user, os.environ["NC_MCP_APP_PASSWORD"]), timeout=60.0)
+
+    def file_url(self, path: str) -> str:
+        return f"{self.url}/remote.php/dav/files/{quote(self.user)}{quote(path)}"
+
+    def get(self, path: str) -> bytes | None:
+        self.http.cookies.clear()
+        r = self.http.get(self.file_url(path))
+        return r.content if r.status_code == 200 else None
+
+    def remove(self, path: str) -> None:
+        self.http.cookies.clear()
+        self.http.delete(self.file_url(path))
+        name = path.rsplit("/", 1)[-1]
+        trash = f"{self.url}/remote.php/dav/trashbin/{quote(self.user)}/trash/"
+        body = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+                b"<d:prop><nc:trashbin-filename/></d:prop></d:propfind>")
+        self.http.cookies.clear()
+        r = self.http.request("PROPFIND", trash, headers={"Depth": "1"}, content=body)
+        if r.status_code == 207:
+            from lxml import etree
+
+            for resp in etree.fromstring(r.content).iter("{DAV:}response"):
+                original = resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename")
+                if original == name:
+                    href = resp.findtext("{DAV:}href") or ""
+                    self.http.cookies.clear()
+                    self.http.delete(str(httpx.URL(self.url).copy_with(path=href, query=None)))
+
+    def exists_anywhere(self, path: str) -> int:
+        """1 for every copy of this name left in the home folder or the trash bin."""
+        self.http.cookies.clear()
+        left = 1 if self.http.request("PROPFIND", self.file_url(path), headers={"Depth": "0"}).status_code == 207 else 0
+        return left
+
+
+class Run:
+    def __init__(self, instanz: str, weg: str, stand: str, mock_dir: Path | None, mock_container: str | None) -> None:
+        self.instanz, self.weg, self.stand = instanz, weg, stand
+        self.mock_dir, self.mock_container = mock_dir, mock_container
+        self.dav = Dav()
+        self.made: list[str] = []
+        self.cases = 0
+        self.deviations = 0
+        self.mock_gets = 0
+
+    def mock_count(self) -> int:
+        if self.mock_container is None:
+            return 0
+        out = subprocess.run(["docker", "logs", self.mock_container], capture_output=True, text=True, check=True)
+        return sum(1 for line in (out.stdout + out.stderr).splitlines() if line.startswith("MOCK GET "))
+
+    def source_file(self, data: bytes) -> str:
+        name = f"{secrets.token_hex(6)}.txt"
+        if self.mock_dir is not None:
+            (self.mock_dir / name).write_bytes(data)
+        return name
+
+    def path(self) -> str:
+        p = f"/p41-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}.txt"
+        self.made.append(p)
+        return p
+
+    def line(self, tool: str, host: str, ergebnis: str, delta: int, datei: str, sha_gleich: str, erwartet: str) -> None:
+        self.cases += 1
+        if ergebnis != erwartet:
+            self.deviations += 1
+        self.mock_gets += delta
+        flag = "" if ergebnis == erwartet else f" ABWEICHUNG erwartet={erwartet}"
+        print(
+            f"LIVE {self.instanz} weg={self.weg} stand={self.stand} tool={tool} host={host} "
+            f"ergebnis={ergebnis} mock_get_delta={delta} datei={datei} sha_gleich={sha_gleich}{flag}",
+            flush=True,
+        )
+
+    def cleanup(self) -> None:
+        for p in self.made:
+            self.dav.remove(p)
+        rest = sum(self.dav.exists_anywhere(p) for p in self.made)
+        print(f"RUECKBAU {self.instanz} stand={self.stand} dateien={len(self.made)} rest={rest}", flush=True)
+
+
+def classify(ok: bool, text: str, success: str) -> str:
+    if ok:
+        return success
+    if REFUSED in text:
+        return "abgelehnt-host"
+    return "fehler:" + text[:120].replace(" ", "_")
+
+
+class Chain:
+    def __init__(self, token: str) -> None:
+        self.flow = flow_module()
+        self.base = os.environ["NC_MCP_EXAPP_BASE"].rstrip("/")
+        self.token = token
+
+    async def call(self, tool: str, args: dict[str, Any]) -> tuple[bool, str, dict]:
+        result = await self.flow.tool_call(self.base, self.token, tool, args)
+        texts = [c.text for c in result.content if getattr(c, "text", None)]
+        text = " ".join(texts)
+        if result.is_error:
+            return False, text, {}
+        try:
+            return True, text, json.loads(texts[0]) if texts else {}
+        except ValueError:
+            return True, text, {}
+
+
+async def upload_case(run: Run, chain: Chain, host: str, url_tpl: str, erwartet: str) -> None:
+    data = f"p41 {run.stand} {secrets.token_hex(8)}\n".encode()
+    name = run.source_file(data)
+    path = run.path()
+    url = url_tpl.format(name=name) if "{name}" in url_tpl else f"https://{host}/f/{name}?sig=p41"
+    before = run.mock_count()
+    ok, text, _ = await chain.call(
+        "files_upload", {"path": path, "file": {"download_url": url, "file_id": "file-p41", "mime_type": "text/plain"}}
+    )
+    delta = run.mock_count() - before
+    got = run.dav.get(path)
+    run.line("files_upload", host, classify(ok, text, "angelegt"), delta, "da" if got is not None else "fehlt",
+             ("ja" if got == data else "nein") if got is not None else "-", erwartet)
+
+
+async def update_case(run: Run, chain: Chain, host: str, erwartet: str) -> None:
+    path = run.path()
+    ok, text, _ = await chain.call("files_upload", {"path": path, "content": "p41 alt\n"})
+    assert ok, f"setup upload failed: {text[:200]}"
+    await asyncio.sleep(1.1)  # out of the second of the write (same-second guard of 41-03)
+    ok, text, data = await chain.call("files_download", {"path": path})
+    assert ok and data.get("etag"), f"files_download gave no etag: {text[:200]}"
+    new = f"p41 neu {secrets.token_hex(8)}\n".encode()
+    name = run.source_file(new)
+    before = run.mock_count()
+    ok, text, _ = await chain.call(
+        "files_update",
+        {"path": path, "etag": data["etag"], "file": {"download_url": f"https://{host}/f/{name}?sig=p41", "file_id": "file-p41", "mime_type": "text/plain"}},
+    )
+    delta = run.mock_count() - before
+    got = run.dav.get(path)
+    run.line("files_update", host, classify(ok, text, "ersetzt"), delta, "da" if got is not None else "fehlt",
+             "ja" if got == new else "nein", erwartet)
+
+
+async def exapp(run: Run, chain: Chain, nur_eastus2: bool, nur_upload: bool) -> None:
+    stand = run.stand
+    if stand == "leer":
+        await upload_case(run, chain, ADMIN_HOST, "", "abgelehnt-host")
+    elif stand == "eingebaut":
+        for host in ([EASTUS2] if nur_eastus2 else [EASTUS2, EASTUS3]):
+            await upload_case(run, chain, host, "", "angelegt")
+    elif stand == "gesetzt":
+        await upload_case(run, chain, ADMIN_HOST, "", "angelegt")
+        if not nur_upload:
+            await update_case(run, chain, ADMIN_HOST, "ersetzt")
+    elif stand == "feindlich":
+        for label, tpl in HOSTILE:
+            await upload_case(run, chain, label, tpl, "abgelehnt-host")
+    elif stand in ("ungueltig", "rueckbau"):
+        await upload_case(run, chain, ADMIN_HOST, "", "abgelehnt-host")
+        if stand == "rueckbau" and not nur_upload:
+            await update_case(run, chain, ADMIN_HOST, "abgelehnt-host")
+    else:
+        raise SystemExit(f"unknown stand {stand}")
+
+
+async def inprocess(run: Run) -> None:
+    os.environ["NC_MCP_ATTACHMENT_HOSTS"] = ADMIN_HOST
+    sys.path.insert(0, str(REPO / "src"))
+    import respx
+
+    from mcp_connector.config import normalize_base_url
+    from mcp_connector.nextcloud import NcClients
+    from mcp_connector.nextcloud.credentials import Credentials
+    from mcp_connector.tools import files as files_tools
+
+    import mcp_connector
+
+    print(f"IMPORTPFAD {mcp_connector.__file__}", flush=True)
+    data = f"p41 inprocess {secrets.token_hex(8)}\n".encode()
+    path = run.path()
+    source = f"https://{ADMIN_HOST}/f/inprocess.txt?sig=p41"
+    clients = NcClients(
+        client=httpx.AsyncClient(follow_redirects=False, timeout=30.0),
+        creds=Credentials(base_url=normalize_base_url(run.dav.url), user=run.dav.user, secret=os.environ["NC_MCP_APP_PASSWORD"]),
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route(host=httpx.URL(run.dav.url).host).pass_through()
+        route = mock.get(source).mock(return_value=httpx.Response(200, content=data))
+        anywhere = mock.route().mock(return_value=httpx.Response(599))
+        try:
+            await files_tools.upload_attachment(clients, path=path, download_url=source, file_id="file-p41", mime_type="text/plain")
+            ok, text = True, ""
+        except Exception as error:  # noqa: BLE001 - classified below
+            ok, text = False, str(error)
+    await clients.client.aclose()
+    got = run.dav.get(path)
+    run.line("files_upload", ADMIN_HOST, classify(ok, text, "angelegt"), route.call_count, "da" if got is not None else "fehlt",
+             "ja" if got == data else "nein", "angelegt")
+    print(f"INPROCESS fremde_anfragen={anywhere.call_count}", flush=True)
+    # Control in the same process: without the variable the same host is refused, no request.
+    del os.environ["NC_MCP_ATTACHMENT_HOSTS"]
+    run.stand = "inprocess-ohne-variable"
+    path2 = run.path()
+    clients = NcClients(
+        client=httpx.AsyncClient(follow_redirects=False, timeout=30.0),
+        creds=Credentials(base_url=normalize_base_url(run.dav.url), user=run.dav.user, secret=os.environ["NC_MCP_APP_PASSWORD"]),
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.route(host=httpx.URL(run.dav.url).host).pass_through()
+        route = mock.get(source).mock(return_value=httpx.Response(200, content=data))
+        try:
+            await files_tools.upload_attachment(clients, path=path2, download_url=source, file_id="file-p41", mime_type="text/plain")
+            ok, text = True, ""
+        except Exception as error:  # noqa: BLE001
+            ok, text = False, str(error)
+    await clients.client.aclose()
+    got = run.dav.get(path2)
+    run.line("files_upload", ADMIN_HOST, classify(ok, text, "angelegt"), route.call_count, "da" if got is not None else "fehlt", "-", "abgelehnt-host")
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("weg", choices=["token", "revoke", "exapp", "inprocess"])
+    p.add_argument("--instanz", choices=["nc34", "nc35"])
+    p.add_argument("--stand")
+    p.add_argument("--token-file")
+    p.add_argument("--out")
+    p.add_argument("--mock-container")
+    p.add_argument("--mock-dir")
+    p.add_argument("--nur-eastus2", action="store_true")
+    p.add_argument("--nur-upload", action="store_true")
+    a = p.parse_args(argv)
+
+    if a.weg == "token":
+        flow = flow_module()
+        c = flow.connect(os.environ["NC_MCP_EXAPP_BASE"].rstrip("/"), os.environ["NC_MCP_URL"].rstrip("/"),
+                         os.environ["NC_MCP_USER"], os.environ["NC_MCP_TEST_PASSWORD"])
+        Path(a.out).write_text(json.dumps({"access_token": c.access_token, "refresh_token": c.refresh_token,
+                                           "client_id": c.client_id, "client_secret": c.client_secret,
+                                           "base": c.base, "user": c.user}), encoding="utf-8")
+        print("TOKEN angelegt=ja (Datei im Scratchpad, Wert nicht ausgegeben)")
+        return 0
+    if a.weg == "revoke":
+        flow = flow_module()
+        d = json.loads(Path(a.token_file).read_text(encoding="utf-8"))
+        c = flow.Connection(d["base"], d["client_id"], d["client_secret"], d["access_token"], d["refresh_token"], d["user"])
+        print(f"REVOKE status={flow.revoke(c)}")
+        return 0
+
+    run = Run(a.instanz, a.weg, a.stand or "inprocess", Path(a.mock_dir) if a.mock_dir else None, a.mock_container)
+    try:
+        if a.weg == "inprocess":
+            asyncio.run(inprocess(run))
+        else:
+            token = json.loads(Path(a.token_file).read_text(encoding="utf-8"))["access_token"]
+            asyncio.run(exapp(run, Chain(token), a.nur_eastus2, a.nur_upload))
+    finally:
+        run.cleanup()
+    print(f"SUMME {a.instanz} weg={a.weg} stand={run.stand} faelle={run.cases} abweichungen={run.deviations} mock_get={run.mock_gets}")
+    return 0 if run.deviations == 0 else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

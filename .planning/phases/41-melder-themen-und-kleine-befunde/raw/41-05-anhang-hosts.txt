@@ -56,3 +56,257 @@ TOOLS nachfix geaendert=keine standard_sha=5b34a13c0d2f9047 alle_sha=2ac1a064c1f
 MESSUNG beschreibung files_upload plan-wortlaut=1478 minimal=1411 grenze=1400 spielraum=23
 MESSUNG beschreibung files_update plan-wortlaut=1428 grenze=1400 spielraum=14 (allein 'only path, etag and file' sind 24 Bytes)
 PLAN 41-05 halt grund=budget-files_update (auch files_upload) schritt=task1-7 owner-frage=offen
+ENTSCHEID beschreibung files_update=path-etag-file grund=kein-content_type-parameter; owner=2026-12-16 Wortlaut freigegeben (raw/41-freigaben.txt)
+UMSETZUNG beschreibung files_upload docstring="Create a new file from text, base64 or a ChatGPT attachment (then only path and file; the type comes from it)." felder=path:"New path; must not exist",chunk_index:"Chunk number from 1",content_base64:"Base64 chunk of binary",total_bytes:"Total binary bytes" content_type=unveraendert
+UMSETZUNG beschreibung files_upload einzeilig=ja grund=der Zeilenumbruch, den ruff E501 bei 100 Zeichen sonst erzwingt, landet als \n in der Beschreibung (gemessen 1399 statt 1398); Muster des Repos: einzeiliger Docstring mit noqa E501 wie reg_context.py und reg_search.py
+UMSETZUNG beschreibung files_update satz="With file, send only path, etag and file." straffungen="must exist","the existing file's known type","by type markers","by first bytes only","an old version" path="Existing file path; must exist" text-variante=unveraendert
+HINWEIS beschreibung files_update "by first bytes only" behaelt "only": genau dieser Satzbau ergibt die freigegebenen 1387 Bytes (Kandidat der Halt-Messung, budget_cand.py), ohne "only" wären es 1382; keine Aussage gestrichen
+RED 41-05-beschreibung fehlgeschlagen=2 grund=Test 6 gegen reg_files.py aus HEAD (files_upload und files_update mit Anhang); Text-Variante bleibt in beiden Ständen grün (Wächter für unverändert)
+GREEN 41-05-beschreibung passed=664 dateien=test_attachment_hosts,test_files_upload,test_config,test_tool_surface,test_tool_text_assurances
+BUDGET 41-05 nachher standard=28 standard_bytes=19571 alle=35 alle_bytes=26394 files_upload=1398 files_update=1387
+TOOLS nachher geaendert=files_upload,files_update gleich_rest=ja standard_sha=e6044d1a998a0153 alle_sha=bf6a4be60e83aaa8
+MESSUNG beschreibung freigegeben files_upload=1398 erwartet=1398 files_update=1387 erwartet=1387 grenze=1400 abweichung=0 quelle=scripts/check_tool_budget.py exit=0
+GEGENPROBE beschreibung vorhersage_aus_vorher_json files_upload=1398 files_update=1387 gemessen_aus_code files_upload=1398 files_update=1387 gleich=ja muster=Textersetzung im tools/list-JSON des Planstarts statt Import des geänderten Codes
+README-VORAB werkzeugbeschreibungen_zitiert=nein grund=README DE/EN/FR zitieren weder die geänderten Beschreibungen noch die Feldtexte; Prüfung je Sprache in Task 3 Schritt 8
+RED 41-05-admin fehlgeschlagen=39 dateien=test_exapp_config_values,test_exapp_admin_settings,test_exapp_entry,test_exapp_env_setup (Schlüssel, Feld, Weitergabe, Manifest fehlten; test_docs_admin_form_truth noch grün, weil das Formular das Feld noch nicht hatte)
+GREEN 41-05-admin passed=734 dateien=test_exapp_config_values,test_exapp_admin_settings,test_exapp_entry,test_exapp_env_setup,test_docs_admin_form_truth,test_attachment_hosts
+HINWEIS test_docs_admin_form_truth NUMBER_WORDS um "fourteen" ergänzt: die Gegenprobe test_a_new_field_without_wording_goes_red hängt ein vierzehntes Feld an und brach sonst mit KeyError statt rot zu melden; keine Prüfung gelockert
+GEGENPROBE admin alte_beschreibung_probleme=4 alte_tabelle_gleich_form=False alter_leitsatz=[12] form_felder=13 muster=Prüffunktionen des Wahrheitstests gegen die Texte aus HEAD vor Task 2 (git show), nicht gegen die neuen
+DOKU erzwungen docs/oauth-setup.md test=test_docs_admin_form_truth (Leitsatz thirteen, eine Tabellenzeile, "The last eight are not. The seven after talk_send ship off or, for the attachment host list, empty")
+ADMINWERT regel=gemeinsam parser=config.parse_attachment_hosts weitergabe=ja manifest=ja felder=13
+== Task 3: Live-Kette Anhang-Hosts (NC34, dann NC35)
+DOCKER fremd=0 laufend=0 RAM frei_kib=4884456 NC-VERSION nc34 ist=34.0.3 (Start in raw/41-05-docx-rest.txt)
+EXAPP-CONTAINER vorher netz=nc-mcp-exapp-net image=127.0.0.1:5000/mcp_connector:0.10.0 image_id=sha256:b80faf32bff1 (Stand 41-04)
+RUECKWEG image=127.0.0.1:5000/mcp_connector:0.10.0-vor4105 image_id=sha256:b80faf32bff1cc3555cea3518162363d3c79ec242d7b133a8fe0a2148c698eb2 gepusht_lokal=ja (nur lokale Test-Registry 127.0.0.1:5000, Tag in /v2/mcp_connector/tags/list belegt)
+BOOTSTRAP-WEG Scratchpad-Kopie p41/bootstrap_3708a.sh, diff gegen scripts/bootstrap_exapp.sh genau zwei Zeilen (cd Repo-Wurzel, DAEMON_NAME=harp_docker_3708a), Repo-Skript unverändert; vorher occ app_api:app:unregister mcp_connector --force (Falle 5)
+BOOTSTRAP nr=1 code=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 arbeitsbaum=sauber ergebnis=ok (image_id=sha256:b9557600039c; Container healthy; POST /mcp ohne Token 401; sha256 von tools/files.py, config.py, server/reg_files.py, exapp/config_values.py, entry_exapp.py im Container gleich HEAD)
+MOCK container=nc-mcp-exapp-p41mock bild=python:3.13-alpine netz=nc-mcp-exapp-net aliase=p41.anhang.test,oaisdmntpreastus2.blob.core.windows.net,oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 programm=raw/41-05-mock_server.py.txt (Standardbibliothek, /mock read-only gemountet, Host-Kopf je GET im Log)
+MOCK tls ca=Wegwerf-CA dieses Laufs (3 Tage, Schlüssel nur im Scratchpad) blatt=SAN genau p41.anhang.test, oaisdmntpreastus2.blob.core.windows.net, oaisdmntpreastus3.blob.core.windows.net (openssl x509 -ext subjectAltName, openssl verify OK)
+MOCK ca_im_exapp_container an /app/.venv/lib/python3.13/site-packages/certifi/cacert.pem angehängt (docker exec -u 0, Original nach /tmp gesichert) p41_ca_im_buendel=1
+SCHALTER nc34 vorher files_update=off files_update_attachment=<not found> attachment_hosts=<not found> tasks_update=off profile_fields_read=off forms=off; gesetzt files_update=on files_update_attachment=on, App aus und ein
+TOKEN nc34 OAuth-Verbindung über die ganze Kette (scripts/oauth_flow_check.connect, Konto alice), Tokendatei nur im Scratchpad, am Ende per /revoke beendet (REVOKE status=200)
+AUFLOESUNG p41.anhang.test ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 mock=ja
+LIVE nc34 weg=exapp stand=leer tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc34 stand=leer dateien=1 rest=0
+SUMME nc34 weg=exapp stand=leer faelle=1 abweichungen=0 mock_get=0
+LIVE nc34 weg=exapp stand=eingebaut tool=files_upload host=oaisdmntpreastus2.blob.core.windows.net ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+LIVE nc34 weg=exapp stand=eingebaut tool=files_upload host=oaisdmntpreastus3.blob.core.windows.net ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+RUECKBAU nc34 stand=eingebaut dateien=2 rest=0
+SUMME nc34 weg=exapp stand=eingebaut faelle=2 abweichungen=0 mock_get=2
+$ occ app_api:app:config:set mcp_connector attachment_hosts --value p41.anhang.test: ExApp mcp_connector config attachment_hosts set to p41.anhang.test 
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+ENV im_container NC_MCP_ATTACHMENT_HOSTS=0 (Prozess 1; der Wert wird erst im Python-Prozess gesetzt)
+AUFLOESUNG p41.anhang.test ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 mock=ja
+LIVE nc34 weg=exapp stand=gesetzt tool=files_upload host=p41.anhang.test ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+LIVE nc34 weg=exapp stand=gesetzt tool=files_update host=p41.anhang.test ergebnis=ersetzt mock_get_delta=1 datei=da sha_gleich=ja
+RUECKBAU nc34 stand=gesetzt dateien=2 rest=0
+SUMME nc34 weg=exapp stand=gesetzt faelle=2 abweichungen=0 mock_get=2
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=unterdomaene ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=suffix ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=punkt-am-ende ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=port-8443 ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=http ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=teilstring-vorne ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=teilstring-hinten ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=feindlich tool=files_upload host=userinfo ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc34 stand=feindlich dateien=8 rest=0
+SUMME nc34 weg=exapp stand=feindlich faelle=8 abweichungen=0 mock_get=0
+$ occ app_api:app:config:set mcp_connector attachment_hosts --value '*.anhang.test' --update-only: ExApp mcp_connector config attachment_hosts set to *.anhang.test 
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+AUFLOESUNG p41.anhang.test ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 mock=ja
+LIVE nc34 weg=exapp stand=ungueltig tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc34 stand=ungueltig dateien=1 rest=0
+SUMME nc34 weg=exapp stand=ungueltig faelle=1 abweichungen=0 mock_get=0
+LOG ungueltig feld=attachment_hosts wert_zitiert=nein zeilen_mit_feld=2 zeilen_mit_wert=0 (je Lesung der Admin-Werte eine WARNING: beim Prozessstart und im Enable-Hook PUT /enabled, der die Werte seit Issue 33 erneut liest; Text nennt Feld und Grund)
+$ occ app_api:app:config:set mcp_connector attachment_hosts --value '' --update-only: ExApp mcp_connector config attachment_hosts set to  
+WERT nach rueckbau attachment_hosts=''
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+AUFLOESUNG p41.anhang.test ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 mock=ja
+LIVE nc34 weg=exapp stand=rueckbau tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+LIVE nc34 weg=exapp stand=rueckbau tool=files_update host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=da sha_gleich=nein
+RUECKBAU nc34 stand=rueckbau dateien=2 rest=0
+SUMME nc34 weg=exapp stand=rueckbau faelle=2 abweichungen=0 mock_get=0
+LIVE nc34 weg=inprocess stand=inprocess tool=files_upload host=p41.anhang.test ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+INPROCESS fremde_anfragen=0
+LIVE nc34 weg=inprocess stand=inprocess-ohne-variable tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc34 stand=inprocess-ohne-variable dateien=2 rest=0
+SUMME nc34 weg=inprocess stand=inprocess-ohne-variable faelle=2 abweichungen=0 mock_get=1
+HINWEIS inprocess mock_get_delta zählt die respx-Route des Quellhosts (kein Mock-Container), fremde Anfragen außer Nextcloud 0; Gegenkontrolle im selben Prozess ohne Variable abgelehnt
+LIVEKETTE nc34 faelle=18 abweichungen=0 mock_get_gesamt=4 (exapp 16 Fälle: leer 1, eingebaut 2, gesetzt 2, feindlich 8, ungueltig 1, rueckbau 2; inprocess 2 mit 1 respx-Abruf)
+REVOKE status=200
+ExApp mcp_connector config files_update set to off 
+ExApp mcp_connector config files_update_attachment deleted.
+ExApp mcp_connector config attachment_hosts deleted.
+SCHALTER nc34 files_update=off
+SCHALTER nc34 files_update_attachment=ExApp mcp_connector config files_update_attachment not found
+SCHALTER nc34 attachment_hosts=ExApp mcp_connector config attachment_hosts not found
+SCHALTER nc34 tasks_update=off
+SCHALTER nc34 profile_fields_read=off
+SCHALTER nc34 forms=off
+MOCK entfernt nc34=ja
+$ occ app_api:app:unregister mcp_connector --force (nc34, gibt den Containernamen nc_app_mcp_connector für die NC35-Registrierung frei): ExApp mcp_connector successfully disabled. ExApp mcp_connector successfully removed ExApp mcp_connector successfully unregistered. 
+STOPP nc34 compose stop exit=0
+REGISTRY docker start nc-mcp-exapp-registry (nur Registry, Falle 6)
+RAM vor NC35 frei_kib=3095924 unter Schwelle; nach Wartezeit 3585600; Rettungsweg 38-RULES 5 (wsl -d docker-desktop drop_caches/compact_memory, 80 s) danach frei_kib=5101792 ergebnis=ok
+START nc35 docker start nc35-nc, dann nc35-harp nc35-caddy nc35-greenmail (nc35-test-issuer nicht gestartet), nc und harp healthy; Registry nc-mcp-exapp-registry allein gestartet (Falle 6)
+NC-VERSION nc35 ist=35.0.0 (occ status version=35.0.0.10)
+EXAPP vorher nc35 mcp_connector=0.10.0 [enabled], Container fehlte (wie 40-04); RUECKWEG nc35 kein eigener Tag: das NC35-Image war nicht mehr vorhanden (Tag 0.10.0 gemeinsam), Rückweg bleibt -vor4105
+$ occ app_api:app:unregister mcp_connector --force (nc35): ExApp mcp_connector successfully disabled. Failed to remove ExApp mcp_connector Hint: If the container was already removed manually, you can use the --force option to fully remove it from AppAPI. ExApp mcp_connector successfully unregistered. 
+BOOTSTRAP nr=2 instanz=nc35 code=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 arbeitsbaum=sauber ergebnis=ok (Repo-Skript unverändert mit --nc35, HP_SHARED_KEY aus nc35-harp per inspect, Länge 64, nicht ausgegeben; Daemon harp_proxy_docker der NC35-Instanz; image_id=sha256:cae52e57d671, nicht bit-gleich zum NC34-Bau, Code per sha256 gleich HEAD; netz=nc-mcp-nc35-net)
+MOCK container=nc35-p41mock netz=nc-mcp-nc35-net ip=172.30.42.133 programm=raw/41-05-mock_server.py.txt
+SCHALTER nc35 vorher files_update=off
+SCHALTER nc35 vorher files_update_attachment=ExApp mcp_connector config files_update_attachment not found
+SCHALTER nc35 vorher attachment_hosts=ExApp mcp_connector config attachment_hosts not found
+ExApp mcp_connector config files_update already exists. Use --update-only flag.
+ExApp mcp_connector config files_update set to on 
+ExApp mcp_connector config files_update_attachment set to on 
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+AUFLOESUNG p41.anhang.test ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG p41.anhang.test ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 mock=ja
+LIVE nc35 weg=exapp stand=leer tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc35 stand=leer dateien=1 rest=0
+SUMME nc35 weg=exapp stand=leer faelle=1 abweichungen=0 mock_get=0
+LIVE nc35 weg=exapp stand=eingebaut tool=files_upload host=oaisdmntpreastus2.blob.core.windows.net ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+RUECKBAU nc35 stand=eingebaut dateien=1 rest=0
+SUMME nc35 weg=exapp stand=eingebaut faelle=1 abweichungen=0 mock_get=1
+$ occ app_api:app:config:set mcp_connector attachment_hosts --value p41.anhang.test: ExApp mcp_connector config attachment_hosts set to p41.anhang.test 
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+AUFLOESUNG p41.anhang.test ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 mock=ja
+LIVE nc35 weg=exapp stand=gesetzt tool=files_upload host=p41.anhang.test ergebnis=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+RUECKBAU nc35 stand=gesetzt dateien=1 rest=0
+SUMME nc35 weg=exapp stand=gesetzt faelle=1 abweichungen=0 mock_get=1
+$ occ app_api:app:config:set mcp_connector attachment_hosts --value '' --update-only: ExApp mcp_connector config attachment_hosts set to  
+NEUSTART app_aus_ein=ja container_neu_gestartet=ja health=healthy mcp_ohne_token=401
+CA p41_ca_im_buendel=1
+AUFLOESUNG p41.anhang.test ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 mock=ja
+LIVE nc35 weg=exapp stand=rueckbau tool=files_upload host=p41.anhang.test ergebnis=abgelehnt-host mock_get_delta=0 datei=fehlt sha_gleich=-
+RUECKBAU nc35 stand=rueckbau dateien=1 rest=0
+SUMME nc35 weg=exapp stand=rueckbau faelle=1 abweichungen=0 mock_get=0
+LIVEKETTE nc35 faelle=4 abweichungen=0 mock_get_gesamt=2
+REVOKE status=200
+ExApp mcp_connector config files_update set to off 
+ExApp mcp_connector config files_update_attachment deleted.
+ExApp mcp_connector config attachment_hosts deleted.
+SCHALTER nc35 files_update=off
+SCHALTER nc35 files_update_attachment=ExApp mcp_connector config files_update_attachment not found
+SCHALTER nc35 attachment_hosts=ExApp mcp_connector config attachment_hosts not found
+SCHALTER nc35 tasks_update=off
+SCHALTER nc35 profile_fields_read=off
+SCHALTER nc35 forms=off
+ADMIN-SPRACHE nc35 default_language= admin_lang=en
+MOCK entfernt nc35=ja
+$ occ app_api:app:unregister mcp_connector --force (nc35, gibt den Containernamen für die Endregistrierung auf NC34 frei): ExApp mcp_connector successfully disabled. ExApp mcp_connector successfully removed ExApp mcp_connector successfully unregistered. 
+STOPP nc35 docker stop nc35-nc nc35-harp nc35-caddy nc35-greenmail
+STOPP nc35 und Registry, danach NC34 neu gestartet (compose up --wait) für den Endbau
+RAM vor NC34-Neustart frei_kib=4066436 schwelle=4194304 ergebnis=unter-schwelle (im selben Befehl gemessen und gestartet, Abweichung von 41-RULES D; Start lief ohne Fehler)
+BOOTSTRAP nr=3 instanz=nc34 code=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 arbeitsbaum=sauber ergebnis=ok (Scratch-Kopie harp_docker_3708a; image_id=sha256:09c2ae9cd6b2; App war auf NC34 seit dem Freigeben unregistriert)
+CODE tools/files.py gleich=ja
+CODE config.py gleich=ja
+CODE server/reg_files.py gleich=ja
+CODE exapp/config_values.py gleich=ja
+CODE exapp/admin_settings.py gleich=ja
+CODE exapp/ui/strings.py gleich=ja
+CODE entry_exapp.py gleich=ja
+SCHALTER nc34 ende files_update=off
+SCHALTER nc34 ende files_update_attachment=ExApp mcp_connector config files_update_attachment not found
+SCHALTER nc34 ende attachment_hosts=ExApp mcp_connector config attachment_hosts not found
+SCHALTER nc34 ende tasks_update=off
+SCHALTER nc34 ende profile_fields_read=off
+SCHALTER nc34 ende forms=off
+ADMIN-SPRACHE nc34 admin_lang=en
+CA ende im_buendel=0 (im registrierten Container nach dem Endbau gemessen)
+MOCK entfernt nc34=ja nc35=ja (docker rm -f nc-mcp-exapp-p41mock und nc35-p41mock, die einzigen erlaubten rm dieses Plans)
+SCHALTER ende alle=aus
+ADMIN-SPRACHE ende=en
+EXAPP ende code=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 image_id=sha256:09c2ae9cd6b2f285f8fb4354eca51c3aaa32f0837b056180f0036ce0ad28bb59 src_gleich_head=ja (Daemon harp_docker_3708a, NC34; NC35 ohne Registrierung, nächster NC35-Lauf braucht bootstrap --nc35)
+DOCKER ende eigene=0 (nach Task 4: compose stop, docker stop nc_app_mcp_connector nc-mcp-exapp-registry; docker ps leer)
+TOKENDATEIEN geloescht=ja (tok34.json, tok35.json, Wegwerf-CA-Schlüssel und Mock-Dateien im Scratchpad nach dem SCAN gelöscht)
+PHASE42 grep treffer=50 befehl=git grep -nIiE "denmarkeast|oaiusercontent|allowed ChatGPT file host|NC_MCP_FILES_UPDATE_ATTACHMENT|twelve fields|zwölf Felder|douze champs|content_type" -- docs README*.md CHANGELOG*.md
+PHASE42 fund CHANGELOG.de.md:22 einordnung=historisch grund=Eintrag einer veröffentlichten Version (PR 54); neuer Eintrag gehört in Unreleased
+PHASE42 fund CHANGELOG.de.md:32 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund CHANGELOG.de.md:49 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund CHANGELOG.fr.md:24 einordnung=historisch grund=Eintrag einer veröffentlichten Version (PR 54); neuer Eintrag gehört in Unreleased
+PHASE42 fund CHANGELOG.fr.md:35 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund CHANGELOG.fr.md:54 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund CHANGELOG.md:21 einordnung=historisch grund=Eintrag einer veröffentlichten Version (PR 54); neuer Eintrag gehört in Unreleased
+PHASE42 fund CHANGELOG.md:31 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund CHANGELOG.md:46 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund README.de.md:56 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund README.de.md:62 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund README.de.md:121 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund README.fr.md:57 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund README.fr.md:62 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund README.fr.md:123 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund README.md:49 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund README.md:54 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund README.md:104 einordnung=bleibt grund=Aussage zum Schalter NC_MCP_FILES_UPDATE_ATTACHMENT stimmt weiter; Hostliste dort nicht genannt (README-CHECK)
+PHASE42 fund docs/client-setup.md:198 einordnung=anpassen grund=Gegenwartsaussage über die Hostliste: eastus2/eastus3 fehlen, die Admin-Liste attachment_hosts bzw. NC_MCP_ATTACHMENT_HOSTS fehlt
+PHASE42 fund docs/client-setup.md:199 einordnung=anpassen grund=Gegenwartsaussage über die Hostliste: eastus2/eastus3 fehlen, die Admin-Liste attachment_hosts bzw. NC_MCP_ATTACHMENT_HOSTS fehlt
+PHASE42 fund docs/client-setup.md:884 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter, nennt weder Hostliste noch Formularzahl
+PHASE42 fund docs/exapp-install.md:54 einordnung=anpassen grund=Variablentabelle: Zeile für NC_MCP_ATTACHMENT_HOSTS/attachment_hosts fehlt (direkt nach dieser Zeile)
+PHASE42 fund docs/exchange-evidence.md:109 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/exchange-evidence.md:111 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/faq.md:156 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter, nennt weder Hostliste noch Formularzahl
+PHASE42 fund docs/hardening.de.md:100 einordnung=anpassen grund=Abschnitt zum Anhang-Ersatz: Admin-Liste exakter Hosts und Restgrenze T-41-24 (interner DNS-Name durch Admin) ergänzen
+PHASE42 fund docs/hardening.de.md:107 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund docs/hardening.fr.md:101 einordnung=anpassen grund=Abschnitt zum Anhang-Ersatz: Admin-Liste exakter Hosts und Restgrenze T-41-24 (interner DNS-Name durch Admin) ergänzen
+PHASE42 fund docs/hardening.fr.md:108 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund docs/hardening.md:93 einordnung=anpassen grund=Abschnitt zum Anhang-Ersatz: Admin-Liste exakter Hosts und Restgrenze T-41-24 (interner DNS-Name durch Admin) ergänzen
+PHASE42 fund docs/hardening.md:100 einordnung=bleibt grund=[Content_Types].xml der Office-Prüfung, nicht der Parameter content_type
+PHASE42 fund docs/oauth-setup.md:139 einordnung=bleibt grund=Formulartabelle, in 41-05 Task 2 schon um attachment_hosts ergänzt
+PHASE42 fund docs/oauth-setup.md:508 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:509 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:510 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:511 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:512 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:513 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:515 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/oauth-setup.md:516 einordnung=bleibt grund=Messprotokoll mit Antwortfeld content_type, keine Aussage über Hosts
+PHASE42 fund docs/privacy.md:260 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter, nennt weder Hostliste noch Formularzahl
+PHASE42 fund docs/privacy.md:296 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter, nennt weder Hostliste noch Formularzahl
+PHASE42 fund docs/spike-opendesk.md:1084 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/spike-opendesk.md:1116 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/spike-opendesk.md:1912 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/spike-tasks.md:1157 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/spike-tasks.md:1250 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/spike-tasks.md:1466 einordnung=bleibt grund=Spike-Protokoll, anderes Thema (enforce_content_type bzw. Baseline-Felder)
+PHASE42 fund docs/threat-model.md:261 einordnung=anpassen grund=Abschnitt zum Anhang-Ersatz: Admin-Liste exakter Hosts und Restgrenze T-41-24 (interner DNS-Name durch Admin) ergänzen
+PHASE42 fund docs/threat-model.md:341 einordnung=anpassen grund=Abschnitt zum Anhang-Ersatz: Admin-Liste exakter Hosts und Restgrenze T-41-24 (interner DNS-Name durch Admin) ergänzen
+README-CHECK README.md werkzeugzahl_unveraendert=ja anhang_aussage=phase42 (Schalter-Absatz Zeile 49 bis 51 stimmt; die Tabellenzeile files_upload Zeile 102 nennt den Anhang-Modus nicht, die Hostliste und attachment_hosts fehlen ganz)
+README-CHECK README.de.md werkzeugzahl_unveraendert=ja anhang_aussage=phase42 (wie EN, Zeilen 56 bis 59 und 119)
+README-CHECK README.fr.md werkzeugzahl_unveraendert=ja anhang_aussage=phase42 (wie EN, Zeilen 57 bis 59 und 121)
+PHASE42 changelog offen=ja (DE/EN/FR: eastus2/eastus3 eingebaut, Admin-Liste attachment_hosts/NC_MCP_ATTACHMENT_HOSTS fail-closed, Beschreibungen files_upload/files_update, Rundlauftest zählt ehrlich)
+== Gates (41-RULES C), Ausgaben in <scratch>/p41/gate-*.txt
+GATE 41-05 unit exit=0 passed=10182 skipped=35 failed=0
+GATE 41-05 budget exit=0 standard=28 alle=35 standard_bytes=19571 alle_bytes=26394 files_upload=1398 files_update=1387
+GATE 41-05 ruff exit=0
+GATE 41-05 format exit=0 dateien=466
+GATE 41-05 pyright exit=0 errors=0 warnings=0
+GATE 41-05 vulture exit=0
+GATE 41-05 gesamt exit=0 passed=10182 skipped=35 failed=0 gesammelt=10217 (collect-only gegengezählt; Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen); erster Versuch mit -o addopts= scheiterte an zwei doppelten Modulnamen (tests/unit und tests/integration), Harnessfehler, ohne Überschreiben der addopts grün
+BUDGET 41-05 ende standard=28 standard_bytes=19571 alle=35 alle_bytes=26394 files_upload=1398 files_update=1387
+WARNUNGEN 41-05 neu=0 art=nur anyio CallSpec2 (bekannt, fremd)
+DIFFBEWEIS 41-05 fremd=0 (git diff --name-only 4e9b252e HEAD nur Pfade aus files_modified plus SUMMARY; git status --porcelain für src tests scripts docs leer)
+SCAN treffer=0 kontrolle=1 (raw/41-05-*.txt, 41-ablauf.txt, 41-freigaben.txt gegen 15 Werte: alle nicht öffentlichen Werte aus .env.exapp und .env.nc35, Admin-Kennwort der Compose-Instanz, beide OAuth-Token- und Client-Secret-Sätze, je voll und erste 12 Zeichen, plus AUTHORIZATION-APP-API; Positivkontrolle mit gepflanzten 12 Zeichen meldet Treffer)
+TOKENDATEIEN nachtrag tok34/tok35 und private Schlüssel gelöscht; 20 Mock-Nutzdateien (Zufallstext ohne Geheimnis) liegen noch im Scratchpad p41/mock/files

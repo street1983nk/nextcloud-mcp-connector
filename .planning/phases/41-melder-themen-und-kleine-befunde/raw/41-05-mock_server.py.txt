@@ -1,0 +1,63 @@
+"""Phase 41-05: stand-in for the ChatGPT file host, reached only inside the test network.
+
+Derived from raw/40-04-mock_server.py.txt. Runs in its own container on the Docker network
+of the test instance under three network aliases: p41.anhang.test (the host for the admin
+list) and the two built-in hosts oaisdmntpreastus2/oaisdmntpreastus3.blob.core.windows.net,
+with a certificate of a throwaway CA of this run carrying exactly these three names. Serves
+the bytes of /mock/files/<name> for GET /f/<name>. Every request is logged on stdout with
+the Host header it arrived with; that log is the counter the harness reads (docker logs).
+Standard library only.
+"""
+
+import os
+import ssl
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+ROOT = "/mock/files"
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format, *args):  # noqa: A002 - signature of the base class
+        return
+
+    def do_GET(self):  # noqa: N802 - name of the base class
+        parts = urlsplit(self.path)
+        name = parts.path.rsplit("/", 1)[-1]
+        host = (self.headers.get("Host") or "-").split(":")[0]
+        print(f"MOCK GET host={host} name={name} t={time.time():.3f}", flush=True)
+        full = os.path.join(ROOT, name)
+        if not parts.path.startswith("/f/") or "/" in name or not os.path.isfile(full):
+            body = b"not found"
+            self.send_response(404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            print(f"MOCK 404 host={host} name={name}", flush=True)
+            return
+        with open(full, "rb") as handle:
+            data = handle.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        print(f"MOCK 200 host={host} name={name} bytes={len(data)}", flush=True)
+
+
+def main() -> int:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain("/mock/tls/leaf.pem", "/mock/tls/leaf.key")
+    server = ThreadingHTTPServer(("0.0.0.0", 443), Handler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    print("MOCK bereit port=443", flush=True)
+    server.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
