@@ -886,9 +886,14 @@ or PDF file, from a ChatGPT attachment of the same type; Office and OpenDocument
 files by their type markers and the first element of the main part, PDF and images
 only by their first bytes), and the three task
 tools `tasks_complete`, `tasks_update` and `tasks_move` likewise only work with
-the ETag from `tasks_read`. One honest limit of the file guard: on common
-storage backends the ETag of a file changes at most once per second, so two
-writers inside the same second cannot be told apart by their ETags. `files_search` matches names,
+the ETag from `tasks_read`. One honest limit of the file guard: Nextcloud keeps
+the ETag of a file when a second write lands in the same second, so `files_update` refuses
+while the file's last change falls into the server's current second, on the text and the
+attachment path. Such stale writes, measured on Nextcloud 34 and 35, were refused in 158 of 158 cases;
+an update right after the assistant's own write in the same second is refused too (80 of
+80), updates at least one second after the last write never were (80 of 80). On that
+refusal the assistant should read the file again and then decide. An update that arrives in
+a later second with an ETag read in the same second as another write still passes. `files_search` matches names,
 not the text inside documents. See the "What this server cannot do" section
 of the [README](../README.md).
 

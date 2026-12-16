@@ -62,6 +62,16 @@ dans [CHANGELOG.md](CHANGELOG.md).
   place. `files_download` est inchangé, de même que l'entrée `content` de `files_update`,
   `files_upload` et `notes_create`.
 
+### Corrigé
+
+- `files_update` n'accepte plus un ETag périmé de la même seconde. Nextcloud conserve
+  l'ETag d'un fichier lorsqu'une seconde écriture arrive dans la même seconde, même d'une
+  autre taille ; la mise à jour refuse donc, par le texte comme par la pièce jointe, tant que
+  la dernière modification du fichier tombe dans la seconde en cours du serveur, avec la
+  phrase de conflit habituelle ; relire le fichier et réessayer une seconde plus tard. Une
+  mise à jour qui arrive dans une seconde ultérieure avec un ETag lu dans la même seconde
+  qu'une autre écriture passe toujours (docs/threat-model.md).
+
 ## [0.10.0] - 2026-12-11
 
 ### Ajouté

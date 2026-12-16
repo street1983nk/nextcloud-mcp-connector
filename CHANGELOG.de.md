@@ -58,6 +58,16 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   umstellen. `files_download` bleibt unverändert, ebenso die Eingabe `content` von
   `files_update`, `files_upload` und `notes_create`.
 
+### Behoben
+
+- `files_update` nimmt kein veraltetes ETag aus derselben Sekunde mehr an. Nextcloud
+  behält das ETag einer Datei, wenn ein zweiter Schreibvorgang in derselben Sekunde landet,
+  auch bei anderer Größe; das Update lehnt deshalb auf dem Text- und dem Anhang-Weg ab,
+  solange die letzte Änderung der Datei in der laufenden Sekunde des Servers liegt, mit dem
+  üblichen Konfliktsatz; die Datei neu lesen und eine Sekunde später erneut schreiben. Ein
+  Update, das erst in einer späteren Sekunde ankommt, mit einem ETag aus derselben Sekunde
+  wie ein anderer Schreibvorgang, geht weiter durch (docs/threat-model.md).
+
 ## [0.10.0] - 2026-12-11
 
 ### Hinzugefügt

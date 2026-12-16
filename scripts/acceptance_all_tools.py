@@ -76,9 +76,10 @@ refused. With the switch off the three are named as not registered and are not c
 With ``NC_MCP_FILES_UPDATE=on`` the same holds for ``files_update``: it replaces the text of the
 file uploaded in step one with the ETag ``files_upload`` handed back, and a second call with
 that first ETag, stale by then, has to be refused, after which ``files_read`` has to hand back
-the text of the update. Nextcloud gives a file its ETag to the second (two writes within the
-same second share one, measured on Nextcloud 34.0.3), so each of these writes waits
-``ETAG_SECONDS_APART`` after the one before: the probe tests the guard, not the clock. With the
+the text of the update. Nextcloud keeps a file's ETag when a second write lands in the same
+second, and ``files_update`` refuses while the file's last change falls into the server's
+current second, so each of these writes waits ``ETAG_SECONDS_APART`` after the one before: the
+probe tests the stale-ETag guard, not that refusal, which plan 41-03 measures on its own. With the
 switch off it is named as not registered and is not called.
 
 With ``NC_MCP_PROFILE_FIELDS_READ=on`` the server registers ``profile_fields_browse``, and the
@@ -552,10 +553,11 @@ async def _contacts(client: Client, report: Report, marker: str) -> None:
 TASKS_MORE_THAN_ONE = "more than one task list"
 
 
-#: Seconds between two writes of the same file in this run. Nextcloud gives a file its ETag to
-#: the second: two writes within the same second share one ETag, and an If-Match with the ETag
-#: from before the first of them passes (measured on Nextcloud 34.0.3, plan 39-06). Two seconds
-#: keep the stale-ETag probe of ``files_update`` a probe of the guard.
+#: Seconds between two writes of the same file in this run. Nextcloud keeps a file's ETag when a
+#: second write lands in the same second (plan 39-06); since plan 41-03 files_update refuses
+#: while the file's last change falls into the server's current second, so
+#: the same-second case is refused and is measured on its own there. Two seconds keep the
+#: stale-ETag probe of ``files_update`` a probe of the ETag guard, not of that refusal.
 ETAG_SECONDS_APART = 2.0
 
 

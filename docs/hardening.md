@@ -76,10 +76,20 @@ instead is bound the damage:
   needs the ETag read just before: `NC_MCP_FILES_UPDATE` for `files_update`
   (existing UTF-8 text files), `NC_MCP_TASKS_UPDATE` for `tasks_complete`,
   `tasks_update` and `tasks_move`. Leave both off unless the assistant needs
-  them; a contract test fails on any other destructive call. Nextcloud
-  gives a file its ETag to the second (measured on 34.0.3): two writes within
-  the same second share one ETag, so the stale-ETag guard of `files_update`
-  only holds for changes at least one second apart,
+  them; a contract test fails on any other destructive call. Nextcloud keeps the ETag of a file
+  when a second write lands in the same second, even one of another size,
+  and nothing else it reports tells the two writes apart. `files_update`
+  therefore refuses, on the text and the attachment path, while the file's
+  last change falls into the server's current second (compared with the
+  Date of the same answer), with the same conflict sentence as a stale
+  ETag. Such stale writes, measured on Nextcloud 34 and 35, were refused in
+  158 of 158 cases, and the file kept the other writer's content. What remains: an
+  update that arrives in a later second, with an ETag read in the same
+  second as another write, still passes, because nothing in Nextcloud
+  marks it. Updates at least one second after the last write were never
+  refused (80 of 80); an update right after the assistant's own write in
+  the same second is refused (80 of 80) and passes after a re-read a
+  second later,
 - replacing a binary file is a switch of its own: `NC_MCP_FILES_UPDATE_ATTACHMENT`
   ships off and has an effect only together with `NC_MCP_FILES_UPDATE`, so an
   administrator can allow text edits without allowing Word, Excel or PDF files to

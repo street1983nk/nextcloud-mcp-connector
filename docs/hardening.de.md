@@ -81,10 +81,21 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   für `files_update` (bestehende UTF-8-Textdateien), `NC_MCP_TASKS_UPDATE`
   für `tasks_complete`, `tasks_update` und `tasks_move`. Beide ausgeschaltet lassen,
   solange der Assistent sie nicht braucht; ein Contract-Test schlägt bei
-  jedem anderen destruktiven Aufruf fehl. Nextcloud vergibt das ETag einer
-  Datei sekundengenau (gemessen auf 34.0.3): zwei Schreibvorgänge in derselben
-  Sekunde teilen sich ein ETag, die Sperre gegen ein veraltetes ETag greift bei
-  `files_update` daher erst ab einer Sekunde Abstand,
+  jedem anderen destruktiven Aufruf fehl. Nextcloud behält das ETag einer
+  Datei, wenn ein zweiter Schreibvorgang in derselben Sekunde landet, auch bei
+  anderer Größe, und nichts anderes, was Nextcloud meldet, unterscheidet die
+  beiden. `files_update` lehnt deshalb auf dem Text- und dem Anhang-Weg ab,
+  solange die letzte Änderung der Datei in der laufenden Sekunde des Servers
+  liegt (verglichen mit dem Date derselben Antwort), mit demselben
+  Konfliktsatz wie bei einem veralteten ETag. Solche veralteten Schreibvorgänge,
+  gemessen auf Nextcloud 34 und 35, wurden in 158 von 158 Fällen abgelehnt, und die Datei
+  behielt den Inhalt des anderen Schreibers. Es bleibt: Ein Update, das erst in
+  einer späteren Sekunde ankommt, mit einem ETag aus derselben Sekunde wie ein
+  anderer Schreibvorgang, geht weiter durch, weil Nextcloud nichts dafür
+  kennzeichnet. Updates mindestens eine Sekunde nach dem letzten Schreiben
+  wurden nie abgelehnt (80 von 80); ein Update direkt nach dem eigenen
+  Schreiben des Assistenten in derselben Sekunde wird abgelehnt (80 von 80)
+  und geht nach erneutem Lesen eine Sekunde später durch,
 - das Ersetzen einer Binärdatei hat einen eigenen Schalter:
   `NC_MCP_FILES_UPDATE_ATTACHMENT` ist ab Werk aus und wirkt nur zusammen mit
   `NC_MCP_FILES_UPDATE`, sodass ein Admin Textänderungen erlauben kann, ohne das

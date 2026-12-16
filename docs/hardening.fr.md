@@ -82,10 +82,21 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   pour `files_update` (fichiers texte UTF-8 existants), `NC_MCP_TASKS_UPDATE`
   pour `tasks_complete`, `tasks_update` et `tasks_move`. Les laisser
   désactivés tant que l'assistant n'en a pas besoin ; un test de contrat
-  échoue à tout autre appel destructif. Nextcloud attribue l'ETag d'un
-  fichier à la seconde près (mesuré sur 34.0.3) : deux écritures dans la même
-  seconde partagent le même ETag, si bien que le verrou contre un ETag périmé
-  de `files_update` ne joue qu'à partir d'une seconde d'écart,
+  échoue à tout autre appel destructif. Nextcloud conserve l'ETag d'un
+  fichier lorsqu'une seconde écriture arrive dans la même seconde, même d'une
+  autre taille, et rien d'autre de ce que renvoie Nextcloud ne distingue les
+  deux. `files_update` refuse donc, par le texte comme par la pièce jointe,
+  tant que la dernière modification du fichier tombe dans la seconde en cours
+  du serveur (comparée au Date de la même réponse), avec la même phrase de
+  conflit que pour un ETag périmé. Ces écritures périmées ont été refusées
+  dans 158 sur 158 cas (décompte mesuré sur Nextcloud 34 et 35), et le
+  fichier a gardé le contenu de l'autre auteur. Il reste : une mise à jour qui arrive dans une seconde
+  ultérieure, avec un ETag lu dans la même seconde qu'une autre écriture, passe
+  toujours, car rien dans Nextcloud ne la signale. Les mises à jour au moins
+  une seconde après la dernière écriture n'ont jamais été refusées (80 sur 80) ;
+  une mise à jour juste après la propre écriture de l'assistant dans la même
+  seconde est refusée (80 sur 80) et passe après une relecture une seconde
+  plus tard,
 - remplacer un fichier binaire a son propre interrupteur :
   `NC_MCP_FILES_UPDATE_ATTACHMENT` est désactivé par défaut et n'agit qu'avec
   `NC_MCP_FILES_UPDATE`, si bien qu'un administrateur peut autoriser les

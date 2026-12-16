@@ -265,11 +265,20 @@ decision for the operator, see privacy.md, not a vulnerability).
   reopens one task (its subtasks first), `tasks_update` edits named fields
   of one task, and `tasks_move` relocates one. A stale ETag, a read-only
   list, a recurring task and a Deck board are refused before any write.
-  One limit is measured, not designed: Nextcloud gives a file its ETag to
-  the second, so on Nextcloud 34.0.3 two writes to the same file within
-  the same second share one ETag, and a `files_update` with the ETag from
-  before the first of them passes. The stale-ETag guard of `files_update`
-  therefore holds only for changes at least one second apart.
+  One limit is measured, not designed: Nextcloud keeps the ETag of a file
+  when a second write lands in the same second, even one of another size,
+  and nothing else it reports tells the two writes apart. `files_update`
+  therefore refuses, on the text and the attachment path, while the file's
+  last change falls into the server's current second (compared with the
+  Date of the same answer), with the same conflict sentence as a stale
+  ETag. Such stale writes, measured on Nextcloud 34 and 35, were refused in
+  158 of 158 cases, and the file kept the other writer's content. What remains: an
+  update that arrives in a later second, with an ETag read in the same
+  second as another write, still passes, because nothing in Nextcloud
+  marks it. Updates at least one second after the last write were never
+  refused (80 of 80); an update right after the assistant's own write in
+  the same second is refused (80 of 80) and passes after a re-read a
+  second later.
   `tests/contract/test_no_destructive_calls.py` allows exactly these
   exceptions plus the private chunk assembly of uploads, and `tests/contract/test_tool_classes.py` keeps every tool
   classified.

@@ -55,6 +55,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   is unchanged, and so is the `content` input of `files_update`, `files_upload` and
   `notes_create`.
 
+### Fixed
+
+- `files_update` no longer accepts a stale ETag from the same second. Nextcloud keeps a
+  file's ETag when a second write lands in the same second, even one of another size, so the
+  update now refuses, on the text and the attachment path, while the file's last change falls
+  into the server's current second, with the usual conflict sentence; re-read the file and
+  retry a second later. An update that arrives in a later second with an ETag read in the
+  same second as another write still passes (docs/threat-model.md).
+
 ## [0.10.0] - 2026-12-11
 
 ### Added
