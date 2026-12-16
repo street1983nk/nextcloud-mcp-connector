@@ -1179,6 +1179,26 @@ async def _staged_attachment(
                 message="The attachment download exceeded its total time limit.",
                 hint="Retry with a smaller attachment.",
             ) from None
+        # A failure on the way to the source (TLS, connection, a read that stalls) is about
+        # the attachment and not about Nextcloud: without these two branches it reached the
+        # model as "Could not reach Nextcloud" (plan 42-07, BEFUND 42-07-01). Neither text
+        # names the host or the link of the attachment.
+        except httpx.TimeoutException:
+            raise ToolError(
+                message="The source of the ChatGPT attachment did not answer in time.",
+                hint="Ask the user to attach the file to the ChatGPT message again, then retry.",
+                reason=REASON_TIMEOUT,
+            ) from None
+        except httpx.RequestError:
+            raise ToolError(
+                message="The ChatGPT attachment could not be downloaded from its source.",
+                hint=(
+                    "Ask the user to attach the file to the ChatGPT message again, then "
+                    "retry; if it keeps failing, an administrator can check that this "
+                    "server reaches the ChatGPT file host."
+                ),
+                reason=REASON_UNREACHABLE,
+            ) from None
 
         if check_bytes is not None:
             await asyncio.to_thread(check_bytes, staged)

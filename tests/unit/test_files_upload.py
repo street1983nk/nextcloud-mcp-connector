@@ -1580,3 +1580,68 @@ def test_the_registered_tool_wants_exactly_one_of_content_and_file() -> None:
     assert "Send content or file, not both." in both_text
     assert neither_error
     assert "Send content for a text file or file for a ChatGPT" in neither_text
+
+
+# Plan 42-07, BEFUND 42-07-01 (owner decision 16.12.2026): a download of the attachment that
+# fails on the way to its source (TLS, connection, time) names the attachment source and asks
+# the user to act, instead of reaching the model as "Could not reach Nextcloud". The message
+# carries no host and no link of the attachment.
+_SOURCE_FAILURES = [
+    pytest.param(httpx.ConnectError("certificate verify failed"), "unreachable", id="connect"),
+    pytest.param(httpx.ReadError("connection reset"), "unreachable", id="read"),
+    pytest.param(httpx.ConnectTimeout("timed out"), "timeout", id="timeout"),
+]
+
+
+def _assert_names_the_source(err: ToolError, kind: str) -> None:
+    from mcp_connector.errors import REASON_TIMEOUT, REASON_UNREACHABLE
+
+    text = f"{err.message} {err.hint}"
+    assert "ChatGPT attachment" in err.message
+    assert "Nextcloud" not in err.message
+    assert err.hint.startswith("Ask the user")
+    assert "oaiusercontent" not in text
+    assert "sig=" not in text
+    assert err.reason == (REASON_TIMEOUT if kind == "timeout" else REASON_UNREACHABLE)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("failure", "kind"), _SOURCE_FAILURES)
+async def test_an_unreachable_attachment_source_names_the_source_on_upload(
+    clients: NcClients, failure: Exception, kind: str
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        source = mock.get(OPENAI_FILE_URL).mock(side_effect=failure)
+        with pytest.raises(ToolError) as excinfo:
+            await files_tools.upload_attachment(
+                clients,
+                path=TARGET,
+                download_url=OPENAI_FILE_URL,
+                file_id="file_test",
+                mime_type="application/pdf",
+            )
+        assert source.call_count == 1
+        assert all(call.request.url != httpx.URL(TARGET_URL) for call in mock.calls)
+    _assert_names_the_source(excinfo.value, kind)
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("attachment_switch")
+@pytest.mark.parametrize(("failure", "kind"), _SOURCE_FAILURES)
+async def test_an_unreachable_attachment_source_names_the_source_on_update(
+    clients: NcClients, failure: Exception, kind: str
+) -> None:
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(OPENAI_FILE_URL).mock(side_effect=failure)
+        _stat_route(mock)
+        with pytest.raises(ToolError) as excinfo:
+            await files_tools.update_attachment(
+                clients,
+                path="/Docs/report.docx",
+                etag='"caller-etag"',
+                download_url=OPENAI_FILE_URL,
+                file_id="file_test",
+                mime_type=DOCX,
+            )
+        assert all(call.request.method != "PUT" for call in mock.calls)
+    _assert_names_the_source(excinfo.value, kind)
