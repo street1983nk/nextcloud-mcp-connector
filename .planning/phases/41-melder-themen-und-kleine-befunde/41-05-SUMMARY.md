@@ -3,8 +3,8 @@ phase: 41-melder-themen-und-kleine-befunde
 plan: 05
 subsystem: files-attachments
 tags: [attachments, ssrf, config, admin-form, issues-88-89, test-hygiene]
-status: checkpoint
-checkpoint: Task 4 Galerie-Abnahme des Owners offen (FREIGABE 41-05-adminfeld-abnahme, danach PLAN 41-05 abnahme-ende)
+status: complete
+acceptance: Task 4 Galerie-Abnahme des Owners am 16.12.2026 erteilt (FREIGABE 41-05-adminfeld-abnahme antwort=Ok)
 requires: [41-04]
 provides: [ATTH-01, ATTH-02, ATTH-03, TESTH-01]
 affects: [files_upload, files_update, config, exapp-admin-form, entry_exapp, info.xml, test_files_roundtrip]

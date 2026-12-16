@@ -50,10 +50,10 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Anhang-Hosts aus Issues #88/#89 und Testbefund (ATTH, TESTH), Plan 41-05
 
-- [ ] **ATTH-01**: Admins koennen zusaetzliche EXAKTE HTTPS-Anhang-Hosts pflegen (Umgebungsvariable `NC_MCP_ATTACHMENT_HOSTS` und Admin-Feld `attachment_hosts`, dieselbe Pruefregel, fail-closed: ein ungueltiger Eintrag verwirft den ganzen Wert, nie protokolliert, max. 20 reine Hostnamen, kein Wildcard); Owner-Entscheid a vom 15.12.2026, Benennung bestaetigt 16.12.2026.
-- [ ] **ATTH-02**: eastus2 und eastus3 stehen als exakte Namen in der eingebauten Liste (Owner-Entscheid b, extern korroboriertes oaisdmntpr<region>-Muster aus #88/#89).
-- [ ] **ATTH-03**: Die Beschreibungen von files_upload und files_update stellen den Anhang-Modus klar (files_upload: content_type kommt aus dem Anhang; files_update: only path, etag and file); Budget-Gate bleibt gruen.
-- [ ] **TESTH-01**: test_files_roundtrip.py laesst keine docx im Testkonto zurueck, und die rest-Zaehlung ist ehrlich (Positivkontrolle: eine gepflanzte Datei wird gezaehlt).
+- [x] **ATTH-01**: Admins koennen zusaetzliche EXAKTE HTTPS-Anhang-Hosts pflegen (Umgebungsvariable `NC_MCP_ATTACHMENT_HOSTS` und Admin-Feld `attachment_hosts`, dieselbe Pruefregel, fail-closed: ein ungueltiger Eintrag verwirft den ganzen Wert, nie protokolliert, max. 20 reine Hostnamen, kein Wildcard); Owner-Entscheid a vom 15.12.2026, Benennung bestaetigt 16.12.2026.
+- [x] **ATTH-02**: eastus2 und eastus3 stehen als exakte Namen in der eingebauten Liste (Owner-Entscheid b, extern korroboriertes oaisdmntpr<region>-Muster aus #88/#89).
+- [x] **ATTH-03**: Die Beschreibungen von files_upload und files_update stellen den Anhang-Modus klar (files_upload: content_type kommt aus dem Anhang; files_update: only path, etag and file); Budget-Gate bleibt gruen.
+- [x] **TESTH-01**: test_files_roundtrip.py laesst keine docx im Testkonto zurueck, und die rest-Zaehlung ist ehrlich (Positivkontrolle: eine gepflanzte Datei wird gezaehlt).
 
 ### Release 0.10.1 (REL)
 
@@ -90,10 +90,10 @@ Neue IDs setzen die bestehende Systematik fort.
 | FIX-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | FIX-02 | Phase 41 | Complete (16.12.2026, 41-04; Owner-Abnahme, 30/30 Messwerte ohne Ueberlauf) |
 | FIX-03 | Phase 41 | Complete (16.12.2026, 41-04; Warnung an der Ursache, 0 neue Warnungen) |
-| ATTH-01 | Phase 41 | Pending (41-05) |
-| ATTH-02 | Phase 41 | Pending (41-05) |
-| ATTH-03 | Phase 41 | Pending (41-05) |
-| TESTH-01 | Phase 41 | Pending (41-05) |
+| ATTH-01 | Phase 41 | Complete (41-05, 16.12.2026) |
+| ATTH-02 | Phase 41 | Complete (41-05, 16.12.2026) |
+| ATTH-03 | Phase 41 | Complete (41-05, 16.12.2026) |
+| TESTH-01 | Phase 41 | Complete (41-05, 16.12.2026) |
 | REL-01 | Phase 42 | Pending |
 | REL-02 | Phase 42 | Pending |
 | REL-03 | Phase 42 | Pending |

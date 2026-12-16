@@ -1,3 +1,4 @@
 # Freigaben Phase 41
 FREIGABE fix02-abnahme antwort=Abgenommen datum=2026-12-16
 FREIGABE 41-05-beschreibung-budget antwort=Connector freigegeben (Wortlaut files_upload und files_update wie in der Halt-Frage, Messung 1398/1387 nachzuweisen) datum=2026-12-16
+FREIGABE 41-05-adminfeld-abnahme antwort=Ok datum=2026-12-16

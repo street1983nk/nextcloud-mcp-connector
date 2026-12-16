@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 41: 41-01 bis 41-04 KOMPLETT (16.12., FIX-02 vom Owner abgenommen). 13 Commits lokal ungepusht. OFFEN: 41-05 planen+bauen (B-41-anhang-hosts aus #88/#89 mit Owner-Entscheid a+b+c, B-41-docx-rest), dann /gsd:secure-phase 41, dann Phase 42 Release 0.10.1 (CHANGELOG-Nachtraege FIX-02/03, exchange-evidence-Mitschnitte, n8n-23-tools, 11 Oeffnen-Hinweise-Entscheid). p41-shots nach Phasenende loeschen"
-last_updated: "2026-12-16T18:30:00.000Z"
-last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
+stopped_at: "PHASE 41: 41-01 bis 41-05 KOMPLETT (16.12., Admin-Feld-Galerie vom Owner abgenommen, ATTH-01..03 + TESTH-01 erfuellt). Alle Commits lokal ungepusht. OFFEN: /gsd:secure-phase 41 (T-41-22..33 neu, T-41-24 accept=Doku-Restgrenze), dann Phase 42 Release 0.10.1 (CHANGELOG-Nachtraege FIX-02/03, exchange-evidence-Mitschnitte, n8n-23-tools, 11 Oeffnen-Hinweise-Entscheid; NEU aus 41-05: client-setup.md:198f Hostliste, exapp-install.md:54 NC_MCP_ATTACHMENT_HOSTS, hardening+threat-model Admin-Liste+T-41-24, README DE/EN/FR Anhang-Aussagen). p41-shots + p4105-shots nach Phasenende loeschen; NC35 braucht naechsten Lauf bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T12:17:41.000Z"
+last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
-  completed_phases: 0
-  total_plans: 9
-  completed_plans: 3
-  percent: 0
+  completed_phases: 1
+  total_plans: 10
+  completed_plans: 10
+  percent: 33
 ---
 
 # Project State
@@ -25,12 +25,12 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
+Phase: 41 of 42 (Melder-Themen und kleine Befunde), Plaene fertig, secure-phase offen
 Plan: -
-Status: Phase 41 Plaene 41-01 bis 41-04 fertig; 41-05 (Befunde-Eingang) wird geplant
-Last activity: 2026-12-16 -- 41-04 komplett mit Owner-Abnahme, FIX-02/03 abgehakt
+Status: Phase 41 Plaene 41-01 bis 41-05 fertig und abgenommen; naechster Schritt /gsd:secure-phase 41, danach Phase 42 (Release 0.10.1)
+Last activity: 2026-12-16 -- 41-05 komplett mit Owner-Abnahme des Admin-Felds, ATTH-01..03 + TESTH-01 erfuellt
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
