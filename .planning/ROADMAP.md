@@ -185,13 +185,30 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 ### Phase 42: Release 0.10.1
 **Goal**: Release 0.10.1 steht im Nextcloud App Store, mit Doku, die in allen drei Sprachen die ausgelieferten Fakten sagt, und mit derselben Beleg-Disziplin wie 0.10.0; danach sind die Melder beantwortet.
 **Depends on**: Phase 40, Phase 41; Ablauf nach dem erprobten Muster der Phase 39 (.planning/phases/39-*/raw/39-*, Runbook docs/store-submission.md)
-**Requirements**: REL-01, REL-02, REL-03
+**Requirements**: REL-01, REL-02, REL-03, REL-04, FIXL-01, FIXL-02, FIXL-03, FIXL-04 (REL-04 und FIXL am 16.12.2026 nach Owner-Entscheid "volle Liste": LOW-Befunde L-41-01 bis L-41-04 und Doku-Nachträge aus Phase 41 in 0.10.1)
 **Success Criteria** (what must be TRUE):
+  0. Die LOW-Befunde aus 41-SECURITY.md sind im Code geschlossen: kein Hinweis fordert das Modell zum Öffnen der Weboberfläche auf (15 gemessene Stellen, Vertragstest), der Hostlisten-Parser verwirft jede IPv4-Schreibweise und Nicht-ASCII vor der Kleinschreibung und arbeitet linear.
   1. READMEs, CHANGELOGs und Doku in DE/EN/FR tragen die 0.10.1-Fakten, jede Tool-Zahl ist vorher gemessen und an allen Stellen gleich, das Budget-Gate ist grün, das Umlaut-Audit ist durch, und der Volltest DE/EN/FR lief vor dem Tag gegen eine echte Instanz.
   2. Tag v0.10.1 existiert, der Release-Workflow ist grün (Image amd64 und arm64), die Signatur über das heruntergeladene Asset meldet Verified OK, der Store-Submit antwortet HTTP 201, und Katalog und Detailseite zeigen 0.10.1.
   3. Die Nachweise liegen mit Gegenprobe vor wie bei 0.10.0, jede Außenwirkung (Merge, Tag, Signatur, Submit, Push) hat eine eigene Owner-Freigabe in der Freigabe-Datei.
-  4. Nach dem Store-Release sind PR #54 (Dank und Merge-Hinweis), #84 (angenommen, Release-Hinweis, Bitte um Nachmessung) und #59 (Fix im Release, Rückfrage zum Testbuild) beantwortet; jeder Entwurf lag vor dem Posten dem Owner vor.
-**Plans**: TBD
+  4. Nach dem Store-Release sind PR #54 (Dank und Merge-Hinweis), #84 (angenommen, Release-Hinweis, Bitte um Nachmessung) und #59 (Fix im Release, Rückfrage zum Testbuild) beantwortet, dazu #88 und #89; jeder Entwurf lag vor dem Posten dem Owner vor.
+**Plans**: 13 plans
+
+Plans:
+- [ ] 42-01-PLAN.md - Eingang, Referenzmessung, Hostlisten-Parser ohne IPv4-Schlupfloch, ASCII zuerst, linear (FIXL-02..04, TDD)
+- [ ] 42-02-PLAN.md - Öffnen-Hinweise an den Nutzer richten, Vertragstest (FIXL-01)
+- [ ] 42-03-PLAN.md - Doku-Nachträge: n8n, exchange-evidence, client-setup, exapp-install, hardening EN/DE/FR, threat-model (REL-04)
+- [ ] 42-04-PLAN.md - README-Faktencheck EN/DE/FR und CHANGELOG-Nachträge (REL-01, REL-04)
+- [ ] 42-05-PLAN.md - Budget am Endstand, Store-Text-Entwurf mit Owner-Freigabe, Pin (REL-01)
+- [ ] 42-06-PLAN.md - Version 0.10.1, CHANGELOG-Block, Sprachdurchsicht, Release-Notiz, PR-Text, fünf Antwortentwürfe (REL-01, REL-03)
+- [ ] 42-07-PLAN.md - Volltest NC34 mit Owner-Freigabe (REL-01)
+- [ ] 42-08-PLAN.md - Volltest NC35 mit Neuregistrierung, gemeinsame Sichtprüfung, Owner-Abnahme (REL-01)
+- [ ] 42-09-PLAN.md - 42-SECURITY.md, secure-phase 42, Push-Frage, Release-Branch, Draft-PR, CI grün (REL-02)
+- [ ] 42-10-PLAN.md - Datum, Fast-Forward main, CI main, Tag v0.10.1, release-Workflow (REL-02)
+- [ ] 42-11-PLAN.md - Signatur über das heruntergeladene Asset, Store-Submit (REL-02)
+- [ ] 42-12-PLAN.md - Fünf Nachweise, Runbook-Zeilen, Sicherheitsnachtrag, Push des Nachtrags (REL-02)
+- [ ] 42-13-PLAN.md - Antworten an PR #54, #84, #59, #88, #89 nach Owner-Wort, Aufräumen der Bildordner (REL-03)
+
 
 ## Progress
 
@@ -239,7 +256,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 12/12 | Complete (0.10.0 im Store, fuenf Nachweise zu, secure-phase zweimal: vor dem Push und nach dem Release, threats_open 0) | 2026-12-11 |
 | 40. PR #54 Anhang-Ersatz, Review und Merge | v1.10 | 0/TBD | Not started | - |
 | 41. Melder-Themen und kleine Befunde | v1.10 | 0/TBD | Not started | - |
-| 42. Release 0.10.1 | v1.10 | 0/TBD | Not started | - |
+| 42. Release 0.10.1 | v1.10 | 0/13 | Planned (16.12.2026) | - |
 
 ## Next
 
