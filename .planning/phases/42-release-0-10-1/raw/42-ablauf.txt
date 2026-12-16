@@ -1,0 +1,2 @@
+GATE-EINGANG 42-01 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-01 start main=ae60f624841fed4ff75a0fe50bb92e8a47b35fdc origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=15 datum=2026-12-16

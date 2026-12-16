@@ -1,0 +1,98 @@
+"""Plan 42-01: probe parse_attachment_hosts directly for L-41-02, L-41-03 and L-41-04.
+
+Usage: parser_probe.py <vorher|nachher> [--zeiten-datei <pfad>]
+
+Prints MESSUNG lines. With --zeiten-datei the medians are also written to that file as
+JSON; in phase nachher the file of phase vorher is read and the factor is computed here.
+"""
+
+import json
+import statistics
+import sys
+import time
+
+from mcp_connector.config import parse_attachment_hosts
+
+CASES_REFUSE = (
+    ("hex-kurz-127.0x1", "127.0x1"),
+    ("hex-letztes-1.2.3.0x4", "1.2.3.0x4"),
+    ("hex-erstes-0x7f.1", "0x7f.1"),
+    ("oktal-0177.0.0.1", "0177.0.0.1"),
+    ("kurz-10.1", "10.1"),
+    ("fuehrende-null-1.2.3.04", "1.2.3.04"),
+    ("liste-mit-hex", "a.example,1.2.3.0x4"),
+)
+CASES_ACCEPT = (
+    ("azure-gross", "OAISDMNTPREASTUS2.blob.core.windows.net"),
+    ("punycode", "xn--bcher-kva.example"),
+    ("co-tld", "files.example.co"),
+)
+KELVIN = (
+    ("kelvin", "\u212aevil.example.com"),
+    ("kelvin-in-liste", "ok.example,\u212aevil.example.com"),
+)
+
+
+def verdict(raw: str) -> tuple[bool, str | None, frozenset[str]]:
+    hosts, reason = parse_attachment_hosts(raw)
+    return reason is None and bool(hosts), reason, hosts
+
+
+def timing(n: int) -> float:
+    raw = ",".join(f"h{i}.example" for i in range(n))
+    runs = []
+    for _ in range(3):
+        start = time.perf_counter()
+        parse_attachment_hosts(raw)
+        runs.append(time.perf_counter() - start)
+    return statistics.median(runs)
+
+
+def main() -> None:
+    phase = sys.argv[1]
+    zeiten_datei = sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "--zeiten-datei" else ""
+    for wert_id, raw in CASES_REFUSE + CASES_ACCEPT:
+        ok, reason, hosts = verdict(raw)
+        leak = "ja" if reason and raw.lower() in reason.lower() else "nein"
+        print(
+            f"MESSUNG L-41-02 wert_id={wert_id} angenommen={'ja' if ok else 'nein'} "
+            f"phase={phase} grund_ip={'ja' if reason and 'IP address' in reason else 'nein'} "
+            f"wert_im_grund={leak} hosts={len(hosts)}"
+        )
+    for wert_id, raw in KELVIN:
+        ok, reason, hosts = verdict(raw)
+        lowered = sorted(hosts)
+        print(
+            f"MESSUNG L-41-03 {wert_id} angenommen={'ja' if ok else 'nein'} phase={phase} "
+            f"grund_ascii={'ja' if reason and 'outside ASCII' in reason else 'nein'} "
+            f"hosts={','.join(h.encode('ascii', 'backslashreplace').decode() for h in lowered) or '-'}"
+        )
+    medians = {}
+    for n in (2000, 8000, 20000):
+        raw_len = len(",".join(f"h{i}.example" for i in range(n)))
+        med = timing(n)
+        medians[n] = med
+        _, reason = parse_attachment_hosts(",".join(f"h{i}.example" for i in range(n)))
+        print(
+            f"MESSUNG L-41-04 phase={phase} n={n} sekunden={med:.6f} bytes={raw_len} "
+            f"grund={reason!r}"
+        )
+    if phase == "nachher":
+        med = timing(200000)
+        print(f"MESSUNG L-41-04 phase={phase} n=200000 sekunden={med:.6f}")
+    if zeiten_datei:
+        if phase == "vorher":
+            with open(zeiten_datei, "w", encoding="utf-8") as fh:
+                json.dump(medians, fh)
+        else:
+            with open(zeiten_datei, encoding="utf-8") as fh:
+                before = {int(k): v for k, v in json.load(fh).items()}
+            for n in (2000, 8000, 20000):
+                print(
+                    f"VERGLEICH L-41-04 n={n} vorher={before[n]:.6f} nachher={medians[n]:.6f} "
+                    f"faktor={before[n] / medians[n]:.1f}"
+                )
+
+
+if __name__ == "__main__":
+    main()

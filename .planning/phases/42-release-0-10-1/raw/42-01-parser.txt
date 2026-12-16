@@ -1,0 +1,26 @@
+# Plan 42-01: Eingangsmessung, Hostlisten-Parser vorher/nachher, Gates (42-RULES C)
+# Referenz: scripts/check_tool_budget.py (Exit 0) und tools_sha.py (In-Memory-Client, je Zustand frischer Interpreter, Schalter per AST aus SWITCHES)
+BUDGET standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 groesstes=files_upload:1398 budget_bytes=30000 exit=0
+TOOLS standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35
+DRAHT bytes_standard=19571 bytes_alle=26394 groesstes_alle=files_upload:1398 groesstes_standard=files_upload:1398
+ABGLEICH budget_vs_draht gleich=ja (Anzahl 28/35, Bytes 19571/26394, größtes Werkzeug files_upload 1398 in beiden Zugängen)
+KONTROLLE tools_sha gepflanzte_aenderung_erkannt=ja
+# Vorher-Messung (main ae60f624, parser_probe.py vorher; Median aus drei Läufen, time.perf_counter)
+MESSUNG L-41-02 wert_id=hex-kurz-127.0x1 angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=hex-letztes-1.2.3.0x4 angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=hex-erstes-0x7f.1 angenommen=nein phase=vorher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=oktal-0177.0.0.1 angenommen=nein phase=vorher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=kurz-10.1 angenommen=nein phase=vorher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=fuehrende-null-1.2.3.04 angenommen=nein phase=vorher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=liste-mit-hex angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=2
+MESSUNG L-41-02 wert_id=azure-gross angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=punycode angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=co-tld angenommen=ja phase=vorher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-03 kelvin angenommen=ja phase=vorher grund_ascii=nein hosts=kevil.example.com
+MESSUNG L-41-03 kelvin-in-liste angenommen=ja phase=vorher grund_ascii=nein hosts=kevil.example.com,ok.example
+MESSUNG L-41-04 phase=vorher n=2000 sekunden=0.016724 bytes=26889 grund='more than 20 entries'
+MESSUNG L-41-04 phase=vorher n=8000 sekunden=0.276448 bytes=110889 grund='more than 20 entries'
+MESSUNG L-41-04 phase=vorher n=20000 sekunden=2.739136 bytes=288889 grund='more than 20 entries'
+BEFUND L-41-02 reproduziert (127.0x1, 1.2.3.0x4 und a.example,1.2.3.0x4 angenommen; 0x7f.1, 0177.0.0.1, 10.1, 1.2.3.04 schon vorher abgelehnt)
+BEFUND L-41-03 reproduziert (Kelvinzeichen U+212A wird zu k gefaltet und angenommen)
+BEFUND L-41-04 reproduziert (2000 -> 8000 Einträge Faktor 16,5, 8000 -> 20000 Faktor 9,9: quadratisch; Auditor 0,014/0,255/1,603 s)

@@ -1,0 +1,115 @@
+"""Plan 42-01: reference measurement of tools/list on the wire (in-memory client).
+
+Modes:
+  (no argument)  measure the standard state and the state with every switch on, each in a
+                 fresh interpreter, and print the lines TOOLS and DRAHT
+  --one          print the tools/list answer of this process's environment as JSON
+  --kontrolle    positive control: a planted change of one description changes the SHA
+
+The switch list is read from SWITCHES in scripts/check_tool_budget.py via the AST (no
+import of the gate itself), so this measurement is an independent path to the same wire.
+"""
+
+import ast
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+
+
+def switches() -> tuple[str, ...]:
+    tree = ast.parse((REPO / "scripts" / "check_tool_budget.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "SWITCHES" for t in node.targets
+        ):
+            return tuple(ast.literal_eval(node.value))
+    raise SystemExit("SWITCHES not found")
+
+
+async def _wire_tools() -> dict:
+    from mcp import Client
+
+    from mcp_connector.server import mcp
+
+    async with Client(mcp, raise_exceptions=True) as client:
+        result = await client.list_tools()
+    return result.model_dump(by_alias=True, exclude_none=True, mode="json")
+
+
+def canonical_sha(payload: dict) -> str:
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def wire_bytes(payload: dict) -> tuple[int, str, int]:
+    total = len(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    biggest = max(
+        (
+            len(json.dumps(t, separators=(",", ":"), ensure_ascii=False).encode("utf-8")),
+            t["name"],
+        )
+        for t in payload["tools"]
+    )
+    return total, biggest[1], biggest[0]
+
+
+def child(on: bool, sw: tuple[str, ...]) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in sw and k != "NC_MCP_DISABLED_TOOLS"}
+    env["PYTHONUTF8"] = "1"
+    if on:
+        env.update(dict.fromkeys(sw, "on"))
+    done = subprocess.run(
+        ["uv", "run", "--no-sync", "python", os.path.abspath(__file__), "--one"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=str(REPO),
+        timeout=300,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise SystemExit(f"child failed: {done.stderr[-2000:]}")
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def main() -> None:
+    sw = switches()
+    std = child(False, sw)
+    alle = child(True, sw)
+    s_bytes, s_big, s_big_b = wire_bytes(std)
+    a_bytes, a_big, a_big_b = wire_bytes(alle)
+    print(f"SWITCHES {','.join(sw)}")
+    print(
+        f"TOOLS standard_sha={canonical_sha(std)} alle_sha={canonical_sha(alle)} "
+        f"anzahl_standard={len(std['tools'])} anzahl_alle={len(alle['tools'])}"
+    )
+    print(
+        f"DRAHT bytes_standard={s_bytes} bytes_alle={a_bytes} groesstes_alle={a_big}:{a_big_b} "
+        f"groesstes_standard={s_big}:{s_big_b}"
+    )
+
+
+def kontrolle() -> None:
+    sw = switches()
+    std = child(False, sw)
+    before = canonical_sha(std)
+    std["tools"][0]["description"] = std["tools"][0].get("description", "") + "x"
+    after = canonical_sha(std)
+    print(f"KONTROLLE tools_sha gepflanzte_aenderung_erkannt={'ja' if before != after else 'nein'}")
+
+
+if __name__ == "__main__":
+    arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    if arg == "--one":
+        print(json.dumps(asyncio.run(_wire_tools()), sort_keys=True))
+    elif arg == "--kontrolle":
+        kontrolle()
+    else:
+        main()
