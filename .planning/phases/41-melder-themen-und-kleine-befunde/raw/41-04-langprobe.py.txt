@@ -1,0 +1,29 @@
+"""Evidence that the admin language switch reaches the page: html lang, the first core
+section heading on the security page, and a viewport shot with Nextcloud's own UI."""
+import os
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ["SICHT_URL"].rstrip("/")
+LANG = os.environ["SICHT_LANG"]
+OUT = os.environ["SICHT_OUT"]
+with sync_playwright() as pw:
+    b = pw.chromium.launch()
+    page = b.new_context(viewport={"width": 1280, "height": 900}).new_page()
+    page.goto(f"{BASE}/index.php/login", wait_until="domcontentloaded")
+    page.fill("#user", os.environ["SICHT_USER"])
+    page.fill("#password", os.environ["SICHT_PW"])
+    page.press("#password", "Enter")
+    page.wait_for_load_state("networkidle")
+    page.goto(f"{BASE}/index.php/settings/admin/security", wait_until="domcontentloaded")
+    page.wait_for_timeout(2500)
+    page.evaluate("() => { document.querySelectorAll('.modal-mask').forEach(e => e.remove()); }")
+    res = page.evaluate("""() => ({
+        lang: document.documentElement.lang,
+        headings: Array.from(document.querySelectorAll('.settings-section h2')).slice(0, 3)
+            .map(h => h.innerText.trim()),
+        nav: (document.querySelector('#app-navigation') || {}).innerText?.split('\\n').slice(0, 4) || [],
+    })""")
+    print(f"SPRACHBELEG sprache={LANG} html_lang={res['lang']} kernueberschriften={res['headings']} navigation={res['nav']}")
+    page.screenshot(path=f"{OUT}/umgebung-{LANG}-hell-1280.png")
+    b.close()
