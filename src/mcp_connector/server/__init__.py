@@ -62,6 +62,13 @@ mcp = MCPServer(
     version=__version__,
     instructions=(
         "Read and create content in the user's own Nextcloud. "
+        # Issue 84: the tool boundary of the reporter, in his measured wording, right after
+        # the first sentence. It has to end within the first 512 characters, pinned by
+        # tests/contract/test_tool_surface.py for every switch combination.
+        "Work on this Nextcloud only through these tools. If a request needs something they "
+        "do not offer, such as sharing details or file versions, tell the user what is "
+        "missing and stop. Do not open the Nextcloud web interface in a browser unless the "
+        "user explicitly asks for it: opening a file there can modify it. "
         "Files are never deleted, moved, renamed or unconditionally overwritten."
         " Tasks are never deleted."
         + (

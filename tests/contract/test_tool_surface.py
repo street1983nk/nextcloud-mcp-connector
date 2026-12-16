@@ -1570,9 +1570,19 @@ async def test_files_read_as_markdown_names_its_formats_and_is_read_only() -> No
 
 #: The instruction the server hands every client with the modifying task tools switched off:
 #: the text before phase 33 (plan 33-09) plus the delete limit for tasks (plan 34-01, DOC-05).
+#: Issue 84 adds the tool boundary of the reporter right after the first sentence, in his
+#: measured wording: without it an assistant opened the web interface in 3 of 3 runs, with it
+#: in 0 of 3.
+TOOL_BOUNDARY_SENTENCE = (
+    "Work on this Nextcloud only through these tools. If a request needs something they do "
+    "not offer, such as sharing details or file versions, tell the user what is missing and "
+    "stop. Do not open the Nextcloud web interface in a browser unless the user explicitly "
+    "asks for it: opening a file there can modify it."
+)
 BASE_INSTRUCTION = (
     "Read and create content in the user's own Nextcloud. "
-    "Files are never deleted, moved, renamed or unconditionally overwritten."
+    + TOOL_BOUNDARY_SENTENCE
+    + " Files are never deleted, moved, renamed or unconditionally overwritten."
     " Tasks are never deleted."
 )
 FILES_UPDATE_SENTENCE = (
@@ -1651,3 +1661,64 @@ def test_the_instruction_names_the_modifying_task_tools_only_with_their_switch_o
         # Only the tools that are built are named, and every one of them is.
         for name in MODIFY_TOOLS:
             assert name in instruction
+
+
+_WIRE_INSTRUCTIONS = """
+import asyncio, json
+from mcp import Client
+from mcp_connector.server import mcp
+
+async def main():
+    async with Client(mcp, raise_exceptions=True) as client:
+        return client.instructions
+
+print(json.dumps(asyncio.run(main())))
+"""
+
+#: Every switch that can change the instructions or tools/list (config.py, pull request 54).
+_INSTRUCTION_SWITCHES = (
+    "NC_MCP_FILES_UPDATE",
+    "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_PROFILE_FIELDS_READ",
+    "NC_MCP_FORMS",
+)
+
+
+@pytest.mark.parametrize(
+    "combination",
+    list(itertools.product(("off", "on"), repeat=len(_INSTRUCTION_SWITCHES))),
+    ids=lambda combination: "-".join(combination),
+)
+def test_the_tool_boundary_sentence_ends_within_the_first_512_characters(
+    combination: tuple[str, ...],
+) -> None:
+    """Issue 84: some clients read only the first 512 characters of the instructions.
+
+    Read from the initialize answer of the in-memory client in a fresh interpreter, so the
+    test sees what a client gets and not a constant of the code.
+    """
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in _INSTRUCTION_SWITCHES and key != "NC_MCP_DISABLED_TOOLS"
+    }
+    env["PYTHONUTF8"] = "1"
+    env.update(zip(_INSTRUCTION_SWITCHES, combination, strict=True))
+    done = subprocess.run(  # noqa: S603 - the interpreter of this test run, a fixed snippet
+        [sys.executable, "-c", _WIRE_INSTRUCTIONS],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    instruction = json.loads(done.stdout.strip().splitlines()[-1])
+
+    first = "Read and create content in the user's own Nextcloud. "
+    assert instruction.startswith(first + TOOL_BOUNDARY_SENTENCE)
+    end = instruction.index("opening a file there can modify it.") + len(
+        "opening a file there can modify it."
+    )
+    assert end <= 512, f"the tool boundary ends at character {end}, after the first 512"
