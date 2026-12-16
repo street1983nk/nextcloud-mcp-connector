@@ -1,0 +1,54 @@
+# 41-05 Task 4: Admin-Feld attachment_hosts (Extra hosts for ChatGPT attachments), Bilder und Messung
+BILDER vorher=18 quelle=p41-shots/nachher stand=32aeac67 sha_gleich=ja (18 Dateien kopiert nach C:/Users/Student/AppData/Local/Temp/p4105-shots/vorher-<sprache>-<modus>-<breite>.png, SHA-256 je Quelle und Kopie gleich, 18/18)
+DOCKER fremd=0 laufend=0 (vor dem ersten Start in Task 3; NC34 lief seit dem Endbau aus Task 3 weiter)
+RAM frei_kib=4066436 schwelle=4194304 ergebnis=unter-schwelle (gemessen im selben Befehl unmittelbar vor dem NC34-Neustart für den Endbau; Abweichung, siehe SUMMARY)
+NC-VERSION nc34 ist=34.0.3
+EXAPP stand code=a70ca9a358bb4a1f5d32f9b3d82e9b919203cbe0 gleich_head=ja (BOOTSTRAP nr=3 aus Task 3, kein neuer Bau; git diff --quiet HEAD -- src appinfo; Code im Container per sha256 gleich HEAD für sieben Module)
+WERKZEUG Playwright über uv run --no-sync --with playwright (chromium headless), Programm p41/shots_4105.py, Kopie raw/41-05-shots.py.txt; Admin-Zugang nur aus der Umgebung (printenv im nc-Container in Variablen, nie ausgegeben); Sprache je Lauf per occ user:setting <admin> core lang; gemessen wird der erste Blockkasten um die Feldbeschreibung (div.declarative-form-field, Lehre 41-04)
+UV with-playwright lock_unveraendert=ja (git diff --quiet -- uv.lock)
+POSITIVKONTROLLE gepflanzt=nowrap-600px breite=360 element=4131/360 ueberlauf=ja
+MESSWERT feld=attachment_hosts sprache=en modus=hell breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=hell breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=hell breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=hell breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=hell breite=1280 feld=900/900 abschnitt=963/963 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=dunkel breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=dunkel breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=dunkel breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=dunkel breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=en modus=dunkel breite=1280 feld=900/900 abschnitt=963/963 element=div
+FELD sichtbar=ja label=Extra hosts for ChatGPT attachments sprache=en
+HINWEIS modal entfernt=nein sprache=en
+MESSWERT feld=attachment_hosts sprache=de modus=hell breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=hell breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=hell breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=hell breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=hell breite=1280 feld=900/900 abschnitt=963/963 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=dunkel breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=dunkel breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=dunkel breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=dunkel breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=de modus=dunkel breite=1280 feld=900/900 abschnitt=963/963 element=div
+FELD sichtbar=ja label=Extra hosts for ChatGPT attachments sprache=de
+HINWEIS modal entfernt=nein sprache=de
+MESSWERT feld=attachment_hosts sprache=fr modus=hell breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=hell breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=hell breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=hell breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=hell breite=1280 feld=900/900 abschnitt=963/963 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=dunkel breite=320 feld=260/260 abschnitt=320/320 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=dunkel breite=360 feld=300/300 abschnitt=360/360 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=dunkel breite=480 feld=420/420 abschnitt=480/480 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=dunkel breite=768 feld=708/708 abschnitt=768/768 element=div
+MESSWERT feld=attachment_hosts sprache=fr modus=dunkel breite=1280 feld=900/900 abschnitt=963/963 element=div
+FELD sichtbar=ja label=Extra hosts for ChatGPT attachments sprache=fr
+HINWEIS modal entfernt=nein sprache=fr
+MESSUNG adminfeld ueberlauf_breiten=keine (30 Messwerte, je Sprache und Modus: 320 feld=260/260 abschnitt=320/320, 360 feld=300/300 abschnitt=360/360, 480 feld=420/420 abschnitt=480/480, 768 708/708, 1280 900/900)
+BILDER nachher=18 ort=C:/Users/Student/AppData/Local/Temp/p4105-shots (per ls | grep -c gezählt; Abschnittsbilder mit Sichtfenster auf Abschnittshöhe, kein full_page)
+SICHT nachher-de-dunkel-360 geprüft: Feld direkt nach Allow replacing existing files with an attachment, Label und Beschreibung vollständig umbrochen, Platzhalter-Kasten leer mit Label, kein Abschneiden; Abschnittsbeschreibung nennt thirteen fields und die extra hosts
+GALERIE C:/Users/Student/AppData/Local/Temp/p4105-shots/abnahme-41-05.html (18 Paare vorher/nachher, 360 px zuerst)
+ADMIN-SPRACHE ende=en (occ user:setting meldet en)
+SCHALTER ende alle=aus (files_update=off, tasks_update=off, profile_fields_read=off, forms=off, files_update_attachment und attachment_hosts nicht gesetzt)
+DOCKER ende eigene=0 (docker compose -f compose.exapp.yml stop, docker stop nc_app_mcp_connector nc-mcp-exapp-registry; kein down, kein rm; docker ps leer)
+SCAN adminfeld treffer=0 kontrolle=1 (im Gesamtscan der raw/41-05-Dateien enthalten)
+PLAN 41-05 checkpoint offen=Galerie-Abnahme des Owners (FREIGABE 41-05-adminfeld-abnahme), danach PLAN 41-05 abnahme-ende
