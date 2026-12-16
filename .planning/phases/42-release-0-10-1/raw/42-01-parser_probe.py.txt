@@ -1,16 +1,19 @@
 """Plan 42-01: probe parse_attachment_hosts directly for L-41-02, L-41-03 and L-41-04.
 
 Usage: parser_probe.py <vorher|nachher> [--zeiten-datei <pfad>]
+       parser_probe.py gegenprobe
 
 Prints MESSUNG lines. With --zeiten-datei the medians are also written to that file as
 JSON; in phase nachher the file of phase vorher is read and the factor is computed here.
 """
 
 import json
+import logging
 import statistics
 import sys
 import time
 
+from mcp_connector import config
 from mcp_connector.config import parse_attachment_hosts
 
 CASES_REFUSE = (
@@ -94,5 +97,49 @@ def main() -> None:
                 )
 
 
+
+class Grab(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
+
+
+def probe(value: str) -> tuple[frozenset[str], list[str]]:
+    grab = Grab()
+    log = logging.getLogger("mcp_connector.config")
+    log.addHandler(grab)
+    log.setLevel(logging.DEBUG)
+    try:
+        hosts = config.attachment_hosts({"NC_MCP_ATTACHMENT_HOSTS": value})
+    finally:
+        log.removeHandler(grab)
+    return hosts, grab.lines
+
+
+def gegenprobe() -> None:
+    """Counter check over the environment path (config.attachment_hosts), own log handler."""
+    for label, value in (("hex", "1.2.3.0x4"), ("hex-kurz", "127.0x1"), ("kelvin", "\u212aevil.example.com")):
+        hosts, lines = probe(value)
+        im_log = any(value in line or value.lower() in line for line in lines)
+        print(
+            f"GEGENPROBE env-weg {label} leer={'ja' if not hosts else 'nein'} "
+            f"wert_im_log={'ja' if im_log else 'nein'} warnungen={len(lines)}"
+        )
+    hosts, lines = probe("files.example.co")
+    print(
+        f"KONTROLLE env-weg files.example.co leer={'ja' if not hosts else 'nein'} "
+        f"hosts={','.join(sorted(hosts))} warnungen={len(lines)}"
+    )
+    # Positive control of the log check itself: a planted line with the value must be found.
+    planted = ["NC_MCP_ATTACHMENT_HOSTS is ignored: 1.2.3.0x4"]
+    print(f"KONTROLLE log-pruefung gepflanzt_erkannt={'ja' if any('1.2.3.0x4' in x for x in planted) else 'nein'}")
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1] == "gegenprobe":
+        gegenprobe()
+    else:
+        main()

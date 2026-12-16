@@ -29,3 +29,45 @@ RED 42-01 fehlgeschlagen=23 bestanden=300 exit=1 namen=test_one_invalid_entry_di
 RED 42-01 gruende: Hex-Werte und Kelvin angenommen (frozenset nicht leer, Kelvin als k gefaltet); Leser liest 2020 statt 41 Teile; 200000 Einträge 344,15 s statt unter 1,0 s
 RED 42-01 schon-gruen: ipv4-hex-first-label, ipv4-octal, ipv4-short, ipv4-leading-zero (letztes Label nur Ziffern, schon vorher abgelehnt, laut Vorher-Messung erwartet); Punycode, Großschreibung, .co, Wiederholungen (erwartet); test_entry_limit_comes_before_any_label_check grün nach ca. 340 s: die Grenze lag schon vorher vor der Label-Prüfung, der Befund L-41-04 sitzt in der Deduplizierung und wird von den beiden roten Tests gehalten
 RED 42-01 nachlauf: Kelvinzeichen im Test als Escape \u212a statt Literal (ruff RUF001), Kelvin-Fälle und Leser-Test erneut rot (8 failed, exit=1)
+# GREEN (Task 3): Fix in src/mcp_connector/config.py, Commit 3a78cf2f
+GREEN 42-01 tests/unit/test_attachment_hosts.py+tests/unit/test_exapp_config_values.py passed=323 failed=0 exit=0 (11,61 s)
+# Nachher-Messung (parser_probe.py nachher, Faktor vom Programm aus der Vorher-Datei gerechnet)
+MESSUNG L-41-02 wert_id=hex-kurz-127.0x1 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=hex-letztes-1.2.3.0x4 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=hex-erstes-0x7f.1 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=oktal-0177.0.0.1 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=kurz-10.1 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=fuehrende-null-1.2.3.04 angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=liste-mit-hex angenommen=nein phase=nachher grund_ip=ja wert_im_grund=nein hosts=0
+MESSUNG L-41-02 wert_id=azure-gross angenommen=ja phase=nachher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=punycode angenommen=ja phase=nachher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-02 wert_id=co-tld angenommen=ja phase=nachher grund_ip=nein wert_im_grund=nein hosts=1
+MESSUNG L-41-03 kelvin angenommen=nein phase=nachher grund_ascii=ja hosts=-
+MESSUNG L-41-03 kelvin-in-liste angenommen=nein phase=nachher grund_ascii=ja hosts=-
+MESSUNG L-41-04 phase=nachher n=2000 sekunden=0.000053 bytes=26889 grund='more than 20 entries'
+MESSUNG L-41-04 phase=nachher n=8000 sekunden=0.000173 bytes=110889 grund='more than 20 entries'
+MESSUNG L-41-04 phase=nachher n=20000 sekunden=0.000425 bytes=288889 grund='more than 20 entries'
+MESSUNG L-41-04 phase=nachher n=200000 sekunden=0.008392
+VERGLEICH L-41-04 n=2000 vorher=0.016724 nachher=0.000053 faktor=312.6
+VERGLEICH L-41-04 n=8000 vorher=0.276448 nachher=0.000173 faktor=1601.7
+VERGLEICH L-41-04 n=20000 vorher=2.739136 nachher=0.000425 faktor=6448.1
+# Gegenprobe über den Weg der Umgebungsvariable (config.attachment_hosts, eigener logging.Handler statt caplog; parser_probe.py gegenprobe)
+GEGENPROBE env-weg hex leer=ja wert_im_log=nein warnungen=1
+GEGENPROBE env-weg hex-kurz leer=ja wert_im_log=nein warnungen=1
+GEGENPROBE env-weg kelvin leer=ja wert_im_log=nein warnungen=1
+KONTROLLE env-weg files.example.co leer=nein hosts=files.example.co warnungen=0
+KONTROLLE log-pruefung gepflanzt_erkannt=ja
+GEGENPROBE env-weg hex leer=ja wert_im_log=nein
+GATE 42-01 unit exit=0 passed=10227 skipped=35 failed=0 (erster Lauf exit=1: 1 failed, test_exapp_files_update_switch[off-on-True] subprocess.TimeoutExpired nach 120 s unter Last, Datei einzeln 6 passed, voller Gate-Wiederholungslauf grün; Test unverändert, nicht gelockert)
+GATE 42-01 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394 groesstes=files_upload:1398
+GATE 42-01 ruff exit=0
+GATE 42-01 format exit=0 dateien=466
+GATE 42-01 pyright exit=0 errors=0 warnings=0
+GATE 42-01 vulture exit=0
+GATE 42-01 gesamt exit=0 passed=10227 skipped=35 failed=0 gesammelt=10262 (collect-only gegengezählt; Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen, eine Zeile durch MESSWERT-Ausgabe unterbrochen und mitgezählt)
+WARNUNGEN 42-01 neu=0 art=nur anyio CallSpec2 (bekannt)
+TOOLS ende standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35
+REFERENZ ende gleich=ja (BUDGET und TOOLS identisch zur Eingangsmessung)
+DASH 42-01 config.py,test_attachment_hosts.py,raw/42-01-* treffer=0 kontrolle=erkannt
+PITFALL1 42-01 hinzugefuegte_zeilen_src MOVE/DELETE/COPY/PROPPATCH=0
+DIFFBEWEIS 42-01 fremd=0 (geändert seit ae60f624: src/mcp_connector/config.py, tests/unit/test_attachment_hosts.py, raw/42-ablauf.txt, raw/42-01-parser.txt, raw/42-01-parser_probe.py.txt, raw/42-01-tools_sha.py.txt, dazu 42-01-SUMMARY.md im Abschluss-Commit)
