@@ -47,6 +47,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   binary file has a handle for `files_update`. A later chunk does not carry it, and with the
   switch off the answer of `files_download` is unchanged.
 
+### Changed
+
+- Breaking: `files_read`, `files_read_as_markdown` and `notes_read` now return the text they
+  read under `text` instead of `content`, the key `fetch` already uses (issue 59). A client
+  that reads `content` from these three answers has to read `text` instead. `files_download`
+  is unchanged, and so is the `content` input of `files_update`, `files_upload` and
+  `notes_create`.
+
 ## [0.10.0] - 2026-12-11
 
 ### Added

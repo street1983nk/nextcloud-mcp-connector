@@ -50,6 +50,14 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Abschnitte tragen es nicht; bei ausgeschaltetem Schalter bleibt die Antwort von
   `files_download` unverändert.
 
+### Geändert
+
+- Inkompatible Änderung: `files_read`, `files_read_as_markdown` und `notes_read` liefern den
+  gelesenen Text jetzt unter `text` statt `content`, dem Schlüssel, den `fetch` schon nutzt
+  (Issue 59). Ein Client, der `content` aus diesen drei Antworten liest, muss auf `text`
+  umstellen. `files_download` bleibt unverändert, ebenso die Eingabe `content` von
+  `files_update`, `files_upload` und `notes_create`.
+
 ## [0.10.0] - 2026-12-11
 
 ### Hinzugefügt

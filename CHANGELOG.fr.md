@@ -54,6 +54,14 @@ dans [CHANGELOG.md](CHANGELOG.md).
   Les tronçons suivants ne le portent pas ; interrupteur désactivé, la réponse de
   `files_download` est inchangée.
 
+### Modifié
+
+- Changement incompatible : `files_read`, `files_read_as_markdown` et `notes_read` renvoient
+  désormais le texte lu sous `text` au lieu de `content`, la clé qu'utilise déjà `fetch`
+  (issue 59). Un client qui lit `content` dans ces trois réponses doit lire `text` à la
+  place. `files_download` est inchangé, de même que l'entrée `content` de `files_update`,
+  `files_upload` et `notes_create`.
+
 ## [0.10.0] - 2026-12-11
 
 ### Ajouté
