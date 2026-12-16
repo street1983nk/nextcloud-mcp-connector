@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "Phase 40 steht mitten in der Welle: 5 Plaene, 3 SUMMARY, offen sind 40-04 (Live-Rundlauf) und 40-05 (Merge). PR #54 (Excauboi, Head e774faec) ist seit 2026-12-12 18:57 UTC unveraendert, letzter Beitrag ist unser Kommentar; der Merge braucht die woertliche Owner-Freigabe 'FREIGABE merge'. Phase 41 ist VOLLSTAENDIG GEPLANT (4 Plaene, 41-CONTEXT.md, 41-RULES.md), aber KEIN Plan davon ist ausfuehrbar: 41-RULES.md Abschnitt A ist ein Eingangs-Gate 'PR #54 ist gemergt' und gilt woertlich fuer JEDEN Plan der Phase, also auch fuer 41-01. Am 2026-12-14 wurde 41-01 angesetzt und am Gate gestoppt, drei von fuenf Pruefungen rot (attachment=128, betreff=1, 40-05-SUMMARY fehlt). Inhaltlich haengt 41-01 ebenfalls am Merge: der fuenfte Schalter files_update_attachment_enabled existiert in config.py nicht, das Messprogramm verlangt aber 32 Kombinationen aus fuenf Schaltern, heute sind 16 aus vier moeglich. Owner-Entscheid 2026-12-14: der sorgfaeltige Weg, also warten statt Gate aussetzen. Belegt ohne Merge: Werkzeugbudget 28 Tools im Standard und 35 mit allen Schaltern (scripts/check_tool_budget.py, Exit 0), und die 512-Zeichen-Grenze aus Issue 84 haengt nicht am Merge, weil der Satz vor allen Schalterzweigen steht (Rechnung: 53 + 307, Ende 360). Nebenbefund: die lokalen Referenzen auf PR #54 stehen auseinander, refs/review/pr54/v2 auf e774faec, remotes/pr/54 auf 7968c4b2. Fuenf Commits der Phase-41-Planung liegen lokal unveroeffentlicht (HEAD 57455e30, origin/main 78042dc8)."
-last_updated: "2026-12-14T08:20:00.000Z"
+stopped_at: "PHASE 40 KOMPLETT (14.12., verbucht 16.12.): PR #54 als Squash d8fc506d gemergt (Owner option-b), main-CI gruen, 40-SECURITY.md verified threats_open 0, 40-05-SUMMARY am 16.12. aus den raw-Belegen nachgetragen (Lauf endete am 14.12. nach f8b8e98e vor der SUMMARY), FUPD-01..03 Complete, ROADMAP-Haken Phase 40. JETZT: Phase 41 (41-01 neu starten, Eingangs-Gate ist mit der SUMMARY gruen); Owner-Entscheide 15.12. zu #88/#89 im 41-BEFUNDE-EINGANG (B-41-anhang-hosts), dazu B-41-docx-rest; Ziel 0.10.1"
+last_updated: "2026-12-16T07:30:00.000Z"
 last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 40 WARTET AUF DEN BEITRAGENDEN: Wellen 1 bis 3 gelaufen (40-01 complete, 40-02 complete nach Owner-Entscheid Echo-Guard, 40-03 angehalten mit blockierendem Befund lokaler ZIP-Kopf + Speicherspitze); Befunde am 12.12. als Kommentar 7657872439 auf PR #54 gepostet (Owner-Ok). 40-04/40-05 laufen erst auf dem neuen Kopf; main wird bis zum Merge nicht angefasst, damit der Beitragende nicht erneut rebasen muss. Phase 41 ist fertig GEPLANT (4 Plaene, Plan-Check PASSED nach zwei Revisionsrunden, Eingangs-Gate haelt maschinell bis zum Merge von PR #54)
-Last activity: 2026-12-12, Phase 40 Wellen 1 bis 3: Review blockierend=0, byte-gleich zu v0.10.0, Gegenpruefung fand lokalen ZIP-Kopf ungeprueft (46/47 abgelehnt, 1 angenommen mit PUT) und Speicherspitze 132 MiB; beide Befunde an Excauboi, Antwort abwarten
+Status: Phase 40 KOMPLETT (Merge d8fc506d 14.12., Buchfuehrung nachgetragen 16.12.); Phase 41 beginnt mit 41-01
+Last activity: 2026-12-16 -- 40-05-SUMMARY nachgetragen, merged_as ergaenzt, FUPD-01..03 und ROADMAP-Haken Phase 40, 41-01-Gate damit gruen
 
 Progress: [░░░░░░░░░░] 0%
 

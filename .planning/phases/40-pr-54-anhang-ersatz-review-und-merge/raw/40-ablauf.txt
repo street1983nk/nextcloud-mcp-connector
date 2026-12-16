@@ -27,3 +27,4 @@ PLAN 40-04 security T-40-22=CLOSED T-40-18=CLOSED T-40-19=CLOSED T-40-31=CLOSED 
 PLAN 40-04 ende kopf=14ab895d6cc169a706ceaaeaca45a341c1bbba8b origin_main=e00e56b054fad21a00e675ee61da88373fd640c3 (unveraendert, nichts gepusht, kein Kommentar, kein Merge) worktree=14ab895d sauber docker_laufend=0
 PLAN 40-05 merge squash=d8fc506d datum=2026-12-14 baum_gleich=ja
 PLAN 40-05 abschluss T-40-24..27 geschlossen main_ci=gruen datum=2026-12-14
+PLAN 40-05 ende merge=d8fc506d summary=nachgetragen-2026-12-16 grund=lauf-endete-nach-f8b8e98e-vor-summary

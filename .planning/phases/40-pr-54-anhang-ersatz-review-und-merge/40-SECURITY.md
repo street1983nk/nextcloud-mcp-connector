@@ -8,6 +8,7 @@ block_on: high
 register_authored_at_plan_time: true
 created: 2026-12-14
 audited_head: 14ab895d6cc169a706ceaaeaca45a341c1bbba8b
+merged_as: d8fc506dddb8f4fae767dc8ce4521f67e7a8c348
 ---
 
 # Phase 40: Security

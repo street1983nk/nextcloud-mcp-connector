@@ -25,9 +25,9 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Ersetzen aus einem ChatGPT-Anhang, PR #54 (FUPD)
 
-- [ ] **FUPD-01**: Mit `NC_MCP_FILES_UPDATE` und `NC_MCP_FILES_UPDATE_ATTACHMENT` an kann `files_update` eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen, nur mit ETag; mit dem neuen Schalter aus ist `files_update` byte-gleich zu 0.10.0 (Schema-Vergleich).
-- [ ] **FUPD-02**: Die Typpruefung liest die Bytes (Office/OpenDocument ueber `[Content_Types].xml` bzw. Manifest, PDF und Bilder ueber die ersten Bytes), ZIP-Grenzen vor `zipfile`, ZIP64 abgelehnt, XML ueber expat ohne DTD, doppelte Member-Namen (ASCII-case-gefaltet) abgelehnt, Hauptpart real inflatiert mit 64-MiB-Deckel; vom Review mit eigenen boesartigen Dateien gegengeprueft.
-- [ ] **FUPD-03**: Voller Review des Kopfes e774fae (605 neue Zeilen attachment_type.py, DAV-Aenderungen, Tests), Gates und Live-Rundlauf gegen Nextcloud; Merge nur mit Owner-Freigabe.
+- [x] **FUPD-01**: Mit `NC_MCP_FILES_UPDATE` und `NC_MCP_FILES_UPDATE_ATTACHMENT` an kann `files_update` eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang ersetzen, nur mit ETag; mit dem neuen Schalter aus ist `files_update` byte-gleich zu 0.10.0 (Schema-Vergleich).
+- [x] **FUPD-02**: Die Typpruefung liest die Bytes (Office/OpenDocument ueber `[Content_Types].xml` bzw. Manifest, PDF und Bilder ueber die ersten Bytes), ZIP-Grenzen vor `zipfile`, ZIP64 abgelehnt, XML ueber expat ohne DTD, doppelte Member-Namen (ASCII-case-gefaltet) abgelehnt, Hauptpart real inflatiert mit 64-MiB-Deckel; vom Review mit eigenen boesartigen Dateien gegengeprueft.
+- [x] **FUPD-03**: Voller Review des Kopfes e774fae (605 neue Zeilen attachment_type.py, DAV-Aenderungen, Tests), Gates und Live-Rundlauf gegen Nextcloud; Merge nur mit Owner-Freigabe.
 
 ### Server-Instructions halten den Assistenten auf den Tools, Issue #84 (INST)
 
@@ -73,9 +73,9 @@ Neue IDs setzen die bestehende Systematik fort.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FUPD-01 | Phase 40 | Pending |
-| FUPD-02 | Phase 40 | Pending |
-| FUPD-03 | Phase 40 | Pending |
+| FUPD-01 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
+| FUPD-02 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
+| FUPD-03 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
 | INST-01 | Phase 41 | Pending |
 | INST-02 | Phase 41 | Pending |
 | READK-01 | Phase 41 | Pending |

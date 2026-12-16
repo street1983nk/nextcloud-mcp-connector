@@ -152,7 +152,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 
 ### v1.10 Community-Nacharbeiten (Phasen 40-42), in Arbeit
 
-- [ ] **Phase 40: PR #54 Anhang-Ersatz, Review und Merge** - `files_update` ersetzt eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang, hinter `NC_MCP_FILES_UPDATE_ATTACHMENT`, nach vollem Review gemergt
+- [x] **Phase 40: PR #54 Anhang-Ersatz, Review und Merge** - `files_update` ersetzt eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang, hinter `NC_MCP_FILES_UPDATE_ATTACHMENT`, nach vollem Review gemergt
 - [ ] **Phase 41: Melder-Themen und kleine Befunde** - Server-Instructions halten den Assistenten auf den Tools (#84), Lesetools antworten mit `text` (#59), ETag-Mitigation für `files_update`, drei kleine Befunde aus Phase 39
 - [ ] **Phase 42: Release 0.10.1** - Doku und Faktencheck DE/EN/FR, Volltest, Tag, Store-Submit, Nachweise, danach Antworten an die Melder
 
