@@ -1,0 +1,151 @@
+# 42-04 Faktencheck README EN/DE/FR und CHANGELOG-Abgleich vor Release 0.10.1 (2026-12-16)
+# Format wie raw/39-02-faktencheck.txt: Schlüsselwort-Zeilen (ASCII-Marker), Prosa deutsch.
+# Stand: main=4a2ebac5 (nach 42-01 bis 42-03). Zeilennummern = Stand vor den Änderungen dieses Plans.
+
+## Task 1: Fakten (selbst gemessen, nichts geändert)
+
+FAKT werkzeuge standard=28 alle=35 je_schalter=NC_MCP_FILES_UPDATE:29,NC_MCP_FILES_UPDATE_ATTACHMENT:28,NC_MCP_TASKS_UPDATE:31,NC_MCP_PROFILE_FIELDS_READ:29,NC_MCP_FORMS:30 quelle=Draht (In-Memory-Client, je Zustand eigener Interpreter, Skript raw/42-04-readme_facts.py.txt)
+FAKT budget standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 groesstes=files_upload:1398 exit=0 quelle=scripts/check_tool_budget.py (42-04, vor den Änderungen)
+FAKT schreibschalter files_update+tasks_update=28+1+3=32 (je Schalter disjunkte Zusätze, Draht oben)
+FAKT buendel anzahl=12 liste=calendar,chatgpt,contacts,context,deck,files,mail,notes,search,tables,talk,tasks quelle=Draht bundle_names()
+FAKT tabelle README.md=35 README.de.md=35 README.fr.md=35 gleich_draht_alle=ja (Namen, ohne Fehlende, ohne Überzählige)
+FAKT buendelliste README.md=12 README.de.md=12 README.fr.md=12 gleich_registry=ja (FR mit Leerzeichen vor dem Doppelpunkt, Muster im Skript nachgezogen)
+FAKT hosts eingebaut=*.oaiusercontent.com(suffix),oaisdmntprdenmarkeast.blob.core.windows.net,oaisdmntpreastus2.blob.core.windows.net,oaisdmntpreastus3.blob.core.windows.net quelle=src/mcp_connector/tools/files.py:134-141
+FAKT download regeln=https,port_leer_oder_443,kein_user_passwort,kein_fragment quelle=files.py:1034-1048 (_openai_download_url); gilt für files_upload (file) und files_update (file)
+FAKT adminliste key=attachment_hosts env=NC_MCP_ATTACHMENT_HOSTS feld="Extra hosts for ChatGPT attachments" ort="Administration settings, Security, MCP Connector" ab_werk=leer max=20 regel=exakte ASCII-Hostnamen, mindestens zwei Labels, kein Wildcard/Schema/Port/Pfad/User/Prozent, keine IP in jeder Schreibweise, Nicht-ASCII vor Kleinschreibung abgelehnt, ein ungültiger Eintrag verwirft den ganzen Wert quelle=config.py:53,778,784-849; exapp/ui/strings.py:865-879; exapp/config_values.py:117,160
+FAKT upload_anhang beschreibung="Create a new file from text, base64 or a ChatGPT attachment (then only path and file; the type comes from it)." quelle=src/mcp_connector/server/reg_files.py:186
+FAKT update_anhang beschreibung="With file, send only path, etag and file." quelle=src/mcp_connector/server/reg_files.py:316
+FAKT instructions satz_issue_84 quelle=src/mcp_connector/server/__init__.py:68-71 (in v0.10.0 nicht enthalten laut raw/42-03-doku.txt FAKT issue 84)
+FAKT hinweise_nutzer quelle=tests/contract/test_hints_address_the_user.py (42-02, 18 Stellen in 7 Dateien) und documents/__init__.py:65, documents/zipguard.py:36 ("Ask the user to check the file in Nextcloud", 41-01 INST-02)
+FAKT adressfeld quelle=exapp/ui/strings.py:715-730 (Beispieladresse in zwei umbrechbaren Teilen, FIX-02, 41-04)
+FAKT deprecation quelle=src/mcp_connector/deps.py:247-258 (validate_token_resource=False im Modus NC_MCP_STATIC_BEARER, FIX-03, 41-04)
+FAKT adminformular felder=13 ("thirteen fields", exapp/ui/strings.py:696-697, gehalten von tests/unit/test_docs_admin_form_truth.py)
+FAKT version info.xml=0.10.0 nextcloud=32..35 quelle=appinfo/info.xml:116,173
+FAKT limits files_create_folder=10 (files.py:73) tasks_search=25 (tasks.py:54) forms_fragen=50 (forms.py:111) zip_eintraege=10000 verzeichnis=16MiB hauptteil=64MiB (attachment_type.py:64-69)
+FAKT occ audit:read,audit:verify,exclusion:check quelle=appinfo/info.xml, entry_exapp.py, exapp/exclusion_check.py
+FAKT env NC_MCP_ALLOWED_HOSTS,NC_MCP_FILES_ROOT,NC_MCP_FILES_UPDATE,NC_MCP_FILES_UPDATE_ATTACHMENT,NC_MCP_TASKS_UPDATE,NC_MCP_PROFILE_FIELDS_READ,NC_MCP_FORMS,NC_MCP_DISABLED_TOOLS,NC_MCP_TALK_SEND quelle=config.py:45-58
+ABGLEICH fakt_42-03 gleich=ja (Werkzeuge 28/35, Bytes 19571/26394, Bündel 12, Hosts drei Azure-Konten wie raw/42-03-doku.txt FAKT; BUDGET-Zeile 42-01 gleich)
+
+## README-Prüfung je Aussageart (EN, DE, FR)
+
+README-CHECK README.md:25 art=werkzeugzahl urteil=stimmt beleg=FAKT werkzeuge standard=28
+README-CHECK README.md:25-26 art=familien urteil=stimmt beleg=genannt sind zehn App-Bereiche (files, calendar, tasks, notes, Deck, contacts, Tables, Talk, Mail, search); die Registry hat 12 Bündel, davon sind chatgpt (search, fetch) und context (prepare_context) keine App-Familien, sondern App-übergreifende Einstiege; Forms und Profile Fields sind im Standard aus; "ten app families" bleibt
+README-CHECK README.md:26-27 art=werkzeugzahl_schreibschalter urteil=stimmt beleg=FAKT schreibschalter 32
+README-CHECK README.md:45-57 art=anhang urteil=fehlt beleg=Anhang-Aussage ohne Hostliste, ohne Admin-Liste (D-42-08), files_upload-Anhang-Modus nicht genannt
+README-CHECK README.md:47 art=eingabeschluessel urteil=stimmt beleg=files_update Eingabe bleibt content (reg_files.py:272)
+README-CHECK README.md:52-57 art=anhang_typpruefung urteil=stimmt beleg=attachment_type.py:64-69 (64 MiB), doc/xls/ppt nicht ersetzbar (CHANGELOG Unreleased, FUPD-02)
+README-CHECK README.md:58-67 art=schalter urteil=stimmt beleg=strings.py:883 "Allow changing existing tasks", NC_MCP_TASKS_UPDATE config.py:54
+README-CHECK README.md:72-73 art=rechte_mail urteil=stimmt beleg=nextcloud/clients/mail.py:43
+README-CHECK README.md:82-85 art=rechte_vertragstest urteil=stimmt beleg=tests/contract/test_no_destructive_calls.py:12-13,166-174 (zwei MOVE-Stellen)
+README-CHECK README.md:95-131 art=tabelle urteil=stimmt beleg=FAKT tabelle 35 Namen gleich Draht; Stufen hält tests/contract/test_tool_surface.py
+README-CHECK README.md:102 art=anhang_upload urteil=fehlt beleg=Zeile nennt nur Text und Base64, nicht den ChatGPT-Anhang (reg_files.py:186)
+README-CHECK README.md:103 art=limit urteil=stimmt beleg=MAX_NEW_FOLDERS=10
+README-CHECK README.md:104 art=anhang_update urteil=stimmt beleg=reg_files.py:316; Hostregel kommt in die Aussage oben (45-57)
+README-CHECK README.md:107 art=limit urteil=stimmt beleg=PAGE_SIZE=25
+README-CHECK README.md:127 art=limit urteil=stimmt beleg=MAX_QUESTIONS=50
+README-CHECK README.md:154 art=werkzeugzahl urteil=stimmt beleg=NC_MCP_PROFILE_FIELDS_READ:29
+README-CHECK README.md:156-161 art=schalter urteil=stimmt beleg=strings.py:895, config.py:55, Ort "Administration settings, Security, MCP Connector"
+README-CHECK README.md:184 art=werkzeugzahl urteil=stimmt beleg=NC_MCP_FORMS:30
+README-CHECK README.md:186-192 art=schalter urteil=stimmt beleg=strings.py:910, config.py:56
+README-CHECK README.md:217-248 art=buendel urteil=stimmt beleg=FAKT buendelliste 12 gleich Registry
+README-CHECK README.md:273 art=schalter urteil=stimmt beleg=config.py:49 NC_MCP_TALK_SEND
+README-CHECK README.md:280-282 art=bild urteil=veraltet beleg=docs/screenshots/admin-settings.png (Commit 66ffa30d vom 2026-11-19) zeigt "Of the ten fields" und weder den Forms-Schalter noch den Anhang-Schalter noch das Feld attachment_hosts; das Formular hat heute 13 Felder (strings.py:696-697). Bild nicht in files_modified und nur an einer laufenden Nextcloud neu aufzunehmen: BEFUND, Übergabe an 42-07/42-08 (Owner-Entscheid)
+README-CHECK README.md:288-289 art=version urteil=stimmt beleg=info.xml:173 min 32 max 35; exapp-install.md:7,653-655 (34.0.3)
+README-CHECK README.md:303-325 art=clients_env urteil=stimmt beleg=config.py:45,50
+README-CHECK README.md:337-343 art=audit urteil=stimmt beleg=info.xml occ-Befehle audit:read, audit:verify
+README-CHECK README.md:252-253 art=kein-ki urteil=stimmt beleg=exapp/exclusion_check.py
+README-CHECK README.md:alle art=instructions urteil=stimmt beleg=README nennt die Server-Instructions nicht; der Issue-84-Satz steht in docs/exapp-install.md:343-347 (42-03) und kommt in den CHANGELOG
+README-CHECK README.md:alle art=antwortschluessel urteil=stimmt beleg=README nennt keinen Antwortschlüssel content/text; Breaking-Eintrag steht im CHANGELOG
+README-CHECK README.md:alle art=adminformular_zahl urteil=stimmt beleg=README nennt keine Feld- oder Schalterzahl (test_docs_admin_form_truth prüft README.* auf Ort und Zahl)
+README-CHECK README.md:alle art=version_text urteil=stimmt beleg=README nennt nur historische Versionen (0.2.0); die Nummer 0.10.1 kommt in 42-06
+README-CHECK README.de.md:28 art=werkzeugzahl urteil=stimmt beleg=wie README.md:25
+README-CHECK README.de.md:28-29 art=familien urteil=stimmt beleg=wie README.md:25-26 (zehn Bereiche, 12 Bündel)
+README-CHECK README.de.md:29-30 art=werkzeugzahl_schreibschalter urteil=stimmt beleg=32
+README-CHECK README.de.md:52-65 art=anhang urteil=fehlt beleg=wie README.md:45-57
+README-CHECK README.de.md:66-78 art=schalter urteil=stimmt beleg=Bezeichnung laut test_tool_surface.py:1427
+README-CHECK README.de.md:112-148 art=tabelle urteil=stimmt beleg=FAKT tabelle
+README-CHECK README.de.md:119 art=anhang_upload urteil=fehlt beleg=wie README.md:102
+README-CHECK README.de.md:121 art=anhang_update urteil=stimmt beleg=wie README.md:104
+README-CHECK README.de.md:172 art=werkzeugzahl urteil=stimmt beleg=28/29
+README-CHECK README.de.md:202-203 art=werkzeugzahl urteil=stimmt beleg=28/30
+README-CHECK README.de.md:251-275 art=buendel urteil=stimmt beleg=12
+README-CHECK README.de.md:299 art=schalter urteil=stimmt beleg=NC_MCP_TALK_SEND
+README-CHECK README.de.md:306-309 art=bild urteil=veraltet beleg=wie README.md:280-282
+README-CHECK README.de.md:316 art=version urteil=stimmt beleg=32 bis 35, 34.0.3
+README-CHECK README.de.md:alle art=instructions_antwortschluessel_adminformular urteil=stimmt beleg=wie README.md
+README-CHECK README.fr.md:28 art=werkzeugzahl urteil=stimmt beleg=wie README.md:25
+README-CHECK README.fr.md:28-29 art=familien urteil=stimmt beleg=wie README.md:25-26
+README-CHECK README.fr.md:29-31 art=werkzeugzahl_schreibschalter urteil=stimmt beleg=32
+README-CHECK README.fr.md:53-67 art=anhang urteil=fehlt beleg=wie README.md:45-57
+README-CHECK README.fr.md:68-82 art=schalter urteil=stimmt beleg=Bezeichnung laut test_tool_surface.py:1428
+README-CHECK README.fr.md:112-150 art=tabelle urteil=stimmt beleg=FAKT tabelle
+README-CHECK README.fr.md:121 art=anhang_upload urteil=fehlt beleg=wie README.md:102
+README-CHECK README.fr.md:123 art=anhang_update urteil=stimmt beleg=wie README.md:104
+README-CHECK README.fr.md:175 art=werkzeugzahl urteil=stimmt beleg=28/29
+README-CHECK README.fr.md:210-211 art=werkzeugzahl urteil=stimmt beleg=28/30
+README-CHECK README.fr.md:261-283 art=buendel urteil=stimmt beleg=12
+README-CHECK README.fr.md:310 art=schalter urteil=stimmt beleg=NC_MCP_TALK_SEND
+README-CHECK README.fr.md:318-321 art=bild urteil=veraltet beleg=wie README.md:280-282
+README-CHECK README.fr.md:328 art=version urteil=stimmt beleg=32 à 35, 34.0.3
+README-CHECK README.fr.md:alle art=instructions_antwortschluessel_adminformular urteil=stimmt beleg=wie README.md
+README-ZAHLEN en stellen=7 werte=28,32,28,29,28,30,zehn_familien
+README-ZAHLEN de stellen=7 werte=28,32,28,29,28,30,zehn_familien
+README-ZAHLEN fr stellen=7 werte=28,32,28,29,28,30,zehn_familien
+# Zählweise: Werkzeugzahlen im Präsens je Sprache von Hand an den README-CHECK-Stellen gelesen (Abschnitt "What it does" 28 und 32, Profile Fields 28 und 29, Forms 28 und 30) plus die Familienzahl; die Skript-Zählung (README-ZAHLEN-Zeilen im Skriptlauf) fängt wegen der Wortstellung je Sprache unterschiedlich viele Stellen und ist nur ein Suchhilfsmittel. Alle drei Listen gleich.
+BEFUND 42-04-01 bild=docs/screenshots/admin-settings.png veraltet (zehn Felder, ohne Forms-Schalter, Anhang-Schalter und attachment_hosts), schon seit 0.10.0 (Forms); neu aufnehmen nur an laufender Nextcloud, Vorschlag 42-07/42-08 mit Owner-Entscheid; README-Text selbst bleibt richtig
+
+## CHANGELOG-Abgleich Unreleased (vor den Änderungen)
+
+ABGLEICH changelog FUPD-01..03 en=ja de=ja fr=ja einordnung=nutzersichtbar (Added, PR 54)
+ABGLEICH changelog READK-01 en=ja de=ja fr=ja einordnung=nutzersichtbar (Changed, Breaking, issue 59)
+ABGLEICH changelog ETAG-01 en=ja de=ja fr=ja einordnung=nutzersichtbar (Fixed)
+ABGLEICH changelog INST-01 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Instructions-Satz issue 84)
+ABGLEICH changelog INST-02 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Hinweise documents/, zusammen mit FIXL-01 ein Eintrag)
+ABGLEICH changelog FIX-01 en=nein de=nein fr=nein einordnung=nicht-nutzersichtbar (nur Code-Kommentar; der 0.10.0-Block führt keine Kommentar- oder Testeinträge)
+ABGLEICH changelog FIX-02 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Admin-Formular)
+ABGLEICH changelog FIX-03 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Startwarnung im Modus NC_MCP_STATIC_BEARER)
+ABGLEICH changelog ATTH-01 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Admin-Liste, Added)
+ABGLEICH changelog ATTH-02 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (eastus2/eastus3, issue 88 und 89)
+ABGLEICH changelog ATTH-03 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Beschreibungen files_upload/files_update)
+ABGLEICH changelog FIXL-01 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Hinweise an den Nutzer)
+ABGLEICH changelog FIXL-02 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Regel der neuen Admin-Liste: keine IP in jeder Schreibweise; die Liste ist unveröffentlicht, daher Teil des Added-Eintrags ATTH-01, nicht Fixed)
+ABGLEICH changelog FIXL-03 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (Regel der neuen Admin-Liste: Nicht-ASCII vor der Kleinschreibung abgelehnt; Teil von ATTH-01)
+ABGLEICH changelog FIXL-04 en=fehlt de=fehlt fr=fehlt einordnung=nutzersichtbar (höchstens 20 Einträge, Lesen endet beim 21.; Teil von ATTH-01)
+ABGLEICH changelog TESTH-01 en=nein de=nein fr=nein einordnung=nicht-nutzersichtbar (nur Integrationstest)
+
+## Task 2: Änderungen, Gegenproben, Sprachprüfung, Gates
+
+# README: Ersetzungen per Skript auf Bytes (raw/42-04-readme_edit.py.txt), CRLF erhalten; numstat EN 9/2, DE 10/2, FR 10/2.
+AENDERUNG README.md:57-64 alt="... The ETag is checked again right before the write." neu=+files_upload-Anhang-Modus (nur path und file, Typ aus dem Anhang), Hosts *.oaiusercontent.com und drei Azure-Konten exakt, Admin-Feld "Extra hosts for ChatGPT attachments" unter Administration settings, Security, MCP Connector oder NC_MCP_ATTACHMENT_HOSTS, ab Werk leer, Link docs/client-setup.md#host-allow-list
+AENDERUNG README.md:109 alt="A new text file or any-size binary upload in base64 chunks" neu="A new text file, an any-size binary upload in base64 chunks or a new file from a ChatGPT attachment"
+AENDERUNG README.de.md:65-73 alt="... vor dem Schreiben erneut geprüft." neu=wie EN, Ort "Administrationseinstellungen, Sicherheit, MCP Connector", Link mit "(englisch)"
+AENDERUNG README.de.md:127 alt="Eine neue Textdatei oder ein Binär-Upload ..." neu="Eine neue Textdatei, ein Binär-Upload ... oder eine neue Datei aus einem ChatGPT-Anhang"
+AENDERUNG README.fr.md:66-74 alt="... avant l'écriture." neu=wie EN, Ort "Paramètres d'administration, Sécurité, MCP Connector", Link mit "(en anglais)"
+AENDERUNG README.fr.md:129 alt="Un nouveau fichier texte ou un envoi binaire ..." neu="Un nouveau fichier texte, un envoi binaire ... ou un nouveau fichier à partir d'une pièce jointe ChatGPT"
+# Familienzahl und Werkzeugzahlen unverändert (README-CHECK urteil=stimmt); keine Werkzeugzahl angefasst.
+# CHANGELOG: Einträge per Skript (raw/42-04-changelog_edit.py.txt), textwrap Breite 93, CRLF erhalten; numstat EN 39/0, DE 42/0, FR 46/0.
+AENDERUNG CHANGELOG*.md Unreleased/Added +1 neu=Admin-Liste attachment_hosts/NC_MCP_ATTACHMENT_HOSTS mit allen Regeln (ATTH-01, FIXL-02 keine IP in jeder Schreibweise, FIXL-03 Nicht-ASCII vor Kleinschreibung, FIXL-04 Lesen endet beim 21. Eintrag vor der Label-Prüfung), issues 88 und 89
+AENDERUNG CHANGELOG*.md Unreleased/Changed +3 neu=Instructions-Satz issue 84 (INST-01); Hinweise an den Nutzer (FIXL-01 und INST-02); Beschreibungen files_upload/files_update mit Anhang-Modus (ATTH-03)
+AENDERUNG CHANGELOG*.md Unreleased/Fixed +3 neu=eastus2 (issue 88) und eastus3 (issue 89) als exakte Hosts (ATTH-02); Adressfeld unter 480 px (FIX-02); keine MCPDeprecationWarning im Modus NC_MCP_STATIC_BEARER (FIX-03)
+ABGLEICH changelog nachher INST-01=ja INST-02=ja FIX-02=ja FIX-03=ja ATTH-01=ja ATTH-02=ja ATTH-03=ja FIXL-01=ja FIXL-02=ja FIXL-03=ja FIXL-04=ja (je en/de/fr)
+CHANGELOG-PARITAET en=13 de=13 fr=13 je_abschnitt=[5,4,4]/[5,4,4]/[5,4,4] issues=[88,89]/[59,84]/[88,89] gleich=ja
+CHANGELOG-PARITAET kontrolle (DE ohne den letzten Fixed-Eintrag) en=13 de=12 fr=13 gleich=nein
+# Erster Paritätslauf meldete gleich=nein, weil DE und FR "Issues 88 und / 89" über einen Zeilenumbruch trennen; Skript faltet jetzt den Abschnittstext vor der Suche (kein Textfehler).
+README-GEGENPROBE nachher tabelle=35/35/35 gleich_draht=ja buendel=12/12/12 gleich_registry=ja ERGEBNIS gleich=ja; kontrolle (EN ohne files_list-Zeile und ohne mail-Bündel) gleich=nein
+TOOLS ende standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35 gleich_42-01=ja
+SCHLIESSWORT grep CHANGELOG*.md README*.md treffer=0 exit=1
+DASH kontrolle=erkannt neue_zeilen=0 dateien_gesamt=0 (alle sechs Dateien)
+EMOJI neue_zeilen=0
+UMLAUT README.de.md geprueft=3 fehler=0 (neue x3)
+UMLAUT CHANGELOG.de.md geprueft=15 fehler=0 (Konfigurationsschlüssel, Issues/Issue x4 wie Bestand "Issue 59", Adresse, IP-Adresse, Beispieladresse, sodass, dass, Assistent, Assistenten, stattdessen, Gemessen, address im englischen Feldnamen)
+FRANZ README.fr.md geprueft=3 fehler=0 (normales Leerzeichen vor ; und : wie Bestand, 0 Satzzeichen ohne Leerzeichen; Akzente gelesen)
+FRANZ CHANGELOG.fr.md geprueft=9 fehler=0 (wie oben; "21e", "signe kelvin", "joker" für Wildcard)
+SPRACHE de korrigiert vor Commit: "keinem zusätzlichen Host vertraut wird" (Dativ), "ist jetzt ausdrücklich ausgeschaltet, was dem bisherigen Verhalten entspricht"
+GATE 42-04 unit exit=0 passed=10232 skipped=35 failed=0
+GATE 42-04 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394 groesstes=files_upload:1398
+GATE 42-04 ruff exit=0
+GATE 42-04 format exit=0 dateien=467
+GATE 42-04 pyright exit=0 errors=0 warnings=0
+GATE 42-04 vulture exit=0
+GATE 42-04 gesamt exit=0 passed=10232 skipped=35 failed=0 gesammelt=10267 (Summenzeile durch doppeltes -q verschluckt, Zählung über Fortschrittszeichen, raw/42-04-count_run.py.txt; ein erster Zählversuch nahm die Pfadzeile ".venv..." als Punkt mit, behoben)
+WARNUNGEN 42-04 neu=0 art=nur-anyio-callspec2

@@ -1,0 +1,217 @@
+"""Plan 42-04: CHANGELOG Unreleased entries (D-42-07) in EN/DE/FR, on bytes, CRLF kept.
+
+Entries are wrapped with textwrap at the width of the existing entries (93), never inside a
+word or at a hyphen. Each anchor must match exactly once inside the Unreleased part.
+"""
+
+import textwrap
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+WIDTH = 93
+
+EN = {
+    "added": [
+        "Administrators can name further exact hosts that ChatGPT attachments may be downloaded "
+        "from, in the field \"Extra hosts for ChatGPT attachments\" (Administration settings, "
+        "Security, MCP Connector; config key `attachment_hosts`) or in the environment variable "
+        "`NC_MCP_ATTACHMENT_HOSTS` (issues 88 and 89). Both are empty by default. Entries are "
+        "separated by commas, at most 20; each is an ASCII host name with at least two labels, "
+        "without wildcard, scheme, port, path, user or percent sign, and never an IP address in "
+        "any spelling, also not a hex, octal or short form such as `127.0x1`. An entry with a "
+        "character outside ASCII is refused before it is lower-cased, so a sign such as the "
+        "Kelvin sign cannot turn into an ASCII letter. Reading stops at the 21st distinct entry, "
+        "before any label is checked, so a long value costs linear time. One invalid entry makes "
+        "the whole value ignored, so no extra host is trusted; the log names the rule, never the "
+        "value. A change in the form takes effect after you disable and enable this app again.",
+    ],
+    "changed": [
+        "The server instructions say right after their first sentence that the assistant works "
+        "on this Nextcloud only through these tools, tells the user what is missing and stops "
+        "when a request needs something the tools do not offer, and opens the Nextcloud web "
+        "interface in a browser only when the user explicitly asks for it, because opening a "
+        "file there can modify it (issue 84). The sentence ends within the first 512 characters "
+        "in every combination of switches, and the tool list is unchanged.",
+        "Error and follow-up hints no longer tell the assistant to open Nextcloud, one of its "
+        "apps or a browser. They address the user instead, for example \"Ask the user to check "
+        "the file in Nextcloud\", and keep their diagnosis word for word; a contract test holds "
+        "this.",
+        "The descriptions of `files_upload` and `files_update` state the attachment mode: "
+        "`files_upload` with a ChatGPT attachment takes only `path` and `file`, and the type "
+        "comes from the attachment; `files_update` with an attachment (with "
+        "`NC_MCP_FILES_UPDATE_ATTACHMENT` on) takes only `path`, `etag` and `file`.",
+    ],
+    "fixed": [
+        "ChatGPT attachments from two more Azure Blob accounts of OpenAI are accepted, "
+        "`oaisdmntpreastus2.blob.core.windows.net` (issue 88) and "
+        "`oaisdmntpreastus3.blob.core.windows.net` (issue 89); until now an attachment from "
+        "them was refused. They are named exactly, next to "
+        "`oaisdmntprdenmarkeast.blob.core.windows.net` and `*.oaiusercontent.com`; there is "
+        "still no rule for other accounts under `blob.core.windows.net`, which anyone can "
+        "register.",
+        "The description of the field \"Public address of this connector\" in the admin form no "
+        "longer runs out of the content area below 480 px: it gives the example address in two "
+        "parts that wrap, the address of the Nextcloud and the app path "
+        "`/exapps/mcp_connector`. Measured on Nextcloud 34 at 320, 360 and 480 px.",
+        "With a static bearer token (`NC_MCP_STATIC_BEARER`), the server no longer causes an "
+        "`MCPDeprecationWarning` about `validate_token_resource` at start. The setting is now "
+        "explicitly off, which is how it behaved before, so the static token keeps working when "
+        "the MCP SDK changes the default in 3.0.",
+    ],
+}
+
+DE = {
+    "added": [
+        "Administratoren können weitere exakte Hosts nennen, von denen ChatGPT-Anhänge "
+        "heruntergeladen werden dürfen, im Feld \"Extra hosts for ChatGPT attachments\" "
+        "(Administrationseinstellungen, Sicherheit, MCP Connector; Konfigurationsschlüssel "
+        "`attachment_hosts`) oder in der Umgebungsvariable `NC_MCP_ATTACHMENT_HOSTS` (Issues 88 "
+        "und 89). Beides ist ab Werk leer. Einträge werden durch Kommas getrennt, höchstens 20; "
+        "jeder ist ein ASCII-Hostname mit mindestens zwei Labels, ohne Wildcard, Schema, Port, "
+        "Pfad, Nutzer oder Prozentzeichen, und nie eine IP-Adresse in irgendeiner Schreibweise, "
+        "auch nicht in Hex-, Oktal- oder Kurzform wie `127.0x1`. Ein Eintrag mit einem Zeichen "
+        "außerhalb von ASCII wird vor der Kleinschreibung abgelehnt, damit ein Zeichen wie das "
+        "Kelvinzeichen nicht zu einem ASCII-Buchstaben wird. Das Lesen endet beim 21. "
+        "verschiedenen Eintrag, bevor ein Label geprüft wird, so kostet ein langer Wert "
+        "lineare Zeit. Ein ungültiger Eintrag verwirft den ganzen Wert, sodass keinem "
+        "zusätzlichen Host vertraut wird; das Protokoll nennt die Regel, nie den Wert. Eine "
+        "Änderung im Formular wirkt, nachdem die App aus- und wieder eingeschaltet wurde.",
+    ],
+    "changed": [
+        "Die Server-Instructions sagen direkt nach ihrem ersten Satz, dass der Assistent mit "
+        "dieser Nextcloud nur über diese Tools arbeitet, dem Nutzer sagt, was fehlt, und "
+        "aufhört, wenn eine Anfrage etwas braucht, das die Tools nicht bieten, und die "
+        "Weboberfläche von Nextcloud nur dann im Browser öffnet, wenn der Nutzer ausdrücklich "
+        "darum bittet, weil das Öffnen einer Datei dort sie verändern kann (Issue 84). Der Satz "
+        "endet in jeder Kombination der Schalter innerhalb der ersten 512 Zeichen, und die Tool-Liste bleibt "
+        "unverändert.",
+        "Fehler- und Folgehinweise fordern den Assistenten nicht mehr auf, Nextcloud, eine "
+        "ihrer Apps oder einen Browser zu öffnen. Sie richten sich stattdessen an den Nutzer, "
+        "zum Beispiel \"Ask the user to check the file in Nextcloud\", und behalten ihre "
+        "Diagnose wörtlich; ein Contract-Test hält das fest.",
+        "Die Beschreibungen von `files_upload` und `files_update` nennen den Anhang-Modus: "
+        "`files_upload` mit einem ChatGPT-Anhang nimmt nur `path` und `file`, und der Typ kommt "
+        "aus dem Anhang; `files_update` mit einem Anhang (bei eingeschaltetem "
+        "`NC_MCP_FILES_UPDATE_ATTACHMENT`) nimmt nur `path`, `etag` und `file`.",
+    ],
+    "fixed": [
+        "ChatGPT-Anhänge aus zwei weiteren Azure-Blob-Konten von OpenAI werden angenommen, "
+        "`oaisdmntpreastus2.blob.core.windows.net` (Issue 88) und "
+        "`oaisdmntpreastus3.blob.core.windows.net` (Issue 89); bisher wurde ein Anhang von "
+        "dort abgelehnt. Sie sind genau benannt, neben "
+        "`oaisdmntprdenmarkeast.blob.core.windows.net` und `*.oaiusercontent.com`; für andere "
+        "Konten unter `blob.core.windows.net`, die jeder anlegen kann, gibt es weiterhin keine "
+        "Regel.",
+        "Die Beschreibung des Felds \"Public address of this connector\" im Admin-Formular "
+        "läuft unter 480 px nicht mehr aus dem Inhaltsbereich: Sie nennt die Beispieladresse "
+        "in zwei Teilen, die umbrechen, die Adresse der Nextcloud und den App-Pfad "
+        "`/exapps/mcp_connector`. Gemessen auf Nextcloud 34 bei 320, 360 und 480 px.",
+        "Mit einem statischen Bearer-Token (`NC_MCP_STATIC_BEARER`) löst der Server beim Start "
+        "keine `MCPDeprecationWarning` zu `validate_token_resource` mehr aus. Die Einstellung "
+        "ist jetzt ausdrücklich ausgeschaltet, was dem bisherigen Verhalten entspricht, damit das statische "
+        "Token weiter funktioniert, wenn das MCP-SDK den Standard in 3.0 ändert.",
+    ],
+}
+
+FR = {
+    "added": [
+        "Les administrateurs peuvent nommer d'autres hôtes exacts depuis lesquels les pièces "
+        "jointes ChatGPT peuvent être téléchargées, dans le champ « Extra hosts for ChatGPT "
+        "attachments » (Paramètres d'administration, Sécurité, MCP Connector ; clé de "
+        "configuration `attachment_hosts`) ou dans la variable d'environnement "
+        "`NC_MCP_ATTACHMENT_HOSTS` (issues 88 et 89). Les deux sont vides par défaut. Les "
+        "entrées sont séparées par des virgules, 20 au plus ; chacune est un nom d'hôte ASCII "
+        "d'au moins deux étiquettes, sans joker, schéma, port, chemin, utilisateur ni signe de "
+        "pourcentage, et jamais une adresse IP, quelle qu'en soit l'écriture, pas non plus sous "
+        "forme hexadécimale, octale ou abrégée comme `127.0x1`. Une entrée contenant un "
+        "caractère hors ASCII est refusée avant la mise en minuscules, de sorte qu'un signe "
+        "comme le signe kelvin ne peut pas devenir une lettre ASCII. La lecture s'arrête à la "
+        "21e entrée distincte, avant toute vérification des étiquettes, si bien qu'une valeur longue "
+        "coûte un temps linéaire. Une seule entrée invalide fait ignorer toute la valeur, si "
+        "bien qu'aucun hôte supplémentaire n'est approuvé ; le journal nomme la règle, jamais "
+        "la valeur. Un changement dans le formulaire prend effet une fois l'application "
+        "désactivée puis réactivée.",
+    ],
+    "changed": [
+        "Les instructions du serveur disent juste après leur première phrase que l'assistant "
+        "ne travaille sur ce Nextcloud qu'avec ces outils, dit à l'utilisateur ce qui manque et "
+        "s'arrête lorsqu'une demande exige quelque chose que les outils n'offrent pas, et "
+        "n'ouvre l'interface web de Nextcloud dans un navigateur que si l'utilisateur le "
+        "demande explicitement, car ouvrir un fichier à cet endroit peut le modifier (issue 84). "
+        "La phrase se termine dans les 512 premiers caractères quelle que soit la combinaison "
+        "d'interrupteurs, et la liste des outils est inchangée.",
+        "Les indications d'erreur et de suite ne demandent plus à l'assistant d'ouvrir "
+        "Nextcloud, l'une de ses applications ou un navigateur. Elles s'adressent à la place à "
+        "l'utilisateur, par exemple « Ask the user to check the file in Nextcloud », et gardent "
+        "leur diagnostic mot pour mot ; un test de contrat le garantit.",
+        "Les descriptions de `files_upload` et `files_update` précisent le mode pièce jointe : "
+        "`files_upload` avec une pièce jointe ChatGPT ne prend que `path` et `file`, et le type "
+        "vient de la pièce jointe ; `files_update` avec une pièce jointe (avec "
+        "`NC_MCP_FILES_UPDATE_ATTACHMENT` activé) ne prend que `path`, `etag` et `file`.",
+    ],
+    "fixed": [
+        "Les pièces jointes ChatGPT de deux autres comptes Azure Blob d'OpenAI sont acceptées, "
+        "`oaisdmntpreastus2.blob.core.windows.net` (issue 88) et "
+        "`oaisdmntpreastus3.blob.core.windows.net` (issue 89) ; jusqu'ici, une pièce jointe "
+        "venant de ces comptes était refusée. Ils sont nommés exactement, à côté de "
+        "`oaisdmntprdenmarkeast.blob.core.windows.net` et de `*.oaiusercontent.com` ; il n'y a "
+        "toujours aucune règle pour les autres comptes sous `blob.core.windows.net`, que "
+        "n'importe qui peut enregistrer.",
+        "La description du champ « Public address of this connector » du formulaire "
+        "d'administration ne déborde plus de la zone de contenu sous 480 px : elle donne "
+        "l'adresse d'exemple en deux parties qui passent à la ligne, l'adresse du Nextcloud et "
+        "le chemin de l'application `/exapps/mcp_connector`. Mesuré sur Nextcloud 34 à 320, "
+        "360 et 480 px.",
+        "Avec un jeton bearer statique (`NC_MCP_STATIC_BEARER`), le serveur ne provoque plus "
+        "d'`MCPDeprecationWarning` sur `validate_token_resource` au démarrage. Le réglage est "
+        "désormais explicitement désactivé, ce qui correspond au comportement d'avant, si bien "
+        "que le jeton statique continue de fonctionner quand le SDK MCP change la valeur par "
+        "défaut en 3.0.",
+    ],
+}
+
+# Anchor = the heading after each section inside Unreleased; new entries go right before it.
+FILES = {
+    "CHANGELOG.md": (EN, ("### Changed", "### Fixed", "## [0.10.0]")),
+    "CHANGELOG.de.md": (DE, ("### Geändert", "### Behoben", "## [0.10.0]")),
+    "CHANGELOG.fr.md": (FR, ("### Modifié", "### Corrigé", "## [0.10.0]")),
+}
+
+
+def bullet(text: str) -> str:
+    return textwrap.fill(
+        text, width=WIDTH, initial_indent="- ", subsequent_indent="  ",
+        break_long_words=False, break_on_hyphens=False,
+    )
+
+
+def main() -> None:
+    for name, (entries, anchors) in FILES.items():
+        path = REPO / name
+        raw = path.read_bytes()
+        assert raw.count(b"\n") == raw.count(b"\r\n"), f"{name}: not pure CRLF"
+        text = raw.decode("utf-8").replace("\r\n", "\n")
+        start = text.index("## [Unreleased]")
+        end = text.index("## [0.10.0]")
+        head, part, tail = text[:start], text[start:end], text[end:]
+        for key, anchor in zip(("added", "changed", "fixed"), anchors):
+            block = "".join(bullet(e) + "\n" for e in entries[key])
+            if anchor == "## [0.10.0]":
+                # Fixed is the last section: append to the end of the Unreleased part.
+                assert part.endswith("\n\n"), name
+                part = part[:-1] + block + "\n"
+                continue
+            assert part.count("\n" + anchor + "\n") == 1, f"{name}: anchor {anchor}"
+            pos = part.index("\n" + anchor + "\n")
+            # part[:pos] ends with the last bullet line and one blank line before the anchor.
+            before = part[:pos]
+            assert before.endswith("\n"), name
+            part = before + block + "\n" + anchor + "\n" + part[pos + len(anchor) + 2 :]
+            part = part.replace(block + "\n\n" + anchor, block + "\n" + anchor)
+        out = (head + part + tail).replace("\n", "\r\n").encode("utf-8")
+        path.write_bytes(out)
+        print(f"AENDERUNG {name} neu=" + ",".join(f"{k}:{len(entries[k])}" for k in entries))
+
+
+if __name__ == "__main__":
+    main()

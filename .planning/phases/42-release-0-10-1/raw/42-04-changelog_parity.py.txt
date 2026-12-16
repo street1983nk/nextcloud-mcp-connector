@@ -1,0 +1,63 @@
+"""Plan 42-04: parity of the Unreleased part of CHANGELOG EN/DE/FR, per section and in total.
+
+Counts list entries (lines starting with "- ") under each "### " heading between
+"## [Unreleased]" and the next "## [" heading. Also checks that the issue numbers named in
+each section are the same in all three languages.
+Positive control (--kontrolle): a scratch copy of the DE file without one entry must give
+gleich=nein.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+FILES = ("CHANGELOG.md", "CHANGELOG.de.md", "CHANGELOG.fr.md")
+
+
+def sections(text: str) -> list[tuple[int, list[str]]]:
+    lines = text.replace("\r\n", "\n").split("\n")
+    start = lines.index("## [Unreleased]")
+    out: list[list] = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## ["):
+            break
+        if line.startswith("### "):
+            out.append([0, ""])
+        elif out and line.startswith("- "):
+            out[-1][0] += 1
+        if out:
+            out[-1][1] += " " + line
+    result = []
+    for count, body in out:
+        folded = " ".join(body.split())
+        found = re.findall(r"[Ii]ssues? (\d+)(?: (?:and|und|et) (\d+))?", folded)
+        result.append((count, sorted({n for pair in found for n in pair if n})))
+    return result
+
+
+def main(kontrolle: bool) -> None:
+    texts = {name: (REPO / name).read_text(encoding="utf-8") for name in FILES}
+    if kontrolle:
+        de = texts["CHANGELOG.de.md"].replace("\r\n", "\n")
+        cut = de.index("- Mit einem statischen Bearer-Token")
+        nxt = de.index("\n## [0.10.0]", cut)
+        texts["CHANGELOG.de.md"] = de[:cut] + de[nxt + 1 :]
+    shape = {name: sections(t) for name, t in texts.items()}
+    counts = {name: [c for c, _ in s] for name, s in shape.items()}
+    issues = {name: [i for _, i in s] for name, s in shape.items()}
+    total = {name: sum(c) for name, c in counts.items()}
+    same = len({tuple(c) for c in counts.values()}) == 1 and len(
+        {tuple(map(tuple, i)) for i in issues.values()}
+    ) == 1
+    print(
+        f"CHANGELOG-PARITAET en={total['CHANGELOG.md']} de={total['CHANGELOG.de.md']} "
+        f"fr={total['CHANGELOG.fr.md']} je_abschnitt={counts['CHANGELOG.md']}/"
+        f"{counts['CHANGELOG.de.md']}/{counts['CHANGELOG.fr.md']} "
+        f"issues={issues['CHANGELOG.md']} gleich={'ja' if same else 'nein'}"
+        + (" (kontrolle)" if kontrolle else "")
+    )
+
+
+if __name__ == "__main__":
+    main(len(sys.argv) > 1 and sys.argv[1] == "--kontrolle")

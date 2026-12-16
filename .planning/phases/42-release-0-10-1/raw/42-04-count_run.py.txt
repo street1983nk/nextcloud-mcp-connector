@@ -1,0 +1,22 @@
+"""Count pytest progress characters of a -q -q run and the collect-only total (42-04)."""
+
+import re
+import sys
+from pathlib import Path
+
+run = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+counts = {"passed": 0, "skipped": 0, "failed": 0, "error": 0, "xfail": 0}
+for line in run.splitlines():
+    m = re.match(r"^([.sFEx]+)\s*(\[\s*\d+%\])?\s*$", line)
+    if not m:
+        continue
+    chars = m.group(1)
+    counts["passed"] += chars.count(".")
+    counts["skipped"] += chars.count("s")
+    counts["failed"] += chars.count("F")
+    counts["error"] += chars.count("E")
+    counts["xfail"] += chars.count("x")
+print("LAUF " + " ".join(f"{k}={v}" for k, v in counts.items()) + f" summe={sum(counts.values())}")
+coll = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
+total = sum(int(n) for n in re.findall(r"^\S+\.py: (\d+)$", coll, flags=re.M))
+print(f"GESAMMELT {total}")
