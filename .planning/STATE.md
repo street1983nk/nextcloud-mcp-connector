@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-04 KOMPLETT (16.12.; REL-04 fertig: READMEs+CHANGELOG EN/DE/FR, Unreleased 13 Eintraege je Sprache; ten app families bestaetigt gegen 12 Bundles). NAECHSTES: 42-05 Store-Text (OWNER-CHECKPOINT N/K) + Budget am Endstand, dann 42-06..13. 36 Commits lokal ungepusht. BEFUND 42-04-01: docs/screenshots/admin-settings.png veraltet (zeigt 10 Felder, heute 13); Vorschlag Neuaufnahme im Volltest 42-07/08 mit versioniertem Bildnamen, Owner-Entscheid offen. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T15:57:42.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-05 KOMPLETT (16.12.; Store-Text OWNER-ENTSCHEID K: bleibt minimalistisch, Pin ec397832 unveraendert; Admin-Bild wird in 42-07/08 NEU aufgenommen, versionierter Name, FREIGABE-Zeile steht). NAECHSTES: 42-06 Version 0.10.1 + CHANGELOG-Block + Release-Notiz (Breaking Change text statt content ZUERST nennen) + PR-Text + 5 Antwortentwuerfe, dann 42-07/08 Volltests (Docker noetig, liegt beim PII-Projekt bis Altfehler-Fix fertig). 41 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T16:36:59.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 14
+  completed_plans: 15
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-04 komplett, 42-05 naechster (Owner-Checkpoint Store-Text)
-Status: Phase 42 Plan 4 von 13 fertig (REL-04 komplett; CHANGELOG-Paritaet 13/13/13)
-Last activity: 2026-12-16 -- 42-04 komplett (README-Faktencheck 3 Sprachen, Gates 10232/35 gruen)
+Plan: 42-05 komplett (Store-Text K), 42-06 naechster
+Status: Phase 42 Plan 5 von 13 fertig; Owner-Entscheide Store-Text K + Admin-Bild-Neuaufnahme liegen vor
+Last activity: 2026-12-16 -- 42-05 komplett (Budget 28/35 am Endstand, SHAs = 42-01, Pin bleibt)
 
 Progress: [███░░░░░░░] 33%
 
