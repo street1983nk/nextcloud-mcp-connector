@@ -29,13 +29,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   from the directory itself before it is opened, and no ZIP64 records. No two members may
   share a name, also when the names differ only in upper and lower case. An Office file must
   have a `[Content_Types].xml` that declares its main part (`word/document.xml`,
-  `xl/workbook.xml`, `ppt/presentation.xml`) as a document, workbook or presentation (a template or a macro type is another type), by an Override or, without one, by the Default of its extension, with no second entry for either, and the first element of that main part, looked
+  `xl/workbook.xml`, `ppt/presentation.xml`) as a document, workbook or presentation (a template
+  or a macro type is another type), by an Override or, without one, by the Default of its
+  extension, with no second entry for either, and the first element of that main part, looked
   for in its first 64 KiB, must be the root element of that type; the part is not parsed
   whole. An OpenDocument file must have `mimetype` physically first, stored, without extra
   field and with exactly that type, a `META-INF/manifest.xml` whose root element is `manifest`
   and whose root entry names the same type, and a `content.xml` or `styles.xml`. The main
   part, and `content.xml` of an OpenDocument file, is inflated in full from its own bytes,
-  whatever size the ZIP file declares: it must be stored or deflated, at most 64 MiB uncompressed, no longer compressed than zlib's bound for that size, and have the size and checksum the ZIP file declares. It is inflated in blocks of 1 MiB. The ZIP file, from its first byte to its last, must be what its central directory describes (entries contiguous from byte 0, the directory and the end record closing the file); every local header must match its entry (name, method, flags, CRC, sizes and data descriptor); and member names must read one way only (no NUL byte, no Unicode Path field). `[Content_Types].xml` and
+  whatever size the ZIP file declares: it must be stored or deflated, at most 64 MiB
+  uncompressed, no longer compressed than zlib's bound for that size, and have the size and
+  checksum the ZIP file declares. It is inflated in blocks of 1 MiB. The ZIP file, from its first
+  byte to its last, must be what its central directory describes (entries contiguous from byte 0,
+  the directory and the end record closing the file); every local header must match its entry
+  (name, method, flags, CRC, sizes and data descriptor); and member names must read one way only
+  (no NUL byte, no Unicode Path field). `[Content_Types].xml` and
   `manifest.xml` are read up to 4 MiB. The XML is read with a parser that refuses any DTD or
   entity declaration. A PDF or an image is compared on its first bytes only (`%PDF-`, PNG,
   JPEG, GIF, WebP) and is not analysed whole, so a truncated one passes. A text file must be

@@ -106,7 +106,12 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   ZIP-Datei innerhalb von Grenzen und ohne zwei Einträge gleichen Namens,
   `[Content_Types].xml` oder `manifest.xml`, erstes Element des Hauptteils, und
   der Hauptteil, aus seinen eigenen Bytes vollständig entpackt, höchstens 64 MiB
-  groß, in Blöcken entpackt und mit der Größe und Prüfsumme, die die ZIP-Datei angibt; und die ZIP-Datei von ihrem ersten bis zu ihrem letzten Byte das, was ihr zentrales Verzeichnis beschreibt: Einträge lückenlos ab Byte 0, Verzeichnis und Endsatz schließen die Datei ab, jeder lokale Header passt zu seinem Eintrag, und Mitgliedsnamen lassen sich nur auf eine Weise lesen, ohne NUL-Byte und ohne Unicode-Pfad-Feld), ein PDF oder Bild
+  groß, in Blöcken entpackt und mit der Größe und Prüfsumme, die die ZIP-Datei angibt;
+  und die ZIP-Datei von ihrem ersten bis zu ihrem letzten Byte das, was ihr zentrales
+  Verzeichnis beschreibt: Einträge lückenlos ab Byte 0, Verzeichnis und Endsatz schließen
+  die Datei ab, jeder lokale Header passt zu seinem Eintrag, und Mitgliedsnamen lassen
+  sich nur auf eine Weise lesen, ohne NUL-Byte und ohne Unicode-Pfad-Feld), ein PDF oder
+  Bild
   nur an den ersten Bytes verglichen, und die älteren Dateien doc, xls und ppt
   lassen sich nicht ersetzen,
 - Inhalte kommen mit ihrer Herkunft als Strukturfeldern zurück, der Client

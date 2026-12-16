@@ -33,7 +33,10 @@ dans [CHANGELOG.md](CHANGELOG.md).
   Mio, comptés sur le répertoire lui-même avant l'ouverture, et pas d'enregistrements ZIP64.
   Deux entrées ne peuvent pas porter le même nom, y compris à la casse près. Un fichier Office
   doit avoir un `[Content_Types].xml` qui déclare sa partie principale (`word/document.xml`,
-  `xl/workbook.xml`, `ppt/presentation.xml`) comme document, classeur ou présentation (un modèle ou un type avec macros est un autre type), par un Override ou, à défaut, par le Default de son extension, sans seconde entrée pour l'un ou l'autre, et le premier élément de cette partie
+  `xl/workbook.xml`, `ppt/presentation.xml`) comme document, classeur ou présentation (un
+  modèle ou un type avec macros est un autre type), par un Override ou, à défaut, par le
+  Default de son extension, sans seconde entrée pour l'un ou l'autre, et le premier élément
+  de cette partie
   principale, cherché dans ses 64 premiers Kio, doit être l'élément racine de ce type ; la
   partie n'est pas analysée en entier. Un fichier OpenDocument doit avoir `mimetype`
   physiquement en premier, stocké, sans champ extra et avec exactement ce type, un
@@ -41,7 +44,15 @@ dans [CHANGELOG.md](CHANGELOG.md).
   le même type, et un `content.xml` ou `styles.xml`. La partie principale, et `content.xml`
   d'un fichier OpenDocument, est entièrement décompressée à partir de ses propres octets,
   quelle que soit la taille déclarée par le fichier ZIP : elle doit être stockée ou compressée en
-  deflate, ne pas dépasser 64 Mio décompressée, ne pas être plus longue compressée que la borne de zlib pour cette taille et avoir la taille et la somme de contrôle que le fichier ZIP déclare. Elle est décompressée par blocs de 1 Mio. Le fichier ZIP, de son premier à son dernier octet, doit être ce que décrit son répertoire central (entrées contiguës dès l'octet 0, le répertoire et l'enregistrement de fin fermant le fichier) ; chaque en-tête local doit correspondre à son entrée (nom, méthode, indicateurs, CRC, tailles et descripteur de données) ; et les noms de membres ne doivent se lire que d'une façon (aucun octet NUL, aucun champ Unicode Path). `[Content_Types].xml` et `manifest.xml` sont lus jusqu'à 4 Mio. Le XML
+  deflate, ne pas dépasser 64 Mio décompressée, ne pas être plus longue compressée que la
+  borne de zlib pour cette taille et avoir la taille et la somme de contrôle que le fichier
+  ZIP déclare. Elle est décompressée par blocs de 1 Mio. Le fichier ZIP, de son premier à son
+  dernier octet, doit être ce que décrit son répertoire central (entrées contiguës dès
+  l'octet 0, le répertoire et l'enregistrement de fin fermant le fichier) ; chaque en-tête
+  local doit correspondre à son entrée (nom, méthode, indicateurs, CRC, tailles et
+  descripteur de données) ; et les noms de membres ne doivent se lire que d'une façon (aucun
+  octet NUL, aucun champ Unicode Path). `[Content_Types].xml` et `manifest.xml` sont lus
+  jusqu'à 4 Mio. Le XML
   est lu avec un analyseur qui refuse toute DTD et toute déclaration d'entité. Un PDF ou une
   image n'est comparé que sur ses premiers octets (`%PDF-`, PNG, JPEG, GIF, WebP) et n'est pas
   analysé en entier : un fichier tronqué passe donc. Un fichier texte doit être en UTF-8 sans

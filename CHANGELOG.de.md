@@ -31,13 +31,23 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   ZIP64-Einträge. Zwei Einträge dürfen nicht denselben Namen tragen, auch nicht bei anderer
   Groß- und Kleinschreibung. Eine Office-Datei braucht eine `[Content_Types].xml`, die ihren
   Hauptteil (`word/document.xml`, `xl/workbook.xml`, `ppt/presentation.xml`) als Dokument,
-  Arbeitsmappe oder Präsentation ausweist (eine Vorlage oder ein Makro-Typ ist ein anderer Typ), per Override oder, wenn keiner da ist, per Default ihrer Endung, ohne zweiten Eintrag dafür, und das erste Element dieses Hauptteils, gesucht in seinen ersten 64 KiB, muss das
+  Arbeitsmappe oder Präsentation ausweist (eine Vorlage oder ein Makro-Typ ist ein anderer
+  Typ), per Override oder, wenn keiner da ist, per Default ihrer Endung, ohne zweiten Eintrag
+  dafür, und das erste Element dieses Hauptteils, gesucht in seinen ersten 64 KiB, muss das
   Wurzelelement dieses Typs sein; der Teil wird nicht ganz geparst. Eine OpenDocument-Datei
   braucht `mimetype` physisch als erstes Element, unkomprimiert, ohne Extra-Feld und mit genau
   diesem Typ, eine `META-INF/manifest.xml`, deren Wurzelelement `manifest` ist und deren
   Wurzeleintrag denselben Typ nennt, und eine `content.xml` oder `styles.xml`. Der Hauptteil,
-  bei OpenDocument `content.xml`, wird aus seinen eigenen Bytes vollständig entpackt, gleich welche Größe die ZIP-Datei angibt: Er muss unkomprimiert oder mit Deflate gespeichert sein,
-  entpackt höchstens 64 MiB groß sein, komprimiert nicht länger als die Grenze von zlib für diese Größe und die Größe und Prüfsumme haben, die die ZIP-Datei angibt. Er wird in Blöcken von 1 MiB entpackt. Die ZIP-Datei muss von ihrem ersten bis zu ihrem letzten Byte das sein, was ihr zentrales Verzeichnis beschreibt (Einträge lückenlos ab Byte 0, das Verzeichnis und der Endsatz schließen die Datei ab); jeder lokale Header muss zu seinem Eintrag passen (Name, Methode, Flags, CRC, Größen und Datendeskriptor); und Mitgliedsnamen müssen sich nur auf eine Weise lesen lassen (kein NUL-Byte, kein Unicode-Pfad-Feld). `[Content_Types].xml` und `manifest.xml` werden bis 4 MiB gelesen. Das XML wird mit
+  bei OpenDocument `content.xml`, wird aus seinen eigenen Bytes vollständig entpackt, gleich
+  welche Größe die ZIP-Datei angibt: Er muss unkomprimiert oder mit Deflate gespeichert sein,
+  entpackt höchstens 64 MiB groß sein, komprimiert nicht länger als die Grenze von zlib für
+  diese Größe und die Größe und Prüfsumme haben, die die ZIP-Datei angibt. Er wird in Blöcken
+  von 1 MiB entpackt. Die ZIP-Datei muss von ihrem ersten bis zu ihrem letzten Byte das sein,
+  was ihr zentrales Verzeichnis beschreibt (Einträge lückenlos ab Byte 0, das Verzeichnis und
+  der Endsatz schließen die Datei ab); jeder lokale Header muss zu seinem Eintrag passen
+  (Name, Methode, Flags, CRC, Größen und Datendeskriptor); und Mitgliedsnamen müssen sich nur
+  auf eine Weise lesen lassen (kein NUL-Byte, kein Unicode-Pfad-Feld). `[Content_Types].xml`
+  und `manifest.xml` werden bis 4 MiB gelesen. Das XML wird mit
   einem Parser gelesen, der jede DTD und jede Entitätsdeklaration ablehnt. Ein PDF oder ein
   Bild wird nur an den ersten Bytes verglichen (`%PDF-`, PNG, JPEG, GIF, WebP) und nicht als
   Ganzes analysiert; ein abgeschnittenes passiert also. Eine Textdatei muss UTF-8 ohne
