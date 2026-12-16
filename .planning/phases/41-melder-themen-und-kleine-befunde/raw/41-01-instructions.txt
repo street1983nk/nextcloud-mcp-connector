@@ -1,0 +1,306 @@
+# Plan 41-01: Messprotokoll Instructions (INST-01), Hinweise (INST-02), Kommentar (FIX-01)
+# Gemessen am Draht: Instructions aus der initialize-Antwort des In-Memory-Clients, je Kombination ein frischer Prozess (measure_instructions.py, Kopie in raw/41-01-measure_instructions.py.txt).
+BUDGET 41-01 vorher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0
+TOOLS vorher standard_sha=c800b2343f83f26f00a732b3e7264067ea1ff9b43dda5e4e9ae8bf841aade2a0 alle_sha=9f5a57d96cffafe48f71622e80772fe4579df2c8795d0a144397531a16852a30 standard_anzahl=28 alle_anzahl=35
+KONTROLLE 513=verletzt fehlt=fehlt grenzfall_512=ok
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=149 satz_start=-1 satz_ende=-1 bytes_utf8=149 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=289 satz_start=-1 satz_ende=-1 bytes_utf8=289 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=241 satz_start=-1 satz_ende=-1 bytes_utf8=241 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=241 satz_start=-1 satz_ende=-1 bytes_utf8=241 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=241 satz_start=-1 satz_ende=-1 bytes_utf8=241 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=241 satz_start=-1 satz_ende=-1 bytes_utf8=241 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=381 satz_start=-1 satz_ende=-1 bytes_utf8=381 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=381 satz_start=-1 satz_ende=-1 bytes_utf8=381 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=381 satz_start=-1 satz_ende=-1 bytes_utf8=381 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=381 satz_start=-1 satz_ende=-1 bytes_utf8=381 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=355 satz_start=-1 satz_ende=-1 bytes_utf8=355 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=355 satz_start=-1 satz_ende=-1 bytes_utf8=355 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=355 satz_start=-1 satz_ende=-1 bytes_utf8=355 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=355 satz_start=-1 satz_ende=-1 bytes_utf8=355 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=495 satz_start=-1 satz_ende=-1 bytes_utf8=495 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=495 satz_start=-1 satz_ende=-1 bytes_utf8=495 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=495 satz_start=-1 satz_ende=-1 bytes_utf8=495 urteil=fehlt direkt_nach_erstem_satz=nein
+KOMBI vorher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=495 satz_start=-1 satz_ende=-1 bytes_utf8=495 urteil=fehlt direkt_nach_erstem_satz=nein
+MESSUNG vorher kombinationen=32 satz=fehlt gesamt_min=149 gesamt_max=495
+FAKTENCHECK satz beispiele_wahr=ja fundstellen=files_update:"older version is kept depends on the storage backend" (Hinweis im Text, bietet keine Versionen an), tasks_search:"shared task lists" (geteilte Aufgabenlisten lesen, keine Freigabe-Details), forms_create:"starts unshared" (Zustand eines neuen Formulars, keine Freigabe-Details); kein Werkzeug von 35 nennt Freigabe-Details oder Dateiversionen als Leistung
+RED 41-01 fehlgeschlagen=39 (7 Instructions-Fälle mit neuem BASE_INSTRUCTION, 32 Fälle des 512-Zeichen-Vertragstests; Ursache je Fall: Satz fehlt)
+WORTLAUT gleich_melder=ja (Satz wörtlich aus Issue 84, kein Wort geändert)
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=457 satz_start=53 satz_ende=360 bytes_utf8=457 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=off NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=597 satz_start=53 satz_ende=360 bytes_utf8=597 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=549 satz_start=53 satz_ende=360 bytes_utf8=549 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=549 satz_start=53 satz_ende=360 bytes_utf8=549 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=549 satz_start=53 satz_ende=360 bytes_utf8=549 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=549 satz_start=53 satz_ende=360 bytes_utf8=549 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=689 satz_start=53 satz_ende=360 bytes_utf8=689 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=689 satz_start=53 satz_ende=360 bytes_utf8=689 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=689 satz_start=53 satz_ende=360 bytes_utf8=689 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=off NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=689 satz_start=53 satz_ende=360 bytes_utf8=689 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=663 satz_start=53 satz_ende=360 bytes_utf8=663 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=663 satz_start=53 satz_ende=360 bytes_utf8=663 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=663 satz_start=53 satz_ende=360 bytes_utf8=663 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=off NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=663 satz_start=53 satz_ende=360 bytes_utf8=663 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=off gesamt=803 satz_start=53 satz_ende=360 bytes_utf8=803 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=off NC_MCP_FORMS=on gesamt=803 satz_start=53 satz_ende=360 bytes_utf8=803 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=off gesamt=803 satz_start=53 satz_ende=360 bytes_utf8=803 urteil=ok direkt_nach_erstem_satz=ja
+KOMBI nachher NC_MCP_FILES_UPDATE=on NC_MCP_FILES_UPDATE_ATTACHMENT=on NC_MCP_TASKS_UPDATE=on NC_MCP_PROFILE_FIELDS_READ=on NC_MCP_FORMS=on gesamt=803 satz_start=53 satz_ende=360 bytes_utf8=803 urteil=ok direkt_nach_erstem_satz=ja
+MESSUNG instructions kombinationen=32 satz_ende_max=360 grenze=512 ergebnis=ok gesamt_max=803 gesamt_min=457 satz_start=53 melder_wert=361/689
+# Abweichung zum Melderwert: er zählt das Satzende bei 361, hier ist es der Index nach dem letzten Zeichen (360), also dieselbe Stelle in 1-basierter Zählung. Gesamtlänge 803 statt 689, weil PR #54 den files_update-Satz mit Anhang-Schalter verlängert hat; der Satz steht vor allen Schalterzweigen und endet deshalb in jeder Kombination bei 360.
+BUDGET 41-01 nachher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0 gleich_vorher=ja
+TOOLS nachher standard_sha=c800b2343f83f26f00a732b3e7264067ea1ff9b43dda5e4e9ae8bf841aade2a0 alle_sha=9f5a57d96cffafe48f71622e80772fe4579df2c8795d0a144397531a16852a30 gleich_vorher=ja
+GREEN 41-01 passed=135 datei=tests/contract/test_tool_surface.py
+INST-01 doku_check readme_en=0 readme_de=0 readme_fr=0 (kein README zitiert die Server-Instructions); docs/exapp-install.md:341-346 nennt den Stand seit 0.8.0 ohne den neuen Satz und verweist auf tests/contract/test_tool_surface.py; docs/spike-tasks.md:805-806,1854-1855 ist ein datiertes Inventar (historisch)
+BEFUND inst01 docs/exapp-install.md:341 vorschlag=Satz um die Werkzeuggrenze aus Issue 84 ergänzen (seit 0.10.1) einordnung=owner (Datei außerhalb files_modified, Doku- und Zahlencheck Phase 42 REL-01)
+# Fundstellen vor der Änderung (grep -rn "Open the file in Nextcloud|in a browser|web interface|Open .* in Nextcloud" src tests docs, *.py und *.md)
+HINWEIS-FUND src/mcp_connector/documents/zipguard.py:36 art=modell-imperativ text=Open the file in Nextcloud to check it; it may be damaged or renamed.
+HINWEIS-FUND src/mcp_connector/documents/__init__.py:65 art=modell-imperativ text=Open the file in Nextcloud to check it; it may be damaged or mislabelled.
+HINWEIS-FUND src/mcp_connector/exapp/audit_read.py:4 art=doku text=Docstring: command line and not in a browser
+HINWEIS-FUND src/mcp_connector/exapp/occ.py:288 art=doku text=Docstring: not followed in a browser
+HINWEIS-FUND src/mcp_connector/exapp/ui/layout.py:516 art=doku text=Docstring: in a browser the very same route
+HINWEIS-FUND src/mcp_connector/nextcloud/capabilities.py:18 art=doku text=Docstring: only their web interfaces
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/caldav.py:63 art=modell-imperativ text=Open the Calendar app once in the Nextcloud web interface, or ask an administrator
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/carddav.py:78 art=modell-imperativ text=Open the Contacts app once in the Nextcloud web interface, or ask an administrator
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/dav.py:226 art=modell-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/dav.py:313 art=modell-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/dav.py:771 art=modell-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/forms.py:413 art=modell-imperativ text=Open the Forms app in Nextcloud to finish or remove the form by hand
+HINWEIS-FUND src/mcp_connector/nextcloud/clients/mail.py:254 art=modell-imperativ text=Open Mail in Nextcloud and check that account
+HINWEIS-FUND src/mcp_connector/oauth/connections.py:184 art=doku text=Kommentar: in a browser that
+HINWEIS-FUND src/mcp_connector/oauth/exchange_enroll.py:486 art=doku text=Docstring: a person in a browser
+HINWEIS-FUND src/mcp_connector/tools/calendar.py:20 art=doku text=Docstring: only its web interface
+HINWEIS-FUND src/mcp_connector/tools/chatgpt.py:145 art=doku text=Kommentar: the Calendar web interface, which is what a human opens
+HINWEIS-FUND src/mcp_connector/tools/chatgpt.py:288 art=modell-imperativ text=Open the url in a browser to read it: {link}
+HINWEIS-FUND src/mcp_connector/tools/chatgpt.py:926 art=modell-imperativ text=Open this message in Nextcloud Talk to read it in full.
+HINWEIS-FUND src/mcp_connector/tools/contacts.py:22 art=doku text=Docstring: only its web interface
+HINWEIS-FUND src/mcp_connector/tools/forms.py:119 art=modell-imperativ text=CREATE_NEXT Open the form in Nextcloud Forms to review and publish it.
+HINWEIS-FUND src/mcp_connector/tools/forms.py:214 art=modell-imperativ text=Open the Forms app in Nextcloud to find the new form; forms_browse lists it.
+HINWEIS-FUND src/mcp_connector/tools/talk.py:581 art=doku text=Docstring: the web interface wants a dot
+HINWEIS-FUND src/mcp_connector/server/__init__.py:70 art=nutzer-gerichtet text=neuer Instructions-Satz aus Task 1 (Do not open the Nextcloud web interface ...)
+HINWEIS-FUND tests/contract/test_tool_surface.py:1574 art=test text=Kommentar und Konstante des neuen Satzes (Task 1)
+HINWEIS-FUND tests/integration/test_content_hit_fidelity.py:206 art=test text=Kommentar: cron, web interface
+HINWEIS-FUND tests/integration/test_permission_parity_share.py:10 art=test text=Docstring: the web interface
+HINWEIS-FUND tests/unit/test_connections_page.py:1246 art=test text=Docstring: in a browser
+HINWEIS-FUND tests/unit/test_documents_convert.py:54 art=test text=assert "Open the file in Nextcloud" in info.value.hint
+HINWEIS-FUND tests/unit/test_forms_tools.py:893 art=test text=pinnt CREATE_NEXT
+HINWEIS-FUND tests/unit/test_shared_calendar_hits.py:548 art=test text=Kommentar zu chatgpt.py Open the url in a browser
+HINWEIS-FUND tests/unit/test_tasks_app_hint.py:3 art=test text=Docstring: web interface only with the Tasks app
+HINWEIS-FUND tests/unit/test_tasks_app_hint.py:46 art=test text=show up in the Nextcloud web interface
+HINWEIS-FUND docs/client-setup.md:291 art=doku text=Open it in a browser (Anleitung an Menschen)
+HINWEIS-FUND docs/client-setup.md:554 art=doku text=sign in runs in a browser
+HINWEIS-FUND docs/exclusion.md:58 art=doku text=Users do this in the web interface
+HINWEIS-FUND docs/n8n-setup.md:160 art=doku text=in a browser, by hand
+HINWEIS-FUND docs/privacy.md:19 art=doku text=sees in the web interface
+HINWEIS-FUND docs/privacy.md:101 art=doku text=what the web interface shows them
+HINWEIS-FUND docs/tasks-evidence.md:246 art=doku text=the steps ran in a browser
+HINWEIS-FUND docs/token-exchange.md:137 art=doku text=in a browser, on the enrollment page
+HINWEIS-FUND docs/uninstall.md:77 art=doku text=web interface
+HINWEIS-FUND docs/uninstall.md:314 art=doku text=Expecting the web interface to do any of this
+RED 41-01-hints fehlgeschlagen=2 (test_a_parser_exception_becomes_one_refusal_naming_file_and_format, test_a_file_that_is_no_zip_gets_a_hint_for_the_user_with_its_diagnosis; der dritte Test sichert die Diagnose und war mit altem Text schon grün, wie erwartet)
+BEFUND hinweis src/mcp_connector/nextcloud/clients/caldav.py:63 vorschlag=Ask the user to open the Calendar app once in Nextcloud, or an administrator ... einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/carddav.py:78 vorschlag=Ask the user to open the Contacts app once in Nextcloud, or an administrator ... einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/dav.py:226 vorschlag=Ask the user to check the path in Nextcloud, then try again. einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/dav.py:313 vorschlag=Ask the user to check the path in Nextcloud, then try again. einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/dav.py:771 vorschlag=Ask the user to check the path in Nextcloud, then try again. einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/forms.py:413 vorschlag=Ask the user to finish or remove the form in the Forms app by hand; ... einordnung=owner
+BEFUND hinweis src/mcp_connector/nextcloud/clients/mail.py:254 vorschlag=Ask the user to check that account in Nextcloud Mail: ... einordnung=owner
+BEFUND hinweis src/mcp_connector/tools/chatgpt.py:288 vorschlag=Give the user this link to read it: {link} einordnung=owner
+BEFUND hinweis src/mcp_connector/tools/chatgpt.py:926 vorschlag=Ask the user to open this message in Nextcloud Talk to read it in full. einordnung=owner
+BEFUND hinweis src/mcp_connector/tools/forms.py:119 vorschlag=The user reviews and publishes the form in Nextcloud Forms. (Antwortfeld next, kein Fehlerhinweis; pinnt tests/unit/test_forms_tools.py:893) einordnung=owner
+BEFUND hinweis src/mcp_connector/tools/forms.py:214 vorschlag=The user finds the new form in the Forms app; forms_browse lists it. einordnung=owner
+BUDGET 41-01 hints standard=28 alle=35 standard_bytes=19550 alle_bytes=26372 gleich_vorher=ja
+INST-02 ergebnis=umformuliert stellen=2 diagnose_erhalten=ja weitere_modell_imperative=11
+INST-02 tests unit_documents passed=209 skipped=2 (pytest tests/unit -k "document or zipguard or convert")
+MESSUNG registry standard_budget=28 standard_draht=28 gleich=ja (a: scripts/check_tool_budget.py Kontrollzeile 'control, standard state: 19550 bytes, 28 tools'; b: In-Memory-Client, alle Schalter aus, len(tools/list)=28)
+# Grep vor jeder Änderung: grep -rniIE --exclude-dir=__pycache__ "\b[0-9]+[ -](tools?|werkzeuge?|outils)\b|twenty-seven|frozen [0-9]+-tool" src tests docs scripts README*.md CHANGELOG*.md appinfo
+FIX-01 grep treffer=146
+FIX-01 fund src/mcp_connector/server/__init__.py:293 zahl=27 einordnung=aktuell-falsch grund=Kommentar beschreibt den heutigen Standard mit 27, gemessen sind 28; berichtigt
+FIX-01 fund src/mcp_connector/server/__init__.py:296 zahl=27 einordnung=aktuell-falsch grund=wie 293; berichtigt
+FIX-01 fund tests/contract/test_tool_surface.py:620 zahl=28 einordnung=aktuell-richtig grund=28 Standard, gemessen
+FIX-01 fund tests/contract/test_tool_surface.py:1490 zahl=22 einordnung=aktuell-richtig grund=Beispielzitat im Docstring des Zähltests, keine Produktaussage
+FIX-01 fund tests/contract/test_tool_surface.py:1491 zahl=15 einordnung=aktuell-richtig grund=Beispielzitat im Docstring des Zähltests, keine Produktaussage
+FIX-01 fund tests/contract/test_tool_surface.py:1518 zahl=28 einordnung=aktuell-richtig grund=28 Standard, gemessen
+FIX-01 fund tests/contract/test_tool_surface.py:1519 zahl=28 einordnung=aktuell-richtig grund=28 Standard, gemessen
+FIX-01 fund tests/integration/test_profile_fields_live.py:8 zahl=28 einordnung=aktuell-richtig grund=28 ohne Profile-Fields-Schalter, gemessen
+FIX-01 fund docs/client-setup.md:480 zahl=16 einordnung=historisch grund=gemessener Lauf mit Open WebUI, damaliger Stand
+FIX-01 fund docs/conference-demo.md:283 zahl=15 einordnung=historisch grund=Bericht eines damaligen Laufs
+FIX-01 fund docs/exapp-install.md:84 zahl=28 einordnung=aktuell-richtig grund=28 ohne, 32 mit beiden Schreibschaltern (28+3+1), gemessen 28
+FIX-01 fund docs/exapp-install.md:96 zahl=29 einordnung=aktuell-richtig grund=28+1 mit Profile Fields
+FIX-01 fund docs/exapp-install.md:118 zahl=30 einordnung=aktuell-richtig grund=28+2 mit Forms
+FIX-01 fund docs/folder-evidence.md:359 zahl=204 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:360 zahl=204 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:361 zahl=200 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:363 zahl=501 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:364 zahl=501 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:365 zahl=501 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:463 zahl=24 einordnung=historisch grund=datierter Abnahmelauf mit 24 Werkzeugen
+FIX-01 fund docs/folder-evidence.md:477 zahl=3 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/folder-evidence.md:486 zahl=24 einordnung=historisch grund=datierter Abnahmelauf mit 24 Werkzeugen
+FIX-01 fund docs/folder-evidence.md:492 zahl=0 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/n8n-setup.md:36 zahl=23 einordnung=aktuell-falsch grund=Präsens-Aussage 23 Werkzeuge, heute 28; Datei außerhalb files_modified, Befund
+FIX-01 fund docs/n8n-setup.md:203 zahl=23 einordnung=aktuell-falsch grund=Präsens-Aussage 23 Werkzeugbeschreibungen, heute 28; Datei außerhalb files_modified, Befund
+FIX-01 fund docs/n8n-setup.md:258 zahl=23 einordnung=aktuell-falsch grund=Präsens-Aussage 'The tool set is 23 tools', heute 28; Datei außerhalb files_modified, Befund
+FIX-01 fund docs/nc35-evidence.md:96 zahl=21 einordnung=historisch grund=historischer 21-Werkzeug-Lauf, Seite sagt es selbst
+FIX-01 fund docs/nc35-evidence.md:103 zahl=21 einordnung=historisch grund=historischer 21-Werkzeug-Lauf, Seite sagt es selbst
+FIX-01 fund docs/oauth-setup.md:790 zahl=15 einordnung=historisch grund=datierte Ergebniszeile eines Laufs
+FIX-01 fund docs/spike-discovery.md:194 zahl=15 einordnung=historisch grund=Spike-Bericht mit Datum
+FIX-01 fund docs/spike-opendesk.md:2605 zahl=21 einordnung=historisch grund=historische Messung, Seite verweist auf den Zähltest
+FIX-01 fund docs/spike-opendesk.md:2611 zahl=21 einordnung=historisch grund=historische Messung, Seite verweist auf den Zähltest
+FIX-01 fund docs/store-submission.md:129 zahl=21 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:139 zahl=21 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:152 zahl=21 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:162 zahl=21 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:192 zahl=22 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:197 zahl=22 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:206 zahl=23 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:218 zahl=32 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:220 zahl=15 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:224 zahl=35 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:237 zahl=16 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/store-submission.md:241 zahl=16 einordnung=historisch grund=datierte Zeile des Einreichungsprotokolls
+FIX-01 fund docs/tasks-evidence.md:68 zahl=27 einordnung=historisch grund=Evidenz eines Laufs der Phase 33 mit 27 Werkzeugen
+FIX-01 fund docs/tasks-evidence.md:642 zahl=27 einordnung=historisch grund=Evidenz eines Laufs der Phase 33 mit 27 Werkzeugen
+FIX-01 fund docs/tasks-evidence.md:955 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:956 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:957 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:958 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:964 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:965 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:966 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:967 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:990 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:991 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:992 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:993 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:994 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:995 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1001 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1002 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1003 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1004 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1005 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1006 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1037 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1038 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1039 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1040 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1041 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1042 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1043 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1044 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1045 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1046 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1047 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1048 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1049 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1055 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1056 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1057 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1058 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1059 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1060 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1061 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1062 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1063 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1064 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1065 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1066 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1067 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1090 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1091 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1092 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1093 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1099 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1100 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1101 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1102 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1117 zahl=10 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund docs/tasks-evidence.md:1123 zahl=1 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund scripts/check_tool_budget.py:59 zahl=20 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:69 zahl=21 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:124 zahl=23 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:163 zahl=29 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:164 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:170 zahl=30 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:171 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:177 zahl=31 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:178 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:183 zahl=31 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:184 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:193 zahl=32 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:194 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:203 zahl=32 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:204 zahl=27 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:210 zahl=32 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:220 zahl=35 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:226 zahl=35 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/check_tool_budget.py:227 zahl=28 einordnung=historisch grund=datierte Messzeile der Budgethistorie
+FIX-01 fund scripts/setup_staging.sh:242 zahl=0 einordnung=aktuell-richtig grund=keine-werkzeugzahl (Teil von Version, Status oder Schlüsselwert)
+FIX-01 fund README.de.md:28 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.de.md:172 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.de.md:202 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.fr.md:28 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.fr.md:175 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.fr.md:210 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.md:25 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.md:154 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund README.md:184 zahl=28 einordnung=aktuell-richtig grund=28 Standard, 29 mit Profile Fields, 30 mit Forms, gemessen 28
+FIX-01 fund CHANGELOG.de.md:62 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.de.md:68 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.de.md:163 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.de.md:178 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.fr.md:66 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.fr.md:73 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.fr.md:172 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.fr.md:187 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:58 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:65 zahl=28 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:151 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:166 zahl=27 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:670 zahl=21 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:945 zahl=21 einordnung=historisch grund=Eintrag zu einem früheren Release
+FIX-01 fund CHANGELOG.md:1279 zahl=16 einordnung=historisch grund=Eintrag zu einem früheren Release
+BEFUND fix01 docs/n8n-setup.md:36 einordnung=aktuell-falsch (23 statt 28, Datei außerhalb files_modified, Phase 42 REL-01)
+BEFUND fix01 docs/n8n-setup.md:203 einordnung=aktuell-falsch (23 statt 28, Datei außerhalb files_modified, Phase 42 REL-01)
+BEFUND fix01 docs/n8n-setup.md:258 einordnung=aktuell-falsch (23 statt 28, Datei außerhalb files_modified, Phase 42 REL-01)
+FIX-01 ergebnis=berichtigt zahl=28 stellen_berichtigt=2 aktuell_richtig=83 historisch=58 befunde=3 (Summe 146 gleich treffer)
+FIX-01 readme_check README.md/README.de.md/README.fr.md je 3 Stellen 28/29/30, alle aktuell-richtig, keine Änderung nötig
+FIX-01 grep nachher treffer=146 (zwei alte Kommentarzeilen weg, zwei neue mit 28 dazu; höchstens N+2)
+GEGENPROBE kommentar_zahl=28 draht=28 (grep -c "frozen 27-tool" src/mcp_connector/server/__init__.py = 0; Zahl im Kommentar per grep -oE "registry of [0-9]+ tools", Drahtzahl aus tools-fix01-standard.json des In-Memory-Clients)
+GATE 41-01 pytest-unit-contract exit=0 passed=9997 skipped=35 failed=0 warnings=3
+GATE 41-01 budget exit=0 standard=28 alle=35 standard_bytes=19550 alle_bytes=26372 files_update_bytes=1386 grenze=30000 groesstes_werkzeug=1386 (unter 1400)
+GATE 41-01 ruff-check exit=0 befunde=0
+GATE 41-01 ruff-format exit=0 dateien=463 unformatiert=0
+GATE 41-01 pyright exit=0 errors=0 warnings=0 version=latest
+GATE 41-01 vulture exit=0 befunde=0
+GATE 41-01 gesamtlauf exit=0 passed=9997 skipped=35 failed=0 errors=0 gesammelt=10032 (Summenzeile durch doppeltes -q verschluckt, gezählt aus den Fortschrittszeichen und gegen --collect-only geprüft: 9997+35=10032)
+WARNUNGEN 41-01 neu=0 art=bekannt: anyio CallSpec2 (fremd, bleibt), MCPDeprecationWarning validate_token_resource deps.py:247 (bis 41-04)
+DASH 41-01 kontrolle=gemeldet dateien=server/__init__.py,test_tool_surface.py,documents/__init__.py,zipguard.py,test_documents_convert.py,raw/* treffer=0
+UMLAUT raw/41-01-instructions.txt geprueft=Prosazeilen fehler=0
+DIFFBEWEIS 41-01 fremd=0 (git diff --name-only fa9b0d38 HEAD: src/mcp_connector/documents/__init__.py, src/mcp_connector/documents/zipguard.py, src/mcp_connector/server/__init__.py, tests/contract/test_tool_surface.py, tests/unit/test_documents_convert.py; git status --porcelain für src tests scripts docs leer)

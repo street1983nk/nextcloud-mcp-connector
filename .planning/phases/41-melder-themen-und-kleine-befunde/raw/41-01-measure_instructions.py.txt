@@ -1,0 +1,150 @@
+"""Plan 41-01: measure the server instructions on the wire, for every switch combination.
+
+Modes:
+  (no argument)       32 combinations of the five switches, one fresh process each
+  --one               print the instructions of this process's environment as JSON,
+                      read from the in-memory client (initialize answer), not the constant
+  --tools             print the tools/list answer of this environment as JSON
+  --kontrolle         positive control of the evaluation on planted texts
+
+The evaluation never looks at the code of the server, only at the text that came back.
+"""
+
+import asyncio
+import itertools
+import json
+import os
+import subprocess
+import sys
+
+SWITCHES = (
+    "NC_MCP_FILES_UPDATE",
+    "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_PROFILE_FIELDS_READ",
+    "NC_MCP_FORMS",
+)
+FIRST = "Read and create content in the user's own Nextcloud. "
+SENTENCE_START = "Work on this Nextcloud only through these tools."
+SENTENCE_END = "opening a file there can modify it."
+LIMIT = 512
+
+
+def bewerte(text: str) -> tuple[str, int, int]:
+    """Verdict, start index and end index (index after the last character) of the sentence."""
+    start = text.find(SENTENCE_START)
+    end_at = text.find(SENTENCE_END)
+    if start < 0 or end_at < 0:
+        return "fehlt", start, -1
+    end = end_at + len(SENTENCE_END)
+    if end > LIMIT:
+        return "verletzt", start, end
+    return "ok", start, end
+
+
+async def _wire_instructions() -> str:
+    from mcp import Client
+
+    from mcp_connector.server import mcp
+
+    async with Client(mcp, raise_exceptions=True) as client:
+        return client.instructions or ""
+
+
+async def _wire_tools() -> dict:
+    from mcp import Client
+
+    from mcp_connector.server import mcp
+
+    async with Client(mcp, raise_exceptions=True) as client:
+        result = await client.list_tools()
+    return result.model_dump(by_alias=True, exclude_none=True, mode="json")
+
+
+def _env(values: dict[str, str]) -> dict[str, str]:
+    env = {
+        k: v for k, v in os.environ.items() if k not in SWITCHES and k != "NC_MCP_DISABLED_TOOLS"
+    }
+    env["PYTHONUTF8"] = "1"
+    env.update(values)
+    return env
+
+
+def _child(flag: str, values: dict[str, str]) -> str:
+    done = subprocess.run(
+        ["uv", "run", "--no-sync", "python", os.path.abspath(__file__), flag],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=_env(values),
+        timeout=300,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise SystemExit(f"child failed {values}: {done.stderr[-2000:]}")
+    return done.stdout.strip().splitlines()[-1]
+
+
+def alle(label: str) -> None:
+    rows = []
+    for combo in itertools.product(("off", "on"), repeat=len(SWITCHES)):
+        values = dict(zip(SWITCHES, combo, strict=True))
+        text = json.loads(_child("--one", values))
+        verdict, start, end = bewerte(text)
+        schalter = " ".join(f"{k}={v}" for k, v in values.items())
+        print(
+            f"KOMBI {label} {schalter} gesamt={len(text)} satz_start={start} "
+            f"satz_ende={end} bytes_utf8={len(text.encode('utf-8'))} urteil={verdict} "
+            f"direkt_nach_erstem_satz={'ja' if text.startswith(FIRST + SENTENCE_START) else 'nein'}"
+        )
+        rows.append((verdict, end, len(text), text.startswith(FIRST + SENTENCE_START)))
+    verdicts = {r[0] for r in rows}
+    if verdicts == {"fehlt"}:
+        satz = "fehlt"
+    elif verdicts == {"ok"} and all(r[3] for r in rows):
+        satz = "ok"
+    else:
+        satz = "verletzt"
+    print(
+        f"ZUSAMMENFASSUNG {label} kombinationen={len(rows)} satz={satz} "
+        f"satz_ende_max={max(r[1] for r in rows)} gesamt_min={min(r[2] for r in rows)} "
+        f"gesamt_max={max(r[2] for r in rows)}"
+    )
+
+
+def kontrolle() -> None:
+    # The sentence ends exactly at character 513: padding of 513 - len(sentence) before it.
+    sentence = (
+        SENTENCE_START + " If a request needs something they do not offer, such as sharing "
+        "details or file versions, tell the user what is missing and stop. Do not open the "
+        "Nextcloud web interface in a browser unless the user explicitly asks for it: "
+        + SENTENCE_END
+    )
+    planted = "x" * (513 - len(sentence)) + sentence
+    verdict_513, _, end_513 = bewerte(planted)
+    assert end_513 == 513, end_513
+    planted_512 = "x" * (512 - len(sentence)) + sentence
+    verdict_512, _, _ = bewerte(planted_512)
+    verdict_fehlt, _, _ = bewerte(FIRST + "Files are never deleted.")
+    print(f"KONTROLLE 513={verdict_513} fehlt={verdict_fehlt} grenzfall_512={verdict_512}")
+
+
+if __name__ == "__main__":
+    arg = sys.argv[1] if len(sys.argv) > 1 else ""
+    if arg == "--one":
+        print(json.dumps(asyncio.run(_wire_instructions())))
+    elif arg == "--tools":
+        print(json.dumps(asyncio.run(_wire_tools()), sort_keys=True))
+    elif arg == "--kontrolle":
+        kontrolle()
+    elif arg == "--dump-tools":
+        out = sys.argv[2]
+        for name, values in (
+            ("standard", dict.fromkeys(SWITCHES, "off")),
+            ("alle", dict.fromkeys(SWITCHES, "on")),
+        ):
+            data = _child("--tools", values)
+            with open(f"{out}-{name}.json", "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(data + "\n")
+    else:
+        alle(arg or "lauf")
