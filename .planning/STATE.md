@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 41 LAEUFT: 41-01 KOMPLETT (16.12.): Issue-84-Satz in den Instructions (32 Kombinationen gemessen, Beginn Zeichen 53, Ende 360, Grenze 512), documents-Hinweise an den Nutzer gerichtet, frozen-27-Kommentar auf gemessene 28; 9997 Tests, alle Gates gruen; INST-01/INST-02/FIX-01 Complete. 8 Commits lokal ungepusht (bis a13b6014). Befunde fuer Owner: n8n-setup sagt 23 tools (Phase 42/REL-01), exapp-install.md:341 ohne Werkzeuggrenze (Phase 42), 11 Oeffnen-Hinweise in weiteren Tools (Entscheid 0.10.1 oder spaeter). NAECHSTES: 41-02 (Issue 59 text-Schluessel)"
-last_updated: "2026-12-16T09:30:00.000Z"
+stopped_at: "PHASE 41: 41-01 und 41-02 KOMPLETT (16.12.). 41-02: text-Schluessel fuer files_read/files_read_as_markdown/notes_read (READK-01), Breaking-Change-Hinweis in drei CHANGELOGs, tools/list byte-gleich, 9997 Tests gruen. 14 Commits lokal ungepusht (bis 023c7f4d). NAECHSTES: 41-03 ETAG-01 (braucht Docker-Topologie NC34+NC35, NC34 braucht frischen Bootstrap, Owner-Freigabe fuer Push und Docker noetig). Befund fuer Phase 42: exchange-evidence.md zeigt alte content-Mitschnitte"
+last_updated: "2026-12-16T11:30:00.000Z"
 last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 41 Welle 1 fertig (41-01 complete), Welle 2 (41-02) startet
-Last activity: 2026-12-16 -- 41-01 komplett, Anforderungen INST-01/02 und FIX-01 abgehakt
+Status: Phase 41 Wellen 1+2 fertig, Welle 3 (41-03 ETAG-01) wartet auf Owner-Freigaben Push und Docker
+Last activity: 2026-12-16 -- 41-02 komplett, READK-01 abgehakt
 
 Progress: [░░░░░░░░░░] 0%
 

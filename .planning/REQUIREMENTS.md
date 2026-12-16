@@ -36,7 +36,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Lesetools antworten mit text statt content, Issue #59 (READK)
 
-- [ ] **READK-01**: `files_read`, `files_read_as_markdown` und `notes_read` antworten mit dem Top-Level-Schluessel `text` statt `content`, gleiche Form wie `fetch`; `files_download` bleibt unangetastet (Blob-Resource); beide fetch-Leser ziehen mit (Stand Testbuild-Branch test/261211-issue59-text-key).
+- [x] **READK-01**: `files_read`, `files_read_as_markdown` und `notes_read` antworten mit dem Top-Level-Schluessel `text` statt `content`, gleiche Form wie `fetch`; `files_download` bleibt unangetastet (Blob-Resource); beide fetch-Leser ziehen mit (Stand Testbuild-Branch test/261211-issue59-text-key).
 
 ### ETag-Mitigation fuer files_update, Befund 39-06 (ETAG)
 
@@ -78,7 +78,7 @@ Neue IDs setzen die bestehende Systematik fort.
 | FUPD-03 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
 | INST-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | INST-02 | Phase 41 | Complete (16.12.2026, 41-01) |
-| READK-01 | Phase 41 | Pending |
+| READK-01 | Phase 41 | Complete (16.12.2026, 41-02; Live-Beleg folgt in 41-03/42) |
 | ETAG-01 | Phase 41 | Pending |
 | FIX-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | FIX-02 | Phase 41 | Pending |
