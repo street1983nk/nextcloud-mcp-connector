@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01+42-02 KOMPLETT (16.12., FIXL-01..04 erledigt; 42-02: 18 Oeffnen-Hinweise an den Nutzer gerichtet, Vertragstest test_hints_address_the_user, 26 Commits lokal ungepusht). NAECHSTES: 42-03 Doku-Nachtraege, dann 42-04..13 seriell; Owner-Checkpoints ab 42-05 (store-text N/K); 42-07/08 Volltests brauchen Docker. OFFEN fuer Owner: 2 Em-Dashes im Altbestand (clients/forms.py:160, tools/forms.py:35). NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T14:36:16.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-03 KOMPLETT (16.12.; 42-03 Doku-Nachtraege: n8n ohne starre Zahl, exchange-evidence datiert, client-setup/exapp-install/hardening EN/DE/FR/threat-model mit Admin-Liste + Restrisiko 7; REL-04 erst nach 42-04 komplett). NAECHSTES: 42-04 README-Faktencheck + CHANGELOG (Issue-84-Satz, eastus2/3, Admin-Liste; zehn-Familien-Angabe gegen 12 Registry-Bundles pruefen), dann 42-05 Store-Text (Owner N/K). 31 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
+last_updated: "2026-12-16T15:26:29.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 12
+  completed_plans: 13
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-02 komplett, 42-03 naechster
-Status: Phase 42 Plan 2 von 13 fertig (FIXL-01: 18 Hinweise an den Nutzer, Vertragstest haelt)
-Last activity: 2026-12-16 -- 42-02 komplett (grep/AST vorher 15+3, nachher 0; Gates 10232/35 gruen)
+Plan: 42-03 komplett, 42-04 naechster
+Status: Phase 42 Plan 3 von 13 fertig (Doku-Nachtraege; REL-04 offen bis 42-04)
+Last activity: 2026-12-16 -- 42-03 komplett (Werkzeugzahlen 28/35 gemessen + Draht-Gegenprobe, Gates 10232/35 gruen)
 
 Progress: [███░░░░░░░] 33%
 
