@@ -52,6 +52,7 @@ deletes, with or without them, and `tasks_move` is the only tool that moves anyt
 |---|---|---|---|
 | `NC_MCP_FILES_UPDATE` | `files_update` | Allow editing existing text files | `files_update`: replaces an existing UTF-8 text file, only with the ETag read before |
 | `NC_MCP_FILES_UPDATE_ATTACHMENT` | `files_update_attachment` | Allow replacing existing files with an attachment | Only together with `NC_MCP_FILES_UPDATE`: `files_update` also takes a ChatGPT attachment (`file`) and replaces a file of a known type (docx, xlsx, pptx, OpenDocument, PDF, PNG, JPEG, GIF, WebP, UTF-8 text; not doc, xls or ppt), only with the ETag read before and when the attachment matches the type of the existing file: an Office or OpenDocument file is opened and its structure checked (directory of the ZIP file, `[Content_Types].xml` or `manifest.xml`, main part), a PDF or an image is compared on its first bytes only, and none of them is analysed whole. It adds no tool; the tool list shows the `file` parameter only with both on |
+| `NC_MCP_ATTACHMENT_HOSTS` | `attachment_hosts` | Extra hosts for ChatGPT attachments | No switch and no tool: exact host names, separated by commas (at most 20, no wildcard, scheme, port, path or IP address), that `files_upload` and `files_update` may also download a ChatGPT attachment from, besides the built-in OpenAI hosts. Ships empty; one invalid entry makes the whole value ignored. See [client-setup.md](./client-setup.md) and [hardening.md](./hardening.md) |
 | `NC_MCP_TASKS_UPDATE` | `tasks_update` | Allow changing existing tasks | `tasks_complete`, `tasks_update`, `tasks_move`: complete or reopen, edit and move one existing task, only with the ETag from `tasks_read` |
 
 - **Installed from the app store:** tick the box in Nextcloud, under Administration settings,
@@ -339,7 +340,11 @@ data: {"jsonrpc":"2.0","id":1,"result":{"capabilities":{...},"instructions":"Rea
 the app password to the user `alice` and signed the request with the AppAPI headers.
 
 The instruction in this answer is the one of 0.1.0, recorded on 2026-08-15 and left as it was
-recorded. Since 0.8.0 it says that files are never deleted, moved, renamed or
+recorded. Since 0.10.1 its second sentence sets the tool boundary of issue 84: "Work on this
+Nextcloud only through these tools. If a request needs something they do not offer, such as
+sharing details or file versions, tell the user what is missing and stop. Do not open the
+Nextcloud web interface in a browser unless the user explicitly asks for it: opening a file
+there can modify it." Since 0.8.0 it says that files are never deleted, moved, renamed or
 unconditionally overwritten and that tasks are never deleted, and with a write switch on it
 names `files_update` or `tasks_complete`, `tasks_update` and `tasks_move`, each only with an
 ETag (see [Write switches](#write-switches)); `tests/contract/test_tool_surface.py` holds

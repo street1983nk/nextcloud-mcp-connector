@@ -104,6 +104,25 @@ instead is bound the damage:
   closing the file, each local header matching its entry, and member names that read one way only,
   with no NUL byte and no Unicode Path field), a PDF or an image is compared on its
   first bytes only, and the older doc, xls and ppt files cannot be replaced,
+- a ChatGPT attachment (`files_upload`, and `files_update` with the attachment
+  switch on) is downloaded only over https on port 443, without following a
+  redirect, from `*.oaiusercontent.com` and three exactly named Azure Blob
+  accounts of OpenAI: `oaisdmntprdenmarkeast`, `oaisdmntpreastus2` and
+  `oaisdmntpreastus3`, each under `.blob.core.windows.net`. Further exact hosts
+  come only from the admin list `attachment_hosts` (form field "Extra hosts for
+  ChatGPT attachments" under Administration settings, Security, MCP Connector) or `NC_MCP_ATTACHMENT_HOSTS`, which ships empty. The
+  list takes host names and nothing else: at most 20 entries separated by
+  commas, ASCII only (an entry with any other character is refused before it
+  is lower-cased), at least two labels, letters, digits and hyphens only (no
+  wildcard, scheme, port, path, user or percent sign), and the last label must
+  start with a letter, which refuses an IPv4 address in every spelling, dotted
+  decimal as well as octal, hex and short forms such as `127.0x1`. One invalid
+  entry makes the whole value ignored and logs the rule that failed, so no
+  extra host is trusted. What remains: the list checks the name, not the
+  address it resolves to. An administrator who enters an internal DNS name on
+  purpose lets the connector download from that host; the admin right is the
+  trust boundary here, so leave the list empty unless an upload was refused
+  for a host you trust,
 - content is returned with its origin as structured fields, so the client can
   tell where text came from,
 - the outgoing channel can be closed instance-wide (section 4).

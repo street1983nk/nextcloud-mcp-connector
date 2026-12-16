@@ -114,6 +114,28 @@ nicht bekannt. Dieser Server begrenzt stattdessen den Schaden:
   Bild
   nur an den ersten Bytes verglichen, und die älteren Dateien doc, xls und ppt
   lassen sich nicht ersetzen,
+- einen ChatGPT-Anhang (`files_upload`, und `files_update` mit eingeschaltetem
+  Anhang-Schalter) lädt der Connector nur über https auf Port 443, ohne einer
+  Weiterleitung zu folgen, von `*.oaiusercontent.com` und drei exakt benannten
+  Azure-Blob-Konten von OpenAI: `oaisdmntprdenmarkeast`, `oaisdmntpreastus2` und
+  `oaisdmntpreastus3`, jeweils unter `.blob.core.windows.net`. Weitere exakte
+  Hosts kommen nur aus der Admin-Liste `attachment_hosts` (Formularfeld "Extra
+  hosts for ChatGPT attachments" unter Administrationseinstellungen, Sicherheit,
+  MCP Connector) oder aus `NC_MCP_ATTACHMENT_HOSTS`; ab Werk ist sie leer. Die
+  Liste nimmt Hostnamen und sonst nichts: höchstens 20 Einträge, durch Kommas
+  getrennt, nur ASCII (ein Eintrag mit einem anderen Zeichen wird abgelehnt,
+  bevor er kleingeschrieben wird), mindestens zwei Labels, nur Buchstaben,
+  Ziffern und Bindestriche (kein Platzhalter, kein Schema, kein Port, kein Pfad,
+  kein Benutzer, kein Prozentzeichen), und das letzte Label muss mit einem
+  Buchstaben beginnen; das lehnt eine IPv4-Adresse in jeder Schreibweise ab,
+  dezimal mit Punkten ebenso wie oktal, hexadezimal und Kurzformen wie
+  `127.0x1`. Ein ungültiger Eintrag verwirft den ganzen Wert und protokolliert
+  die verletzte Regel, sodass kein zusätzlicher Host vertraut wird. Was bleibt:
+  Die Liste prüft den Namen, nicht die Adresse, zu der er aufgelöst wird. Ein
+  Admin, der bewusst einen internen DNS-Namen einträgt, lässt den Connector von
+  diesem Host laden; die Vertrauensgrenze ist hier das Admin-Recht. Die Liste
+  daher leer lassen, solange kein Upload für einen vertrauenswürdigen Host
+  abgelehnt wurde,
 - Inhalte kommen mit ihrer Herkunft als Strukturfeldern zurück, der Client
   kann sehen, woher ein Text stammt,
 - der Ausgang lässt sich instanzweit schließen (Abschnitt 4).

@@ -194,10 +194,18 @@ from the original chunk-upload implementation, restart any unfinished uploads wi
 upload ID. Existing completed files are unaffected.
 
 ChatGPT file attachments can be passed as an optional `file` parameter to
-`files_upload` (advertised through `_meta["openai/fileParams"]`). Source URLs are
-restricted to `*.oaiusercontent.com` and the observed signed Azure Blob
-account `oaisdmntprdenmarkeast.blob.core.windows.net`; other tenants and redirects
-are refused. Downloaded bytes are checked in a size-bounded temporary file (never
+`files_upload` (advertised through `_meta["openai/fileParams"]`). Source URLs, here and
+for `files_update` with `NC_MCP_FILES_UPDATE_ATTACHMENT` on, must be https on port 443 and are
+restricted to `*.oaiusercontent.com` and three signed Azure Blob accounts of OpenAI, named
+exactly: `oaisdmntprdenmarkeast.blob.core.windows.net`,
+`oaisdmntpreastus2.blob.core.windows.net` and `oaisdmntpreastus3.blob.core.windows.net`;
+other tenants and redirects are refused. An administrator can add further exact host names
+in the admin field "Extra hosts for ChatGPT attachments" (Administration settings, Security,
+MCP Connector; config key `attachment_hosts`) or in `NC_MCP_ATTACHMENT_HOSTS`. It ships
+empty. Entries are separated by commas, at most 20; each is an ASCII host name with at least
+two labels, without wildcard, scheme, port, path, user or percent sign, and no IP address in
+any spelling. One invalid entry makes the whole value ignored, so no extra host is trusted.
+A change in the form takes effect after the app is disabled and enabled again. Downloaded bytes are checked in a size-bounded temporary file (never
 buffered as a complete blob in RAM) **before** the create-only WebDAV PUT begins.
 This prevents truncated or oversized source streams from creating partial files.
 The user-provided `path` is the only destination, and existing files are untouched.

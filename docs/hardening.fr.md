@@ -114,6 +114,29 @@ complète n'est connue. Ce serveur limite plutôt les dégâts :
   d'une façon, sans octet NUL ni champ Unicode Path), un PDF ou une image n'est comparé que sur ses
   premiers
   octets, et les anciens fichiers doc, xls et ppt ne sont pas remplaçables,
+- une pièce jointe ChatGPT (`files_upload`, et `files_update` avec
+  l'interrupteur des pièces jointes activé) n'est téléchargée qu'en https sur le
+  port 443, sans suivre de redirection, depuis `*.oaiusercontent.com` et trois
+  comptes Azure Blob d'OpenAI nommés exactement : `oaisdmntprdenmarkeast`,
+  `oaisdmntpreastus2` et `oaisdmntpreastus3`, chacun sous
+  `.blob.core.windows.net`. D'autres hôtes exacts ne viennent que de la liste
+  d'administration `attachment_hosts` (champ « Extra hosts for ChatGPT
+  attachments » dans Paramètres d'administration, Sécurité, MCP Connector) ou de
+  `NC_MCP_ATTACHMENT_HOSTS`, vide par défaut. La liste n'accepte que des noms
+  d'hôte : 20 entrées au plus, séparées par des virgules, uniquement en ASCII
+  (une entrée contenant un autre caractère est refusée avant la mise en
+  minuscules), au moins deux étiquettes, uniquement des lettres, des chiffres et des
+  tirets (ni joker, ni schéma, ni port, ni chemin, ni utilisateur, ni signe
+  de pourcentage), et la dernière étiquette doit commencer par une lettre, ce qui refuse
+  une adresse IPv4 dans toutes ses écritures, décimale pointée comme octale,
+  hexadécimale et formes courtes telles que `127.0x1`. Une seule entrée
+  invalide fait ignorer toute la valeur et journalise la règle enfreinte, si
+  bien qu'aucun hôte supplémentaire n'est approuvé. Ce qui reste : la liste
+  vérifie le nom, pas l'adresse vers laquelle il se résout. Un administrateur
+  qui saisit volontairement un nom DNS interne permet au connecteur de
+  télécharger depuis cet hôte ; la limite de confiance est ici le droit
+  d'administrateur. Laissez donc la liste vide tant qu'aucun téléversement n'a
+  été refusé pour un hôte de confiance,
 - les contenus reviennent avec leur origine en champs structurés, le client
   peut voir d'où vient un texte,
 - le canal sortant peut être fermé pour toute l'instance (section 4).

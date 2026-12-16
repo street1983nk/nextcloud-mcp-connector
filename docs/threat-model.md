@@ -282,6 +282,17 @@ decision for the operator, see privacy.md, not a vulnerability).
   `tests/contract/test_no_destructive_calls.py` allows exactly these
   exceptions plus the private chunk assembly of uploads, and `tests/contract/test_tool_classes.py` keeps every tool
   classified.
+- A ChatGPT attachment arrives as a URL the model hands over, and the
+  connector downloads it only over https on port 443, without
+  following a redirect, from `*.oaiusercontent.com` and three exactly named
+  Azure Blob accounts of OpenAI (`oaisdmntprdenmarkeast`,
+  `oaisdmntpreastus2`, `oaisdmntpreastus3` under `.blob.core.windows.net`),
+  plus the exact hosts of the admin list `attachment_hosts` or
+  `NC_MCP_ATTACHMENT_HOSTS`, which ships empty. The list takes at most 20
+  ASCII host names with at least two labels, no wildcard, scheme, port,
+  path, user or percent sign, and no IPv4 address in any spelling (the last
+  label must start with a letter); an entry outside ASCII is refused before
+  lower-casing, and one invalid entry makes the whole value ignored.
 - Mail is strictly read only, asserted the same way: the family that adds
   the widest untrusted input adds no capability in return.
 - `contacts_create` takes no account parameter. The card URL is built from
@@ -366,7 +377,15 @@ and the questions it has just created).
    results the account may see. Those are the answers of the people who
    filled the form in; keep the switch off where the assistant should not
    see them.
-7. **No independent audit has verified any of this yet.** The tests named
+7. **An administrator can point attachment downloads at an internal
+   host.** The admin list `attachment_hosts` (`NC_MCP_ATTACHMENT_HOSTS`)
+   checks the name, not the address it resolves to. IP addresses and
+   single-label names are refused, but an internal DNS name entered on
+   purpose is accepted, and the connector then downloads from that host
+   when a model hands it such a URL. The admin right is the trust boundary
+   here; leave the list empty unless an upload was refused for a host you
+   trust.
+8. **No independent audit has verified any of this yet.** The tests named
    above are the project's own. The scans that run on every push (CodeQL,
    pip-audit, OpenSSF Scorecard) are external tools but not an audit.
    SECURITY.md is the channel for whoever proves a sentence of this page
