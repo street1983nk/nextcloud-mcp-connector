@@ -113,3 +113,6 @@ completed: 2026-12-16
 ## Known Stubs
 
 Keine.
+## Self-Check: PASSED
+
+Dateien 42-08-SUMMARY.md, raw/42-08-volltest-nc35.txt, raw/42-08-shots.py.txt und raw/42-08-volltest_probe.py.txt vorhanden; Commits 9f1823fa und 3515759c vorhanden; NC35 laeuft und antwortet (HTTP 200 auf der Anmeldeseite), ExApp mcp_connector 0.10.1 [enabled].
