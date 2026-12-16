@@ -8,6 +8,7 @@ import pytest
 
 from mcp_connector import documents
 from mcp_connector.documents import docx as docx_conv
+from mcp_connector.documents import zipguard
 from mcp_connector.errors import REASON_GUARD_TRIPPED, ToolError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "documents"
@@ -51,7 +52,31 @@ def test_a_parser_exception_becomes_one_refusal_naming_file_and_format(
         documents.convert_sync((FIXTURES / "sample.docx").read_bytes(), DOCX, "/Docs/a.docx")
     assert info.value.message == "/Docs/a.docx could not be read as docx."
     assert "internal detail" not in str(info.value)
-    assert "Open the file in Nextcloud" in info.value.hint
+    # Issue 84: the hint speaks about the user, so no model reads it as an order to open the
+    # web interface itself.
+    assert info.value.hint.startswith("Ask the user")
+    assert "Open the file" not in info.value.hint
+
+
+def test_the_unreadable_document_hint_keeps_its_diagnosis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(_data: bytes) -> str:
+        raise ValueError("parser")
+
+    monkeypatch.setattr(docx_conv, "to_markdown", boom)
+    with pytest.raises(ToolError) as info:
+        documents.convert_sync((FIXTURES / "sample.docx").read_bytes(), DOCX, "/Docs/a.docx")
+    assert "damaged or mislabelled" in info.value.hint
+
+
+def test_a_file_that_is_no_zip_gets_a_hint_for_the_user_with_its_diagnosis() -> None:
+    with pytest.raises(ToolError) as info:
+        zipguard.check(b"this is no zip archive", "/Docs/a.docx")
+    assert info.value.message == "/Docs/a.docx is not a readable Office file."
+    assert info.value.hint.startswith("Ask the user")
+    assert "damaged or renamed" in info.value.hint
+    assert "Open the file" not in info.value.hint
 
 
 def test_a_guard_refusal_passes_through_unchanged(

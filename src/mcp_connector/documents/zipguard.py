@@ -33,7 +33,7 @@ def check(data: bytes, name: str) -> None:
     except (zipfile.BadZipFile, OSError):
         raise ToolError(
             message=f"{name} is not a readable Office file.",
-            hint="Open the file in Nextcloud to check it; it may be damaged or renamed.",
+            hint="Ask the user to check the file in Nextcloud; it may be damaged or renamed.",
         ) from None
 
     if len(infos) > MAX_ENTRIES:

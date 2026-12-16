@@ -62,7 +62,7 @@ INSTALL_HINT = (
 
 _OFFICE = frozenset({"docx", "xlsx", "pptx"})
 
-_DAMAGED_HINT = "Open the file in Nextcloud to check it; it may be damaged or mislabelled."
+_DAMAGED_HINT = "Ask the user to check the file in Nextcloud; it may be damaged or mislabelled."
 _TOO_EXPENSIVE_HINT = (
     "This file is too expensive to convert here. Use files_download for its bytes."
 )
