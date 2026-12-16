@@ -248,6 +248,13 @@ def build_auth(
         issuer_url=base,  # type: ignore[arg-type] - pydantic coerces the string
         resource_server_url=base,  # type: ignore[arg-type]
         required_scopes=[],
+        # The static bearer is a shared secret without an audience: there is no RFC 8707
+        # resource indicator to compare, and StaticBearerVerifier checks the token itself.
+        # True would refuse every request, because AccessToken.resource stays unset, and
+        # setting it in the verifier would claim a check that never happened. Left unset,
+        # the SDK warns and behaves as False today, and makes True the default in 3.0,
+        # which would break this mode silently. False keeps today's behaviour on purpose.
+        validate_token_resource=False,
     )
     return StaticBearerVerifier(token), settings
 
