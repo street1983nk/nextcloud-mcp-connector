@@ -22,11 +22,13 @@ import time
 import uuid
 import zipfile
 from collections.abc import Iterator
+from urllib.parse import unquote
 
 import canary_world as cw
 import httpx
 import pytest
 import respx
+from lxml import etree
 
 from mcp_connector.config import normalize_base_url
 from mcp_connector.errors import ConflictError, ToolError
@@ -43,25 +45,65 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 #: removes exactly these at its end, never anything a run before it left behind.
 _MADE: list[str] = []
 
+#: The marker of this module run, part of every name the module creates (plan 41-05). The
+#: rest is counted from the account by this marker and not from ``_MADE``: a file the module
+#: created but never registered is still counted, which is how the docx of the attachment
+#: test stayed behind for weeks under a count of zero (finding 40-04).
+_RUN = uuid.uuid4().hex[:8]
+
+_ROOT_PROPFIND = (
+    b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop>'
+    b"</d:propfind>"
+)
+
+
+def _run_prefix(run: str) -> str:
+    return f"mcp-connector-test-{run}-"
+
 
 def _made(path: str) -> str:
     _MADE.append(path)
     return path
 
 
-def _remove_files(harness: cw.Harness, paths: list[str]) -> int:
-    """Delete the files of this module, then their trash bin entries; the rest that is left."""
-    deleted = purged = rest = 0
+def _run_entries(harness: cw.Harness, run: str) -> tuple[list[str], list[str]]:
+    """The names in the home folder (PROPFIND Depth 1) and the trash entries of one run."""
+    response = harness.request(
+        "PROPFIND",
+        harness.dav_url("/"),
+        headers={"Depth": "1", "Content-Type": "application/xml"},
+        content=_ROOT_PROPFIND,
+    )
+    assert response.status_code == 207, f"PROPFIND of the home folder: {response.status_code}"
+    tree = etree.fromstring(response.content)
+    names = [
+        unquote((element.text or "").rstrip("/").rsplit("/", 1)[-1])
+        for element in tree.iter("{DAV:}href")
+    ]
+    prefix = _run_prefix(run)
+    return [name for name in names if name.startswith(prefix)], harness.trash_entries(prefix)
+
+
+def _remove_files(harness: cw.Harness, paths: list[str], run: str = _RUN) -> int:
+    """Delete the registered files of this run and their trash entries; count what is left.
+
+    Deleted is only what was registered and carries the marker of the run. Counted is every
+    file of the run in the home folder and in the trash bin, read from the account, so a
+    file the module made without registering it is reported instead of hidden.
+    """
+    deleted = purged = 0
     for path in paths:
+        name = path.rsplit("/", 1)[-1]
+        assert name.startswith(_run_prefix(run)), f"{path} does not carry the run marker"
         if harness.stat(path)[0] == 207:
             deleted += 1 if harness.delete(path) in (200, 204) else 0
-        name = path.rsplit("/", 1)[-1]
         purged += len(harness.trash_entries(name))
         harness.purge_trash(name)
-        rest += (1 if harness.stat(path)[0] == 207 else 0) + len(harness.trash_entries(name))
+    left, trashed = _run_entries(harness, run)
+    rest = len(left) + len(trashed)
     print(
-        f"RUECKBAU modul=files_roundtrip pfade={len(paths)} geloescht={deleted} "
-        f"papierkorb={purged} rest={rest}"
+        f"RUECKBAU modul=files_roundtrip lauf={run} pfade={len(paths)} geloescht={deleted} "
+        f"papierkorb={purged} rest={rest} rest_konto={len(left)} rest_papierkorb={len(trashed)}"
     )
     return rest
 
@@ -84,9 +126,14 @@ def _remove_what_this_module_made() -> Iterator[None]:
     assert rest == 0, f"{rest} files of this module are still in the account or its trash bin"
 
 
-def _unique_path() -> str:
-    """A fresh target per test, so a leftover file from an earlier run never lies to us."""
-    return _made(f"/mcp-connector-test-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.md")
+def _unique_path(suffix: str = ".md") -> str:
+    """A fresh target per test, so a leftover file from an earlier run never lies to us.
+
+    The suffix is part of the registered path: a caller that changed it afterwards
+    created a file the cleanup never saw (the docx of finding 40-04).
+    """
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    return _made(f"/{_run_prefix(_RUN)}{stamp}-{uuid.uuid4().hex[:8]}{suffix}")
 
 
 @pytest.fixture
@@ -253,6 +300,9 @@ async def test_read_then_update_round_trip_uses_the_returned_etag(
     """The loop a real client runs: read hands out the ETag that update consumes."""
     path = _unique_path()
     await files_tools.upload(clients, path=path, content="first\n")
+    # files_update refuses a file whose last change falls into the server's current second
+    # (plan 41-03); a client reads again a second later, and so does this loop.
+    await asyncio.sleep(1.1)
 
     read = await files_tools.read(clients, path=path)
     assert read["etag"], "files_read must return the CAS handle"
@@ -321,7 +371,7 @@ async def test_update_attachment_replaces_a_binary_and_guards_with_the_download_
     """
     monkeypatch.setenv("NC_MCP_FILES_UPDATE", "on")
     monkeypatch.setenv("NC_MCP_FILES_UPDATE_ATTACHMENT", "on")
-    path = _unique_path().replace(".md", ".docx")
+    path = _unique_path(".docx")
     source_url = "https://files.oaiusercontent.com/file-roundtrip?sig=test"
     edited = _minimal_docx("edited")
     original = _minimal_docx("original")
@@ -366,6 +416,9 @@ async def test_update_attachment_replaces_a_binary_and_guards_with_the_download_
             assert b"edited" in package.read("word/document.xml")
         assert after["etag"] == result["etag"]
         assert after["content_type"] == DOCX_TYPE
+        # Out of the second of that write (plan 41-03), so the two refusals below are the
+        # stale ETag and the wrong type, not the same-second guard.
+        await asyncio.sleep(1.1)
 
         with pytest.raises(ConflictError):
             await files_tools.update_attachment(
