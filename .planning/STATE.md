@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 40 KOMPLETT (14.12., verbucht 16.12.): PR #54 als Squash d8fc506d gemergt (Owner option-b), main-CI gruen, 40-SECURITY.md verified threats_open 0, 40-05-SUMMARY am 16.12. aus den raw-Belegen nachgetragen (Lauf endete am 14.12. nach f8b8e98e vor der SUMMARY), FUPD-01..03 Complete, ROADMAP-Haken Phase 40. JETZT: Phase 41 (41-01 neu starten, Eingangs-Gate ist mit der SUMMARY gruen); Owner-Entscheide 15.12. zu #88/#89 im 41-BEFUNDE-EINGANG (B-41-anhang-hosts), dazu B-41-docx-rest; Ziel 0.10.1"
-last_updated: "2026-12-16T07:30:00.000Z"
+stopped_at: "PHASE 41 LAEUFT: 41-01 KOMPLETT (16.12.): Issue-84-Satz in den Instructions (32 Kombinationen gemessen, Beginn Zeichen 53, Ende 360, Grenze 512), documents-Hinweise an den Nutzer gerichtet, frozen-27-Kommentar auf gemessene 28; 9997 Tests, alle Gates gruen; INST-01/INST-02/FIX-01 Complete. 8 Commits lokal ungepusht (bis a13b6014). Befunde fuer Owner: n8n-setup sagt 23 tools (Phase 42/REL-01), exapp-install.md:341 ohne Werkzeuggrenze (Phase 42), 11 Oeffnen-Hinweise in weiteren Tools (Entscheid 0.10.1 oder spaeter). NAECHSTES: 41-02 (Issue 59 text-Schluessel)"
+last_updated: "2026-12-16T09:30:00.000Z"
 last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 40 KOMPLETT (Merge d8fc506d 14.12., Buchfuehrung nachgetragen 16.12.); Phase 41 beginnt mit 41-01
-Last activity: 2026-12-16 -- 40-05-SUMMARY nachgetragen, merged_as ergaenzt, FUPD-01..03 und ROADMAP-Haken Phase 40, 41-01-Gate damit gruen
+Status: Phase 41 Welle 1 fertig (41-01 complete), Welle 2 (41-02) startet
+Last activity: 2026-12-16 -- 41-01 komplett, Anforderungen INST-01/02 und FIX-01 abgehakt
 
 Progress: [░░░░░░░░░░] 0%
 

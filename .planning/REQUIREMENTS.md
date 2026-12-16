@@ -31,8 +31,8 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Server-Instructions halten den Assistenten auf den Tools, Issue #84 (INST)
 
-- [ ] **INST-01**: Die Server-Instructions sagen direkt nach dem ersten Satz, dass der Assistent nur ueber diese Tools arbeitet, bei Luecken benennt und stoppt, und die Nextcloud-Weboberflaeche nur auf ausdrueckliche Nutzer-Bitte oeffnet; Wortlaut bleibt in den ersten 512 Zeichen mit allen Schaltern, `tools/list` waechst nicht, `BASE_INSTRUCTION` in tests/contract/test_tool_surface.py zieht mit.
-- [ ] **INST-02**: Die Hinweise "Open the file in Nextcloud to check it" (documents/__init__.py, documents/zipguard.py) sind geprueft und so formuliert, dass sie ein Modell nicht selbst zum Oeffnen der Weboberflaeche auffordern; Ergebnis dokumentiert, auch wenn der Wortlaut bleibt.
+- [x] **INST-01**: Die Server-Instructions sagen direkt nach dem ersten Satz, dass der Assistent nur ueber diese Tools arbeitet, bei Luecken benennt und stoppt, und die Nextcloud-Weboberflaeche nur auf ausdrueckliche Nutzer-Bitte oeffnet; Wortlaut bleibt in den ersten 512 Zeichen mit allen Schaltern, `tools/list` waechst nicht, `BASE_INSTRUCTION` in tests/contract/test_tool_surface.py zieht mit.
+- [x] **INST-02**: Die Hinweise "Open the file in Nextcloud to check it" (documents/__init__.py, documents/zipguard.py) sind geprueft und so formuliert, dass sie ein Modell nicht selbst zum Oeffnen der Weboberflaeche auffordern; Ergebnis dokumentiert, auch wenn der Wortlaut bleibt.
 
 ### Lesetools antworten mit text statt content, Issue #59 (READK)
 
@@ -44,7 +44,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Kleine Befunde aus Phase 39 (FIX)
 
-- [ ] **FIX-01**: Der Kommentar "frozen 27-tool" in src/mcp_connector/server/__init__.py (Zeilen um 280/283) nennt die heutige Werkzeuglage korrekt (Zahl vorher messen, Regel: alle Stellen pruefen).
+- [x] **FIX-01**: Der Kommentar "frozen 27-tool" in src/mcp_connector/server/__init__.py (Zeilen um 280/283) nennt die heutige Werkzeuglage korrekt (Zahl vorher messen, Regel: alle Stellen pruefen).
 - [ ] **FIX-02**: Die Beschreibung des Feldes "Public address of this connector" laeuft unter 480 px nicht mehr rechts aus dem Inhaltsbereich (Playwright-Beleg in drei Breiten, hell und dunkel).
 - [ ] **FIX-03**: Der Lauf der Suite erzeugt keine MCPDeprecationWarning zu validate_token_resource mehr; die Ursache ist behoben, nicht unterdrueckt.
 
@@ -76,11 +76,11 @@ Neue IDs setzen die bestehende Systematik fort.
 | FUPD-01 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
 | FUPD-02 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
 | FUPD-03 | Phase 40 | Complete (14.12.2026, Merge d8fc506d; verbucht 16.12.) |
-| INST-01 | Phase 41 | Pending |
-| INST-02 | Phase 41 | Pending |
+| INST-01 | Phase 41 | Complete (16.12.2026, 41-01) |
+| INST-02 | Phase 41 | Complete (16.12.2026, 41-01) |
 | READK-01 | Phase 41 | Pending |
 | ETAG-01 | Phase 41 | Pending |
-| FIX-01 | Phase 41 | Pending |
+| FIX-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | FIX-02 | Phase 41 | Pending |
 | FIX-03 | Phase 41 | Pending |
 | REL-01 | Phase 42 | Pending |
