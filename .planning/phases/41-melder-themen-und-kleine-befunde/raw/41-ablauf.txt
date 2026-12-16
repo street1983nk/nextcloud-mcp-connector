@@ -1,0 +1,2 @@
+GATE-EINGANG 41-01 attachment=0 betreff=0 summary=1 ancestor=0 kontrolle_v0100=128
+PLAN 41-01 halt grund=summary (40-05-SUMMARY.md fehlt; Merge selbst belegt: squash d8fc506d in origin/main, raw/40-05-merge.txt, 40-ablauf.txt "PLAN 40-05 abschluss"; Zeile "PLAN 40-05 ende" fehlt ebenfalls) main=91ac793023bf9b013411be80a257beb3370d914e origin_main=f8b8e98ec1c173b9035daef8611db7dd283cfcb2 datum=2026-12-16
