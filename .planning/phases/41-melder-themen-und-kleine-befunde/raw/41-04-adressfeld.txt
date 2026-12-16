@@ -96,3 +96,4 @@ SPRACHBELEG nc34 Programm raw/41-04-langprobe.py.txt, derselbe occ-Befehl wie in
 FOLGE fix02 kein DE/FR-Katalog nötig, weil keiner existiert; die Abschnittsbilder bleiben gültig; dem Owner bei der Abnahme sagen
 ADMIN-SPRACHE ende=en (erneut geprüft)
 DOCKER ende eigene=0 (nach dem Sprachbeleg erneut gestoppt, compose stop und docker stop nc_app_mcp_connector, docker ps leer)
+SCAN 41-04 nachtrag treffer=0 (adressfeld, langprobe, deprecation, shots, ablauf, SUMMARY gegen alle nicht öffentlichen Env-Werte voll und erste 12 Zeichen; ein erster Lauf meldete 7 Scheintreffer, weil das Prüfprogramm jede Datei mit dem Markernamen als Treffer je Wert zählte und die eigene SCAN-Zeile diesen Namen enthält; Markerprüfung getrennt: einziges Vorkommen ist diese Protokollzeile; Positivkontrolle mit 12 Zeichen von APP_SECRET greift)
