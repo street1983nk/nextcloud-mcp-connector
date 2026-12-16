@@ -201,7 +201,7 @@ Plans:
 - [x] 42-04-PLAN.md - README-Faktencheck EN/DE/FR und CHANGELOG-Nachträge (REL-01, REL-04)
 - [x] 42-05-PLAN.md - Budget am Endstand, Store-Text-Entwurf mit Owner-Freigabe, Pin (REL-01)
 - [x] 42-06-PLAN.md - Version 0.10.1, CHANGELOG-Block, Sprachdurchsicht, Release-Notiz, PR-Text, fünf Antwortentwürfe (REL-01, REL-03)
-- [ ] 42-07-PLAN.md - Volltest NC34 mit Owner-Freigabe (REL-01)
+- [x] 42-07-PLAN.md - Volltest NC34 mit Owner-Freigabe (REL-01)
 - [ ] 42-08-PLAN.md - Volltest NC35 mit Neuregistrierung, gemeinsame Sichtprüfung, Owner-Abnahme (REL-01)
 - [ ] 42-09-PLAN.md - 42-SECURITY.md, secure-phase 42, Push-Frage, Release-Branch, Draft-PR, CI grün (REL-02)
 - [ ] 42-10-PLAN.md - Datum, Fast-Forward main, CI main, Tag v0.10.1, release-Workflow (REL-02)
@@ -256,7 +256,7 @@ Plans:
 | 39. Doku, Store, Release 0.10.0 | v1.9 | 12/12 | Complete (0.10.0 im Store, fuenf Nachweise zu, secure-phase zweimal: vor dem Push und nach dem Release, threats_open 0) | 2026-12-11 |
 | 40. PR #54 Anhang-Ersatz, Review und Merge | v1.10 | 0/TBD | Not started | - |
 | 41. Melder-Themen und kleine Befunde | v1.10 | 0/TBD | Not started | - |
-| 42. Release 0.10.1 | v1.10 | 6/13 | In progress (16.12.2026) | - |
+| 42. Release 0.10.1 | v1.10 | 7/13 | In progress (16.12.2026) | - |
 
 ## Next
 

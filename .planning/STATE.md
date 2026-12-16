@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-06 KOMPLETT (16.12.; Version 0.10.1 an 5 Stellen, CHANGELOG-Block 13/13/13, Release-Notiz Breaking zuerst, PR-Text, 5 Antwortentwuerfe in raw/). NEUE TOOLS-REFERENZ ab 42-06 (serverInfo/version): Standard f372b656..., alle Schalter c012f0af... NAECHSTES: 42-07 Volltest NC34 (Docker; Admin-Bild neu, FREIGABE 42-07-adminbild; Checkpoint volltest-nc34), dann 42-08..13. 46 Commits lokal ungepusht. OFFEN Owner: uv.lock revision 3 (Werkzeug-Ergebnis) + Formulierung invalid entry makes/causes; 2 Em-Dashes Altbestand. NC35 braucht bootstrap_exapp.sh --nc35"
-last_updated: "2026-12-16T17:18:59.000Z"
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-07 KOMPLETT (16.12.; Volltest NC34 abgenommen, Befund 42-07-01 in 0.10.1 gefixt + live belegt, CHANGELOG 14/14/14, altes Admin-Bild geloescht, neues admin-settings-0.10.1.png). NAECHSTES: 42-08 Volltest NC35 (vorher NC34 stoppen + unregister --force wegen Containername/Falle 6; bootstrap_exapp.sh --nc35; Anhangquelle-Fehlerfall NUR ueber nicht aufloesbaren Admin-Host; CA braucht keyUsage; Checkpoint gemeinsame Sichtpruefung). 55 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand; 0.10.2-Notizen (Wortlaut causes..., ggf. weitere). NC34 laeuft noch fuer 42-08"
+last_updated: "2026-12-16T18:44:36.000Z"
 last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 16
+  completed_plans: 17
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-06 komplett, 42-07 naechster (Volltest NC34, Docker)
-Status: Phase 42 Plan 6 von 13 fertig; Release-Texte stehen als Entwuerfe in raw/
-Last activity: 2026-12-16 -- 42-06 komplett (Version 0.10.1, Sprachdurchsicht 7 Befunde behoben, Gates 10232/35)
+Plan: 42-07 komplett (NC34 abgenommen), 42-08 naechster (Volltest NC35)
+Status: Phase 42 Plan 7 von 13 fertig; Befund 42-07-01 in 0.10.1 behoben und live belegt
+Last activity: 2026-12-16 -- 42-07 komplett (Gates 10238/35, CHANGELOG 14 je Sprache, TOOLS-SHAs unveraendert)
 
 Progress: [███░░░░░░░] 33%
 
