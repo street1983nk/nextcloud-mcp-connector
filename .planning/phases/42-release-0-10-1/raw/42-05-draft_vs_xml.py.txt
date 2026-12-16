@@ -1,0 +1,55 @@
+"""Plan 42-05: the full texts in the draft equal the descriptions of the XML files.
+
+Reads the code blocks under the headings "N.1".."N.3" and "K.1".."K.3" of the draft,
+strips the markers "   [GEÄNDERT]" and "   [NEU]" and compares them with the description
+elements of info-N.xml (variant N) and of the repository info.xml (variant K).
+--kontrolle plants a one character change in one block and must report gleich=nein.
+
+Usage: draft_vs_xml.py <draft.md> <info_N.xml> <info_K.xml> [--kontrolle]
+"""
+
+import re
+import sys
+from pathlib import Path
+
+from lxml import etree
+
+
+def descriptions(path: Path) -> dict[str, str]:
+    root = etree.fromstring(
+        path.read_bytes(), etree.XMLParser(resolve_entities=False, no_network=True)
+    )
+    return {
+        (child.get("lang") or "en"): (child.text or "")
+        for child in root
+        if child.tag == "description"
+    }
+
+
+def blocks(draft: str) -> dict[str, str]:
+    found = {}
+    for match in re.finditer(r"### ([NK]\.[123]) [^\n]*\n\n```\n(.*?)\n```", draft, re.S):
+        text = re.sub(r"   \[(GEÄNDERT|NEU)\]$", "", match.group(2), flags=re.M)
+        found[match.group(1)] = text
+    return found
+
+
+def main() -> None:
+    draft = Path(sys.argv[1]).read_bytes().decode("utf-8").replace("\r\n", "\n")
+    found = blocks(draft)
+    if len(sys.argv) > 4 and sys.argv[4] == "--kontrolle":
+        found["K.2"] = found["K.2"].replace("Kalender", "Kalendr", 1)
+    xml = {"N": descriptions(Path(sys.argv[2])), "K": descriptions(Path(sys.argv[3]))}
+    langs = {"1": "en", "2": "de", "3": "fr"}
+    ok = True
+    for key in ("N.1", "N.2", "N.3", "K.1", "K.2", "K.3"):
+        variant, num = key.split(".")
+        expected = xml[variant][langs[num]].replace("\r\n", "\n")
+        same = found.get(key) == expected
+        ok = ok and same
+        print(f"ENTWURF-GLEICH {key} sprache={langs[num]} gleich={'ja' if same else 'nein'}")
+    print(f"ENTWURF-GLEICH gesamt={'ja' if ok else 'nein'}")
+
+
+if __name__ == "__main__":
+    main()

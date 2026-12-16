@@ -10,3 +10,5 @@ PLAN 42-03 ende main_vor_abschluss=2d3cb78e3530c78252ddab2e24b0d66394923222 comm
 GATE-EINGANG 42-04 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
 PLAN 42-04 start main=4a2ebac5537863bb4d943f1d7472fc53abbf2ced origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=32 datum=2026-12-16
 PLAN 42-04 ende main_vor_abschluss=4d0e567c commits=aa8ba753,ebc260ac,4d0e567c abschluss=docs(42-04) complete readme and changelog plan (dieser Commit) gepusht=nein datum=2026-12-16
+GATE-EINGANG 42-05 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-05 start main=9477cc5c1548e32ccb6501227f1ea419ca8fe6e0 origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=37 datum=2026-12-16

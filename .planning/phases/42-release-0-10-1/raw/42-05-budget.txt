@@ -1,0 +1,31 @@
+# Plan 42-05: Budget am Endstand (vor der Versionsänderung 42-06) und Prüfungen am Store-Text-Entwurf
+# Messung: scripts/check_tool_budget.py (exit 0) und raw/42-01-tools_sha.py.txt (In-Memory-Client, je Zustand frischer Interpreter, Schalter per AST aus SWITCHES)
+MESSUNG datum=2026-12-16 head=9477cc5c standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 groesstes=files_upload:1398
+TOOLS 42-05 standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35
+DRAHT 42-05 bytes_standard=19571 bytes_alle=26394 groesstes_alle=files_upload:1398 groesstes_standard=files_upload:1398
+KONTROLLE tools_sha gepflanzte_aenderung_erkannt=ja
+ABGLEICH referenz_42-01 gleich=ja (BUDGET 28/19571, 35/26394, files_upload 1398; TOOLS-SHA Standard und alle Schalter gleich raw/42-01-parser.txt Zeilen 3 und 4)
+GRENZE max_tool=1400 ueber=0 (größtes files_upload 1398, dann files_update 1387, tasks_create 1363, tasks_update 1324, forms_create 1305)
+BUDGET-JETZT 30000 rest=3606
+KONSTANTEN BUDGET_BYTES=30_000 (scripts/check_tool_budget.py:234) MAX_TOOL_BYTES=1400 (:268) geaendert_seit_ae60f624=nein (git diff leer)
+PINSHA tag_v0.10.0=ec3978326e8fe7e19d25c59be979a17d26a8307c720ac1d3da653367ecf2cd51 main_9477cc5c=ec3978326e8fe7e19d25c59be979a17d26a8307c720ac1d3da653367ecf2cd51 test_pin=ec3978326e8fe7e19d25c59be979a17d26a8307c720ac1d3da653367ecf2cd51 gleich=ja (raw/42-05-pin_sha.py.txt)
+PINSHA variante_n_waere=1b66a178b7135ef39e102e6a0ef8bd2ae5935736e730e9ec73e4cd35f3ea9ef0 (Scratch-Kopie, nach Freigabe am echten info.xml neu zu rechnen)
+ENTWURF erzeugt ALT en=1 de=1 fr=1 einzelne_lf=0 (raw/42-05-store_draft.py.txt)
+ENTWURF-GLEICH N.1..N.3 und K.1..K.3 gleich=ja; Kontrolle (ein Zeichen in K.2 geändert) gleich=nein (raw/42-05-draft_vs_xml.py.txt)
+LAENGE summary en=124 de=126 fr=126 unveraendert; description variante_n en=1909 de=2093 fr=2304 (heute 1486/1635/1802)
+PROBE kopie=git-archive-9477cc5c variante=K dateien=9 passed=763 failed=0 exit=0
+PROBE kopie=git-archive-9477cc5c variante=N dateien=9 passed=762 failed=1 rot_nur=test_store_texts_are_unchanged_since_the_frozen_commit exit=1
+DASH kontrolle=erkannt entwurf=0 info_n=0
+UMLAUT entwurf-de-zeilen geprueft=5 fehler=0
+FRANZ entwurf-fr-zeilen geprueft=8 fehler=0
+SCHLIESSWORT treffer=0
+INFO-XML repo unveraendert=ja (git diff --quiet HEAD -- appinfo/info.xml exit=0)
+PROBE kopie=git-archive-9477cc5c variante=N gesamt=tests/unit+tests/contract passed=10231 skipped=35 failed=1 rot_nur=test_store_texts_are_unchanged_since_the_frozen_commit (10231+1 = 10232 wie Gesamtzahl 42-04)
+GATE 42-05 unit-contract exit=0 passed=10232 skipped=35 failed=0
+GATE 42-05 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394
+GATE 42-05 ruff exit=0
+GATE 42-05 format exit=0 dateien=467
+GATE 42-05 pyright exit=0 errors=0 warnings=0
+GATE 42-05 vulture exit=0
+GATE 42-05 gesamt exit=0 passed=10232 skipped=35 failed=0 summe=10267 gesammelt=10267 (Zählung über Fortschrittszeichen, raw/42-04-count_run.py.txt; doppeltes -q aus addopts unterdrückt die Summenzeile)
+WARNUNGEN 42-05 neu=0 art=nur-anyio-CallSpec2

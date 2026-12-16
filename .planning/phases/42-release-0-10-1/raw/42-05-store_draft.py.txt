@@ -1,0 +1,116 @@
+"""Plan 42-05: build the variant N store texts on a scratch copy of appinfo/info.xml.
+
+The repository info.xml is only read. The script replaces the three "New in 0.10.0" lines
+(one per language, exact byte match, each found exactly once) with two lines each: the
+0.10.0 facts as a normal bullet without a version label, and a "New in 0.10.1" bullet.
+It writes the result to <out>, keeps CRLF and prints lengths, the would-be pin and the
+checks on the new lines.
+
+Usage: store_draft.py <repo> <out_info_xml>
+"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+from lxml import etree
+
+OLD = {
+    "en": (
+        "- New in 0.10.0: create new contacts, an existing contact is never overwritten, "
+        "changed or deleted; read forms and their responses, responses only with the right to "
+        "see the results in Forms; create new forms that start unshared and without a public "
+        "link; Forms is off by default, the admin enables it"
+    ),
+    "de": (
+        "- Neu in 0.10.0: neue Kontakte anlegen, ein bestehender Kontakt wird nie "
+        "überschrieben, geändert oder gelöscht; Formulare und ihre Antworten lesen, Antworten "
+        "nur mit dem Recht, die Ergebnisse in Forms zu sehen; neue Formulare anlegen, die "
+        "ungeteilt und ohne öffentlichen Link starten; Forms ist ab Werk aus, der Admin "
+        "schaltet es frei"
+    ),
+    "fr": (
+        "- Nouveau en 0.10.0 : créer de nouveaux contacts, un contact existant n'est jamais "
+        "écrasé, modifié ni supprimé ; lire les formulaires et leurs réponses, les réponses "
+        "seulement avec le droit d'en voir les résultats dans Forms ; créer de nouveaux "
+        "formulaires qui démarrent sans partage ni lien public ; Forms est désactivé par "
+        "défaut, l'administrateur l'active"
+    ),
+}
+
+# The 0.10.0 facts word for word, only the version label becomes the two area names.
+KEEP = {
+    "en": OLD["en"].replace("- New in 0.10.0: ", "- Contacts and Forms: ", 1),
+    "de": OLD["de"].replace("- Neu in 0.10.0: ", "- Kontakte und Forms: ", 1),
+    "fr": OLD["fr"].replace("- Nouveau en 0.10.0 : ", "- Contacts et Forms : ", 1),
+}
+
+NEW = {
+    "en": (
+        "- New in 0.10.1: replace an existing file of a known type (docx, xlsx, pptx, "
+        "OpenDocument, PDF, PNG, JPEG, GIF, WebP, text) with a ChatGPT attachment of the same "
+        "type, behind its own switch that is off by default and works only together with "
+        "changing text files; the admin can allow further exact hosts for ChatGPT attachments; "
+        "breaking: reading a file or a note returns the text under the key text instead of "
+        "content"
+    ),
+    "de": (
+        "- Neu in 0.10.1: eine bestehende Datei bekannten Typs (docx, xlsx, pptx, "
+        "OpenDocument, PDF, PNG, JPEG, GIF, WebP, Text) durch einen ChatGPT-Anhang desselben "
+        "Typs ersetzen, mit eigenem Schalter, der ab Werk aus ist und nur zusammen mit dem "
+        "Ändern von Textdateien wirkt; der Admin kann weitere exakte Hosts für ChatGPT-Anhänge "
+        "freigeben; inkompatible Änderung: beim Lesen einer Datei oder Notiz steht der Text "
+        "jetzt unter dem Schlüssel text statt content"
+    ),
+    "fr": (
+        "- Nouveau en 0.10.1 : remplacer un fichier existant de type connu (docx, xlsx, pptx, "
+        "OpenDocument, PDF, PNG, JPEG, GIF, WebP, texte) par une pièce jointe ChatGPT du même "
+        "type, avec son propre interrupteur, désactivé par défaut et actif seulement avec la "
+        "modification des fichiers texte ; l'administrateur peut autoriser d'autres hôtes "
+        "exacts pour les pièces jointes ChatGPT ; changement incompatible : à la lecture d'un "
+        "fichier ou d'une note, le texte est désormais sous la clé text au lieu de content"
+    ),
+}
+
+
+def store_texts(payload: bytes) -> list[str]:
+    root = etree.fromstring(payload, etree.XMLParser(resolve_entities=False, no_network=True))
+    return [
+        f"{child.tag}|{child.get('lang') or 'en'}|{child.text or ''}"
+        for child in root
+        if child.tag in ("summary", "description")
+    ]
+
+
+def main() -> None:
+    repo, out = Path(sys.argv[1]), Path(sys.argv[2])
+    data = (repo / "appinfo" / "info.xml").read_bytes()
+    before = store_texts(data)
+    new = data
+    for lang in ("en", "de", "fr"):
+        old_b = OLD[lang].encode("utf-8")
+        count = new.count(old_b)
+        print(f"ALT {lang} treffer={count}")
+        if count != 1:
+            raise SystemExit(f"old line {lang} found {count} times")
+        repl = (KEEP[lang] + "\r\n" + NEW[lang]).encode("utf-8")
+        new = new.replace(old_b, repl, 1)
+    out.write_bytes(new)
+    after = store_texts(new)
+    lone_lf = len(re.findall(rb"(?<!\r)\n", new))
+    print(f"ZEILENENDEN einzelne_lf={lone_lf} crlf={new.count(b'\r\n')}")
+    for b, a in zip(before, after, strict=True):
+        tag, lang, _ = b.split("|", 2)
+        print(f"LAENGE {tag} {lang} vorher={len(b.split('|', 2)[2])} nachher={len(a.split('|', 2)[2])}")
+    sha_old = hashlib.sha256("\n".join(before).encode("utf-8")).hexdigest()
+    sha_new = hashlib.sha256("\n".join(after).encode("utf-8")).hexdigest()
+    print(f"PIN heute={sha_old} variante_n_waere={sha_new}")
+    for lang in ("en", "de", "fr"):
+        print(f"NEUZEILE {lang} zeichen={len(NEW[lang])}")
+        print(f"TEXT keep_{lang}={KEEP[lang]}")
+        print(f"TEXT new_{lang}={NEW[lang]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,26 @@
+"""Plan 42-05: SHA-256 of the six store texts of each given info.xml (the rule of
+tests/unit/test_store_texts_frozen.py::_store_texts, rebuilt here, the test is not imported).
+
+Usage: pin_sha.py <info_xml> [<info_xml> ...]
+"""
+
+import hashlib
+import sys
+from pathlib import Path
+
+from lxml import etree
+
+
+def store_texts(payload: bytes) -> list[str]:
+    root = etree.fromstring(payload, etree.XMLParser(resolve_entities=False, no_network=True))
+    return [
+        f"{child.tag}|{child.get('lang') or 'en'}|{child.text or ''}"
+        for child in root
+        if child.tag in ("summary", "description")
+    ]
+
+
+for name in sys.argv[1:]:
+    texts = store_texts(Path(name).read_bytes())
+    digest = hashlib.sha256("\n".join(texts).encode("utf-8")).hexdigest()
+    print(f"PINSHA datei={Path(name).name} anzahl={len(texts)} sha={digest}")
