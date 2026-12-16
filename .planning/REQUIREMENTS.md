@@ -40,7 +40,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### ETag-Mitigation fuer files_update, Befund 39-06 (ETAG)
 
-- [ ] **ETAG-01**: `files_update` nimmt einen veralteten ETag aus derselben Sekunde nicht mehr stillschweigend an; die Mitigation ist gemessen (Zwei-Writes-in-einer-Sekunde-Szenario) und die ehrliche Restgrenze in Threat-Model/Privacy/Hardening nachgezogen.
+- [x] **ETAG-01**: `files_update` nimmt einen veralteten ETag aus derselben Sekunde nicht mehr stillschweigend an; die Mitigation ist gemessen (Zwei-Writes-in-einer-Sekunde-Szenario) und die ehrliche Restgrenze in Threat-Model/Privacy/Hardening nachgezogen.
 
 ### Kleine Befunde aus Phase 39 (FIX)
 
@@ -79,7 +79,7 @@ Neue IDs setzen die bestehende Systematik fort.
 | INST-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | INST-02 | Phase 41 | Complete (16.12.2026, 41-01) |
 | READK-01 | Phase 41 | Complete (16.12.2026, 41-02; Live-Beleg folgt in 41-03/42) |
-| ETAG-01 | Phase 41 | Pending |
+| ETAG-01 | Phase 41 | Complete (16.12.2026, 41-03; 158/158 abgelehnt, Restgrenze dokumentiert) |
 | FIX-01 | Phase 41 | Complete (16.12.2026, 41-01) |
 | FIX-02 | Phase 41 | Pending |
 | FIX-03 | Phase 41 | Pending |

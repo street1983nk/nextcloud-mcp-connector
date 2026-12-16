@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 41: 41-01 und 41-02 KOMPLETT (16.12.). 41-02: text-Schluessel fuer files_read/files_read_as_markdown/notes_read (READK-01), Breaking-Change-Hinweis in drei CHANGELOGs, tools/list byte-gleich, 9997 Tests gruen. 14 Commits lokal ungepusht (bis 023c7f4d). NAECHSTES: 41-03 ETAG-01 (braucht Docker-Topologie NC34+NC35, NC34 braucht frischen Bootstrap, Owner-Freigabe fuer Push und Docker noetig). Befund fuer Phase 42: exchange-evidence.md zeigt alte content-Mitschnitte"
-last_updated: "2026-12-16T11:30:00.000Z"
+stopped_at: "PHASE 41: 41-01 bis 41-03 KOMPLETT (16.12.). 41-03: Gleiche-Sekunde-ETag-Luecke gemessen (159/159 durch) und geschlossen (V2 ueber getlastmodified gegen Date derselben PROPFIND-Antwort, 158/158 abgelehnt, 80/80 Normalfaelle durch); Restgrenze ehrlich dokumentiert (threat-model/privacy/hardening DE/EN/FR, client-setup, 3 CHANGELOGs); R-07 eigener Commit. 5 Commits lokal ungepusht (bis 2c89eeea). NAECHSTES: 41-04 (FIX-02 Adressfeld-Text unter 480px mit Playwright-Abnahme beim Owner, FIX-03 MCPDeprecationWarning an der Ursache); danach B-41-anhang-hosts+B-41-docx-rest einplanen, dann Phase 42"
+last_updated: "2026-12-16T15:00:00.000Z"
 last_activity: 2026-12-14, Plan 41-01 am Eingangs-Gate gestoppt (PR #54 nicht gemergt), nichts gebaut, kein Commit; STATE auf die echten Planzahlen korrigiert
 progress:
   total_phases: 3
@@ -27,8 +27,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 40 of 42 (PR #54 Anhang-Ersatz, Review und Merge), in Ausfuehrung
 Plan: -
-Status: Phase 41 Wellen 1+2 fertig, Welle 3 (41-03 ETAG-01) wartet auf Owner-Freigaben Push und Docker
-Last activity: 2026-12-16 -- 41-02 komplett, READK-01 abgehakt
+Status: Phase 41 Wellen 1 bis 3 fertig, Welle 4 (41-04) startet
+Last activity: 2026-12-16 -- 41-03 komplett, ETAG-01 abgehakt
 
 Progress: [░░░░░░░░░░] 0%
 
