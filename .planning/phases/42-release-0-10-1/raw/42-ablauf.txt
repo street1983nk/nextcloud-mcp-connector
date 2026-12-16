@@ -7,3 +7,6 @@ PLAN 42-02 ende main_vor_abschluss=3e92e554b6744c9902befb407e05bc7e16ef06e4 comm
 GATE-EINGANG 42-03 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
 PLAN 42-03 start main=730747380485d3a7241113c6000a70fe8cfb1fde origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=27 datum=2026-12-16
 PLAN 42-03 ende main_vor_abschluss=2d3cb78e3530c78252ddab2e24b0d66394923222 commits=fba626f5,7b382a04,2d3cb78e abschluss=docs(42-03) complete doc follow-ups plan (dieser Commit) gepusht=nein datum=2026-12-16
+GATE-EINGANG 42-04 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-04 start main=4a2ebac5537863bb4d943f1d7472fc53abbf2ced origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=32 datum=2026-12-16
+PLAN 42-04 ende main_vor_abschluss=4d0e567c commits=aa8ba753,ebc260ac,4d0e567c abschluss=docs(42-04) complete readme and changelog plan (dieser Commit) gepusht=nein datum=2026-12-16
