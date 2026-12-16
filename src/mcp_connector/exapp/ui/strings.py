@@ -710,9 +710,17 @@ ADMIN_PUBLIC_URL_EXAMPLE = "https://cloud.example.com/exapps/mcp_connector"
 
 ADMIN_FIELD_PUBLIC_URL_LABEL = "Public address of this connector"
 
+#: The example address in its two halves, for the field description only. In one piece it is
+#: a single unbreakable word of 46 characters that ran out of the form below 480 px (finding
+#: 39-08, FIX-02). Split at the app path, each half wraps as a word of its own and both stay
+#: verbatim and copyable; the placeholder keeps the whole address.
+_EXAMPLE_APP_PATH = "/exapps/mcp_connector"
+_EXAMPLE_NEXTCLOUD = ADMIN_PUBLIC_URL_EXAMPLE.removesuffix(_EXAMPLE_APP_PATH)
+
 ADMIN_FIELD_PUBLIC_URL_DESCRIPTION = (
-    "The address assistant apps reach this connector at, including the app path, for example "
-    f"{ADMIN_PUBLIC_URL_EXAMPLE}. Leave it empty to use the address derived from this "
+    "The address assistant apps reach this connector at, including the app path: the address "
+    f"of your Nextcloud, for example {_EXAMPLE_NEXTCLOUD}, followed by {_EXAMPLE_APP_PATH}. "
+    "Leave it empty to use the address derived from this "
     "Nextcloud, or enter a value to override that, with https and no trailing slash. A "
     "change takes effect after you disable and enable this app again."
 )

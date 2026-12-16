@@ -662,8 +662,44 @@ async def test_the_public_url_field_carries_an_example_and_the_restart_step() ->
 
     fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
     public = next(field for field in fields if field["id"] == "public_url")
-    assert "https://cloud.example.com/exapps/mcp_connector" in public["description"]
+    # Both halves of the example verbatim in the description, the whole address in the
+    # placeholder (FIX-02: the description wraps, the placeholder stays copyable).
+    assert "https://cloud.example.com," in public["description"]
+    assert "followed by /exapps/mcp_connector." in public["description"]
+    assert public["placeholder"] == "https://cloud.example.com/exapps/mcp_connector"
     assert "enable" in public["description"].lower()
+
+
+#: The widest word the public address description may carry. At 320 px the form field is
+#: about 260 px wide; 30 characters of the form font stay well inside it, while the whole
+#: example address (46 characters plus the full stop) ran out of it (finding 39-08).
+MAX_DESCRIPTION_WORD = 30
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_the_public_url_description_wraps_on_narrow_screens() -> None:
+    """FIX-02: no unbreakable word wider than a 320 px form field, and no invisible
+    break characters that would end up in a copied address."""
+    route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
+
+    await admin_settings.register_admin_form(env=ENV)
+
+    fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
+    description = next(f for f in fields if f["id"] == "public_url")["description"]
+    longest = max(description.split(), key=len)
+    assert len(longest) <= MAX_DESCRIPTION_WORD, longest
+    assert not set(description) & {"\u200b", "\u00ad", "\u2060"}
+
+
+def test_the_word_length_check_catches_the_old_description() -> None:
+    """Counter check: the description before FIX-02 fails the same measure."""
+    old = (
+        "The address assistant apps reach this connector at, including the app path, for "
+        "example https://cloud.example.com/exapps/mcp_connector. Leave it empty to use the "
+        "address derived from this Nextcloud."
+    )
+    assert len(max(old.split(), key=len)) > MAX_DESCRIPTION_WORD
 
 
 @pytest.mark.anyio
