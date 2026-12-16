@@ -19,6 +19,7 @@
 - `files_update` no longer accepts a stale ETag from the same second: Nextcloud keeps a file's ETag when a second write lands in the same second, so the update is refused while the file's last change falls into the server's current second. Re-read the file and retry a second later.
 - Admin form: the description of "Public address of this connector" no longer runs out of the content area below 480 px.
 - With a static bearer token (`NC_MCP_STATIC_BEARER`), the server no longer causes an `MCPDeprecationWarning` about `validate_token_resource` at start.
+- When a ChatGPT attachment cannot be downloaded from its source (TLS, connection or no answer in time), `files_upload` and `files_update` say so and ask the user to attach the file again, instead of reporting that Nextcloud could not be reached. The message names neither the host nor the link.
 
 ### Changed
 

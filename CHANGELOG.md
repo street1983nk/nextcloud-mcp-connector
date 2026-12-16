@@ -104,6 +104,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   refused. They are named exactly, next to `oaisdmntprdenmarkeast.blob.core.windows.net` and
   `*.oaiusercontent.com`; there is still no rule for other accounts under
   `blob.core.windows.net`, which anyone can register.
+- When the download of a ChatGPT attachment fails on the way to its source (TLS, the
+  connection, or a source that does not answer in time), `files_upload` and `files_update`
+  now say that the attachment could not be downloaded and ask the user to attach the file
+  again, instead of reporting that Nextcloud could not be reached. The message names neither
+  the host nor the link of the attachment.
 - The description of the field "Public address of this connector" in the admin form no longer
   runs out of the content area below 480 px: it gives the example address in two parts that
   wrap, the address of the Nextcloud and the app path `/exapps/mcp_connector`. Measured on

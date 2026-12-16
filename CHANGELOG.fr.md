@@ -121,6 +121,12 @@ dans [CHANGELOG.md](CHANGELOG.md).
   `oaisdmntprdenmarkeast.blob.core.windows.net` et de `*.oaiusercontent.com` ; il n'y a
   toujours aucune règle pour les autres comptes sous `blob.core.windows.net`, que n'importe
   qui peut enregistrer.
+- Lorsque le téléchargement d'une pièce jointe ChatGPT échoue en chemin vers sa source (TLS,
+  la connexion ou une source qui ne répond pas à temps), `files_upload` et `files_update`
+  indiquent désormais que la pièce jointe n'a pas pu être téléchargée et invitent
+  l'assistant à demander à l'utilisateur de joindre à nouveau le fichier, au lieu de
+  signaler que Nextcloud est injoignable. Le message ne nomme ni l'hôte ni le lien de la
+  pièce jointe.
 - La description du champ « Public address of this connector » du formulaire d'administration
   ne déborde plus de la zone de contenu sous 480 px : elle donne l'adresse d'exemple en deux
   parties qui passent à la ligne, l'adresse du Nextcloud et le chemin de l'application

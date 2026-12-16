@@ -113,6 +113,11 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   abgelehnt. Sie sind genau benannt, neben `oaisdmntprdenmarkeast.blob.core.windows.net` und
   `*.oaiusercontent.com`; für andere Konten unter `blob.core.windows.net`, die jeder anlegen
   kann, gibt es weiterhin keine Regel.
+- Scheitert das Herunterladen eines ChatGPT-Anhangs auf dem Weg zu seiner Quelle (TLS, die
+  Verbindung oder eine Quelle, die nicht rechtzeitig antwortet), melden `files_upload` und
+  `files_update` jetzt, dass der Anhang nicht heruntergeladen werden konnte, und lassen den
+  Assistenten den Nutzer bitten, die Datei erneut anzuhängen, statt zu melden, Nextcloud sei
+  nicht erreichbar. Die Meldung nennt weder den Host noch den Link des Anhangs.
 - Die Beschreibung des Felds "Public address of this connector" im Admin-Formular läuft unter
   480 px nicht mehr aus dem Inhaltsbereich: Sie nennt die Beispieladresse in zwei Teilen, die
   umbrechen, die Adresse der Nextcloud und den App-Pfad `/exapps/mcp_connector`. Gemessen auf
