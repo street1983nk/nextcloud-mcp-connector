@@ -1,0 +1,559 @@
+"""Plan 41-03: a stale ETag from the same second, measured live against Nextcloud.
+
+Own program of the plan, not copied from tests/. The tool functions of the code on
+PYTHONPATH run in this process against the real Nextcloud; respx serves only the ChatGPT
+file host (p41.oaiusercontent.com), every Nextcloud request passes through. A second
+writer (browser, sync client) is simulated with a direct WebDAV PUT as the same account.
+Every check of a result reads Nextcloud directly over WebDAV (SHA-256 of the content),
+never through the connector.
+
+Cases, each pair with its own fresh file in the own folder /p41-<time>-<random>:
+  gleiche-sekunde  create, read E0 through the connector, foreign PUT at once, then
+                   files_update with E0. A pair is a collision when the ETag after the
+                   foreign PUT equals E0. groesse=gleich: foreign content of equal length,
+                   groesse=anders: of different length.
+  abstand-2s       as above, the foreign PUT 2 s after the read (control: refused).
+  legitim-1s       create, read, wait 1.1 s, files_update with that ETag (accepted).
+  legitim-schnell  create, wait 1.1 s, read, files_update twice in a row, the second with
+                   the ETag of the first answer. "kollisionen" counts the pairs whose two
+                   PUTs share the second of the Date header; abgelehnt counts the second.
+
+Counting: for gleiche-sekunde and abstand-2s, angenommen/abgelehnt/unveraendert count the
+collision pairs only (the stale case the plan is about); ohne_kollision counts the rest.
+unveraendert means the foreign content is still in the file afterwards.
+
+Signals: after the read (P1), after the foreign PUT (P2) and once more without any write
+(P3), one PROPFIND of the file and one of its version listing. A signal "unterscheidet"
+a collision when P1 != P2, and is "stabil" when P2 == P3.
+
+Usage (environment of the instance loaded, NC_MCP_USER not admin):
+  same_second.py --instanz nc34 --phase vorher --paare 20 [--kontrolle] [--readk]
+Nothing secret is printed; ETags are cut to 8 characters.
+"""
+
+import argparse
+import asyncio
+import email.utils
+import hashlib
+import io
+import json
+import os
+import secrets
+import sys
+import time
+import zipfile
+from typing import Any
+from urllib.parse import quote, unquote
+from xml.etree import ElementTree as ET
+
+import httpx
+
+MOCK_HOST = "p41.oaiusercontent.com"
+NS = {"d": "DAV:", "oc": "http://owncloud.org/ns", "nc": "http://nextcloud.org/ns"}
+SIGNAL_PROPS = (
+    ("getetag", "d:getetag"),
+    ("getlastmodified", "d:getlastmodified"),
+    ("getcontentlength", "d:getcontentlength"),
+    ("oc:fileid", "oc:fileid"),
+    ("oc:checksums", "oc:checksums"),
+    ("nc:upload_time", "nc:upload_time"),
+    ("nc:creation_time", "nc:creation_time"),
+    ("oc:size", "oc:size"),
+)
+VERSION_SIGNALS = ("versionen_anzahl", "versionen_gleiche_sekunde", "versionen_zeitpunkte")
+SIGNALS = tuple(n for n, _ in SIGNAL_PROPS) + VERSION_SIGNALS
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def cut(value: Any, n: int = 8) -> str:
+    return str(value or "").strip('"')[:n]
+
+
+def second_of(date_header: str) -> int:
+    parsed = email.utils.parsedate_to_datetime(date_header) if date_header else None
+    return int(parsed.timestamp()) if parsed else -1
+
+
+# ------------------------------------------------------------------------------------------
+# Contents: text of fixed length, and DOCX packed without compression so that two
+# variants with texts of equal length have exactly equal length.
+# ------------------------------------------------------------------------------------------
+
+
+def text_variant(tag: str, size: str = "gleich") -> str:
+    body = f"p41 Fassung {tag} " + "x" * 40 + "\n"
+    return body + ("Zusatzzeile mit anderer Laenge\n" if size == "anders" else "")
+
+
+def docx_variant(tag: str, size: str = "gleich") -> bytes:
+    from docx import Document
+
+    d = Document()
+    d.add_paragraph(f"p41 Fassung {tag}")
+    if size == "anders":
+        d.add_paragraph("Zusatzabsatz mit anderer Laenge")
+    raw = io.BytesIO()
+    d.save(raw)
+    src = zipfile.ZipFile(io.BytesIO(raw.getvalue()))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for item in src.infolist():
+            info = zipfile.ZipInfo(item.filename, date_time=(2026, 12, 16, 0, 0, 0))
+            z.writestr(info, src.read(item.filename), compress_type=zipfile.ZIP_STORED)
+    return out.getvalue()
+
+
+# ------------------------------------------------------------------------------------------
+# Direct WebDAV of the test account (the second writer and every check)
+# ------------------------------------------------------------------------------------------
+
+
+class Dav:
+    def __init__(self, base: str, user: str, password: str) -> None:
+        self.base = base.rstrip("/")
+        self.user = user
+        self.http = httpx.AsyncClient(auth=(user, password), timeout=60.0, follow_redirects=False)
+
+    def url(self, path: str) -> str:
+        return f"{self.base}/remote.php/dav/files/{quote(self.user)}{quote(path)}"
+
+    async def mkcol(self, path: str) -> int:
+        return (await self.http.request("MKCOL", self.url(path))).status_code
+
+    async def put(self, path: str, data: bytes) -> httpx.Response:
+        return await self.http.put(self.url(path), content=data)
+
+    async def get(self, path: str) -> bytes:
+        r = await self.http.get(self.url(path))
+        r.raise_for_status()
+        return r.content
+
+    async def remove(self, path: str) -> int:
+        return (await self.http.request("DELETE", self.url(path))).status_code
+
+    async def props(self, path: str) -> dict[str, str]:
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" '
+            'xmlns:nc="http://nextcloud.org/ns"><d:prop>'
+            + "".join(f"<{tag}/>" for _, tag in SIGNAL_PROPS)
+            + "</d:prop></d:propfind>"
+        )
+        r = await self.http.request("PROPFIND", self.url(path), content=body, headers={"Depth": "0"})
+        if r.status_code != 207:
+            raise RuntimeError(f"PROPFIND {r.status_code}")
+        out: dict[str, str] = {}
+        for resp in ET.fromstring(r.content).findall("d:response", NS):
+            for ps in resp.findall("d:propstat", NS):
+                status = ps.findtext("d:status", "", NS)
+                for name, tag in SIGNAL_PROPS:
+                    el = ps.find(f"d:prop/{tag}", NS)
+                    if el is None:
+                        continue
+                    if "200" not in status:
+                        out.setdefault(name, "<fehlt>")
+                        continue
+                    text = (el.text or "").strip()
+                    if not text and len(el):
+                        text = "|".join((c.text or "").strip() for c in el.iter() if c is not el)
+                    out[name] = text
+        return out
+
+    async def versions(self, fileid: str) -> list[dict[str, str]]:
+        url = f"{self.base}/remote.php/dav/versions/{quote(self.user)}/versions/{fileid}"
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/>'
+            "<d:getcontentlength/><d:getetag/></d:prop></d:propfind>"
+        )
+        r = await self.http.request("PROPFIND", url, content=body, headers={"Depth": "1"})
+        if r.status_code != 207:
+            return [{"fehler": str(r.status_code)}]
+        out = []
+        for resp in ET.fromstring(r.content).findall("d:response", NS):
+            href = unquote(resp.findtext("d:href", "", NS)).rstrip("/")
+            seg = href.rsplit("/", 1)[-1]
+            if seg == str(fileid):
+                continue  # the collection itself
+            out.append(
+                {
+                    "seg": seg,
+                    "lastmod": resp.findtext(".//d:getlastmodified", "", NS),
+                    "len": resp.findtext(".//d:getcontentlength", "", NS),
+                    "etag": resp.findtext(".//d:getetag", "", NS),
+                }
+            )
+        return out
+
+    async def snapshot(self, path: str) -> dict[str, str]:
+        p = await self.props(path)
+        vl = await self.versions(p.get("oc:fileid", ""))
+        if vl and "fehler" in vl[0]:
+            p["versionen_anzahl"] = f"<fehler {vl[0]['fehler']}>"
+            p["versionen_gleiche_sekunde"] = "<fehler>"
+            p["versionen_zeitpunkte"] = "<fehler>"
+        else:
+            p["versionen_anzahl"] = str(len(vl))
+            p["versionen_gleiche_sekunde"] = str(
+                sum(1 for v in vl if v["lastmod"] == p.get("getlastmodified"))
+            )
+            p["versionen_zeitpunkte"] = ",".join(sorted(v["seg"] for v in vl))
+        p["_versions"] = json.dumps(vl)
+        return p
+
+    async def trash_purge(self, name: str) -> int:
+        body = (
+            '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+            "<d:prop><nc:trashbin-filename/></d:prop></d:propfind>"
+        )
+        url = f"{self.base}/remote.php/dav/trashbin/{quote(self.user)}/trash"
+        r = await self.http.request("PROPFIND", url, content=body, headers={"Depth": "1"})
+        n = 0
+        for resp in ET.fromstring(r.content).findall("d:response", NS):
+            fn = resp.find(".//nc:trashbin-filename", NS)
+            if fn is not None and fn.text == name:
+                href = resp.findtext("d:href", "", NS)
+                if (await self.http.request("DELETE", f"{self.base}{href}")).status_code in (204, 200):
+                    n += 1
+        return n
+
+
+# ------------------------------------------------------------------------------------------
+# The connector in this process
+# ------------------------------------------------------------------------------------------
+
+
+class Connector:
+    def __init__(self, base: str, user: str, password: str, attachments: dict[str, bytes]) -> None:
+        from mcp_connector.config import normalize_base_url
+        from mcp_connector.nextcloud import NcClients
+        from mcp_connector.nextcloud.credentials import Credentials
+
+        self.base = normalize_base_url(base)
+        self.put_dates: list[str] = []
+        self.all_dates: list[str] = []
+
+        async def hook(response: httpx.Response) -> None:
+            self.all_dates.append(response.headers.get("date", ""))
+            if response.request.method == "PUT":
+                self.put_dates.append(response.headers.get("date", ""))
+
+        self._http = httpx.AsyncClient(
+            follow_redirects=False, timeout=60.0, event_hooks={"response": [hook]}
+        )
+        self._creds = Credentials(base_url=self.base, user=user, secret=password)
+        self._nc = NcClients
+        self.attachments = attachments
+
+    @property
+    def clients(self):
+        return self._nc(client=self._http, creds=self._creds)
+
+    def mock(self):
+        import respx
+
+        m = respx.mock(assert_all_called=False)
+        m.route(host=httpx.URL(self.base).host).pass_through()
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            data = self.attachments[request.url.path.rsplit("/", 1)[-1]]
+            return httpx.Response(200, content=data, headers={"Content-Length": str(len(data))})
+
+        m.route(host=MOCK_HOST).mock(side_effect=serve)
+        return m
+
+    async def etag(self, weg: str, path: str) -> str:
+        from mcp_connector.tools import files as files_tools
+
+        if weg == "text":
+            r = await files_tools.read(self.clients, path=path)
+        else:
+            r = await files_tools.download(self.clients, path=path, offset=0)
+        return r["etag"]
+
+    async def update(self, weg: str, path: str, etag: str, payload: bytes) -> tuple[str, str]:
+        """Returns (ergebnis, new etag or message)."""
+        from mcp_connector.errors import ConflictError, ToolError
+        from mcp_connector.tools import files as files_tools
+
+        try:
+            if weg == "text":
+                r = await files_tools.update(
+                    self.clients, path=path, content=payload.decode("utf-8"), etag=etag
+                )
+            else:
+                name = f"{secrets.token_hex(4)}.docx"
+                self.attachments[name] = payload
+                r = await files_tools.update_attachment(
+                    self.clients,
+                    path=path,
+                    etag=etag,
+                    download_url=f"https://{MOCK_HOST}/f/{name}?sig=p41",
+                    file_id="file-p41",
+                    mime_type="",
+                )
+            return "angenommen", r.get("etag", "")
+        except ConflictError as e:
+            return "abgelehnt", str(e)[:160]
+        except ToolError as e:
+            return "fehler", str(e)[:160]
+
+
+# ------------------------------------------------------------------------------------------
+# Cases
+# ------------------------------------------------------------------------------------------
+
+
+def payload(weg: str, tag: str, size: str = "gleich") -> bytes:
+    return text_variant(tag, size).encode("utf-8") if weg == "text" else docx_variant(tag, size)
+
+
+async def at_second_start() -> None:
+    while time.time() % 1.0 > 0.03:
+        await asyncio.sleep(0.005)
+
+
+class Run:
+    def __init__(self, args, dav: Dav, con: Connector) -> None:
+        self.args = args
+        self.dav = dav
+        self.con = con
+        self.folder = f"/p41-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+        self.n = 0
+        self.lines: list[str] = []
+        self.signal_rows: list[tuple[dict[str, str], dict[str, str], dict[str, str]]] = []
+        self.details = 0
+        self.anomalies = 0
+
+    def out(self, line: str) -> None:
+        print(line, flush=True)
+        self.lines.append(line)
+
+    def fresh(self, weg: str) -> str:
+        self.n += 1
+        ext = "txt" if weg == "text" else "docx"
+        return f"{self.folder}/f{self.n:03d}.{ext}"
+
+    def collided(self, e0: str, after: str) -> bool:
+        same = after == e0
+        return (not same) if self.args.kontrolle else same
+
+    async def stale(self, weg: str, size: str, wait: float, with_signals: bool) -> dict[str, int]:
+        c = {"paare": 0, "kollisionen": 0, "angenommen": 0, "abgelehnt": 0, "unveraendert": 0,
+             "ohne_kollision": 0, "fehler": 0, "update_in_sekunde": 0}
+        for _ in range(self.args.paare):
+            path = self.fresh(weg)
+            a, b, own = payload(weg, "A"), payload(weg, "B", size), payload(weg, "C")
+            if wait == 0:
+                await at_second_start()
+            r0 = await self.dav.put(path, a)
+            e0 = await self.con.etag(weg, path)
+            p1 = await self.dav.snapshot(path) if with_signals else {}
+            if wait:
+                await asyncio.sleep(wait)
+            rb = await self.dav.put(path, b)
+            if rb.status_code not in (201, 204):
+                raise RuntimeError(f"foreign PUT {rb.status_code}")
+            eb = rb.headers.get("oc-etag", "") or rb.headers.get("etag", "")
+            p2 = await self.dav.snapshot(path) if with_signals else {}
+            p3 = await self.dav.snapshot(path) if with_signals else {}
+            self.con.all_dates.clear()
+            result, info = await self.con.update(weg, path, e0, own)
+            first_date = self.con.all_dates[0] if self.con.all_dates else ""
+            final = await self.dav.get(path)
+            c["paare"] += 1
+            if result == "fehler":
+                c["fehler"] += 1
+                self.out(f"ANOMALIE weg={weg} fall=stale wait={wait} meldung={info!r}")
+                self.anomalies += 1
+            same_second = second_of(r0.headers.get("date", "")) == second_of(rb.headers.get("date", ""))
+            mtime = second_of(p2.get("getlastmodified", "")) if p2 else second_of(rb.headers.get("date", ""))
+            if self.collided(e0, eb):
+                c["kollisionen"] += 1
+                c["update_in_sekunde"] += second_of(first_date) == mtime
+            if self.collided(e0, eb) or wait > 0:
+                # the stale case counts the collisions; the 2 s control counts every pair
+                c[result] = c.get(result, 0) + 1
+                c["unveraendert"] += sha(final) == sha(b)
+            if self.collided(e0, eb):
+                if with_signals:
+                    self.signal_rows.append((p1, p2, p3))
+                    if self.details < 4:
+                        self.details += 1
+                        self.out(
+                            f"DETAIL weg={weg} groesse={size} e0={cut(e0)} nach_fremd={cut(eb)} "
+                            f"date_gleich={'ja' if same_second else 'nein'} "
+                            f"lastmod_p1={p1.get('getlastmodified')!r} lastmod_p2={p2.get('getlastmodified')!r} "
+                            f"versionen_p1={_vshort(p1)} versionen_p2={_vshort(p2)} ergebnis={result}"
+                        )
+            else:
+                c["ohne_kollision"] += 1
+        return c
+
+    async def legit_1s(self, weg: str) -> dict[str, int]:
+        c = {"paare": 0, "kollisionen": 0, "angenommen": 0, "abgelehnt": 0, "unveraendert": 0,
+             "ohne_kollision": 0, "fehler": 0}
+        for _ in range(self.args.paare):
+            path = self.fresh(weg)
+            own = payload(weg, "C")
+            await self.dav.put(path, payload(weg, "A"))
+            e0 = await self.con.etag(weg, path)
+            await asyncio.sleep(1.1)
+            result, info = await self.con.update(weg, path, e0, own)
+            c["paare"] += 1
+            c[result] = c.get(result, 0) + 1
+            if result != "angenommen":
+                self.out(f"ANOMALIE weg={weg} fall=legitim-1s ergebnis={result} meldung={info!r}")
+                self.anomalies += 1
+            c["unveraendert"] += sha(await self.dav.get(path)) != sha(own)
+        return c
+
+    async def legit_fast(self, weg: str) -> dict[str, int]:
+        c = {"paare": 0, "kollisionen": 0, "angenommen": 0, "abgelehnt": 0, "unveraendert": 0,
+             "ohne_kollision": 0, "fehler": 0, "erster_abgelehnt": 0}
+        for _ in range(self.args.paare):
+            path = self.fresh(weg)
+            first, second = payload(weg, "C"), payload(weg, "D")
+            await self.dav.put(path, payload(weg, "A"))
+            await asyncio.sleep(1.1)
+            e0 = await self.con.etag(weg, path)
+            await at_second_start()
+            self.con.put_dates.clear()
+            r1, e1 = await self.con.update(weg, path, e0, first)
+            c["paare"] += 1
+            if r1 != "angenommen":
+                c["erster_abgelehnt"] += 1
+                self.out(f"ANOMALIE weg={weg} fall=legitim-schnell erster={r1} meldung={e1!r}")
+                self.anomalies += 1
+                continue
+            first_put = second_of(self.con.put_dates[0]) if self.con.put_dates else -2
+            self.con.all_dates.clear()
+            r2, info = await self.con.update(weg, path, e1, second)
+            # The first answer of the second call: refused calls send no PUT at all.
+            if self.con.all_dates and second_of(self.con.all_dates[0]) == first_put:
+                c["kollisionen"] += 1
+            c[r2] = c.get(r2, 0) + 1
+            if r2 == "fehler":
+                self.out(f"ANOMALIE weg={weg} fall=legitim-schnell zweiter=fehler meldung={info!r}")
+                self.anomalies += 1
+            c["unveraendert"] += sha(await self.dav.get(path)) != sha(second)
+        return c
+
+    def line(self, weg: str, fall: str, size: str, c: dict[str, int]) -> None:
+        extra = f" ohne_kollision={c['ohne_kollision']}"
+        if "update_in_sekunde" in c and fall == "gleiche-sekunde":
+            extra += f" update_in_sekunde={c['update_in_sekunde']}"
+        if c.get("fehler"):
+            extra += f" fehler={c['fehler']}"
+        if "erster_abgelehnt" in c:
+            extra += f" erster_abgelehnt={c['erster_abgelehnt']}"
+        self.out(
+            f"LIVE {self.args.instanz} phase={self.args.phase} weg={weg} fall={fall} groesse={size} "
+            f"paare={c['paare']} kollisionen={c['kollisionen']} angenommen={c['angenommen']} "
+            f"abgelehnt={c['abgelehnt']} unveraendert={c['unveraendert']}{extra}"
+        )
+
+    def signal_table(self) -> None:
+        rows = self.signal_rows
+        for name in SIGNALS:
+            differs = sum(1 for p1, p2, _ in rows if p1.get(name) != p2.get(name))
+            stable = sum(1 for _, p2, p3 in rows if p2.get(name) == p3.get(name))
+            sample = rows[0][1].get(name, "<fehlt>") if rows else ""
+            if name == "getetag":
+                sample = cut(sample)
+            self.out(
+                f"SIGNAL {name} unterscheidet={differs} von {len(rows)} "
+                f"stabil_ohne_schreiben={stable} von {len(rows)} beispiel={sample[:40]!r}"
+            )
+
+    async def readk(self) -> None:
+        from mcp_connector.tools import files as files_tools
+        from mcp_connector.tools import notes as notes_tools
+
+        txt = f"{self.folder}/readk.txt"
+        dx = f"{self.folder}/readk.docx"
+        await self.dav.put(txt, b"p41 readk text\n")
+        await self.dav.put(dx, docx_variant("R"))
+        answers = [
+            await files_tools.read(self.con.clients, path=txt),
+            await files_tools.read_as_markdown(self.con.clients, path=dx),
+        ]
+        title = f"p41-{secrets.token_hex(3)}"
+        note = await notes_tools.create(self.con.clients, title=title, content="p41 readk note")
+        answers.append(await notes_tools.read(self.con.clients, note_id=str(note["id"])))
+        text = sum(1 for a in answers if "text" in a)
+        content = sum(1 for a in answers if "content" in a)
+        # The note is a file in the Notes folder of the account (no category given).
+        gone = await self.dav.remove(f"/Notes/{note['title']}.md")
+        purged = await self.dav.trash_purge(f"{note['title']}.md")
+        self.out(f"LIVE {self.args.instanz} readk text={text} content={content}")
+        self.out(f"READK notiz_geloescht={gone} papierkorb_geleert={purged}")
+
+    async def cleanup(self) -> None:
+        assert self.folder.startswith("/p41-") and self.folder.count("/") == 1, self.folder
+        status = await self.dav.remove(self.folder)
+        purged = await self.dav.trash_purge(self.folder.lstrip("/"))
+        ok = status in (204, 200)
+        self.out(
+            f"CLEANUP ordner={self.folder} geloescht={'ja' if ok else 'nein'} "
+            f"status={status} papierkorb_geleert={purged}"
+        )
+
+
+def _vshort(p: dict[str, str]) -> str:
+    vl = json.loads(p.get("_versions", "[]"))
+    return "[" + ";".join(f"{v.get('seg')}:{v.get('len')}" for v in vl) + "]"
+
+
+async def main_async(args) -> int:
+    url = os.environ["NC_MCP_URL"]
+    user = os.environ["NC_MCP_USER"]
+    assert user and user != "admin", "the run uses a normal account, never admin"
+    password = os.environ["NC_MCP_APP_PASSWORD"]
+    os.environ["NC_MCP_FILES_UPDATE"] = "on"
+    os.environ["NC_MCP_FILES_UPDATE_ATTACHMENT"] = "on"
+    import mcp_connector
+
+    dav = Dav(url, user, password)
+    con = Connector(url, user, password, {})
+    run = Run(args, dav, con)
+    run.out(f"IMPORTPFAD {mcp_connector.__file__}")
+    if await dav.mkcol(run.folder) != 201:
+        raise SystemExit("MKCOL failed")
+    run.out(f"ORDNER {run.folder} angelegt")
+    try:
+        with con.mock():
+            if args.kontrolle:
+                c = await run.stale("text", "gleich", 2.0, False)
+                run.line("text", "abstand-2s", "gleich", c)
+                hit = c["kollisionen"] > 0 and c["abgelehnt"] > 0
+                run.out(f"KONTROLLE same_second kontrolle={'erkannt' if hit else 'nicht-erkannt'}")
+            else:
+                for weg in ("text", "anhang"):
+                    for size in ("gleich", "anders"):
+                        run.line(weg, "gleiche-sekunde", size, await run.stale(weg, size, 0.0, True))
+                    run.line(weg, "abstand-2s", "gleich", await run.stale(weg, "gleich", 2.0, False))
+                    run.line(weg, "legitim-1s", "gleich", await run.legit_1s(weg))
+                    run.line(weg, "legitim-schnell", "gleich", await run.legit_fast(weg))
+                run.signal_table()
+                if args.readk:
+                    await run.readk()
+    finally:
+        await run.cleanup()
+    run.out(f"ANOMALIEN {args.instanz} phase={args.phase} anzahl={run.anomalies}")
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--instanz", required=True, choices=["nc34", "nc35"])
+    p.add_argument("--phase", required=True, choices=["vorher", "nachher"])
+    p.add_argument("--paare", type=int, default=20)
+    p.add_argument("--kontrolle", action="store_true")
+    p.add_argument("--readk", action="store_true")
+    return asyncio.run(main_async(p.parse_args()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

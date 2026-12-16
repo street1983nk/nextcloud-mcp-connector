@@ -1,0 +1,218 @@
+# 41-03 ETAG-01: veraltetes ETag aus derselben Sekunde (AR-39-04), Messung, Entscheid, Gegenmittel, Gegenmessung (2026-12-16)
+# Messprogramm: raw/41-03-same_second.py.txt (eigener Code, nicht aus tests/), Werkzeugfunktionen im eigenen Prozess gegen die echte Nextcloud, respx nur für p41.oaiusercontent.com, zweiter Schreiber per direktem WebDAV-PUT desselben Kontos, jede Prüfung per WebDAV (SHA-256), nie über den Connector.
+# Zählweise: gleiche-sekunde zählt angenommen/abgelehnt/unveraendert nur über die Kollisionen (ETag nach dem fremden PUT gleich E0); abstand-2s zählt über alle Paare; legitim-schnell: kollisionen = Paare, deren zwei PUTs dieselbe Date-Sekunde tragen, abgelehnt = zweites Schreiben abgelehnt; update_in_sekunde = Kollisionen, deren erste Antwort im files_update dieselbe Date-Sekunde trägt wie getlastmodified der Datei.
+BUDGET 41-03 vorher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0
+TOOLS vorher standard_sha=3ee88ed41d59f79dc82f509b014fe7a410a579ad08b8fe9394c686c512f426db alle_sha=e25713f4b7efd7d6a8740aa612c96793ba87fe10846dc771af20cb09d2ca3938 standard_anzahl=28 alle_anzahl=35 (eigene Serialisierung json.dumps sort_keys ensure_ascii=False, daher andere SHA als in 41-02; Vergleich nur innerhalb dieses Plans)
+== Task 1: Fehlfall live nachstellen, NC34, Code am Start-Commit c51c8722
+DOCKER fremd=0 laufend=0 (Docker Desktop erst gestartet; alle Container beendet, Fremdcontainer findling-*, gameworld-*, n8n-* nicht angefasst)
+RAM frei_kib=4187320 schwelle=4194304 ergebnis=rot ABWEICHUNG: der erste Start lief im selben Befehl trotz 7 MiB unter der Schwelle (Docker Desktop war gerade hochgefahren); bemerkt, Stapel sofort gestoppt, Rettungsweg nach 38-RULES 5 bei leerem Docker (drop_caches, compact_memory)
+RAM frei_kib=5381288 schwelle=4194304 ergebnis=ok (nach Rettungsweg, leeres Docker); Start erneut, nach dem Start frei_kib=5053024
+START NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml up -d --wait exit=0 (HP_SHARED_KEY per set -a aus .env.exapp, nicht ausgegeben; fünf Dienste, kein ExApp-Container gestartet)
+NC-VERSION nc34 ist=34.0.3 (occ status version=34.0.3.2 installed=true maintenance=false); files_versions=1.27.0 notes=6.1.1 systemtags=1.24.0
+BOOTSTRAP keiner: die Messung ruft die Werkzeugfunktionen im eigenen Prozess (Muster 40-04 inprocess) mit dem App-Passwort des Testkontos; die ExApp-Kette wird für ETAG-01 nicht gebraucht, die alte Registrierung (NC35-Container, Notiz 14.12.) blieb unberührt
+GEHEIM dateien=2 treffer=0 (Positivkontrolle: gepflanzte 12 Zeichen des App-Passworts erkannt, treffer=1)
+RAUCHTEST paare=2 alle Fälle liefen, ordner /p41-20261216-081140-6d9a61 gelöscht und Papierkorb geleert (nicht gezählt)
+ORDNER /p41-20261216-081406-0dc41b angelegt
+DETAIL weg=text groesse=gleich e0=072642bd nach_fremd=072642bd date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:14:07 GMT' lastmod_p2='Wed, 16 Dec 2026 07:14:07 GMT' versionen_p1=[1797405247:55] versionen_p2=[1797405247:55] ergebnis=angenommen
+DETAIL weg=text groesse=gleich e0=9df4c7ab nach_fremd=9df4c7ab date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:14:08 GMT' lastmod_p2='Wed, 16 Dec 2026 07:14:08 GMT' versionen_p1=[1797405248:55] versionen_p2=[1797405248:55] ergebnis=angenommen
+DETAIL weg=text groesse=gleich e0=3fc3c565 nach_fremd=3fc3c565 date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:14:10 GMT' lastmod_p2='Wed, 16 Dec 2026 07:14:10 GMT' versionen_p1=[1797405250:55] versionen_p2=[1797405250:55] ergebnis=angenommen
+DETAIL weg=text groesse=gleich e0=00f11012 nach_fremd=00f11012 date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:14:11 GMT' lastmod_p2='Wed, 16 Dec 2026 07:14:11 GMT' versionen_p1=[1797405251:55] versionen_p2=[1797405251:55] ergebnis=angenommen
+LIVE nc34 phase=vorher weg=text fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=vorher weg=text fall=gleiche-sekunde groesse=anders paare=20 kollisionen=19 angenommen=19 abgelehnt=0 unveraendert=0 ohne_kollision=1 update_in_sekunde=19
+LIVE nc34 phase=vorher weg=text fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc34 phase=vorher weg=text fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc34 phase=vorher weg=text fall=legitim-schnell groesse=gleich paare=20 kollisionen=19 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 erster_abgelehnt=0
+LIVE nc34 phase=vorher weg=anhang fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=vorher weg=anhang fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=vorher weg=anhang fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc34 phase=vorher weg=anhang fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc34 phase=vorher weg=anhang fall=legitim-schnell groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 erster_abgelehnt=0
+SIGNAL getetag unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='072642bd'
+SIGNAL getlastmodified unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='Wed, 16 Dec 2026 07:14:07 GMT'
+SIGNAL getcontentlength unterscheidet=39 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL oc:fileid unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='4476'
+SIGNAL oc:checksums unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='<fehlt>'
+SIGNAL nc:upload_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797405247'
+SIGNAL nc:creation_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='0'
+SIGNAL oc:size unterscheidet=39 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL versionen_anzahl unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_gleiche_sekunde unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_zeitpunkte unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797405247'
+LIVE nc34 readk text=3 content=0
+READK notiz_geloescht=405 papierkorb_geleert=0
+CLEANUP ordner=/p41-20261216-081406-0dc41b geloescht=ja status=204 papierkorb_geleert=1
+ANOMALIEN nc34 phase=vorher anzahl=0
+ORDNER /p41-20261216-082015-69f4dd angelegt
+LIVE nc34 phase=vorher weg=text fall=abstand-2s groesse=gleich paare=3 kollisionen=3 angenommen=0 abgelehnt=3 unveraendert=3 ohne_kollision=0
+KONTROLLE same_second kontrolle=erkannt
+CLEANUP ordner=/p41-20261216-082015-69f4dd geloescht=ja status=204 papierkorb_geleert=1
+ANOMALIEN nc34 phase=vorher anzahl=0
+READK nachtrag: die Notiz-Löschung über die Notes-API antwortete 405 (falscher Weg im Messprogramm); die Notiz /Notes/p41-46eda8.md danach per WebDAV gelöscht (204) und aus dem Papierkorb entfernt (204), Nachkontrolle REST 0; Messprogramm löscht seither per WebDAV
+BEFUND nc34: Nextcloud behält das ETag bei einem zweiten Schreibvorgang derselben Sekunde auch bei ANDERER Größe (groesse=anders: 39 von 40 Paaren kollidiert, 1 Paar lief in die nächste Sekunde); getlastmodified, fileid, upload_time, creation_time, checksums (fehlt) und die Versionsliste (keine neue Version, Eintrag mit dem Zeitpunkt der aktuellen Fassung) unterscheiden keine Kollision; nur getcontentlength und oc:size unterscheiden, und nur bei anderer Größe (39 von 79)
+FEHLFALL nc34 nachgestellt=ja weg_text=20/20 weg_anhang=20/20 (groesse=gleich, angenommen/kollisionen; groesse=anders text 19/19, anhang 20/20)
+DOCKER zwischen eigene=0 (docker compose -f compose.exapp.yml stop exit=0, docker ps leer)
+== Task 2: Entscheid vor dem ersten Code
+KANDIDAT V1 signal=keins tragfähig=nein: keine Eigenschaft unterscheidet eine Kollision gleicher Größe (getetag, getlastmodified, fileid, upload_time, creation_time, checksums je 0 von 79; Versionsliste 0 von 79, Nextcloud legt bei gleicher Sekunde keine Version an); getcontentlength/oc:size unterscheiden nur Kollisionen anderer Größe (39 von 79) und decken groesse=gleich nie
+KANDIDAT V2 signal=getlastmodified gegen Date derselben PROPFIND-Antwort tragfähig=ja: Ablehnung, solange die letzte Änderung in der laufenden Server-Sekunde liegt (oder danach); gemessen lag bei 79 von 79 Kollisionen die erste Antwort des files_update in derselben Sekunde wie getlastmodified (update_in_sekunde 20+19+20+20)
+KANDIDAT V3 inhaltsbindung ausgeschlossen (änderte die sichtbare ETag-Form, 41-RULES G); nicht nötig, weil V2 trägt
+KANDIDAT kombiniert V2+Größe verworfen: Größe deckt nichts, was V2 nicht schon deckt, und kostet nichts weniger
+ENTSCHEID etag variante=V2 signal=getlastmodified+Date k1=ja k2=ja k3=39/40 erwartet (legitim-schnell vorher: zweites Schreiben in derselben Sekunde 19/20 text, 20/20 anhang; Ablehnung ist vorübergehend, nach einer Sekunde neu lesen und schreiben geht) k4=ja k5=fail-closed (Date oder getlastmodified fehlt oder unlesbar: ToolError ohne PUT; Fehler der PROPFIND wie bisher vor jedem PUT) k6=0 anfragen (beide Zeiten aus der vorhandenen PROPFIND-Antwort) begruendung=einziges gemessenes Unterscheidungsmerkmal ist die Zeit; fail-closed, ohne Zusatzanfrage, ohne neue Meldung, vorübergehend statt dauerhaft wie eine Versionsprüfung
+RESTGRENZE V2: ein files_update, das erst in einer späteren Sekunde ankommt, mit einem ETag, das in derselben Sekunde gelesen wurde wie ein zweiter Schreibvorgang, geht weiter durch; Nextcloud liefert kein Merkmal dafür. Auch ein Proxy, der Date mit einer anderen Uhr setzt, verschiebt das Fenster.
+RED 41-03 fehlgeschlagen=9 bestanden=6 gesammelt=15 (Fortschritt FFF...F...FFFFF; die neun Ablehnungs-, Fehlerzweig- und Ununterscheidbarkeitsfälle scheitern, weil ohne Zweitprüfung der PUT-Weg weiterläuft; die sechs bestandenen sind die Legitim-Fälle und die PROPFIND-Fehlerzweige, die schon vorher vor jedem PUT stoppen)
+GREEN 41-03 passed=136 (tests/unit/test_files_update_same_second.py 15 + tests/unit/test_files_upload.py 121, -p no:xdist, Summenzeile mit -o addopts="")
+UMSETZUNG _update_preconditions: nach dem ETag-Vergleich _changed_this_second(info); dav.stat liefert zusätzlich server_date (Date-Header derselben Antwort), keine neue Anfrage; Ablehnung mit _update_conflict(target), fehlende oder unlesbare Zeit: ToolError ohne PUT; der Anhang-Weg erbt die Prüfung in beiden Aufrufen
+TESTANPASSUNG tests/unit/test_files_upload.py::_update_stat_xml-Aufrufstellen (14, über SERVER_CLOCK) grund=die gemockten Stat-Antworten hatten keinen Date-Header, den jeder echte Server sendet; ohne ihn stoppt das Update jetzt absichtlich (fail-closed); Date liegt 5 s nach getlastmodified, keine Prüfung gelockert, keine Erwartung geändert
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_replaces_text_file_with_caller_etag grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_without_version_listing_reports_versioned_unknown grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_stale_etag_is_refused_before_any_write grund=Date-Header in der Stat-Antwort (Test lief auch ohne, Anpassung der Einheitlichkeit halber)
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_lost_race_after_matching_read_is_one_conflict grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_quotes_a_bare_etag_token grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::_stat_route grund=Date-Header; trägt alle Anhang-Tests, die diesen Helfer nutzen
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_rechecks_the_etag_after_the_download grund=Date-Header in beiden Stat-Antworten
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_replaces_a_generic_existing_type_by_its_extension grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_replaces_a_text_file_and_keeps_its_parameters grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_refuses_bytes_of_another_type_and_writes_nothing grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_refuses_an_existing_type_without_a_signature_before_any_download grund=Date-Header in der Stat-Antwort
+TESTANPASSUNG tests/unit/test_files_upload.py::test_update_attachment_conflicts_when_the_type_of_the_file_changes_during_the_download grund=Date-Header in beiden Stat-Antworten
+BEFUND echo-wächter: der erste Entwurf nannte den Pfad in der Fehlermeldung über den Parameter target; tests/unit/test_echo_rule_guard.py meldete eine nicht freigegebene Zitierstelle; gelöst in files.py (Meldung ohne Pfad), der Wächter blieb unverändert
+TOOLS nachher standard_sha=3ee88ed41d59f79dc82f509b014fe7a410a579ad08b8fe9394c686c512f426db alle_sha=e25713f4b7efd7d6a8740aa612c96793ba87fe10846dc771af20cb09d2ca3938 standard_anzahl=28 alle_anzahl=35
+TOOLS nachher gleich_vorher=ja
+BUDGET 41-03 nachher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0 gleich_vorher=ja
+NEBENPUNKT audit-grund=nicht-mitgeloest grund=keine vorhandene Konstante passt (veraltetes ETag ist weder unknown_id noch permission_denied noch guard_tripped; die zwölf Gründe in errors.py sind eingefroren, ein dreizehnter ist laut Kommentar eine Entscheidung für ein Review)
+DASH 41-03 task2 positivkontrolle=erkannt treffer=0 dateien=files.py,dav.py,test_files_update_same_second.py,test_files_upload.py
+== Task 3: Gegenmessung NC34 und NC35
+DOCKER fremd=0 laufend=0 RAM frei_kib=4958184 schwelle=4194304 ergebnis=ok (vor NC34 nachher)
+NC-VERSION nc34 ist=34.0.3 (occ status 34.0.3.2), Code HEAD 7b3ed19b
+ORDNER /p41-20261216-083855-7dc816 angelegt
+LIVE nc34 phase=nachher weg=text fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=nachher weg=text fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=nachher weg=text fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc34 phase=nachher weg=text fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc34 phase=nachher weg=text fall=legitim-schnell groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 erster_abgelehnt=0
+LIVE nc34 phase=nachher weg=anhang fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=19 angenommen=0 abgelehnt=19 unveraendert=19 ohne_kollision=1 update_in_sekunde=19
+LIVE nc34 phase=nachher weg=anhang fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc34 phase=nachher weg=anhang fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc34 phase=nachher weg=anhang fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc34 phase=nachher weg=anhang fall=legitim-schnell groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 erster_abgelehnt=0
+SIGNAL getetag unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='5acd410b'
+SIGNAL getlastmodified unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='Wed, 16 Dec 2026 07:38:56 GMT'
+SIGNAL getcontentlength unterscheidet=40 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL oc:fileid unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='4929'
+SIGNAL oc:checksums unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='<fehlt>'
+SIGNAL nc:upload_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797406736'
+SIGNAL nc:creation_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='0'
+SIGNAL oc:size unterscheidet=40 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL versionen_anzahl unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_gleiche_sekunde unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_zeitpunkte unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797406736'
+CLEANUP ordner=/p41-20261216-083855-7dc816 geloescht=ja status=204 papierkorb_geleert=1
+ANOMALIEN nc34 phase=nachher anzahl=0
+DETAIL weg=text groesse=gleich e0=5acd410b nach_fremd=5acd410b date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:38:56 GMT' lastmod_p2='Wed, 16 Dec 2026 07:38:56 GMT' versionen_p1=[1797406736:55] versionen_p2=[1797406736:55] ergebnis=abgelehnt
+DETAIL weg=text groesse=gleich e0=cf97ac63 nach_fremd=cf97ac63 date_gleich=ja lastmod_p1='Wed, 16 Dec 2026 07:38:57 GMT' lastmod_p2='Wed, 16 Dec 2026 07:38:57 GMT' versionen_p1=[1797406737:55] versionen_p2=[1797406737:55] ergebnis=abgelehnt
+ZAEHLWEISE nc34 nachher legitim-schnell: kollisionen=0 ist ein Artefakt der Zählung über zwei PUT-Date-Werte (das abgelehnte zweite Update sendet keinen PUT); das Programm zählt seither die erste Antwort des zweiten Aufrufs gegen die Sekunde des ersten PUT (NC35-Lauf). Maßgeblich ist abgelehnt=20 von 20 je Weg
+DOCKER nc34 gestoppt (docker compose -f compose.exapp.yml stop exit=0), docker ps leer, danach RAM frei_kib=4355244 ergebnis=ok
+START nc35: docker start nc35-nc nc35-caddy (nur Nextcloud und Proxy, keine ExApp), health=healthy
+NC-VERSION nc35 ist=35.0.0 (occ status 35.0.0.10); files_versions=2.0.0-dev.0 notes=6.1.0
+WORKTREE vorher angelegt=ja entfernt=ja (git worktree add --detach <scratch>/p41/vorher c51c8722, IMPORTPFAD des Laufs im Hilfs-Worktree belegt, _changed_this_second dort 0 Treffer; danach git worktree remove, Liste ohne den Pfad)
+ORDNER /p41-20261216-084522-a43774 angelegt
+LIVE nc35 phase=vorher weg=text fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=vorher weg=text fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=vorher weg=text fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc35 phase=vorher weg=text fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc35 phase=vorher weg=text fall=legitim-schnell groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 erster_abgelehnt=0
+LIVE nc35 phase=vorher weg=anhang fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=vorher weg=anhang fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=vorher weg=anhang fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc35 phase=vorher weg=anhang fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc35 phase=vorher weg=anhang fall=legitim-schnell groesse=gleich paare=20 kollisionen=20 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0 erster_abgelehnt=0
+SIGNAL getetag unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='98d98d61'
+SIGNAL getlastmodified unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='Wed, 16 Dec 2026 07:45:23 GMT'
+SIGNAL getcontentlength unterscheidet=40 von 80 stabil_ohne_schreiben=80 von 80 beispiel='55'
+SIGNAL oc:fileid unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='28739'
+SIGNAL oc:checksums unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='<fehlt>'
+SIGNAL nc:upload_time unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='1797407123'
+SIGNAL nc:creation_time unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='0'
+SIGNAL oc:size unterscheidet=40 von 80 stabil_ohne_schreiben=80 von 80 beispiel='55'
+SIGNAL versionen_anzahl unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='1'
+SIGNAL versionen_gleiche_sekunde unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='1'
+SIGNAL versionen_zeitpunkte unterscheidet=0 von 80 stabil_ohne_schreiben=80 von 80 beispiel='1797407123'
+CLEANUP ordner=/p41-20261216-084522-a43774 geloescht=ja status=204 papierkorb_geleert=1
+ANOMALIEN nc35 phase=vorher anzahl=0
+ORDNER /p41-20261216-085106-266cb9 angelegt
+LIVE nc35 phase=nachher weg=text fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=19 angenommen=0 abgelehnt=19 unveraendert=19 ohne_kollision=1 update_in_sekunde=19
+LIVE nc35 phase=nachher weg=text fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=nachher weg=text fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc35 phase=nachher weg=text fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc35 phase=nachher weg=text fall=legitim-schnell groesse=gleich paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 erster_abgelehnt=0
+LIVE nc35 phase=nachher weg=anhang fall=gleiche-sekunde groesse=gleich paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=nachher weg=anhang fall=gleiche-sekunde groesse=anders paare=20 kollisionen=20 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 update_in_sekunde=20
+LIVE nc35 phase=nachher weg=anhang fall=abstand-2s groesse=gleich paare=20 kollisionen=0 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=20
+LIVE nc35 phase=nachher weg=anhang fall=legitim-1s groesse=gleich paare=20 kollisionen=0 angenommen=20 abgelehnt=0 unveraendert=0 ohne_kollision=0
+LIVE nc35 phase=nachher weg=anhang fall=legitim-schnell groesse=gleich paare=20 kollisionen=19 angenommen=0 abgelehnt=20 unveraendert=20 ohne_kollision=0 erster_abgelehnt=0
+SIGNAL getetag unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='08313580'
+SIGNAL getlastmodified unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='Wed, 16 Dec 2026 07:51:08 GMT'
+SIGNAL getcontentlength unterscheidet=40 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL oc:fileid unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='29181'
+SIGNAL oc:checksums unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='<fehlt>'
+SIGNAL nc:upload_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797407468'
+SIGNAL nc:creation_time unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='0'
+SIGNAL oc:size unterscheidet=40 von 79 stabil_ohne_schreiben=79 von 79 beispiel='55'
+SIGNAL versionen_anzahl unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_gleiche_sekunde unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1'
+SIGNAL versionen_zeitpunkte unterscheidet=0 von 79 stabil_ohne_schreiben=79 von 79 beispiel='1797407468'
+CLEANUP ordner=/p41-20261216-085106-266cb9 geloescht=ja status=204 papierkorb_geleert=1
+ANOMALIEN nc35 phase=nachher anzahl=0
+FEHLFALL nc35 nachgestellt=ja weg_text=20/20 weg_anhang=20/20 (vorher, groesse=gleich, angenommen/kollisionen)
+GEHEIM dateien=nc34-nachher,nc35-vorher,nc35-nachher treffer=0; NOTIZEN p41-Rest 0 auf nc35
+GEGENMESSUNG nc34 weg_text=40/40 weg_anhang=39/39 legitim_1s_abgelehnt=0 legitim_schnell_abgelehnt=40/40 (abgelehnt/kollisionen über beide Größen; legitim-1s 40 von 40 angenommen)
+GEGENMESSUNG nc35 weg_text=39/39 weg_anhang=40/40 legitim_1s_abgelehnt=0 legitim_schnell_abgelehnt=40/40
+DOKUZAHL kollisionen_gesamt=158 legitim_schnell_abgelehnt=80/80 legitim_1s=80/80_angenommen
+BEFUND legitim-schnell: jedes zweite Update unmittelbar nach dem eigenen Schreiben derselben Sekunde wird abgelehnt (80 von 80); die Ablehnung ist vorübergehend, ab der nächsten Sekunde geht derselbe Aufruf mit neu gelesenem ETag durch (legitim-1s 80 von 80). In der Doku so genannt
+DOCKER nc35 gestoppt (docker stop nc35-caddy nc35-nc), docker ps leer
+DOCKER ende eigene=0
+SCHALTER ende alle=aus exapp_unberuehrt=ja (dieser Plan setzte keinen ExApp-Schalter und startete keine ExApp; die Schalter galten nur als Umgebung des Messprozesses)
+SEKUNDE grep treffer=21 (git grep am Start-Commit c51c8722 über docs, README*.md, CHANGELOG*.md, scripts; README und CHANGELOG ohne Treffer)
+SEKUNDE fund docs/client-setup.md:891 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.de.md:85 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.de.md:87 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.fr.md:86 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.fr.md:88 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.md:80 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.md:81 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/hardening.md:82 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/privacy.md:265 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/privacy.md:266 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/privacy.md:268 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/threat-model.md:270 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund docs/threat-model.md:272 einordnung=anpassen grund=Aussage zum heutigen Stand, ersetzt durch die gemessene Lage mit 158 von 158
+SEKUNDE fund scripts/acceptance_all_tools.py:79 einordnung=anpassen grund=Kommentar zum heutigen Stand, neu formuliert mit Marker the same-second case is refused bzw. Verweis auf die Messung in 41-03
+SEKUNDE fund scripts/acceptance_all_tools.py:80 einordnung=anpassen grund=Kommentar zum heutigen Stand, neu formuliert mit Marker the same-second case is refused bzw. Verweis auf die Messung in 41-03
+SEKUNDE fund scripts/acceptance_all_tools.py:81 einordnung=anpassen grund=Kommentar zum heutigen Stand, neu formuliert mit Marker the same-second case is refused bzw. Verweis auf die Messung in 41-03
+SEKUNDE fund scripts/acceptance_all_tools.py:556 einordnung=anpassen grund=Kommentar zum heutigen Stand, neu formuliert mit Marker the same-second case is refused bzw. Verweis auf die Messung in 41-03
+SEKUNDE fund scripts/acceptance_all_tools.py:559 einordnung=bleibt-richtig grund=ETAG_SECONDS_APART = 2.0 bleibt: die Abnahme prüft weiter die Sperre gegen ein veraltetes ETag mit 2 s Abstand; ohne Abstand würde jetzt die Same-Second-Ablehnung greifen, der Kommentar darüber sagt das
+SEKUNDE fund scripts/acceptance_all_tools.py:576 einordnung=bleibt-richtig grund=Warten um ETAG_SECONDS_APART zwischen zwei Schreibvorgängen, weiter nötig und richtig
+SEKUNDE fund scripts/acceptance_all_tools.py:587 einordnung=bleibt-richtig grund=Warten um ETAG_SECONDS_APART zwischen zwei Schreibvorgängen, weiter nötig und richtig
+SEKUNDE fund scripts/acceptance_all_tools.py:597 einordnung=bleibt-richtig grund=Warten um ETAG_SECONDS_APART zwischen zwei Schreibvorgängen, weiter nötig und richtig
+SEKUNDE ergebnis treffer=21 angepasst=17 historisch=0 bleibt=4 befunde=0
+== R-07 (eigener Commit nach Commit A, nur Umbrüche)
+R-07 breite CHANGELOG.md=97 lang=2 zeilen=[32, 38] laengen=[276, 617]
+R-07 breite CHANGELOG.de.md=93 lang=3 zeilen=[34, 39, 40] laengen=[272, 184, 699]
+R-07 breite CHANGELOG.fr.md=93 lang=2 zeilen=[36, 44] laengen=[282, 726]
+R-07 breite docs/hardening.md=102 lang=1 zeilen=[101] laengen=[475]
+R-07 breite docs/hardening.de.md=89 lang=1 zeilen=[109] laengen=[435]
+R-07 breite docs/hardening.fr.md=102 lang=1 zeilen=[110] laengen=[505]
+R-07 messweise: W = längste Zeile im Abschnitt [0.10.0] (CHANGELOG) bzw. im übrigen Bestand ohne Langzeilen (hardening); umgebrochen nur nie umbrochene Langzeilen über 150 Zeichen (die Einträge aus PR 54), nicht Zeilen wenige Zeichen über W; hardening.de.md:109 trägt dieselbe Langzeile wie EN/FR und ist mit dabei
+R-07 zeilen_vorher=10 zeilen_nachher=0 dateien=CHANGELOG.md,CHANGELOG.de.md,CHANGELOG.fr.md,docs/hardening.md,docs/hardening.de.md,docs/hardening.fr.md
+R-07 text_gleich=ja je Datei (zusammengefasster Text vor und nach dem Umbruch identisch), keine umbrochene Zeile beginnt mit einem Listen-, Überschrift- oder Zitatzeichen, CRLF erhalten
+== Gates 41-03 (Hauptrepo, ohne geladene Env-Dateien, Ausgaben in <scratch>/p41/gate-41-03-*.txt)
+GATE 41-03 pytest-unit-contract exit=0 passed=10012 skipped=35 failed=0 warnings=3
+GATE 41-03 budget exit=0 standard=28 alle=35 standard_bytes=19550 alle_bytes=26372 files_update_bytes=1386 grenze=30000 groesstes_werkzeug=1386 (unter 1400)
+GATE 41-03 ruff-check exit=0 befunde=0
+GATE 41-03 ruff-format exit=0 dateien=464 unformatiert=0
+GATE 41-03 pyright exit=0 errors=0 warnings=0 version=latest
+GATE 41-03 vulture exit=0 befunde=0
+GATE 41-03 gesamtlauf exit=0 passed=10012 skipped=35 failed=0 errors=0 gesammelt=10047 (Summenzeile durch doppeltes -q verschluckt, gezählt aus den Fortschrittszeichen und gegen --collect-only geprüft: 10012+35=10047; 41-02 hatte 10032, dazu 15 neue Tests)
+WARNUNGEN 41-03 neu=0 art=bekannt: anyio CallSpec2 (fremd, bleibt), MCPDeprecationWarning validate_token_resource deps.py:247 (bis 41-04)
+DIFFBEWEIS 41-03 fremd=0 (git diff --name-only c51c8722 HEAD: 14 Pfade, alle in files_modified; vulture_whitelist.py nicht nötig, kein neuer öffentlicher Name; git status --porcelain für src tests scripts docs leer)
+ABWEICHUNGEN 41-03: RAM-Gate beim ersten Start knapp rot übergangen und sofort korrigiert (siehe RAM-Zeilen); Notiz-Löschung über Notes-API 405, per WebDAV nachgeholt; legitim-schnell-Zählung NC34 nachher (siehe ZAEHLWEISE); R-07 zusätzlich hardening.de.md:109 (gleiche Langzeile)
+PROGRAMM raw/41-03-same_second.py.txt (Stand nach allen Korrekturen, CRLF)
