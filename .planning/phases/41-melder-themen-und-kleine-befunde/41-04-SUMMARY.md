@@ -1,7 +1,7 @@
 ---
 phase: 41-melder-themen-und-kleine-befunde
 plan: 04
-status: checkpoint
+status: complete
 subsystem: deps (SDK-Auth des statischen Bearers), exapp/ui/strings (Admin-Formular)
 tags: [fix-02, fix-03, validate_token_resource, mcp-sdk-3.0, declarative-settings, playwright, nc34]
 requires:
@@ -34,14 +34,14 @@ key-decisions:
 metrics:
   duration: "ca. 2 h 10 min"
   completed: 2026-12-16
-  tasks_done: "2 von 3 (Task 3 ist die gemeinsame Owner-Abnahme)"
+  tasks_done: "3 von 3"
 ---
 
 # Phase 41 Plan 04: FIX-03 Deprecation und FIX-02 Adressfeld, Summary
 
 FIX-03: `build_auth` setzt `validate_token_resource=False` ausdrücklich. Damit ist die MCPDeprecationWarning an der Ursache behoben (vorher 1, nachher 0 im Gesamtlauf mit `-W always`), und der statische Modus bricht nicht still, wenn SDK 3.0 `True` zum Standard macht. FIX-02: die Beschreibung des Adressfelds nennt die Beispieladresse jetzt in zwei umbrechbaren, wörtlichen Teilen. Auf NC34 liegt die Beschreibung bei 320, 360 und 480 px in DE, EN und FR, hell und dunkel, innerhalb des Inhaltsbereichs (vorher 347/300 bei 360 px).
 
-**Status: checkpoint.** Task 3 (gemeinsame Owner-Abnahme per Playwright) ist offen und wird von der Hauptsitzung eingeholt.
+**Status: complete.** Owner-Abnahme FIX-02 am 16.12.2026 erteilt, Wortlaut "Abgenommen", nach Durchsicht der 18 + 18 Abschnittsbilder und der Sprachbelege (raw/41-freigaben.txt). Teil der Vorlage war der Hinweis, dass die Texte des Abschnitts absichtlich nur englisch sind (strings.py Zeile 8 "v1 ships English only", kein Übersetzungskatalog, in 39-08 genauso); die umgebende Nextcloud-Oberfläche war je Lauf übersetzt (SPRACHBELEG in raw/41-04-adressfeld.txt).
 
 ## Erledigte Tasks
 
@@ -49,7 +49,7 @@ FIX-03: `build_auth` setzt `validate_token_resource=False` ausdrücklich. Damit 
 | ---- | ---- | ------ | ------- |
 | 1 | FIX-03 Deprecation an der Ursache beheben | 3dab3507 | src/mcp_connector/deps.py, tests/unit/test_deps_auth_settings.py |
 | 2 | FIX-02 Adressfeld umbruchfähig, Playwright vorher/nachher | 32aeac67 | src/mcp_connector/exapp/ui/strings.py, tests/unit/test_exapp_admin_settings.py |
-| 3 | Owner-Abnahme FIX-02 | offen | raw/41-freigaben.txt (FREIGABE-Zeile fehlt noch) |
+| 3 | Owner-Abnahme FIX-02 | a43b6f3c, baa52f32, 8c4ca46b, docs-Abschluss | raw/41-freigaben.txt (FREIGABE fix02-abnahme antwort=Abgenommen datum=2026-12-16) |
 
 Protokolle und Messprogramm: Commit `docs(41-04)` (siehe unten).
 
@@ -95,10 +95,10 @@ Protokolle und Messprogramm: Commit `docs(41-04)` (siehe unten).
 - `ADMIN-SPRACHE ende=en`, `SCHALTER ende alle=aus` (optionale Schalter auf Standard, keiner von Hand gesetzt), `DOCKER ende eigene=0`.
 - SCAN der Protokolle gegen Env-Werte: 0 Treffer, die Positivkontrolle greift.
 
-## Offen für die Hauptsitzung (Task 3)
+## Abnahme und Übergabe
 
-1. NC34 starten (Befehl oben), gemeinsam mit dem Owner per Playwright /settings/admin/security, Abschnitt "MCP Connector": 360 px hell und dunkel, 768 und 1280; Vorher-Paar 360 hell/dunkel zeigen; DE und FR; Platzhalter zeigt https://cloud.example.com/exapps/mcp_connector (nur am Draht per Test belegt, nicht sichtbar geprüft).
-2. `FREIGABE fix02-abnahme antwort=<wortlaut> datum=<YYYY-MM-DD>` in raw/41-freigaben.txt, `PLAN 41-04 ende` in raw/41-ablauf.txt, danach Sprache en und NC34 wieder stoppen.
+1. Abnahme erteilt am 16.12.2026 ("Abgenommen") über die Bildergalerie der Hauptsitzung; Rückfrage zu englischen Abschnittstexten vorab geklärt und belegt (BEFUND texte=englisch-absichtlich, SPRACHBELEG, Umgebungsbilder umgebung-<de|fr|en>-hell-1280.png). Der Platzhalter ist per Test am Draht belegt.
+2. `FREIGABE fix02-abnahme antwort=Abgenommen datum=2026-12-16` und `PLAN 41-04 ende` sind eingetragen; Admin-Sprache en, NC34 gestoppt, `docker ps` leer. Keine Textänderung verlangt, daher kein weiterer Bau; die EXAPP-ende-Zeile gilt unverändert.
 3. CHANGELOG: FIX-02 und FIX-03 stehen nicht im Unreleased-Abschnitt (die Datei liegt nicht in files_modified), das gehört zu Phase 42.
 4. "/gsd:secure-phase 41 läuft durch die Hauptsitzung; Pushes der Phase 41 sammelt die Hauptsitzung mit Owner-Freigabe."
 
