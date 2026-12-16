@@ -165,7 +165,7 @@ async def test_create_search_and_read_are_one_round_trip(clients: NcClients) -> 
 
     read = await notes_tools.read(clients, note_id=created["id"])
     assert read["id"] == created["id"]
-    assert read["content"] == content
+    assert read["text"] == content
     assert read["title"] == created["title"]
     assert read["category"] == CATEGORY
 

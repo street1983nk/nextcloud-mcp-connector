@@ -644,8 +644,8 @@ async def test_sc1_read_and_download(world: World) -> None:
             "SC1",
             "files_read",
             "Gegenprobe offen liefert Inhalt",
-            f"inhaltwort{world.hexid}" in opened["content"],
-            f"content={opened['content'].strip()!r}",
+            f"inhaltwort{world.hexid}" in opened["text"],
+            f"text={opened['text'].strip()!r}",
         )
 
 
@@ -773,7 +773,7 @@ async def test_sc3_notes(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
             "SC3",
             "notes_read",
             "Gegenprobe offene Notiz lesbar",
-            world.note_word in opened["content"],
+            world.note_word in opened["text"],
             f"title={opened['title']!r}",
         )
 

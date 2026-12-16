@@ -162,7 +162,7 @@ async def test_a_forwarded_app_password_creates_and_reads_a_note(
     assert created["id"].startswith("note:")
 
     read = json.loads(await call_tool(server, header, "notes_read", {"note_id": created["id"]}))
-    assert read["content"] == content
+    assert read["text"] == content
 
 
 async def test_a_wrong_app_password_is_rejected_without_a_retry(

@@ -99,5 +99,5 @@ async def test_a_docx_uploaded_over_webdav_comes_back_as_markdown(clients: NcCli
 
     result = await files_tools.read_as_markdown(clients, path=path)
 
-    assert "# Quarterly Report" in result["content"]
-    assert "| Servers | 12 |" in result["content"]
+    assert "# Quarterly Report" in result["text"]
+    assert "| Servers | 12 |" in result["text"]

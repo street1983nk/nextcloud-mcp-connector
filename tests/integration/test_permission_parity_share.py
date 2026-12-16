@@ -240,7 +240,7 @@ async def test_bob_reads_the_shared_file_and_gets_its_marker(chain_env: dict[str
         result = _payload(await c.call_tool("files_read", {"path": chain_env["shared_file"]}))
 
     assert result["path"] == chain_env["shared_file"]
-    assert chain_env["marker"] in result["content"], (
+    assert chain_env["marker"] in result["text"], (
         f"bob's read of the shared file carries no content marker: {result!r}"
     )
 
@@ -283,4 +283,4 @@ async def test_create_only_holds_over_the_full_chain(chain_env: dict[str, str]) 
     assert first.get("created") is True, f"the first upload did not create the file: {first!r}"
     assert "already exists" in message, f"the refusal names no reason: {message!r}"
     assert "different name" in message, f"the refusal offers no way forward: {message!r}"
-    assert after["content"] == "first\n", "the refused second upload changed the file anyway"
+    assert after["text"] == "first\n", "the refused second upload changed the file anyway"

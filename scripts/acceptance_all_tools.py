@@ -334,7 +334,7 @@ async def run(client: Client, report: Report) -> set[str]:
     )
     if sent:
         converted = await call(client, report, "files_read_as_markdown", {"path": document_path})
-        if converted and marker not in str(loads(converted).get("content") or ""):
+        if converted and marker not in str(loads(converted).get("text") or ""):
             report.add(
                 "files_read_as_markdown",
                 "FAIL",
@@ -603,7 +603,7 @@ async def _update_file(
     else:
         report.add(FILES_UPDATE, "FAIL", f"a stale etag was accepted: {text_of(stale)}")
     after = await client.call_tool("files_read", {"path": path})
-    if not after.is_error and loads(text_of(after)).get("content") == content:
+    if not after.is_error and loads(text_of(after)).get("text") == content:
         report.add(FILES_UPDATE, "OK", "after the refusal the file holds the text of the update")
     else:
         report.add(

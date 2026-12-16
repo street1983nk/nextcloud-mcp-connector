@@ -124,7 +124,7 @@ async def test_read_returns_exactly_what_was_uploaded(clients: NcClients) -> Non
 
     result = await files_tools.read(clients, path=path)
 
-    assert result["content"] == content
+    assert result["text"] == content
     assert result["truncated"] is False
     assert result["size"] == len(content.encode("utf-8"))
 
@@ -152,7 +152,7 @@ async def test_second_upload_to_the_same_path_is_refused_with_412(clients: NcCli
     assert "The upload path must not exist yet." in text
 
     unchanged = await files_tools.read(clients, path=path)
-    assert unchanged["content"] == "original\n", "the first content must still be there"
+    assert unchanged["text"] == "original\n", "the first content must still be there"
 
 
 async def test_read_of_a_missing_file_reports_not_found(clients: NcClients) -> None:
@@ -182,7 +182,7 @@ async def test_stale_if_match_returns_412_and_preserves_content(
         auth=httpx.BasicAuth(clients.creds.user, clients.creds.secret),
     )
     assert raw.status_code == 412
-    assert (await files_tools.read(clients, path=path))["content"] == "updated\n"
+    assert (await files_tools.read(clients, path=path))["text"] == "updated\n"
 
 
 async def test_correct_if_match_returns_204_and_replaces_content(
@@ -199,7 +199,7 @@ async def test_correct_if_match_returns_204_and_replaces_content(
         auth=httpx.BasicAuth(clients.creds.user, clients.creds.secret),
     )
     assert raw.status_code == 204
-    assert (await files_tools.read(clients, path=path))["content"] == "after\n"
+    assert (await files_tools.read(clients, path=path))["text"] == "after\n"
 
 
 async def test_update_retains_previous_version(clients: NcClients) -> None:
@@ -244,7 +244,7 @@ async def test_vacuous_if_match_shapes_are_refused_before_any_write(
             await files_tools.update(clients, path=path, content="smuggled\n", etag=vacuous)
         assert "not one strong ETag" in excinfo.value.message
 
-    assert (await files_tools.read(clients, path=path))["content"] == "untouched\n"
+    assert (await files_tools.read(clients, path=path))["text"] == "untouched\n"
 
 
 async def test_read_then_update_round_trip_uses_the_returned_etag(
@@ -262,7 +262,7 @@ async def test_read_then_update_round_trip_uses_the_returned_etag(
     assert result["size"] == len(b"second\n")
 
     after = await files_tools.read(clients, path=path)
-    assert after["content"] == "second\n"
+    assert after["text"] == "second\n"
     assert after["etag"] == result["etag"]
 
 
