@@ -1,0 +1,22 @@
+# Plan 41-04, FIX-03: MCPDeprecationWarning zu validate_token_resource
+SDK mcp=2.3.0
+URSACHE sdk=.venv/Lib/site-packages/mcp/server/auth/settings.py:61 warnung=settings.py:62 ausloeser=src/mcp_connector/deps.py:247 bedingung=resource_server_url gesetzt und validate_token_resource None
+LEKTUERE settings.py:48-55: None mit resource_server_url warnt und verhält sich wie False; 3.0 macht dort True zum Standard. mcpserver/server.py:1199-1204: BearerAuthBackend bekommt resource_server_url nur bei validate_token_resource wahr. middleware/bearer_auth.py:74-88: dann wird AccessToken.resource gegen resource_server_url verglichen, fehlt resource, ist das Token abgelehnt.
+WARNUNG vorher validate_token_resource=1 callspec2=1 (Gesamtlauf pytest -q -p no:xdist -W always, exit=0; gezählt per grep -c auf die Warnungskopfzeile im Abschnitt warnings summary; die eine Warnung trifft zwei Tests: test_http_modes::test_build_auth_configures_both_in_static_bearer_mode und test_transport_security::test_static_bearer_mode_configures_both_halves)
+HINWEIS vorher resourcewarning=2 (unclosed database sqlite3 in test_connections_page und test_oauth_verifier, nur mit -W always sichtbar, fremd zu diesem Plan, nicht angefasst)
+ENTSCHEID fix03 wert=False grund=der statische Bearer ist ein geteiltes Geheimnis ohne Zielgruppe (kein RFC-8707-Resource), StaticBearerVerifier prüft das Token selbst per compare_digest; True würde jedes Token ablehnen, weil AccessToken.resource fehlt (bearer_auth.py:74-88), und resource im Verifier zu setzen wäre eine Behauptung ohne Prüfung; None verhält sich heute wie False (server.py:1199-1204), False hält also das Verhalten gleich und schützt vor dem 3.0-Standard True verhalten_gleich=ja
+RED 41-04 fehlgeschlagen=2 (test_static_bearer_settings_raise_no_deprecation_warning, test_validate_token_resource_is_set_explicitly_to_false; die drei Verhaltenstests sind mit dem alten Code grün und belegen damit den Ausgangszustand: gültiges Token 200, falsches/fehlendes 401, Passthrough (None, None))
+GREEN 41-04 tests/unit/test_deps_auth_settings.py 5 passed; mit test_http_modes und test_transport_security 66 passed, nur die CallSpec2-Warnung
+WARNUNG nachher validate_token_resource=0 callspec2=1 (Gesamtlauf -W always exit=0; MCPDeprecationWarning insgesamt 0; resourcewarning=2 unverändert wie vorher)
+GEGENPROBE unterdrueckung=0 (git diff 939cb76b -- pyproject.toml pytest.ini setup.cfg conftest.py tests/conftest.py | grep -ciE filterwarnings|simplefilter|ignore; Positivkontrolle: derselbe grep auf eine gepflanzte Zeile filterwarnings ignore::DeprecationWarning ergibt 1; Zählpositivkontrolle: derselbe Warnungs-grep über gate-41-04-vorher.txt ergab 1)
+DASH deps.py test_deps_auth_settings.py treffer=0 (Positivkontrolle greift)
+BUDGET 41-04 vorher nicht gemessen (Versäumnis am Planstart); Ersatzbeleg: der Plan ändert keine Tool-Beschreibung und kein Schema (deps.py AuthSettings, strings.py Admin-Formular), und das Budget am Ende entspricht der Erwartung aus 41-RULES C
+GATE 41-04 pytest-unit-contract exit=0 passed=10019 skipped=35 failed=0
+GATE 41-04 budget exit=0 werkzeuge_standard=28 werkzeuge_alle=35 bytes_standard=19550 bytes_alle=26372 bytes_files_update=1386
+GATE 41-04 ruff-check exit=0
+GATE 41-04 ruff-format exit=0 dateien=465
+GATE 41-04 pyright exit=0 errors=0 warnings=0
+GATE 41-04 vulture exit=0
+GATE 41-04 gesamtlauf exit=0 passed=10019 skipped=35 failed=0 gesammelt=10054 (Zählung per --collect-only -q, Summenzeile vom doppelten -q verschluckt; validate_token_resource=0 im Gesamtlauf)
+WARNUNGEN 41-04 neu=0 art=nur-anyio-callspec2
+DIFFBEWEIS 41-04 fremd=0 (git diff --name-only 939cb76b HEAD: deps.py, strings.py, test_deps_auth_settings.py, test_exapp_admin_settings.py, dazu die raw-Dateien des Plans; alle in files_modified; git status für src tests scripts docs leer)

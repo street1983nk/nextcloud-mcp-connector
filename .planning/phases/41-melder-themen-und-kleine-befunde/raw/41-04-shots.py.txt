@@ -1,0 +1,154 @@
+"""Plan 41-04 FIX-02: overflow measurement and section shots of the field
+"Public address of this connector" on /settings/admin/security.
+
+Credentials come only from the environment (SICHT_URL, SICHT_USER, SICHT_PW), the
+language is set outside this program per run (SICHT_LANG names it for the file names),
+SICHT_PHASE is vorher or nachher, SICHT_OUT the shot folder.
+
+Per colour scheme and width (320, 360, 480, 768, 1280) one MESSWERT line with
+scrollWidth/clientWidth of the description block and of the section; section shots
+(viewport set to the section height, never full_page) for 360, 768 and 1280. The
+firstrunwizard mask is removed in the DOM only. A planted nowrap element of 600 px in
+a 360 px viewport is the positive control of the overflow check (ueberlauf=ja).
+"""
+
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ["SICHT_URL"].rstrip("/")
+USER = os.environ["SICHT_USER"]
+PW = os.environ["SICHT_PW"]
+LANG = os.environ["SICHT_LANG"]
+PHASE = os.environ["SICHT_PHASE"]
+OUT = Path(os.environ["SICHT_OUT"])
+
+WIDTHS = (320, 360, 480, 768, 1280)
+SHOT_WIDTHS = (360, 768, 1280)
+SCHEMES = {"light": "hell", "dark": "dunkel"}
+PAGE = "/index.php/settings/admin/security"
+SECTION = ".settings-section:has(h2:text-is('MCP Connector')), .settings-section:has(h3:text-is('MCP Connector'))"
+# A phrase that is in the description before and after the text change.
+MARKER = "Leave it empty to use the address derived"
+
+MEASURE = """(marker) => {
+    const sec = Array.from(document.querySelectorAll('.settings-section'))
+        .find(e => (e.querySelector('h2,h3')?.innerText || '').trim() === 'MCP Connector');
+    if (!sec) return {found: false};
+    // The smallest element holding the description, then up to the first block box.
+    let best = null;
+    sec.querySelectorAll('*').forEach((el) => {
+        if ((el.textContent || '').includes(marker)) {
+            if (!best || best.contains(el)) best = el;
+        }
+    });
+    if (!best) return {found: true, desc: false};
+    // The hint itself is an inline-block that grows with an unbreakable word, so its own
+    // scrollWidth always equals its clientWidth; the overflow shows on the first block box
+    // around it, the form field (39-08 measured that one: 347/300 at 360 px).
+    let box = best;
+    while (box && box !== sec && getComputedStyle(box).display !== 'block') {
+        box = box.parentElement;
+    }
+    return {found: true, desc: true, tag: box.tagName.toLowerCase(),
+            descScroll: box.scrollWidth, descClient: box.clientWidth,
+            secScroll: sec.scrollWidth, secClient: sec.clientWidth};
+}"""
+
+PLANTED = """() => {
+    const host = document.createElement('div');
+    host.style.cssText = 'width: 100%; max-width: 100%; overflow: hidden;';
+    const el = document.createElement('p');
+    el.style.cssText = 'white-space: nowrap; overflow: auto;';
+    el.textContent = 'x'.repeat(600);
+    el.innerHTML = '<span style="display:inline-block;width:600px">' + el.textContent + '</span>';
+    host.appendChild(el);
+    document.body.appendChild(host);
+    const res = {scroll: el.scrollWidth, client: el.clientWidth};
+    host.remove();
+    return res;
+}"""
+
+
+def dismiss_wizard(page) -> bool:
+    """Remove the firstrunwizard only in the browser, change nothing on the server."""
+    if page.locator(".modal-mask").count() == 0:
+        return False
+    page.evaluate("() => { document.querySelectorAll('.modal-mask').forEach((el) => el.remove()); }")
+    page.wait_for_timeout(300)
+    return True
+
+
+def open_settings(page, width: int) -> bool:
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{BASE}{PAGE}", wait_until="domcontentloaded")
+    page.wait_for_timeout(1500)
+    seen = dismiss_wizard(page)
+    page.evaluate(
+        "() => { const m = document.querySelector('#app-content-vue'); if (m) m.scrollTo(0, m.scrollHeight); }"
+    )
+    page.wait_for_timeout(1500)
+    return seen
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+problems: list[str] = []
+wizard_seen = False
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    for scheme, modus in SCHEMES.items():
+        ctx = browser.new_context(
+            viewport={"width": 1280, "height": 900}, color_scheme=scheme, ignore_https_errors=True
+        )
+        page = ctx.new_page()
+        page.goto(f"{BASE}/index.php/login", wait_until="domcontentloaded")
+        page.fill("#user", USER)
+        page.fill("#password", PW)
+        page.press("#password", "Enter")
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(1000)
+        if "/login" in page.url:
+            print(f"LOGIN FAILED scheme={scheme}")
+            sys.exit(2)
+        if PHASE == "vorher" and LANG == "en" and scheme == "light":
+            page.set_viewport_size({"width": 360, "height": 900})
+            planted = page.evaluate(PLANTED)
+            flag = "ja" if planted["scroll"] > planted["client"] else "nein"
+            print(
+                f"POSITIVKONTROLLE gepflanzt=nowrap-600px breite=360 "
+                f"element={planted['scroll']}/{planted['client']} ueberlauf={flag}"
+            )
+        for width in WIDTHS:
+            wizard_seen = open_settings(page, width) or wizard_seen
+            res = page.evaluate(MEASURE, MARKER)
+            if not res.get("found") or not res.get("desc"):
+                problems.append(f"abschnitt-oder-beschreibung-fehlt-{modus}-{width}")
+                continue
+            print(
+                f"MESSWERT phase={PHASE} sprache={LANG} modus={modus} breite={width} "
+                f"beschreibung={res['descScroll']}/{res['descClient']} "
+                f"abschnitt={res['secScroll']}/{res['secClient']} element={res['tag']}"
+            )
+            if width not in SHOT_WIDTHS:
+                continue
+            section = page.locator(SECTION).first
+            box = section.bounding_box()
+            height = round(box["height"]) if box else 900
+            page.set_viewport_size({"width": width, "height": min(height + 320, 8000)})
+            page.wait_for_timeout(800)
+            section.scroll_into_view_if_needed()
+            page.wait_for_timeout(500)
+            shot = OUT / f"{PHASE}-{LANG}-{modus}-{width}.png"
+            section.screenshot(path=str(shot))
+            if not shot.exists() or shot.stat().st_size == 0:
+                problems.append(f"bild-fehlt-{shot.name}")
+        ctx.close()
+    browser.close()
+
+print(f"HINWEIS modal entfernt={'ja' if wizard_seen else 'nein'} sprache={LANG}")
+if problems:
+    print("PROBLEME:", ", ".join(problems))
+sys.exit(1 if problems else 0)

@@ -1,0 +1,92 @@
+# Plan 41-04, FIX-02: Beschreibung des Feldes "Public address of this connector" unter 480 px
+DOCKER fremd=0 laufend=0 (docker ps vor dem Start leer)
+RAM frei_kib=4552748 schwelle=4194304 ergebnis=ok
+INSTANZ start=nc34 befehl=NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml up -d --wait (HP_SHARED_KEY per set -a aus .env.exapp, nie ausgegeben) ergebnis=healthy
+NC-VERSION nc34 ist=34.0.3 (occ status versionstring)
+VORZUSTAND exapp mcp_connector 0.10.0 enabled, Image 127.0.0.1:5000/mcp_connector:0.10.0 image_id=sha256:5ffdc7a3647f; findling_backend ebenfalls registriert (fremd, nicht angefasst, Container läuft nicht)
+RUECKWEG image=127.0.0.1:5000/mcp_connector:0.10.0-vor41 image_id=sha256:5ffdc7a3647f0849720d2bc3a7f6ff6fcd2af34ef414d6cd63039da900d24292 gepusht_lokal=ja (nur lokale Test-Registry 127.0.0.1:5000)
+BOOTSTRAP-VERSUCH scripts/bootstrap_exapp.sh exit=1 ursache=401 beim Image-Pull über HaRP auf Daemon harp_proxy_docker (alter HP_SHARED_KEY, Falle 1, wie raw/37-08-live-option-a.txt); der Daemon trägt findling_backend einer fremden Sitzung und bleibt unberührt; vorher occ app_api:app:unregister mcp_connector --force (eigene App, Daten bleiben)
+BOOTSTRAP-WEG Scratchpad-Kopie p41/bootstrap_3708a.sh mit genau zwei geänderten Zeilen (DAEMON_NAME=harp_docker_3708a wie seit 37-08, cd auf die Repo-Wurzel), Repo-Skript unverändert
+BOOTSTRAP nr=1 code=3dab3507eef7b5ad06b890ae70b828140e504e0a arbeitsbaum=sauber ergebnis=ok (src und appinfo gleich HEAD; image_id=sha256:796ecfc7fe30; nc_app_mcp_connector healthy; POST /exapps/mcp_connector/mcp ohne Token 401)
+WERKZEUG Playwright über uv run --no-sync --with playwright (chromium headless), Programm p41/shots.py, Kopie raw/41-04-shots.py.txt; Admin-Zugang nur aus der Umgebung (printenv im nc-Container in Variablen, nie ausgegeben); Sprache je Lauf per occ user:setting admin core lang; gemessen wird der erste Blockkasten um die Beschreibung (div.declarative-form-field), weil die Beschreibung selbst ein mitwachsender inline-block (span.hint) ist; Sondierung p41/probe.py bei 360 px: span.hint 339/339, div.declarative-form-field 347/300, Abschnitt 377/360
+UV with-playwright lock_unveraendert=ja (git diff --quiet -- uv.lock)
+POSITIVKONTROLLE gepflanzt=nowrap-600px breite=360 element=4131/360 ueberlauf=ja
+MESSWERT phase=vorher sprache=en modus=hell breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=en modus=hell breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=en modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=en modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=en modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=vorher sprache=en modus=dunkel breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=en modus=dunkel breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=en modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=en modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=en modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=en
+MESSWERT phase=vorher sprache=de modus=hell breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=de modus=hell breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=de modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=de modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=de modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=vorher sprache=de modus=dunkel breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=de modus=dunkel breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=de modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=de modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=de modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=de
+MESSWERT phase=vorher sprache=fr modus=hell breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=fr modus=hell breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=fr modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=fr modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=fr modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=vorher sprache=fr modus=dunkel breite=320 beschreibung=347/260 abschnitt=377/320 element=div
+MESSWERT phase=vorher sprache=fr modus=dunkel breite=360 beschreibung=347/300 abschnitt=377/360 element=div
+MESSWERT phase=vorher sprache=fr modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=vorher sprache=fr modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=vorher sprache=fr modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=fr
+MESSUNG adressfeld phase=vorher ueberlauf_breiten=320,360 instanz=nc34 beschreibung_360=347/300 beschreibung_320=347/260 (alle drei Sprachen, hell und dunkel gleich; deckt sich mit 39-08 auf NC35)
+TEXT neu=ADMIN_FIELD_PUBLIC_URL_DESCRIPTION nennt die Adresse in zwei wörtlichen Teilen: "... including the app path: the address of your Nextcloud, for example https://cloud.example.com, followed by /exapps/mcp_connector. Leave it empty ..."; längstes Wort 26 Zeichen (vorher 47); ADMIN_PUBLIC_URL_EXAMPLE und Platzhalter unverändert; keine unsichtbaren Zeichen (Grep U+200B, U+00AD, U+2060 ohne Treffer); kein CSS
+TEST adressfeld neu=test_the_public_url_description_wraps_on_narrow_screens (vom Draht gelesen, Wortlänge höchstens 30, keine unsichtbaren Zeichen) plus Gegenprobe test_the_word_length_check_catches_the_old_description; test_the_public_url_field_carries_an_example_and_the_restart_step prüft jetzt beide Teile in der Beschreibung und die ganze Adresse im Platzhalter; tests/unit/test_connections_page.py unverändert grün (SETUP_PUBLIC_URL_HINT nutzt weiter die ganze Beispieladresse auf der eigenen Verbindungsseite, nicht Teil dieses Befunds); test_docs_admin_form_truth grün; 159 passed
+BOOTSTRAP nr=2 code=3dab3507eef7b5ad06b890ae70b828140e504e0a arbeitsbaum=geaendert ergebnis=ok (strings.py geändert, vorher occ app_api:app:unregister mcp_connector --force, sonst überspringt der Bootstrap die Registrierung; image_id=sha256:b80faf32bff1; Container healthy; POST /mcp ohne Token 401; neuer Text im Container per grep belegt)
+MESSWERT phase=nachher sprache=en modus=hell breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=en modus=hell breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=en modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=en modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=en modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=nachher sprache=en modus=dunkel breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=en modus=dunkel breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=en modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=en modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=en modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=en
+MESSWERT phase=nachher sprache=de modus=hell breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=de modus=hell breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=de modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=de modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=de modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=nachher sprache=de modus=dunkel breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=de modus=dunkel breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=de modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=de modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=de modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=de
+MESSWERT phase=nachher sprache=fr modus=hell breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=fr modus=hell breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=fr modus=hell breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=fr modus=hell breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=fr modus=hell breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+MESSWERT phase=nachher sprache=fr modus=dunkel breite=320 beschreibung=260/260 abschnitt=320/320 element=div
+MESSWERT phase=nachher sprache=fr modus=dunkel breite=360 beschreibung=300/300 abschnitt=360/360 element=div
+MESSWERT phase=nachher sprache=fr modus=dunkel breite=480 beschreibung=420/420 abschnitt=480/480 element=div
+MESSWERT phase=nachher sprache=fr modus=dunkel breite=768 beschreibung=708/708 abschnitt=768/768 element=div
+MESSWERT phase=nachher sprache=fr modus=dunkel breite=1280 beschreibung=900/900 abschnitt=963/963 element=div
+HINWEIS modal entfernt=nein sprache=fr
+MESSUNG adressfeld phase=nachher ueberlauf_breiten=keine beschreibung_360=300/300 beschreibung_320=260/260 (alle drei Sprachen, hell und dunkel; auch der Abschnitt läuft nicht mehr über: 320/320 und 360/360 statt 377)
+BILDER vorher=18 nachher=18 ort=C:/Users/Student/AppData/Local/Temp/p41-shots (gezählt per ls | wc -l; Abschnittsbilder mit Sichtfenster auf Abschnittshöhe, kein full_page)
+SICHT nachher-de-dunkel-360 oberer Teil geprüft: Beschreibung bricht in sechs Zeilen um, beide Adressteile vollständig sichtbar, kein Abschneiden; vorher-en-hell-360 zeigt den abgeschnittenen Rand
+SCHALTER ende alle=aus (die sieben optionalen Schalter Talk ausgenommen stehen nach der Neuregistrierung auf Standard: Aufzeichnung, Textdateien ändern, Anhang ersetzen, Aufgaben ändern, Profile Fields, Formulare aus, in allen Bildern sichtbar; Selbstregistrierung, eigenes Dokument und Talk senden stehen auf ihrem Registrierungsstandard an, wie in den Vorher-Bildern; kein Schalter wurde in diesem Plan von Hand gesetzt)
+EXAPP ende code=32aeac67647d3d962291acd21f01be632efbf291 image_id=sha256:b80faf32bff1cc3555cea3518162363d3c79ec242d7b133a8fe0a2148c698eb2 src_gleich_head=ja (git diff --quiet HEAD -- src appinfo; registriert auf Daemon harp_docker_3708a; wird ersetzt, falls die Owner-Abnahme eine Textänderung verlangt)
+ADMIN-SPRACHE ende=en (occ user:setting admin core lang meldet en)
+INSTANZ abweichung=gestoppt statt laufend: Auftrag der Hauptsitzung (eigene Instanz sauber starten und hinterher abbauen); für die gemeinsame Abnahme startet die Hauptsitzung NC34 neu (compose up mit HP_SHARED_KEY aus .env.exapp, danach docker start nc_app_mcp_connector), ein neuer Bau ist nicht nötig
+DOCKER ende eigene=0 (docker compose -f compose.exapp.yml stop und docker stop nc_app_mcp_connector; kein down, kein rm; docker ps leer)
+SCAN 41-04 treffer=0 (adressfeld, deprecation, shots.py.txt, ablauf gegen alle nicht öffentlichen Werte aus .env.exapp und das Admin-Passwort, voll und erste 12 Zeichen, plus AUTHORIZATION-APP-API; Positivkontrolle mit gepflanzten 12 Zeichen von HP_SHARED_KEY greift)
