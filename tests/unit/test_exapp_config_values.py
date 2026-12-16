@@ -19,11 +19,13 @@ import base64
 import inspect
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 import respx
+from test_attachment_hosts import INVALID_HOST_VALUES
 
 from mcp_connector import config
 from mcp_connector.exapp import config_values
@@ -83,7 +85,9 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
     the four OAuth values because those belong together (``registry.client_policy`` reads two
     of them as one answer). Seven since phase 18: ``audit_log`` is the switch of D-14, and it
     is last because it is about this app watching itself and not about who may reach it. The
-    Forms switch of issue 61 appends its key.
+    Forms switch of issue 61 appends its key. ``attachment_hosts`` (issues 88 and 89) is
+    the thirteenth and sits right after ``files_update_attachment``, the switch whose
+    downloads it widens.
     """
     assert config_values.CONFIG_KEYS == (
         "public_url",
@@ -95,6 +99,7 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
         "audit_log",
         "files_update",
         "files_update_attachment",
+        "attachment_hosts",
         "tasks_update",
         "profile_fields_read",
         "forms",
@@ -113,6 +118,7 @@ def test_every_key_maps_to_the_variable_the_existing_code_already_reads() -> Non
         "audit_log": config.ENV_AUDIT_LOG,
         "files_update": config.ENV_FILES_UPDATE,
         "files_update_attachment": config.ENV_FILES_UPDATE_ATTACHMENT,
+        "attachment_hosts": config.ENV_ATTACHMENT_HOSTS,
         "tasks_update": config.ENV_TASKS_UPDATE,
         "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
         "forms": config.ENV_FORMS,
@@ -190,6 +196,7 @@ async def test_one_request_asks_for_every_key() -> None:
             "audit_log",
             "files_update",
             "files_update_attachment",
+            "attachment_hosts",
             "tasks_update",
             "profile_fields_read",
             "forms",
@@ -1074,3 +1081,70 @@ async def test_a_handed_in_client_fails_as_softly_as_the_shared_one() -> None:
 
     async with httpx.AsyncClient(follow_redirects=False) as client:
         assert await config_values.admin_overlay(env=ENV, client=client) == {}
+
+
+# --- attachment_hosts, the exact extra hosts of ChatGPT attachments (issues 88 and 89) ---
+
+
+def test_the_attachment_hosts_key_is_text_and_not_a_switch() -> None:
+    keys = config_values.CONFIG_KEYS
+    assert keys.index("attachment_hosts") == keys.index("files_update_attachment") + 1
+    assert config_values.KEY_TO_ENV["attachment_hosts"] == config.ENV_ATTACHMENT_HOSTS
+    assert "attachment_hosts" not in config_values.SWITCH_KEYS
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_a_valid_host_list_reaches_the_overlay_in_one_spelling() -> None:
+    answer({"attachment_hosts": " files.example.org, Other.Example.NET ,files.example.org"})
+
+    values = await config_values.admin_values(env=ENV)
+
+    assert values.overlay == {config.ENV_ATTACHMENT_HOSTS: "files.example.org,other.example.net"}
+    assert values.refused == frozenset()
+    # The overlay value runs through the same rule again unchanged where it is read.
+    assert config.attachment_hosts(values.overlay) == {"files.example.org", "other.example.net"}
+
+
+@pytest.mark.anyio
+@respx.mock
+@pytest.mark.parametrize(
+    "raw",
+    [value for _, value in INVALID_HOST_VALUES],
+    ids=[name for name, _ in INVALID_HOST_VALUES],
+)
+async def test_an_invalid_host_list_is_refused_and_named_without_its_value(
+    caplog: pytest.LogCaptureFixture, raw: str
+) -> None:
+    """The same list the variable is tested with (imported, not copied): one rule, two ways."""
+    answer({"attachment_hosts": raw})
+
+    with caplog.at_level(logging.DEBUG):
+        values = await config_values.admin_values(env=ENV)
+
+    assert values.overlay == {}
+    assert values.refused == frozenset({"attachment_hosts"})
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "attachment_hosts" in warnings[0]
+    for entry in raw.split(","):
+        if entry.strip():
+            assert entry.strip() not in warnings[0]
+
+
+def test_the_admin_field_and_the_variable_share_one_parser() -> None:
+    """No second parser: the module calls the rule of ``config`` (key link of plan 41-05)."""
+    source = Path(config_values.__file__).read_text(encoding="utf-8")
+    assert "config.parse_attachment_hosts(" in source
+
+
+@pytest.mark.anyio
+@respx.mock
+@pytest.mark.parametrize("blank", ["", "   ", "\t\n"])
+async def test_a_blank_host_list_is_unset_and_lets_the_env_win(blank: str) -> None:
+    answer({"attachment_hosts": blank})
+
+    values = await config_values.admin_values(env=ENV)
+
+    assert values.overlay == {}
+    assert values.refused == frozenset()

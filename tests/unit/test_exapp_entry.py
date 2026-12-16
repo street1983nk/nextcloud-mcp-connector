@@ -1192,6 +1192,9 @@ def deployed(
     # And the fifth one, the opt-in switch of the Forms tools (issue 61).
     monkeypatch.setenv(config.ENV_FORMS, "")
     monkeypatch.delenv(config.ENV_FORMS)
+    # And the exact extra attachment hosts (issues 88 and 89).
+    monkeypatch.setenv(config.ENV_ATTACHMENT_HOSTS, "")
+    monkeypatch.delenv(config.ENV_ATTACHMENT_HOSTS)
 
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
@@ -2066,6 +2069,7 @@ def test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environm
         "os.environ[config.ENV_TALK_SEND] =",
         "os.environ[config.ENV_FILES_UPDATE] =",
         "os.environ[config.ENV_FILES_UPDATE_ATTACHMENT] =",
+        "os.environ[config.ENV_ATTACHMENT_HOSTS] =",
         "os.environ[config.ENV_TASKS_UPDATE] =",
         "os.environ[config.ENV_PROFILE_FIELDS_READ] =",
         "os.environ[config.ENV_FORMS] =",
@@ -2089,6 +2093,7 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     tasks_update = source.index("os.environ[config.ENV_TASKS_UPDATE]")
     profile_fields = source.index("os.environ[config.ENV_PROFILE_FIELDS_READ]")
     forms = source.index("os.environ[config.ENV_FORMS]")
+    hosts = source.index("os.environ[config.ENV_ATTACHMENT_HOSTS]")
     resolved = source.index("resolved, refused = _resolved_env()")
     built = source.index("build_exapp_app(resolved)")
     served = source.index("uvicorn.run(")
@@ -2105,6 +2110,8 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     assert resolved < profile_fields < built
     # The same decision for the two Forms tools and ``opt_forms`` (issue 61).
     assert resolved < forms < built
+    # The extra attachment hosts are read per tool call, so before the first request.
+    assert resolved < hosts < built
 
 
 @pytest.mark.anyio
@@ -3361,3 +3368,49 @@ def test_without_the_appapi_headers_the_401_is_the_handshake_one_and_still_count
         "the throttle counts both, because it reads the Authorization header alone"
     )
     assert keys.call_count == 0, "neither kind of refusal costs an outgoing fetch"
+
+
+# --- attachment_hosts reaches the process (issues 88 and 89, the lesson of issue 31) -------
+
+
+def test_a_stored_attachment_host_list_reaches_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """A store installation: no deploy variable, the list typed into Nextcloud decides."""
+    admin_config.values["attachment_hosts"] = "Files.Example.org"
+
+    start(monkeypatch, tmp_path)
+
+    assert os.environ[config.ENV_ATTACHMENT_HOSTS] == "files.example.org"
+    assert config.attachment_hosts() == {"files.example.org"}
+
+
+def test_a_stored_attachment_host_list_wins_over_the_deploy_variable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    admin_config.values["attachment_hosts"] = "files.example.org"
+
+    start(monkeypatch, tmp_path, env={config.ENV_ATTACHMENT_HOSTS: "other.example.net"})
+
+    assert config.attachment_hosts() == {"files.example.org"}
+
+
+def test_a_refused_attachment_host_list_never_reaches_the_process(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """A wildcard typed into the form is refused, so no variable appears and no host widens."""
+    admin_config.values["attachment_hosts"] = "*.blob.core.windows.net"
+
+    start(monkeypatch, tmp_path)
+
+    assert config.ENV_ATTACHMENT_HOSTS not in os.environ
+    assert config.attachment_hosts() == frozenset()
+
+
+def test_a_start_without_a_stored_attachment_host_list_leaves_the_variable_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    start(monkeypatch, tmp_path)
+
+    assert config.ENV_ATTACHMENT_HOSTS not in os.environ
+    assert config.attachment_hosts() == frozenset()

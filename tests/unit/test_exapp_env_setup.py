@@ -2512,6 +2512,7 @@ def test_every_variable_the_code_reads_is_declared_in_the_manifest(
         config.ENV_FILES_ROOT,
         config.ENV_FILES_UPDATE,
         config.ENV_FILES_UPDATE_ATTACHMENT,
+        config.ENV_ATTACHMENT_HOSTS,
         config.ENV_TASKS_UPDATE,
         config.ENV_PROFILE_FIELDS_READ,
         config.ENV_FORMS,
@@ -2815,3 +2816,20 @@ def test_the_manual_daemon_host_gate_fires_on_the_old_host() -> None:
     )
     with pytest.raises(AssertionError):
         check_portless_manual_daemon_host(both)
+
+
+def test_the_attachment_hosts_variable_is_declared_without_a_default(
+    manifest_root: etree._Element,
+) -> None:
+    """Issues 88 and 89: a store installation reaches the list through the form, a deploy
+    through this declaration; no default, because empty is the shipped state."""
+    found = [
+        variable
+        for variable in manifest_root.findall(".//environment-variables/variable")
+        if (variable.findtext("name") or "").strip() == config.ENV_ATTACHMENT_HOSTS
+    ]
+    assert len(found) == 1
+    variable = found[0]
+    assert (variable.findtext("display-name") or "").strip()
+    assert "exact" in (variable.findtext("description") or "").lower()
+    assert variable.find("default") is None

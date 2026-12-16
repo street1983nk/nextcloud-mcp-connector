@@ -149,7 +149,8 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
     would tear that grouping apart. Seven since phase 18: ``audit_log`` is the switch of D-14
     and sits last, because it is about this app watching itself and not about who reaches it.
     The Forms switch of issue 61 is the eleventh, and the attachment switch of pull request 54,
-    right after ``files_update`` because it hangs on it, makes twelve.
+    right after ``files_update`` because it hangs on it, makes twelve. The list of exact
+    extra attachment hosts (issues 88 and 89) follows that switch and makes thirteen.
     """
     route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
 
@@ -166,6 +167,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "audit_log",
         "files_update",
         "files_update_attachment",
+        "attachment_hosts",
         "tasks_update",
         "profile_fields_read",
         "forms",
@@ -181,6 +183,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "checkbox",
         "checkbox",
         "checkbox",
+        "text",
         "checkbox",
         "checkbox",
         "checkbox",
@@ -502,6 +505,7 @@ def _manifest_display_name(variable: str) -> str:
     [
         ("NC_MCP_FILES_UPDATE", "ADMIN_FIELD_FILES_UPDATE_LABEL"),
         ("NC_MCP_FILES_UPDATE_ATTACHMENT", "ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_LABEL"),
+        ("NC_MCP_ATTACHMENT_HOSTS", "ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL"),
         ("NC_MCP_TASKS_UPDATE", "ADMIN_FIELD_TASKS_UPDATE_LABEL"),
         ("NC_MCP_PROFILE_FIELDS_READ", "ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL"),
         ("NC_MCP_FORMS", "ADMIN_FIELD_FORMS_LABEL"),
@@ -620,7 +624,7 @@ async def test_no_field_of_the_form_offers_a_level_of_recording() -> None:
     await admin_settings.register_admin_form(env=ENV)
 
     fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
-    assert len(fields) == 12, "every field of the form is walked, not a subset of it"
+    assert len(fields) == 13, "every field of the form is walked, not a subset of it"
     for field in fields:
         assert LEVEL_WORD.search(json.dumps(field).lower()) is None, (
             f"{field['id']} offers a level of recording this app cannot deliver"
@@ -1048,3 +1052,55 @@ def test_no_new_sentence_carries_an_em_dash_or_an_emoji(name: str) -> None:
     assert chr(0x2014) not in text, "em dash"
     assert chr(0x2013) not in text, "en dash"
     assert text.isascii(), "English copy only, and nothing that renders as an icon"
+
+
+# --- attachment_hosts: exact extra hosts of ChatGPT attachments (issues 88 and 89) --------
+
+
+async def _attachment_hosts_field() -> dict:
+    route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
+    await admin_settings.register_admin_form(env=ENV)
+    fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
+    ids = [field["id"] for field in fields]
+    assert ids.index("attachment_hosts") == ids.index("files_update_attachment") + 1
+    return next(field for field in fields if field["id"] == "attachment_hosts")
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_the_attachment_hosts_field_is_an_empty_text_field() -> None:
+    """Empty is the safe state: only the built-in OpenAI hosts are trusted."""
+    field = await _attachment_hosts_field()
+
+    assert field["type"] == "text"
+    assert field["default"] == ""
+    assert field["title"] == strings.ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL
+    assert field["description"] == strings.ADMIN_FIELD_ATTACHMENT_HOSTS_DESCRIPTION
+    assert field["placeholder"] == "files.example.org"
+    assert "sensitive" not in json.dumps(field).lower()
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_the_attachment_hosts_description_names_the_rule_and_the_restart() -> None:
+    field = await _attachment_hosts_field()
+    description = field["description"]
+
+    assert "exact" in description.lower()
+    assert "no wildcards" in description.lower()
+    assert "https://" in description, "the scheme is named as something not to type"
+    assert "no ports" in description.lower()
+    assert "whole value" in description.lower(), "one invalid entry discards the whole value"
+    assert "disable and enable" in description.lower()
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_the_attachment_hosts_texts_wrap_on_narrow_screens() -> None:
+    """The FIX-02 measure of 41-04 for the new field: no word wider than a 320 px field."""
+    field = await _attachment_hosts_field()
+
+    for text in (field["title"], field["description"], field["placeholder"]):
+        longest = max(text.split(), key=len)
+        assert len(longest) <= MAX_DESCRIPTION_WORD, longest
+        assert not set(text) & {"\u200b", "\u00ad", "\u2060"}

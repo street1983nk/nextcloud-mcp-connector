@@ -680,6 +680,14 @@ def main() -> None:
             config.ENV_FILES_UPDATE_ATTACHMENT
         ]
 
+    # The exact extra hosts ChatGPT attachments may be downloaded from (issues 88 and 89)
+    # travel the same way for a different reader: ``config.attachment_hosts`` reads the
+    # process environment on every tool call, and a tool call has no resolved mapping.
+    # Without this line a host typed into Nextcloud never took effect, which is the lesson
+    # of issue 31. A refused admin value is not in ``resolved``, so it never arrives here.
+    if config.ENV_ATTACHMENT_HOSTS in resolved:
+        os.environ[config.ENV_ATTACHMENT_HOSTS] = resolved[config.ENV_ATTACHMENT_HOSTS]
+
     # The third key that travels, for the same reader and for the same reason (D-33-00d).
     # The switch of the tools that change existing tasks is read once, when ``.server``
     # registers the task tools, and that registration reads the process environment. Without

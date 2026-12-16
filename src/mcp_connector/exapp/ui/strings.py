@@ -34,10 +34,13 @@ __all__ = [
     "ACTION_CHECK_NOW",
     "ACTION_OPEN_CONNECTIONS",
     "ACTION_START_OVER",
+    "ADMIN_ATTACHMENT_HOSTS_EXAMPLE",
     "ADMIN_FIELD_ALLOWED_CLIENTS_DESCRIPTION",
     "ADMIN_FIELD_ALLOWED_CLIENTS_LABEL",
     "ADMIN_FIELD_ALLOWLIST_DESCRIPTION",
     "ADMIN_FIELD_ALLOWLIST_LABEL",
+    "ADMIN_FIELD_ATTACHMENT_HOSTS_DESCRIPTION",
+    "ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL",
     "ADMIN_FIELD_AUDIT_LOG_DESCRIPTION",
     "ADMIN_FIELD_AUDIT_LOG_LABEL",
     "ADMIN_FIELD_CIMD_DESCRIPTION",
@@ -691,12 +694,13 @@ ADMIN_SETTINGS_TITLE = "MCP Connector"
 ADMIN_SETTINGS_DESCRIPTION = (
     "Settings an installation from the app store needs. A field left empty keeps whatever the "
     "deploy environment of the container sets, and a value set here wins over it. Of the "
-    "twelve fields, the first five are about connecting an assistant app. The seven switches "
+    "thirteen fields, the first five are about connecting an assistant app. The switches "
     "after them decide whether an assistant may send a Talk message through this app, whether "
     "this app keeps a record of tool calls, and whether assistants may edit existing text "
     "files, replace an existing file with an attachment, change existing tasks, read Profile "
-    "Fields, and read and create forms. Changes take effect after you disable and enable "
-    "this app again."
+    "Fields, and read and create forms; the text field after the attachment switch lists "
+    "extra hosts that ChatGPT attachments may also be downloaded from. Changes take effect "
+    "after you disable and enable this app again."
 )
 
 #: Where the administration form of this app sits, named once so a move is one edit. The
@@ -857,6 +861,24 @@ ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_DESCRIPTION = (
     "before anything is written. "
     "A change takes effect after you disable and enable this app again."
 )
+
+ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL = "Extra hosts for ChatGPT attachments"
+
+#: The form half of ``NC_MCP_ATTACHMENT_HOSTS`` (issues 88 and 89). files_upload and
+#: files_update download a ChatGPT attachment only from the built-in OpenAI hosts; this
+#: field adds exact host names and nothing else. The text names the rule the value is
+#: checked with (``config.parse_attachment_hosts``) and quotes no built-in host: those
+#: names are longer than a 320 px form field and would run out of it (FIX-02).
+ADMIN_FIELD_ATTACHMENT_HOSTS_DESCRIPTION = (
+    "Exact host names, separated by commas, that ChatGPT attachments may also be "
+    "downloaded from, in addition to the built-in OpenAI hosts. No wildcards, no https:// "
+    "and no ports; an invalid entry makes the whole value ignored. Leave it empty unless "
+    "an upload was refused for a host you trust. Changes take effect after you disable "
+    "and enable this app again."
+)
+
+#: A short example host for the placeholder, a reserved example domain (RFC 2606).
+ADMIN_ATTACHMENT_HOSTS_EXAMPLE = "files.example.org"
 
 ADMIN_FIELD_TASKS_UPDATE_LABEL = "Allow changing existing tasks"
 

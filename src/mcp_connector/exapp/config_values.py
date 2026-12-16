@@ -13,7 +13,9 @@ exists to prevent, so the end of this chain, the default in code, says no. The e
 tenth followed as opt-in switches that ship off as well: ``NC_MCP_FILES_UPDATE`` and
 ``NC_MCP_TASKS_UPDATE`` in phase 33, ``NC_MCP_PROFILE_FIELDS_READ`` in 0.9.0. The eleventh,
 ``NC_MCP_FORMS``, joins with issue 61 and ships off as well, and so does the twelfth,
-``NC_MCP_FILES_UPDATE_ATTACHMENT``, which joins with pull request 54.
+``NC_MCP_FILES_UPDATE_ATTACHMENT``, which joins with pull request 54. The thirteenth,
+``NC_MCP_ATTACHMENT_HOSTS`` (issues 88 and 89), is no switch but a list of exact host
+names, and it ships empty: only the built-in OpenAI hosts are trusted.
 
 Three facts carry this module, and each of them is measured rather than assumed:
 
@@ -82,6 +84,7 @@ from ..oauth import registry
 from ..oauth.crypto import CONFIG_READ_FIELD, CONFIG_READ_SUFFIX, EXAPP_CONFIG_PATH
 
 __all__ = [
+    "ATTACHMENT_HOSTS_KEY",
     "CONFIG_KEYS",
     "FALSE_VALUES",
     "KEY_TO_ENV",
@@ -110,7 +113,10 @@ LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "localhost"})
 #: is looking at, and a second spelling there would be a string that drifts silently.
 PUBLIC_URL_KEY = "public_url"
 
-#: The twelve keys, in the order the form declares its fields. They are the field ids of the
+#: The field id of the exact extra attachment hosts (issues 88 and 89).
+ATTACHMENT_HOSTS_KEY = "attachment_hosts"
+
+#: The thirteen keys, in the order the form declares its fields. They are the field ids of the
 #: admin form and the configuration keys at the same time (see the module docstring).
 #: ``oauth_cimd`` stands next to ``oauth_dcr`` because the code reads the two as one answer
 #: (``registry.client_policy``: this switch AND the DCR switch), and two coupled switches
@@ -120,7 +126,9 @@ PUBLIC_URL_KEY = "public_url"
 #: apart. ``audit_log`` joined in phase 18; it is about none of the six above, because it is
 #: about this app watching itself rather than about who may reach it. The opt-in switches
 #: ``files_update``, ``files_update_attachment`` (which hangs on the first), ``tasks_update``,
-#: ``profile_fields_read`` and ``forms`` follow it.
+#: ``profile_fields_read`` and ``forms`` follow it. ``attachment_hosts`` sits right after
+#: ``files_update_attachment``: it widens where the attachments of that switch (and of
+#: files_upload) may be downloaded from, so the two are read together.
 CONFIG_KEYS: tuple[str, ...] = (
     PUBLIC_URL_KEY,
     "oauth_dcr",
@@ -131,6 +139,7 @@ CONFIG_KEYS: tuple[str, ...] = (
     "audit_log",
     "files_update",
     "files_update_attachment",
+    "attachment_hosts",
     "tasks_update",
     "profile_fields_read",
     "forms",
@@ -148,6 +157,7 @@ KEY_TO_ENV: Mapping[str, str] = {
     "audit_log": config.ENV_AUDIT_LOG,
     "files_update": config.ENV_FILES_UPDATE,
     "files_update_attachment": config.ENV_FILES_UPDATE_ATTACHMENT,
+    "attachment_hosts": config.ENV_ATTACHMENT_HOSTS,
     "tasks_update": config.ENV_TASKS_UPDATE,
     "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
     "forms": config.ENV_FORMS,
@@ -373,6 +383,8 @@ def _usable_value(key: str, raw: str) -> str | None:
         return _public_url(raw)
     if key in SWITCH_KEYS:
         return _switch(key, raw)
+    if key == ATTACHMENT_HOSTS_KEY:
+        return _attachment_hosts(raw)
     # oauth_allowed_clients travels unchanged: registry._entries splits, strips and
     # deduplicates it already, and a second implementation of that would be a second
     # answer to the same question.
@@ -508,6 +520,22 @@ def _one_spelling(parts: SplitResult, *, host: str, port: int | None) -> str:
     if port is not None:
         netloc = f"{netloc}:{port}"
     return urlunsplit((parts.scheme.lower(), netloc, parts.path, parts.query, ""))
+
+
+def _attachment_hosts(raw: str) -> str | None:
+    """The exact extra attachment hosts in one spelling, or ``None`` plus a warning.
+
+    The same rule as the deploy variable, :func:`config.parse_attachment_hosts`, and no
+    second parser: a value the form accepts is a value the variable accepts and the
+    other way round. One invalid entry refuses the whole value, so a typo never leaves
+    a partly applied list the administrator does not notice (fail closed); the
+    deploy environment then stays in force. The reason never quotes the value.
+    """
+    hosts, reason = config.parse_attachment_hosts(raw)
+    if reason is not None:
+        return _rejected(ATTACHMENT_HOSTS_KEY, f"is not a list of exact host names ({reason})")
+    ordered = [entry.strip().lower() for entry in raw.split(",")]
+    return ",".join(dict.fromkeys(entry for entry in ordered if entry in hosts))
 
 
 def _switch(key: str, raw: str) -> str | None:

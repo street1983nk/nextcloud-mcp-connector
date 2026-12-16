@@ -108,7 +108,7 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     documentation address in it comes from the public URL of this deployment, which is
     configuration and not a compile time fact.
 
-    The twelve fields are built from :data:`CONFIG_KEYS`, in that order, so the form and the
+    The thirteen fields are built from :data:`CONFIG_KEYS`, in that order, so the form and the
     read path cannot drift apart. Every field carries a ``default``, which is what the shape
     documented for Declarative Settings looks like; the seven switches show the state this app
     ships with, so an administrator sees what is in force before touching anything.
@@ -133,6 +133,7 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         audit_log_field,
         files_update_field,
         files_update_attachment_field,
+        attachment_hosts_field,
         tasks_update_field,
         profile_fields_read_field,
         forms_field,
@@ -229,6 +230,18 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
                 # Off like the switch above, and it does nothing unless that one is on: an
                 # administrator can allow text edits without allowing binary replacements.
                 "default": False,
+            },
+            {
+                "id": attachment_hosts_field,
+                "title": strings.ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL,
+                "description": strings.ADMIN_FIELD_ATTACHMENT_HOSTS_DESCRIPTION,
+                "type": "text",
+                "placeholder": strings.ADMIN_ATTACHMENT_HOSTS_EXAMPLE,
+                # Empty is the safe state (issues 88 and 89): only the built-in OpenAI
+                # hosts are trusted, and every extra host is an exact name an administrator
+                # typed, because the download URL comes from the client and storage account
+                # names under a shared cloud domain can be registered by anyone.
+                "default": "",
             },
             {
                 "id": tasks_update_field,
