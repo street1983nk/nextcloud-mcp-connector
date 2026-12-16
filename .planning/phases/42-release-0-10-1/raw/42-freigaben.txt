@@ -3,3 +3,5 @@ FREIGABE 42-02-umfang antwort=alle 15 Oeffnen-Hinweise plus die 3 Grenzfaelle da
 FREIGABE store-text antwort=K datum=2026-12-16
 ANTWORT wortlaut="Store Text soll nach wievor minimalistisch bleiben und auf GitHub Doku verweisen" datum=2026-12-16 (Frage: Store-Text 0.10.1, Variante N oder K; uebermittelt durch die Hauptsitzung)
 FREIGABE 42-07-adminbild antwort=neu aufnehmen im Volltest mit versioniertem Bildnamen (BEFUND 42-04-01) datum=2026-12-16
+FREIGABE 42-06-uvlock antwort=Werkzeug-Ergebnis behalten (revision 3, uv 0.11.7) datum=2026-12-16
+FREIGABE 42-06-wortlaut antwort=so lassen, Verbesserung 'causes the whole value to be ignored' als Notiz fuer 0.10.2 datum=2026-12-16
