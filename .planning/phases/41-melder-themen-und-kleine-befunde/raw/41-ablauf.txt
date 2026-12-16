@@ -3,3 +3,6 @@ PLAN 41-01 halt grund=summary (40-05-SUMMARY.md fehlt; Merge selbst belegt: squa
 GATE-EINGANG 41-01 attachment=0 betreff=0 summary=0 ancestor=0 kontrolle_v0100=128
 PLAN 41-01 start main=fa9b0d380b9ade1bbe63286d3debe7ddd61d952c origin_main=f8b8e98ec1c173b9035daef8611db7dd283cfcb2 pr54=gemergt
 PLAN 41-01 ende main=8179aa695fbff9d6ec87ea6e0a50fcb6267fea5e commits=4bbdbf6d,ccf69724,8179aa69 gepusht=nein
+GATE-EINGANG 41-02 attachment=0 betreff=0 summary=0 ancestor=0 kontrolle_v0100=128
+PLAN 41-02 start main=fab02cddf905bd1ddf365114a9c3455bc0f06d9c origin_main=f8b8e98ec1c173b9035daef8611db7dd283cfcb2 pr54=gemergt
+PLAN 41-02 ende main=91d9da739a72fbcdb7142306b66cfbe70dbf6921 commits=34622974,9b632775,91d9da73 gepusht=nein

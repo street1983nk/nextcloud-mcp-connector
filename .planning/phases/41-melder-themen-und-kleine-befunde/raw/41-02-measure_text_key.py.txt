@@ -1,0 +1,231 @@
+"""Plan 41-02: measure the answer keys of the read tools on the wire (READK-01, issue 59).
+
+Every tool is called through the in-memory MCP client against the registered server, with a
+mocked Nextcloud (respx). The answers below are built here, not taken from the unit test
+fixtures. The evaluation reads only what came back over the wire: the JSON object in the
+first text block (the tools are registered with structured_output=False) and, where present,
+structuredContent.
+
+Modes:
+  (no argument)   call files_read, files_read_as_markdown, notes_read, files_download, fetch;
+                  print one DRAHT line per tool and a READK verdict
+  --kontrolle     positive control of the verdict on planted answers
+  --json <file>   additionally write the key sets as JSON to <file> (for before/after)
+"""
+
+import asyncio
+import io
+import json
+import sys
+from typing import Any
+
+import httpx
+import respx
+
+BASE = "http://nc.test"
+USER = "alice"
+FILES_ROOT = f"{BASE}/remote.php/dav/files/{USER}"
+TXT_URL = f"{FILES_ROOT}/Messung/lesen.txt"
+DOCX_URL = f"{FILES_ROOT}/Messung/bericht.docx"
+BIN_URL = f"{FILES_ROOT}/Messung/bild.bin"
+CAPABILITIES_URL = f"{BASE}/ocs/v2.php/cloud/capabilities"
+NOTES_BASE = f"{BASE}/index.php/apps/notes/api/v1/notes"
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+READ_TOOLS = ("files_read", "files_read_as_markdown", "notes_read")
+
+
+def _propfind(href: str, length: int, content_type: str, etag: str) -> str:
+    return f"""<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+  <d:response>
+    <d:href>{href}</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getcontentlength>{length}</d:getcontentlength>
+        <d:getcontenttype>{content_type}</d:getcontenttype>
+        <d:getlastmodified>Wed, 16 Dec 2026 09:00:00 GMT</d:getlastmodified>
+        <d:getetag>&quot;{etag}&quot;</d:getetag>
+        <d:resourcetype/>
+        <oc:fileid>9001</oc:fileid>
+        <oc:permissions>RGDNVW</oc:permissions>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>
+"""
+
+
+def _docx_bytes() -> bytes:
+    import docx
+
+    document = docx.Document()
+    document.add_heading("Messbericht Schlüssel", level=1)
+    document.add_paragraph("Ein Absatz für die Drahtmessung.")
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def _envelope(data: Any) -> dict:
+    return {"ocs": {"meta": {"status": "ok", "statuscode": 200, "message": "OK"}, "data": data}}
+
+
+def _mount(mock: respx.MockRouter) -> None:
+    text = "Zeile eins\nZeile zwei mit Umlaut ä\n".encode()
+    mock.route(method="PROPFIND", url=TXT_URL).mock(
+        return_value=httpx.Response(
+            207,
+            text=_propfind("/remote.php/dav/files/alice/Messung/lesen.txt", len(text),
+                           "text/plain", "e-txt"),
+        )
+    )
+    mock.route(method="GET", url=TXT_URL).mock(return_value=httpx.Response(200, content=text))
+    body = _docx_bytes()
+    mock.route(method="PROPFIND", url=DOCX_URL).mock(
+        return_value=httpx.Response(
+            207,
+            text=_propfind("/remote.php/dav/files/alice/Messung/bericht.docx", len(body), DOCX,
+                           "e-docx"),
+        )
+    )
+    mock.route(method="GET", url=DOCX_URL).mock(return_value=httpx.Response(200, content=body))
+    blob = bytes(range(64))
+    mock.route(method="PROPFIND", url=BIN_URL).mock(
+        return_value=httpx.Response(
+            207,
+            text=_propfind("/remote.php/dav/files/alice/Messung/bild.bin", len(blob),
+                           "application/octet-stream", "e-bin"),
+        )
+    )
+    mock.route(method="GET", url=BIN_URL).mock(return_value=httpx.Response(200, content=blob))
+    mock.get(CAPABILITIES_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json=_envelope(
+                {"capabilities": {"core": {}, "notes": {"api_version": ["1.3"], "version": "6"}}}
+            ),
+        )
+    )
+    note = {
+        "id": 77,
+        "etag": "n77",
+        "readonly": False,
+        "title": "Messnotiz",
+        "content": "Inhalt der Messnotiz\n",
+        "category": "Messung",
+        "favorite": False,
+        "modified": 1797411600,
+    }
+    mock.get(f"{NOTES_BASE}/77").mock(return_value=httpx.Response(200, json=note))
+
+
+def _keys(result: Any) -> dict[str, list[str]]:
+    """Top-level keys of every JSON text block and of structuredContent, read off the wire."""
+    found: dict[str, list[str]] = {}
+    for index, block in enumerate(result.content):
+        kind = getattr(block, "type", "")
+        if kind == "text":
+            try:
+                value = json.loads(block.text)
+            except ValueError:
+                found[f"block{index}"] = ["<kein-json>"]
+                continue
+            if isinstance(value, dict):
+                found[f"block{index}"] = sorted(value)
+        else:
+            found[f"block{index}"] = [f"<{kind}>"]
+    if result.structured_content is not None:
+        found["structured"] = sorted(result.structured_content)
+    return found
+
+
+def urteil(tool: str, keys: dict[str, list[str]]) -> str:
+    """READK verdict of one read tool: text present, content absent, in the JSON answer."""
+    first = keys.get("block0", [])
+    if "content" in first or "content" in keys.get("structured", []):
+        return "verletzt"
+    if "text" not in first:
+        return "fehlt"
+    return "ok"
+
+
+async def _wire() -> dict[str, dict[str, list[str]]]:
+    from mcp import Client
+
+    from mcp_connector import deps
+    from mcp_connector.nextcloud import NcClients
+    from mcp_connector.nextcloud.credentials import Credentials
+    from mcp_connector.server import mcp
+    from mcp_connector.nextcloud import exclusion
+
+    async def no_tag(_clients: object) -> exclusion.TagScope:
+        return exclusion.UNTAGGED
+
+    exclusion.load_scope = no_tag
+    clients = NcClients(
+        client=httpx.AsyncClient(follow_redirects=False),
+        creds=Credentials(BASE, USER, "app-password-messung"),
+    )
+    deps.resolve_clients = lambda ctx: clients
+    calls = (
+        ("files_read", {"path": "/Messung/lesen.txt"}),
+        ("files_read_as_markdown", {"path": "/Messung/bericht.docx"}),
+        ("notes_read", {"note_id": "note:77"}),
+        ("files_download", {"path": "/Messung/bild.bin"}),
+        ("fetch", {"id": "note:77"}),
+    )
+    out: dict[str, dict[str, list[str]]] = {}
+    with respx.mock(assert_all_called=False) as mock:
+        _mount(mock)
+        async with Client(mcp, raise_exceptions=True) as client:
+            for name, arguments in calls:
+                result = await client.call_tool(name, arguments)
+                if result.is_error:
+                    raise SystemExit(f"{name} answered with an error: {result.content}")
+                out[name] = _keys(result)
+    return out
+
+
+def _line(keys: dict[str, list[str]]) -> str:
+    return " ".join(f"{part}={','.join(values)}" for part, values in keys.items())
+
+
+def main(json_out: str | None) -> None:
+    wire = asyncio.run(_wire())
+    counts = {"ok": 0, "verletzt": 0, "fehlt": 0}
+    for name, keys in wire.items():
+        print(f"DRAHT {name} schluessel={','.join(keys.get('block0', []))} roh={_line(keys)}")
+        if name in READ_TOOLS:
+            verdict = urteil(name, keys)
+            counts[verdict] += 1
+            print(f"READK {name} urteil={verdict}")
+    text = sum(1 for n in READ_TOOLS if "text" in wire[n].get("block0", []))
+    content = sum(1 for n in READ_TOOLS if "content" in wire[n].get("block0", []))
+    print(f"READK zusammenfassung text={text} content={content} ok={counts['ok']} "
+          f"verletzt={counts['verletzt']} fehlt={counts['fehlt']}")
+    if json_out:
+        with open(json_out, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(wire, handle, sort_keys=True, indent=1)
+            handle.write("\n")
+
+
+def kontrolle() -> None:
+    planted_content = {"block0": ["content", "path"]}
+    planted_both = {"block0": ["content", "path", "text"]}
+    planted_structured = {"block0": ["path", "text"], "structured": ["content"]}
+    planted_none = {"block0": ["path"]}
+    planted_ok = {"block0": ["path", "text"]}
+    print(
+        "KONTROLLE content="
+        f"{'READK verletzt' if urteil('x', planted_content) == 'verletzt' else 'NICHT ERKANNT'}"
+        f" beide={urteil('x', planted_both)} structured={urteil('x', planted_structured)}"
+        f" ohne_text={urteil('x', planted_none)} gut={urteil('x', planted_ok)}"
+    )
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--kontrolle":
+        kontrolle()
+    else:
+        main(sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "--json" else None)

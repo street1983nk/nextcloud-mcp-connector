@@ -1,0 +1,90 @@
+# Plan 41-02: Protokoll Schlüssel text statt content (READK-01, issue 59)
+# Drahtmessung über den In-Memory-Client gegen den registrierten Server mit gemockter Nextcloud (respx, eigene Antworten, nicht die Fixtures der geänderten Tests); Programm measure_text_key.py, Kopie in raw/41-02-measure_text_key.py.txt.
+# Die drei Lesetools sind mit structured_output=False registriert: der Draht ist ein Textblock mit kompaktem JSON, kein structuredContent. Gemessen werden die Top-Level-Schlüssel dieses JSON (block0) und, wo vorhanden, structuredContent (nur fetch).
+BUDGET 41-02 vorher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0
+TOOLS vorher standard_sha=c800b2343f83f26f00a732b3e7264067ea1ff9b43dda5e4e9ae8bf841aade2a0 alle_sha=9f5a57d96cffafe48f71622e80772fe4579df2c8795d0a144397531a16852a30 standard_anzahl=28 alle_anzahl=35
+KONTROLLE content=READK verletzt beide=verletzt structured=verletzt ohne_text=fehlt gut=ok
+# Vorher (main fab02cdd, vor der Übernahme)
+DRAHT vorher files_read schluessel=content,content_type,etag,path,size,truncated
+DRAHT vorher files_read_as_markdown schluessel=content,content_type,format,markdown_length,path,size,truncated
+DRAHT vorher notes_read schluessel=category,content,favorite,id,modified,title,url
+DRAHT vorher files_download schluessel=bytes,content_type,offset,path,size,truncated block1=resource
+DRAHT vorher fetch schluessel=id,metadata,text,title,url structured=id,metadata,text,title,url
+READK vorher text=0 content=3 verletzt=3
+UEBERNAHME weg=cherry-pick quelle=f5006912 konflikte=0 dateien=src/mcp_connector/tools/chatgpt.py,src/mcp_connector/tools/files.py,src/mcp_connector/tools/notes.py,tests/unit/test_excerpt_batch.py,tests/unit/test_file_transfer_review.py,tests/unit/test_files_read.py,tests/unit/test_files_read_as_markdown.py,tests/unit/test_notes_exclusion.py,tests/unit/test_notes_tools.py
+# git cherry-pick --no-commit f5006912: Auto-merging files.py und test_file_transfer_review.py ohne Konflikt; Diff 9 Dateien +17 -17 wie im Quellcommit.
+REST src/mcp_connector/tools/files.py:625 art=anderes-werkzeug (files_download, Rohbytes für die Blob-Resource, bleibt bewusst)
+REST src/mcp_connector/tools/notes.py:208 art=nextcloud-quelle (note.get("content") liest das Feld der Notes-REST-Antwort; der Antwortschlüssel davor ist jetzt "text")
+REST src/mcp_connector/nextcloud/clients/notes.py:111 art=eingabe-create (Body von notes_create an die Notes-API)
+REST src/mcp_connector/server/reg_files.py:131 art=anderes-werkzeug (files_download, content wird aus den Metadaten genommen)
+REST src/mcp_connector/server/reg_files.py:141 art=anderes-werkzeug (files_download, Blob aus result["content"])
+REST src/mcp_connector/audit/allowlist.py:27 art=eingabe-files_update (Parametername content in FORBIDDEN_PARAMS, Eingabe von files_upload/files_update/notes_create)
+# Leser der drei Ergebnisse in src (Grep auf files_tools.read, read_as_markdown, notes_tools.read): reg_files.py:96 und :108, reg_notes.py:39 (reichen das Ergebnis unverändert durch compact), chatgpt.py:381 und :430 (fetch-Leser, beide im Quellcommit auf text umgestellt). Kein von PR #54 neu hinzugefügter Leseweg; keine Stelle art=uebersehen.
+UNIT 41-02 passed=210 failed=0 (sechs Testdateien aus f5006912)
+UNIT 41-02 auswahl passed=1220 skipped=18 failed=0 (tests/unit -k "read or notes or excerpt or transfer or fetch")
+ROT 41-02 dieselben sechs Testdateien gegen src aus HEAD vor der Übernahme (git archive in den Scratch, PYTHONPATH darauf): failed=11 passed=199 exit=1
+# Nachher (Arbeitsbaum nach der Übernahme)
+DRAHT files_read schluessel=content_type,etag,path,size,text,truncated
+DRAHT files_read_as_markdown schluessel=content_type,format,markdown_length,path,size,text,truncated
+DRAHT notes_read schluessel=category,favorite,id,modified,text,title,url
+DRAHT files_download schluessel=bytes,content_type,offset,path,size,truncated block1=resource
+DRAHT fetch schluessel=id,metadata,text,title,url structured=id,metadata,text,title,url
+DRAHT files_download gleich_vorher=ja
+DRAHT fetch gleich_vorher=ja
+# Vergleich der JSON-Ausgaben vorher/nachher: genau drei Zeilen weg (content) und drei dazu (text), je eine bei files_read, files_read_as_markdown, notes_read.
+READK nachher text=3 content=0 download_gleich=ja
+BUDGET 41-02 nachher standard=28 standard_bytes=19550 alle=35 alle_bytes=26372 files_update_bytes=1386 exit=0 gleich_vorher=ja
+TOOLS nachher beschreibungen_gleich=ja eingaben_gleich=ja standard_sha_gleich=ja alle_sha_gleich=ja
+# Task 2: Konsumenten (Grep über tests/integration tests/unit scripts src docs README*.md vor der Änderung, 25 Treffer; je Treffer die umgebenden Zeilen gelesen)
+KONSUMENT tests/integration/test_canary_world.py:178 werkzeug=anderes aktion=bleibt (harness.notes GET, rohe Notes-REST-Antwort, nicht notes_read)
+KONSUMENT tests/integration/test_exclusion_live.py:647 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_exclusion_live.py:648 werkzeug=files_read aktion=umgestellt (Diagnosetext jetzt text=...)
+KONSUMENT tests/integration/test_exclusion_live.py:776 werkzeug=notes_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_read_as_markdown.py:102 werkzeug=files_read_as_markdown aktion=umgestellt
+KONSUMENT tests/integration/test_files_read_as_markdown.py:103 werkzeug=files_read_as_markdown aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:127 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:155 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:185 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:202 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:247 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:265 werkzeug=files_read aktion=umgestellt
+KONSUMENT tests/integration/test_files_roundtrip.py:364 werkzeug=anderes aktion=bleibt (files_download, Rohbytes)
+KONSUMENT tests/integration/test_files_roundtrip.py:365 werkzeug=anderes aktion=bleibt (files_download, Rohbytes)
+KONSUMENT tests/integration/test_files_roundtrip.py:398 werkzeug=anderes aktion=bleibt (files_download, Rohbytes)
+KONSUMENT tests/integration/test_http_tool_call.py:165 werkzeug=notes_read aktion=umgestellt (über call_tool am HTTP-Draht)
+KONSUMENT tests/integration/test_notes_roundtrip.py:168 werkzeug=notes_read aktion=umgestellt
+KONSUMENT tests/integration/test_permission_parity_share.py:243 werkzeug=files_read aktion=umgestellt (über call_tool)
+KONSUMENT tests/integration/test_permission_parity_share.py:286 werkzeug=files_read aktion=umgestellt (über call_tool)
+KONSUMENT tests/unit/test_chatgpt_fetch.py:460 werkzeug=anderes aktion=bleibt (note ist die gemockte Notes-REST-Antwort, verglichen wird fetch["text"])
+KONSUMENT tests/unit/test_notes_tools.py:303 werkzeug=eingabe aktion=bleibt (Request-Body von notes_create an die Notes-API)
+KONSUMENT scripts/acceptance_all_tools.py:337 werkzeug=files_read_as_markdown aktion=umgestellt (über call_tool)
+KONSUMENT scripts/acceptance_all_tools.py:606 werkzeug=files_read aktion=umgestellt (über call_tool; der Vergleichswert content ist eine lokale Variable)
+KONSUMENT src/mcp_connector/server/reg_files.py:141 werkzeug=anderes aktion=bleibt (files_download, Blob-Resource)
+KONSUMENT src/mcp_connector/tools/notes.py:208 werkzeug=anderes aktion=bleibt (Feld der Notes-REST-Antwort, Antwortschlüssel ist text)
+# Zusätzlich alle Aufrufe der drei Werkzeuge in tests/integration, tests/contract und scripts gelesen (Grep auf die Werkzeugnamen und files_tools.read, read_as_markdown, notes_tools.read), auch ohne content-Treffer: test_canary.py (prüft Argumente, nicht Schlüssel), test_exclusion_live.py:1186/1197 (sucht nur Verratsschlüssel withheld/excluded/hidden/exclusion), test_notes_roundtrip.py:184 (liest title), test_oauth_flow_exapp.py:396, test_permission_fidelity_exapp.py:298, test_pair_equality_live.py (prüfen Ablehnungen), scripts/exchange_evidence.py (Rohtexte der Antworten, kein Schlüsselzugriff), tests/contract (Namen und Schemas). Kein weiterer Leser des Schlüssels.
+DOKU docs/exchange-evidence.md:109 aktion=befund-phase42 (aufgezeichnete files_read-Antwort mit "content", historischer Beleg vom alten Stand)
+DOKU docs/exchange-evidence.md:111 aktion=befund-phase42 (dito)
+DOKU docs/exchange-evidence.md:188 aktion=befund-phase42 (dito, als escaptes JSON im MCP-Textblock)
+DOKU docs/exchange-evidence.md:197 aktion=befund-phase42 (dito)
+DOKU docs/exchange-evidence.md:191 aktion=bleibt (result.content ist der MCP-Content-Block)
+DOKU docs/exchange-evidence.md:204 aktion=bleibt (dito)
+DOKU README.md:99 aktion=bleibt (Prosa "The content of one file", kein Schlüssel)
+DOKU README.md:46 README.de.md:54 README.fr.md:55 aktion=bleibt (`content` als Eingabe von files_update)
+# Phase 42 entscheidet, ob die Belegdatei docs/exchange-evidence.md als datierter Mitschnitt stehen bleibt oder einen Hinweis auf den neuen Schlüssel bekommt.
+RUFF tests/integration scripts/acceptance_all_tools.py check=0 format=0
+INTEGRATION sammeln=355 fehler=0
+GEGENPROBE konsumenten_rest=8 alle_eingeordnet=ja (Grep nach der Änderung über tests/integration tests/unit scripts src: test_canary_world.py:178, test_files_roundtrip.py:364/365/398, test_chatgpt_fetch.py:460, test_notes_tools.py:303, reg_files.py:141, notes.py:208; alle mit aktion=bleibt in der Liste)
+# Die Gegenprobe am Draht ist die Messung aus Task 1 (In-Memory-Client, nicht der Code); der Live-Beleg der drei Werkzeuge gegen echte Nextcloud folgt in 41-03 Task 1.
+CHANGELOG CHANGELOG.md CHANGELOG.de.md CHANGELOG.fr.md abschnitt=Unreleased marker=Breaking:/Inkompatible Änderung:/Changement incompatible : breiteste_zeile=92 zeilenende=CRLF version_0101=nicht_gesetzt
+UMLAUT CHANGELOG.de.md geprueft=35 fehler=0
+DASH kontrolle=erkannt dateien=20 treffer=0
+# Gates nach 41-RULES C, im Hauptrepo ohne geladene Env-Dateien (keine NC_-Variable in der Shell), Ausgaben in <scratch>/p41/gate-41-02-*.txt
+GATE 41-02 pytest-unit-contract exit=0 passed=9997 skipped=35 failed=0 warnings=3
+GATE 41-02 budget exit=0 standard=28 alle=35 standard_bytes=19550 alle_bytes=26372 files_update_bytes=1386 grenze=30000 groesstes_werkzeug=1386 (unter 1400)
+GATE 41-02 ruff-check exit=0 befunde=0
+GATE 41-02 ruff-format exit=0 dateien=463 unformatiert=0
+GATE 41-02 pyright exit=0 errors=0 warnings=0 version=latest
+GATE 41-02 vulture exit=0 befunde=0
+GATE 41-02 gesamtlauf exit=0 passed=9997 skipped=35 failed=0 errors=0 gesammelt=10032 (Summenzeile durch doppeltes -q verschluckt, gezählt aus den Fortschrittszeichen und gegen --collect-only geprüft: 9997+35=10032)
+WARNUNGEN 41-02 neu=0 art=bekannt: anyio CallSpec2 (fremd, bleibt), MCPDeprecationWarning validate_token_resource deps.py:247 (bis 41-04)
+DIFFBEWEIS 41-02 fremd=0 (git diff --name-only fab02cdd HEAD: 19 Pfade, alle in files_modified; test_canary_world.py aus files_modified blieb unverändert, siehe KONSUMENT; git status --porcelain für src tests scripts docs leer)
