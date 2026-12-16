@@ -213,7 +213,7 @@ async def test_read_returns_the_stable_fields_of_one_note(clients: NcClients) ->
     assert result == {
         "id": "note:12",
         "title": "Protokoll 2026-08-14",
-        "content": "# Protokoll\nAnwesend: Anja, Khaled\n",
+        "text": "# Protokoll\nAnwesend: Anja, Khaled\n",
         "category": "Meetings",
         "modified": 1755180000,
         "favorite": False,

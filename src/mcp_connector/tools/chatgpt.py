@@ -383,7 +383,7 @@ async def _fetch_file(
     # The document's own copy of either marker goes before this server writes one of its
     # own (BL-09, ME-03): a complete file that carries the note would claim to be cut, and
     # a cut one could point the model at an offset its author chose.
-    text = marks.without_marks(str(answer["content"]))
+    text = marks.without_marks(str(answer["text"]))
     metadata = {"kind": "file", "path": path}
     if answer["content_type"]:
         metadata["content_type"] = str(answer["content_type"])
@@ -440,7 +440,7 @@ async def _fetch_note(
         # A note title is written by every writer of the note, so it is foreign text like
         # the content beside it and runs through the same filter (review finding WR-04).
         "title": marks.without_marks(str(note["title"])),
-        "text": marks.without_marks(str(note["content"])),
+        "text": marks.without_marks(str(note["text"])),
         "url": str(note["url"]),
         "metadata": metadata,
     }

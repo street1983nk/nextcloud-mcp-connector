@@ -419,7 +419,7 @@ async def test_read_untagged_at_root_is_unchanged(clients: NcClients) -> None:
     assert result == {
         "id": "note:933",
         "title": "Notiz 933",
-        "content": "geheimer Inhalt\n",
+        "text": "geheimer Inhalt\n",
         "category": "Offen",
         "modified": 1789584914,
         "favorite": False,

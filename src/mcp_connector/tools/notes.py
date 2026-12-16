@@ -205,7 +205,7 @@ async def read(
     return {
         "id": ids.encode_note(stored_id),
         "title": str(note.get("title") or ""),
-        "content": str(note.get("content") or ""),
+        "text": str(note.get("content") or ""),
         "category": str(note.get("category") or ""),
         "modified": note.get("modified"),
         "favorite": bool(note.get("favorite")),

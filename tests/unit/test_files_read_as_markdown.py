@@ -72,11 +72,11 @@ async def test_happy_path_returns_markdown_and_stable_fields(clients: NcClients)
         result = await files_tools.read_as_markdown(clients, path="/Docs/sample.docx")
 
     assert result["path"] == "/Docs/sample.docx"
-    assert result["content"].startswith("# Quarterly Report")
+    assert result["text"].startswith("# Quarterly Report")
     assert result["content_type"] == DOCX
     assert result["format"] == "docx"
     assert result["size"] == len(body)
-    assert result["markdown_length"] == len(result["content"])
+    assert result["markdown_length"] == len(result["text"])
     assert result["truncated"] is False
     assert "next_offset" not in result
 
@@ -89,7 +89,7 @@ async def test_slices_continue_by_character_offset(clients: NcClients) -> None:
             return_value=httpx.Response(207, text=_propfind(length=len(body), content_type=DOCX))
         )
         mock.route(method="GET", url=DOC_URL).mock(return_value=httpx.Response(200, content=body))
-        whole = (await files_tools.read_as_markdown(clients, path="/Docs/sample.docx"))["content"]
+        whole = (await files_tools.read_as_markdown(clients, path="/Docs/sample.docx"))["text"]
         first = await files_tools.read_as_markdown(clients, path="/Docs/sample.docx", max_chars=10)
         second = await files_tools.read_as_markdown(
             clients, path="/Docs/sample.docx", offset=first["next_offset"], max_chars=10_000
@@ -97,8 +97,8 @@ async def test_slices_continue_by_character_offset(clients: NcClients) -> None:
 
     assert first["truncated"] is True
     assert first["next_offset"] == 10
-    assert len(first["content"]) == 10
-    assert first["content"] + second["content"] == whole
+    assert len(first["text"]) == 10
+    assert first["text"] + second["text"] == whole
     assert second["truncated"] is False
 
 

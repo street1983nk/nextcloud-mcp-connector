@@ -93,7 +93,7 @@ async def test_read_returns_content_and_stable_fields(clients: NcClients) -> Non
 
     assert result == {
         "path": "/Docs/notes.md",
-        "content": CONTENT,
+        "text": CONTENT,
         "size": len(body),
         "content_type": "text/markdown",
         "etag": '"etag-1"',
@@ -140,7 +140,7 @@ async def test_oversize_file_returns_the_first_slice_instead_of_failing(
     assert result["size"] == total
     assert result["truncated"] is True
     assert result["next_offset"] == first_slice
-    assert len(result["content"]) == first_slice
+    assert len(result["text"]) == first_slice
 
 
 @pytest.mark.anyio
@@ -286,7 +286,7 @@ async def test_a_200_answer_to_a_range_request_is_cut_to_the_requested_window(
         result = await files_tools.read(clients, path="/Docs/notes.md", offset=20, max_bytes=30)
 
     assert get.calls[0].request.headers["range"] == "bytes=20-49"
-    assert result["content"] == body[20:50].decode()
+    assert result["text"] == body[20:50].decode()
     assert result["truncated"] is True
     assert result["next_offset"] == 50
     assert result["size"] == len(body)
