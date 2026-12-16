@@ -236,6 +236,8 @@ async def stat(client: httpx.AsyncClient, creds: Credentials, path: str) -> dict
         "fileid": props.get(f"{{{xml.OC}}}fileid", ""),
         "permissions": props.get(f"{{{xml.OC}}}permissions", ""),
         "is_collection": f"{{{xml.DAV}}}collection" in resourcetype,
+        # The server's clock at this answer, the reference for last_modified (ETAG-01).
+        "server_date": response.headers.get("date", ""),
     }
 
 

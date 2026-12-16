@@ -21,6 +21,8 @@ before the request or by Nextcloud itself; a folder that already exists is left 
 import asyncio
 import base64
 import dataclasses
+import datetime
+import email.utils
 import re
 import tempfile
 import uuid
@@ -1217,6 +1219,13 @@ async def _update_preconditions(
     same conflict sentence (D-27-01 family): a tagged file, a file below a tagged folder
     and a deleted file are deliberately indistinguishable here, so the answer carries no
     existence oracle.
+
+    A matching ETag is not proof enough while the file's last change falls into the
+    server's current second: Nextcloud keeps a file's ETag when a second write lands in the
+    same second, even one of another size, and nothing else it reports tells the two
+    writes apart (measured in plan 41-03). Such a target gets the same conflict sentence;
+    a re-read a second later gives an ETag that is safe to use. See
+    :func:`_changed_this_second`.
     """
     if (path or "").strip().endswith("/"):
         raise ToolError(
@@ -1237,7 +1246,47 @@ async def _update_preconditions(
 
     if info["etag"] and wanted != info["etag"]:
         raise _update_conflict(target)
+    if _changed_this_second(info):
+        raise _update_conflict(target)
     return target, wanted, info
+
+
+def _changed_this_second(info: Mapping[str, Any]) -> bool:
+    """Whether the file's last change falls into the server's current second.
+
+    Both times come from the same PROPFIND answer of Nextcloud (``getlastmodified`` and the
+    ``Date`` header), so no clock of this process takes part and no request is added. A
+    change stamped after the server's clock (a sync client may set a file's time) counts as
+    current too. When either time is missing or unreadable the update stops with an error
+    instead of writing without the check (fail-closed).
+    """
+    changed = _http_second(info.get("last_modified"))
+    now = _http_second(info.get("server_date"))
+    if changed is None or now is None:
+        raise ToolError(
+            message=(
+                "Nextcloud did not report when the file last changed, so a second write "
+                "within the same second cannot be ruled out."
+            ),
+            hint=(
+                "Check that Nextcloud and any proxy in front of it send the Date header and "
+                "the file's last-modified time, then retry."
+            ),
+        )
+    return changed >= now
+
+
+def _http_second(value: object) -> int | None:
+    """An HTTP date such as ``Wed, 16 Dec 2026 07:11:42 GMT`` as whole Unix seconds."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.UTC)
+    return int(parsed.timestamp())
 
 
 async def update(

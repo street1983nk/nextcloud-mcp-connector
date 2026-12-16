@@ -405,6 +405,12 @@ async def test_chatgpt_attachment_streams_to_create_only_put(clients: NcClients)
     }
 
 
+#: The Date header of every stat answer below: five seconds after the file's last change,
+#: as a real server sends it. Without a Date the update cannot rule out a second write
+#: within the same second and stops (ETAG-01, test_files_update_same_second.py).
+SERVER_CLOCK = {"Date": "Thu, 08 Oct 2026 10:00:05 GMT"}
+
+
 def _update_stat_xml(
     etag: str,
     *,
@@ -451,7 +457,9 @@ async def test_update_replaces_text_file_with_caller_etag(clients: NcClients) ->
             return_value=httpx.Response(204, headers={"OC-ETag": new_etag})
         )
         mock.route(method="PROPFIND", url=TARGET_URL).mock(
-            return_value=httpx.Response(207, text=_update_stat_xml(current_etag, fileid="123"))
+            return_value=httpx.Response(
+                207, headers=SERVER_CLOCK, text=_update_stat_xml(current_etag, fileid="123")
+            )
         )
         # The version listing is read before and after the PUT; one more entry afterwards
         # is the proof that the overwritten content was retained.
@@ -692,7 +700,9 @@ async def test_update_without_version_listing_reports_versioned_unknown(
             return_value=httpx.Response(204, headers={"OC-ETag": '"next"'})
         )
         mock.route(method="PROPFIND", url=TARGET_URL).mock(
-            return_value=httpx.Response(207, text=_update_stat_xml('"caller-etag"', fileid="9"))
+            return_value=httpx.Response(
+                207, headers=SERVER_CLOCK, text=_update_stat_xml('"caller-etag"', fileid="9")
+            )
         )
         mock.route(
             method="PROPFIND",
@@ -708,7 +718,9 @@ async def test_update_without_version_listing_reports_versioned_unknown(
 async def test_update_stale_etag_is_refused_before_any_write(clients: NcClients) -> None:
     with respx.mock as mock:
         mock.route(method="PROPFIND", url=TARGET_URL).mock(
-            return_value=httpx.Response(207, text=_update_stat_xml('"current-etag"'))
+            return_value=httpx.Response(
+                207, headers=SERVER_CLOCK, text=_update_stat_xml('"current-etag"')
+            )
         )
         put = mock.route(method="PUT", url=TARGET_URL).mock(return_value=httpx.Response(204))
 
@@ -731,7 +743,9 @@ async def test_update_lost_race_after_matching_read_is_one_conflict(clients: NcC
     """The window between the comparison and the PUT stays covered by ``If-Match``."""
     with respx.mock as mock:
         mock.route(method="PROPFIND", url=TARGET_URL).mock(
-            return_value=httpx.Response(207, text=_update_stat_xml('"current-etag"'))
+            return_value=httpx.Response(
+                207, headers=SERVER_CLOCK, text=_update_stat_xml('"current-etag"')
+            )
         )
         put = mock.route(method="PUT", url=TARGET_URL).mock(return_value=httpx.Response(412))
 
@@ -767,7 +781,9 @@ async def test_update_quotes_a_bare_etag_token(clients: NcClients) -> None:
     """The unquoted form a client copies out of a JSON answer is accepted and quoted."""
     with respx.mock as mock:
         mock.route(method="PROPFIND", url=TARGET_URL).mock(
-            return_value=httpx.Response(207, text=_update_stat_xml('"abc123"'))
+            return_value=httpx.Response(
+                207, headers=SERVER_CLOCK, text=_update_stat_xml('"abc123"')
+            )
         )
         put = mock.route(method="PUT", url=TARGET_URL).mock(
             return_value=httpx.Response(204, headers={"OC-ETag": '"next"'})
@@ -803,7 +819,9 @@ def _stat_route(
 ) -> respx.Route:
     return mock.route(method="PROPFIND", url=DOCX_URL).mock(
         return_value=httpx.Response(
-            207, text=_update_stat_xml(etag, fileid="123", content_type=DOCX, folder=folder)
+            207,
+            headers=SERVER_CLOCK,
+            text=_update_stat_xml(etag, fileid="123", content_type=DOCX, folder=folder),
         )
     )
 
@@ -876,10 +894,14 @@ async def test_update_attachment_rechecks_the_etag_after_the_download(
     clients: NcClients,
 ) -> None:
     stat = httpx.Response(
-        207, text=_update_stat_xml('"caller-etag"', fileid="123", content_type=DOCX)
+        207,
+        headers=SERVER_CLOCK,
+        text=_update_stat_xml('"caller-etag"', fileid="123", content_type=DOCX),
     )
     changed = httpx.Response(
-        207, text=_update_stat_xml('"changed-etag"', fileid="123", content_type=DOCX)
+        207,
+        headers=SERVER_CLOCK,
+        text=_update_stat_xml('"changed-etag"', fileid="123", content_type=DOCX),
     )
     with respx.mock(assert_all_called=True) as mock:
         source = mock.get(OPENAI_FILE_URL).mock(return_value=_attachment_response())
@@ -1117,6 +1139,7 @@ async def test_update_attachment_replaces_a_generic_existing_type_by_its_extensi
         mock.route(method="PROPFIND", url=DOCX_URL).mock(
             return_value=httpx.Response(
                 207,
+                headers=SERVER_CLOCK,
                 text=_update_stat_xml(
                     '"caller-etag"', fileid="123", content_type="application/octet-stream"
                 ),
@@ -1152,6 +1175,7 @@ async def test_update_attachment_replaces_a_text_file_and_keeps_its_parameters(
         mock.route(method="PROPFIND", url=csv_url).mock(
             return_value=httpx.Response(
                 207,
+                headers=SERVER_CLOCK,
                 text=_update_stat_xml(
                     '"caller-etag"', fileid="123", content_type="text/csv; charset=utf-8"
                 ),
@@ -1237,7 +1261,9 @@ async def test_update_attachment_refuses_bytes_of_another_type_and_writes_nothin
         source = mock.get(OPENAI_FILE_URL).mock(return_value=_typed_download(existing, data))
         mock.route(method="PROPFIND", url=url).mock(
             return_value=httpx.Response(
-                207, text=_update_stat_xml('"caller-etag"', fileid="123", content_type=existing)
+                207,
+                headers=SERVER_CLOCK,
+                text=_update_stat_xml('"caller-etag"', fileid="123", content_type=existing),
             )
         )
         with pytest.raises(ToolError) as excinfo:
@@ -1279,7 +1305,9 @@ async def test_update_attachment_refuses_an_existing_type_without_a_signature_be
     with respx.mock(assert_all_called=True) as mock:
         mock.route(method="PROPFIND", url=url).mock(
             return_value=httpx.Response(
-                207, text=_update_stat_xml('"caller-etag"', fileid="123", content_type=existing)
+                207,
+                headers=SERVER_CLOCK,
+                text=_update_stat_xml('"caller-etag"', fileid="123", content_type=existing),
             )
         )
         with pytest.raises(ToolError, match="cannot replace it with an attachment") as excinfo:
@@ -1325,10 +1353,14 @@ async def test_update_attachment_conflicts_when_the_type_of_the_file_changes_dur
     """The existing file became another type while the attachment was coming down: the bytes
     were checked against the old one, so the replacement is the conflict sentence."""
     first = httpx.Response(
-        207, text=_update_stat_xml('"caller-etag"', fileid="123", content_type=DOCX)
+        207,
+        headers=SERVER_CLOCK,
+        text=_update_stat_xml('"caller-etag"', fileid="123", content_type=DOCX),
     )
     second = httpx.Response(
-        207, text=_update_stat_xml('"caller-etag"', fileid="123", content_type="application/pdf")
+        207,
+        headers=SERVER_CLOCK,
+        text=_update_stat_xml('"caller-etag"', fileid="123", content_type="application/pdf"),
     )
     with respx.mock(assert_all_called=True) as mock:
         mock.get(OPENAI_FILE_URL).mock(return_value=_attachment_response())
