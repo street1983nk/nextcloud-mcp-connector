@@ -21,3 +21,6 @@ DIFFBEWEIS 42-06 fremd=0 (außer docs/hardening.de.md und docs/hardening.fr.md a
 PLAN 42-06 ende main_vor_abschluss=a7474144 commits=13592fe2,a063176e,a7474144 version=0.10.1 changelog=13/13/13 sprache_befunde=7 offen=0 tools_sha_neu=f372b656/c012f0af abschluss=docs(42-06) complete version and texts plan (dieser Commit) gepusht=nein datum=2026-12-16
 GATE-EINGANG 42-07 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
 PLAN 42-07 start main=ab1adfcf71682befef102861036894fc65fb6e89 origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=48 datum=2026-12-16
+UMLAUT raw/42-07-volltest-nc34.txt geprueft=51 fehler=0 (Fundstellen ae/oe/ue sind ASCII-Marker, englische Wörter oder der Fixture-Betreff "Gruesse aus Hamburg"; ein Marker bündel_sha auf buendel_sha korrigiert)
+DIFFBEWEIS 42-07 fremd=0 (außer docs/screenshots/admin-settings-0.10.1.png und je einer Zeile README.md/.de.md/.fr.md nach FREIGABE 42-07-adminbild, Commit fc323dfd, sowie 15 Pflicht-Textkopien der eigenen Programme und 42-07-SUMMARY.md)
+PLAN 42-07 checkpoint main_vor_abschluss=3753e207 commits=fc323dfd,3753e207 offen=FREIGABE volltest-nc34 (Owner-Abnahme mit Bild, BEFUND 42-07-01, Abweichung pfad-fehlt, altes Bild) gepusht=nein datum=2026-12-16
