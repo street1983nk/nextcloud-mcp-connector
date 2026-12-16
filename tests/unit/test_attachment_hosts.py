@@ -14,6 +14,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 
 import httpx
 import pytest
@@ -69,6 +70,24 @@ INVALID_HOST_VALUES: tuple[tuple[str, str], ...] = (
     ("percent", "%66iles.example.org"),
     ("inner-space", "files example.org"),
     ("hyphen-edge", "-files.example.org"),
+    # Plan 42-01 (L-41-02): every spelling inet_aton reads as IPv4, not only dotted decimal.
+    ("ipv4-hex-short", "127.0x1"),
+    ("ipv4-hex-last-label", "1.2.3.0x4"),
+    ("ipv4-hex-first-label", "0x7f.1"),
+    ("ipv4-octal", "0177.0.0.1"),
+    ("ipv4-short", "10.1"),
+    ("ipv4-leading-zero", "1.2.3.04"),
+    ("list-with-hex-ipv4", "a.example,1.2.3.0x4"),
+    # Plan 42-01 (L-41-03): KELVIN SIGN lower-cases to an ASCII "k".
+    ("kelvin-sign", "\u212aevil.example.com"),
+    ("list-with-kelvin-sign", "ok.example,\u212aevil.example.com"),
+)
+
+#: The IP address spellings of INVALID_HOST_VALUES, each refused for being an address.
+IPV4_SPELLINGS: tuple[tuple[str, str], ...] = tuple(
+    (name, value)
+    for name, value in INVALID_HOST_VALUES
+    if name.startswith("ipv4-") or name == "list-with-hex-ipv4"
 )
 
 
@@ -337,6 +356,102 @@ def test_parser_gives_a_reason_without_the_value(raw: str) -> None:
     assert hosts == frozenset()
     assert reason
     assert raw.strip() not in reason
+
+
+@pytest.mark.parametrize("raw", [v for _, v in IPV4_SPELLINGS], ids=[i for i, _ in IPV4_SPELLINGS])
+def test_every_ipv4_spelling_is_refused_as_an_address(raw: str) -> None:
+    hosts, reason = config.parse_attachment_hosts(raw)
+    assert hosts == frozenset()
+    assert reason == "an entry looks like an IP address, only host names are allowed"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["\u212aevil.example.com", "ok.example,\u212aevil.example.com", "\u212a.example.com"],
+    ids=["kelvin-first", "kelvin-second-entry", "kelvin-whole-label"],
+)
+def test_non_ascii_is_refused_before_lower_casing(raw: str) -> None:
+    # "\u212a".lower() is the ASCII "k"; checked after lower-casing it would slip through.
+    assert "\u212a".lower() == "k"
+    hosts, reason = config.parse_attachment_hosts(raw)
+    assert hosts == frozenset()
+    assert reason == "an entry contains a character outside ASCII"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (ISSUE_88_HOST.upper(), ISSUE_88_HOST),
+        ("xn--bcher-kva.example", "xn--bcher-kva.example"),
+        ("files.example.co", "files.example.co"),
+        ("cdn.example.xn--p1ai", "cdn.example.xn--p1ai"),
+    ],
+    ids=["mixed-case-azure", "punycode-label", "short-tld", "punycode-tld"],
+)
+def test_host_names_with_a_letter_tld_stay_accepted(raw: str, expected: str) -> None:
+    assert config.parse_attachment_hosts(raw) == (frozenset({expected}), None)
+
+
+def test_repeats_do_not_count_towards_the_limit() -> None:
+    names = [f"h{i}.example.org" for i in range(20)]
+    raw = ",".join(names + [name.upper() for name in names])
+    hosts, reason = config.parse_attachment_hosts(raw)
+    assert reason is None
+    assert hosts == frozenset(names)
+
+
+def test_entry_limit_comes_before_any_label_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    real = config._host_entry_reason
+
+    def counting(entry: str) -> str | None:
+        calls.append(entry)
+        return real(entry)
+
+    monkeypatch.setattr(config, "_host_entry_reason", counting)
+    raw = ",".join(f"h{i}.example" for i in range(200_000))
+    assert config.parse_attachment_hosts(raw) == (frozenset(), "more than 20 entries")
+    assert calls == []
+
+
+class _CountingParts(list):
+    """The parts of a split value, counting how many of them the parser reads."""
+
+    read = 0
+
+    def __iter__(self):  # type: ignore[override]
+        for part in super().__iter__():
+            _CountingParts.read += 1
+            yield part
+
+
+class _CountingValue(str):
+    __slots__ = ()
+
+    def split(self, sep=None, maxsplit=-1):  # type: ignore[override]
+        return _CountingParts(super().split(sep, maxsplit))
+
+
+def test_parser_stops_reading_at_the_twenty_first_unique_entry() -> None:
+    # 20 unique names, each repeated once, then the 21st unique one and 1979 more: the
+    # parser may read the 41 parts up to the 21st unique entry and not one part further.
+    names = [f"h{i}.example" for i in range(20)]
+    tail = [f"t{i}.example" for i in range(1980)]
+    _CountingParts.read = 0
+    raw = _CountingValue(",".join(names + names + tail))
+    assert config.parse_attachment_hosts(raw) == (frozenset(), "more than 20 entries")
+    assert _CountingParts.read == 41
+
+
+def test_entry_limit_check_is_linear() -> None:
+    # Before plan 42-01 the deduplication searched a list: 20000 entries took ~2.7 s, so
+    # 200000 would take minutes. A linear check needs a few milliseconds.
+    raw = ",".join(f"h{i}.example" for i in range(200_000))
+    start = time.perf_counter()
+    hosts, reason = config.parse_attachment_hosts(raw)
+    elapsed = time.perf_counter() - start
+    assert (hosts, reason) == (frozenset(), "more than 20 entries")
+    assert elapsed < 1.0
 
 
 # Test 5: read per call from the process environment, not fixed at import.
