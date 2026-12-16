@@ -1,0 +1,16 @@
+"""Plan 42-03: byte-exact replacements in docs/hardening.fr.md (CRLF kept)."""
+from pathlib import Path
+
+p = Path("C:/Users/Student/nextcloud-mcp-connector/docs/hardening.fr.md")
+b = p.read_bytes()
+pairs = [
+    ("au moins deux labels", "au moins deux étiquettes"),
+    ("ni utilisateur, ni signe\r\n  pour cent)", "ni utilisateur, ni signe\r\n  de pourcentage)"),
+    ("et le dernier label doit commencer par une lettre", "et la dernière étiquette doit commencer par une lettre"),
+]
+for old, new in pairs:
+    o, n = old.encode("utf-8"), new.encode("utf-8")
+    assert b.count(o) == 1, old
+    b = b.replace(o, n)
+p.write_bytes(b)
+print("ok")

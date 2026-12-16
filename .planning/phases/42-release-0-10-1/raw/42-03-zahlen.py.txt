@@ -1,0 +1,53 @@
+"""Plan 42-03: every number in the added doc lines must appear in a FAKT line of the protocol.
+
+Independent of how the texts were written: reads `git diff -U0 <base>` (added lines only),
+pulls every token that starts with a digit (not glued to a letter, so eastus2 is a name),
+and looks it up as a token in the FAKT lines of raw/42-03-doku.txt.
+Usage: 03_zahlen.py <base> [--pflanze]   (--pflanze adds a planted 99 as positive control)
+"""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+DOKU = REPO / ".planning/phases/42-release-0-10-1/raw/42-03-doku.txt"
+FILES = [
+    "docs/n8n-setup.md", "docs/exchange-evidence.md", "docs/client-setup.md",
+    "docs/exapp-install.md", "docs/hardening.md", "docs/hardening.de.md",
+    "docs/hardening.fr.md", "docs/threat-model.md",
+]
+TOKEN = re.compile(r"(?<![A-Za-z0-9_])\d[0-9A-Za-z.\-]*")
+
+
+def tokens(text: str) -> list[str]:
+    return [t.rstrip(".-") for t in TOKEN.findall(text)]
+
+
+def main() -> None:
+    base = sys.argv[1]
+    diff = subprocess.run(
+        ["git", "-C", str(REPO), "diff", "-U0", base, "--", *FILES],
+        capture_output=True, text=True, encoding="utf-8", check=True,
+    ).stdout
+    added = [ln[1:] for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+    if "--pflanze" in sys.argv:
+        added.append("planted 99 tools")
+    fakt = set()
+    for ln in DOKU.read_text(encoding="utf-8").splitlines():
+        if ln.startswith("FAKT "):
+            fakt.update(tokens(ln))
+    found = []
+    missing = []
+    for ln in added:
+        for t in tokens(ln):
+            (found if t in fakt else missing).append(t)
+    total = len(found) + len(missing)
+    print(f"ZAHLEN gesamt={total} gefunden={len(found)}")
+    print("ZAHLEN fehlend=" + (",".join(sorted(set(missing))) or "-"))
+    print("ZAHLEN werte=" + ",".join(sorted(set(found))))
+
+
+if __name__ == "__main__":
+    main()

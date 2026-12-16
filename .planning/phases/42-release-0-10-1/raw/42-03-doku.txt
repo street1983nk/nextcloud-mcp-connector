@@ -1,0 +1,111 @@
+# Plan 42-03: Doku-Nachträge aus Phase 41 (REL-04, D-42-05, D-42-06, D-42-08)
+# Stand main=730747380485d3a7241113c6000a70fe8cfb1fde, datum=2026-12-16; Messprogramm raw/42-03-tools_count.py.txt
+
+## Task 1: Fakten aus Registry und Code (nie aus Texten)
+
+FAKT werkzeuge standard=28 je_schalter=NC_MCP_FILES_UPDATE:29,NC_MCP_FILES_UPDATE_ATTACHMENT:28(allein_ohne_wirkung;mit_FILES_UPDATE:29),NC_MCP_TASKS_UPDATE:31,NC_MCP_PROFILE_FIELDS_READ:29,NC_MCP_FORMS:30 alle=35 bytes_standard=19571 bytes_alle=26394 quelle=check_tool_budget+test_tool_surface
+# check_tool_budget.py (exit=0): "tools/list with every switch on: 26394 bytes, 35 tools, budget 30000", "control, standard state: 19571 bytes, 28 tools"; größtes Werkzeug files_upload 1398 Bytes (unter 1400)
+# tests/contract/test_tool_surface.py:625 assert len(tools) == 28; optionale Werkzeuge tests/contract/optional_surface.py:38-46 (files_update, tasks_complete, tasks_update, tasks_move, profile_fields_browse, forms_browse, forms_create = 7, also 28 + 7 = 35)
+GEGENPROBE werkzeuge muster=draht(In-Memory-Client tools/list je Zustand, frisches Interpreter-Kind, Schalterliste per AST) standard=28 alle=35 files_update+attachment=29 gleich_fakt=ja
+GEGENPROBE je_schalter NC_MCP_FILES_UPDATE:29(+files_update) NC_MCP_FILES_UPDATE_ATTACHMENT:28(+-) NC_MCP_TASKS_UPDATE:31(+tasks_complete,tasks_move,tasks_update) NC_MCP_PROFILE_FIELDS_READ:29(+profile_fields_browse) NC_MCP_FORMS:30(+forms_browse,forms_create)
+KONTROLLE werkzeuge gepflanzte_erwartung=99 gemessen=28 abweichung_erkannt=ja
+TOOLS 42-03 standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35 gleich_42-01=ja (Skript raw/42-01-tools_sha.py.txt)
+FAKT familien standard=calendar,chatgpt,contacts,context,deck,files,mail,notes,search,tables,talk,tasks anzahl=12 quelle=tests/contract/test_tool_bundles.py:29-52 (BUNDLE_TOOLS), am Draht bundle_names() gleich
+# Familien im Klartext: Dateien (7 Werkzeuge), Suche (unified_search), ChatGPT search/fetch, Kalender, Kontakte, Notizen, Aufgaben (tasks_create, tasks_read, tasks_search), Deck, Tables, Talk, Mail (mail_browse, nur lesend: Konten, Postfächer, Nachrichtenlisten; reg_mail.py:49 READ_ONLY), prepare_context; Forms und Profile Fields nur mit Schalter
+FAKT hosts eingebaut=*.oaiusercontent.com(suffix),oaisdmntprdenmarkeast.blob.core.windows.net,oaisdmntpreastus2.blob.core.windows.net,oaisdmntpreastus3.blob.core.windows.net quelle=files.py:135,files.py:138-140
+FAKT download regeln=https,port_leer_oder_443,kein_user_passwort,kein_fragment,keine_weiterleitung quelle=files.py:1034-1048 (_openai_download_url),files.py:1126 (follow_redirects=False) nutzer=files.py:1102 (upload_attachment),files.py:1411 (update_attachment)
+FAKT parser regeln=komma_getrennt,getrimmt,nicht_ascii_vor_kleinschreibung_abgelehnt,kleinschreibung,leere_und_doppelte_entfallen,hoechstens_20,max_253_zeichen,mindestens_zwei_labels,label_1_bis_63,nur_buchstaben_ziffern_bindestrich(kein_wildcard_schema_port_pfad_user_prozent),label_nicht_mit_bindestrich_am_rand,letztes_label_beginnt_mit_buchstabe(jede_IPv4-Schreibweise_abgelehnt),ein_fehler_verwirft_ganzen_wert max=20 quelle=config.py:778,config.py:784-814,config.py:817-849,config.py:852-867 (Warnung ohne Wert, Liste leer)
+FAKT adminfeld key=attachment_hosts text_en="Extra hosts for ChatGPT attachments" hilfe="Exact host names, separated by commas, ... No wildcards, no https:// and no ports; an invalid entry makes the whole value ignored. ... Changes take effect after you disable and enable this app again." quelle=strings.py:865,strings.py:872-879,config_values.py:117,appinfo/info.xml:576-578 (nur englisch, keine DE/FR-Übersetzung im Code)
+FAKT instructions satz="Work on this Nextcloud only through these tools. If a request needs something they do not offer, such as sharing details or file versions, tell the user what is missing and stop. Do not open the Nextcloud web interface in a browser unless the user explicitly asks for it: opening a file there can modify it." quelle=server/__init__.py:68-71
+FAKT textschluessel files_read=text(files.py:464) files_read_as_markdown=text(files.py:556) notes_read=text(notes.py:208) seit=0.10.1(CHANGELOG.md:60-62 Unreleased "Breaking") mitschnitt=0.2.1 am 2026-09-24 (exchange-evidence.md:4,:8)
+FAKT restgrenze=AR-41-03 quelle=41-SECURITY.md:135 (Admin trägt bewusst internen DNS-Namen ein; Admin-Recht ist die Vertrauensgrenze), T-41-24 accept (41-SECURITY.md:85), T-42-01-05 accept (42-01-PLAN.md:158)
+
+## Fundstellen, neu gegreppt (git grep -nIiE "23 tools|23 tool|oaiusercontent|denmarkeast|NC_MCP_FILES_UPDATE_ATTACHMENT|attachment_hosts|NC_MCP_ATTACHMENT_HOSTS|web interface" -- docs)
+
+FUND docs/n8n-setup.md:36 einordnung=anpassen grund=Coverage-Zeile nennt 23 Werkzeuge und "mail counters", heute 28 im Standard und zwölf Familien
+FUND docs/n8n-setup.md:203 einordnung=anpassen grund="23 tool descriptions" im Präsens
+FUND docs/n8n-setup.md:258 einordnung=anpassen grund=behauptet 23 und sagt selbst, dass die Seite die Zahl nicht hält; Verweis auf den Zähltest statt Zahl
+FUND docs/client-setup.md:198 einordnung=anpassen grund=Hostliste ohne eastus2/eastus3 und ohne Admin-Liste
+FUND docs/client-setup.md:199 einordnung=anpassen grund=dito (denmarkeast als einziges Azure-Konto)
+FUND docs/client-setup.md:884 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter, keine Hostliste
+FUND docs/exapp-install.md:54 einordnung=anpassen grund=Variablentabelle: Zeile NC_MCP_ATTACHMENT_HOSTS/attachment_hosts direkt danach
+FUND docs/exapp-install.md:342 einordnung=anpassen grund=Instructions-Absatz (Plan: :341) nennt den Satz aus Issue 84 nicht; Mitschnitt von 0.1.0 darüber bleibt
+FUND docs/exchange-evidence.md:109 einordnung=anpassen grund=Mitschnitt mit "content" bleibt wörtlich, datierter Hinweis darüber (D-42-06)
+FUND docs/exchange-evidence.md:111 einordnung=anpassen grund=dito, abgedeckt durch denselben Hinweis
+FUND docs/exchange-evidence.md:188 einordnung=anpassen grund=dito (escaptes JSON in Measurement 4), abgedeckt durch denselben Hinweis
+FUND docs/exchange-evidence.md:197 einordnung=anpassen grund=dito
+FUND docs/exchange-evidence.md:191 einordnung=bleibt grund=result.content ist der MCP-Content-Block
+FUND docs/exchange-evidence.md:204 einordnung=bleibt grund=dito
+FUND docs/exclusion.md:58 einordnung=bleibt grund="web interface" im Sinn der Nextcloud-Oberfläche zum Taggen, anderes Thema
+FUND docs/exclusion.md:98 einordnung=bleibt grund=dito
+FUND docs/faq.md:156 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter
+FUND docs/hardening.md:93 einordnung=anpassen grund=Admin-Liste, Download-Regeln und Restgrenze AR-41-03 fehlen
+FUND docs/hardening.de.md:100 einordnung=anpassen grund=dito DE
+FUND docs/hardening.fr.md:101 einordnung=anpassen grund=dito FR
+FUND docs/oauth-setup.md:138 einordnung=bleibt grund=Formulartabelle, stimmt
+FUND docs/oauth-setup.md:139 einordnung=bleibt grund=Formulartabelle, in 41-05 ergänzt (Wortlaut-Vorbild)
+FUND docs/privacy.md:19 einordnung=bleibt grund="web interface" als Vergleich der Sichtbarkeit, anderes Thema
+FUND docs/privacy.md:101 einordnung=bleibt grund=dito
+FUND docs/privacy.md:260 einordnung=bleibt grund=Aussage zum Schalter stimmt weiter
+FUND docs/privacy.md:296 einordnung=bleibt grund=dito
+FUND docs/store-submission.md:206 einordnung=historisch grund=Runbook-Zeile 0.5.1, datiert
+FUND docs/threat-model.md:261 einordnung=anpassen grund=Abschnitt Anhang-Ersatz: Admin-Liste exakter Hosts fehlt
+FUND docs/threat-model.md:341 einordnung=anpassen grund=Restrisiken: Restgrenze AR-41-03 als eigener Punkt
+FUND docs/uninstall.md:77 einordnung=bleibt grund="web interface" der Nextcloud, anderes Thema
+FUND docs/uninstall.md:314 einordnung=bleibt grund=dito
+
+## Zusatz (Hausregel: alle Stellen einer Werkzeugzahl), git grep -nIiE "\b(twenty|thirty|[0-9]{2}) (tools|Werkzeuge|outils|tool descriptions)\b" -- docs README*.md
+
+ZAHLSTELLE docs/exapp-install.md:84 einordnung=bleibt grund=28 ohne und 32 mit FILES_UPDATE und TASKS_UPDATE: 28 + 1 + 3 aus GEGENPROBE je_schalter (disjunkte Zusätze)
+ZAHLSTELLE docs/exapp-install.md:96 einordnung=bleibt grund=29 mit PROFILE_FIELDS_READ, gleich GEGENPROBE
+ZAHLSTELLE docs/exapp-install.md:118 einordnung=bleibt grund=30 mit FORMS, gleich GEGENPROBE
+ZAHLSTELLE README.md:25,154,184 README.de.md:28,172,202 README.fr.md:28,175,210 einordnung=bleibt grund=28/29/30 stimmen mit FAKT; README-Faktencheck (Familienzahl) gehört zu 42-04
+ZAHLSTELLE docs/client-setup.md:480 docs/conference-demo.md:258,283 docs/folder-evidence.md:463,486 docs/nc35-evidence.md:103 docs/oauth-setup.md:790 docs/spike-discovery.md:194 docs/spike-opendesk.md:2611 docs/store-submission.md:237,241 docs/tasks-evidence.md:68,642 einordnung=historisch grund=datierte Messungen bzw. Demo-Skript eines früheren Stands, kein Präsens über die heutige Oberfläche
+
+## Task 2: weitere Fakten für die Texte (vor dem Zahlenabgleich aus dem Code gelesen)
+
+FAKT port 443 quelle=files.py:1048 (port is not None and port != 443 lehnt ab)
+FAKT ipv4_kurzform 127.0x1 quelle=config.py:790 (Docstring _host_entry_reason, Regel letztes Label beginnt mit Buchstabe, config.py:812-813)
+FAKT issue 84 quelle=server/__init__.py:65 (Kommentar zum Instructions-Satz), in v0.10.0 nicht enthalten (git show v0.10.0:src/mcp_connector/server/__init__.py, 0 Treffer), also neu mit 0.10.1
+FAKT instructions_vollstaendig_seit 0.8.0 quelle=git show v0.8.0/v0.7.0:src/mcp_connector/server/__init__.py ("Tasks are never deleted" v0.7.0=0 v0.8.0=1); Aussage im Bestand von exapp-install, nur neu umbrochen
+FAKT messdatum 2026-12-16 quelle=Task-1-Messung check_tool_budget.py und In-Memory-Client (PLAN 42-03 start)
+FAKT gliederung n8n_punkt 7 (Fallgrube 7 in docs/n8n-setup.md, Nummer unverändert) threat_model_restrisiken 7 8 (neuer Punkt 7 Restgrenze AR-41-03, bisheriger Punkt 7 wird 8; keine Verweise auf die Nummer in docs, README, tests per git grep)
+
+## Task 2: Änderungen
+
+AENDERUNG docs/n8n-setup.md:36 alt="23 tools: files, search, ..., mail counters, a bundled context tool" neu="28 tools by default" plus heutige Familien (ChatGPT search/fetch, tasks, read-only mail) und Hinweis auf die Schalter (35 mit allen)
+AENDERUNG docs/n8n-setup.md:203 alt="23 tool descriptions" neu="28 tool descriptions by default"
+AENDERUNG docs/n8n-setup.md:258-262 alt="The tool set is 23 tools and the number is not held by this page" neu="The number of tools is not held by this page", Verweis auf test_tool_surface.py und check_tool_budget.py, Messdatum 2026-12-16 für 28 und 35
+AENDERUNG docs/exchange-evidence.md:107-111 alt=- neu=datierter Hinweis (2026-12-16) unter der Überschrift Measurement 1: Mitschnitte von 0.2.1 am 2026-09-24, seit 0.10.1 text statt content in files_read, files_read_as_markdown, notes_read
+AENDERUNG docs/client-setup.md:197-208 alt="*.oaiusercontent.com and the observed signed Azure Blob account oaisdmntprdenmarkeast" neu=https/443, drei Azure-Konten (denmarkeast, eastus2, eastus3), gleiche Regel für files_update mit Anhang-Schalter, Admin-Liste attachment_hosts/NC_MCP_ATTACHMENT_HOSTS mit Ort im Formular und Regeln (höchstens 20, ASCII, zwei Labels, kein Wildcard/Schema/Port/Pfad/User/Prozent, keine IP), ganzer Wert verworfen bei einem Fehler, Wirkung nach Aus- und Einschalten
+AENDERUNG docs/exapp-install.md:55 alt=- neu=Tabellenzeile NC_MCP_ATTACHMENT_HOSTS | attachment_hosts | Extra hosts for ChatGPT attachments | kein Schalter, kein Werkzeug, Regeln, ab Werk leer
+AENDERUNG docs/exapp-install.md:343-347 alt="Since 0.8.0 it says ..." neu=voranstehender Satz "Since 0.10.1 its second sentence sets the tool boundary of issue 84" mit dem Wortlaut aus server/__init__.py:68-71; Aussage seit 0.8.0 bleibt
+AENDERUNG docs/hardening.md:107-125 alt=- neu=Aufzählungspunkt Anhang-Download: https/443, keine Weiterleitung, eingebaute Hosts, Admin-Liste mit allen Ablehnungsregeln nach 42-01, Restgrenze AR-41-03 (Name statt Adresse geprüft, interner DNS-Name durch Admin, Admin-Recht ist Vertrauensgrenze)
+AENDERUNG docs/hardening.de.md:117-138 alt=- neu=dito DE (Administrationseinstellungen, Sicherheit, MCP Connector)
+AENDERUNG docs/hardening.fr.md:117-139 alt=- neu=dito FR (Paramètres d'administration, Sécurité, MCP Connector)
+AENDERUNG docs/threat-model.md:285-295 alt=- neu=Aufzählungspunkt Anhang-Download mit eingebauten Hosts und Regeln der Admin-Liste
+AENDERUNG docs/threat-model.md:380-388 alt="7. No independent audit" neu=neuer Restrisiko-Punkt 7 (Admin kann Anhang-Downloads auf einen internen Host lenken, AR-41-03/T-41-24/T-42-01-05), bisheriger Punkt 7 wird 8
+MITSCHNITT unveraendert=ja (git diff -U0 docs/exchange-evidence.md: 5 hinzugefügte Zeilen, 0 entfernte; md5 aller Codeblöcke HEAD gleich Arbeitsbaum 63fb5471088a10511de77acb711e04fe)
+ZAHLEN gesamt=32 gefunden=32
+ZAHLEN werte=0.10.1,0.2.1,0.8.0,127.0x1,20,2026-09-24,2026-12-16,28,35,443,7,8,84
+KONTROLLE zahlen gepflanzt=99 ergebnis=gesamt=33 gefunden=32 fehlend=99 (gefunden<gesamt erkannt)
+UMLAUT docs/hardening.de.md geprueft=9 fehler=0 (muss, Adresse x2, sodass, bewusst, lässt, Vertrauensgrenze, lassen, vertrauenswürdigen: alle echt)
+FRANZ docs/hardening.fr.md geprueft=4 fehler=0 (vier Satzzeichen : ; mit normalem Leerzeichen davor wie im Bestand, keine geschützten Leerzeichen im Bestand; Akzente gelesen; "labels" zu "étiquettes", "signe pour cent" zu "signe de pourcentage" korrigiert)
+DASH kontrolle=erkannt dateien=9 treffer=0
+EMOJI dateien=8 treffer=0
+ZEILENENDE alle acht Doku-Dateien CRLF wie vorher (Edit schrieb LF, per Skript auf Bytes zurück auf CRLF; git diff --numstat zeigt nur die geänderten Zeilen)
+
+## Gates (42-RULES C, Stand Arbeitsbaum = Inhalt der Commits fba626f5 und 7b382a04)
+
+GATE 42-03 unit exit=0 passed=10232 skipped=35 failed=0 (tests/unit tests/contract, 676 s)
+GATE 42-03 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394 groesstes=files_upload:1398 gleich_BUDGET_42-01=ja
+GATE 42-03 ruff exit=0
+GATE 42-03 format exit=0 dateien=467
+GATE 42-03 pyright exit=0 errors=0 warnings=0
+GATE 42-03 vulture exit=0
+GATE 42-03 gesamt exit=0 passed=10232 skipped=35 failed=0 gesammelt=10267 (Wiederholungslauf; collect-only gegengezählt, Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen inklusive der durch MESSWERT unterbrochenen Zeile)
+NACHLAUF 42-03 gesamt erster_lauf=rot (1 failed, test_documents_docx.py::test_twenty_thousand_paragraphs_convert_quickly 2,07 s gegen Grenze 2 s, Zeitmessung unter Last, bekannt aus 42-02; die Änderung berührt nur docs/; Datei einzeln grün, voller Wiederholungslauf grün; Test unverändert, nicht gelockert)
+WARNUNGEN 42-03 neu=0 art=nur bekannte anyio CallSpec2
+TOOLS 42-03 sha_gleich_42-01=ja (siehe Task 1)
+COMMITS 42-03 fba626f5 (n8n, exchange-evidence) 7b382a04 (client-setup, exapp-install, hardening EN/DE/FR, threat-model) autor=street1983nk trailer=0 closes_woerter=0
+DIFFBEWEIS 42-03 fremd=0 (Bereich 73074738..HEAD vor dem Protokoll-Commit; Protokoll-Commit fügt nur raw/42-03-* und 42-03-SUMMARY.md hinzu)
