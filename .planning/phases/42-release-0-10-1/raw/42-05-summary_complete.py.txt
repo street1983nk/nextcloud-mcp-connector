@@ -1,0 +1,95 @@
+"""Plan 42-05: lift the SUMMARY from checkpoint to complete after FREIGABE store-text K.
+
+Byte replacements on a CRLF file; each old text must be found exactly once.
+Usage: summary_complete.py <summary.md>
+"""
+
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+data = path.read_bytes().decode("utf-8")
+NL = "\r\n"
+REPL = [
+    ("tags: [rel-01, store-text, budget, pin, checkpoint]", "tags: [rel-01, store-text, budget, pin]"),
+    (
+        "status: checkpoint" + NL
+        + "checkpoint: Task 2 (checkpoint:decision, FREIGABE store-text), Owner-Antwort offen",
+        "status: complete" + NL
+        + "acceptance: FREIGABE store-text antwort=K am 2026-12-16 (Owner: \"Store Text soll nach "
+        "wievor minimalistisch bleiben und auf GitHub Doku verweisen\"), Store-Text und Pin "
+        "unverändert",
+    ),
+    (
+        "affects: [42-05 Task 3 (info.xml und Pin nur nach FREIGABE store-text), 42-06 "
+        "(Release-Notiz nennt den Breaking Change in jedem Fall)]",
+        "affects: [42-06 (Release-Notiz, README und CHANGELOG tragen den Breaking Change allein, "
+        "weil der Store-Text ihn nicht nennt)]",
+    ),
+    (
+        "    - .planning/phases/42-release-0-10-1/raw/42-ablauf.txt" + NL,
+        "    - .planning/phases/42-release-0-10-1/raw/42-ablauf.txt" + NL
+        + "    - .planning/phases/42-release-0-10-1/raw/42-freigaben.txt" + NL,
+    ),
+    (
+        "  - \"Entwurf empfiehlt Variante N, weil text statt content die einzige Änderung ist, die "
+        "einen bestehenden Client bricht; Entscheidung beim Owner\"",
+        "  - \"Owner entscheidet Variante K: Store-Text bleibt minimalistisch und verweist auf die "
+        "GitHub-Doku; info.xml und Pin ec397832 bleiben (FREIGABE store-text antwort=K)\"" + NL
+        + "  - \"Entwurf hatte Variante N empfohlen (Breaking text statt content im Store); vom "
+        "Owner nicht gewählt\"",
+    ),
+    ("duration: ca. 75 min (davon ca. 30 min Testläufe)", "duration: ca. 90 min (davon ca. 35 min Testläufe)"),
+    ("completed: offen (Checkpoint)", "completed: 2026-12-16"),
+    (
+        "# Phase 42 Plan 05: Budget am Endstand und Store-Text-Entwurf 0.10.1 (Halt am Owner-Checkpoint)",
+        "# Phase 42 Plan 05: Budget am Endstand und Store-Text 0.10.1 (Owner: Variante K, unverändert)",
+    ),
+    (
+        "info.xml und Pin sind unverändert; Task 2 wartet auf die Owner-Antwort, Task 3 läuft erst danach.",
+        "Der Owner hat Variante K gewählt (Store-Text bleibt minimalistisch mit Link auf die "
+        "GitHub-Doku); info.xml und Pin ec397832 bleiben unverändert.",
+    ),
+    (
+        "- Task 2: Checkpoint erreicht, nicht entschieden, nichts eingereicht." + NL
+        + "- Task 3: offen.",
+        "- Task 2: Checkpoint, Owner-Antwort über die Hauptsitzung: \"Store Text soll nach wievor "
+        "minimalistisch bleiben und auf GitHub Doku verweisen\" = Variante K; FREIGABE-Zeile, "
+        "Commit bd6ba341." + NL
+        + "- Task 3 (K-Pfad): STORE-TEXT unveraendert pin=ec397832; Verify 189 passed "
+        "(test_store_texts_frozen, test_exapp_env_setup); schnelle Gates erneut grün; Abschluss-Commit.",
+    ),
+]
+for old, new in REPL:
+    count = data.count(old)
+    if count != 1:
+        raise SystemExit(f"found {count} times: {old[:60]!r}")
+    data = data.replace(old, new, 1)
+
+start = data.index("## Nach der Owner-Antwort (Task 2 und 3)")
+end = data.index("## Threat-Register")
+data = (
+    data[:start]
+    + "## Offene Punkte für 42-06" + NL + NL
+    + "- Store-Text bleibt bei \"New in 0.10.0\": der Breaking Change text statt content, das "
+    "Ersetzen per Anhang und die Admin-Liste attachment_hosts stehen nur in README, CHANGELOG "
+    "und der GitHub-Release-Notiz; die Release-Notiz (englische Faktenliste) muss den Breaking "
+    "Change deutlich zuerst nennen." + NL
+    + "- Version 0.10.1 an allen Stellen; info.xml bekommt nur die Versionsnummer, keine "
+    "Store-Text-Änderung (Pin bleibt grün, da version kein Store-Text ist)." + NL
+    + "- CHANGELOG-Block 0.10.1 aus Unreleased (13 Einträge je Sprache)." + NL
+    + "- BEFUND 42-04-01 (Admin-Screenshot veraltet) weiter offen für 42-07/42-08." + NL + NL
+    + data[end:]
+)
+data = data.replace(
+    "- T-42-05-02 mitigate: info.xml unverändert bis zur FREIGABE; Pin-Rot-Gegenprobe für N "
+    "vorbereitet (auf der Kopie schon belegt).",
+    "- T-42-05-02 mitigate: FREIGABE store-text wörtlich festgehalten; info.xml und Pin "
+    "unverändert, Pin-Test grün.",
+)
+data = data.replace(
+    "Commit 9b852cb6 vorhanden;",
+    "Commits 9b852cb6, 7cbbc362, bd6ba341 vorhanden;",
+)
+path.write_bytes(data.encode("utf-8"))
+print("SUMMARY complete")

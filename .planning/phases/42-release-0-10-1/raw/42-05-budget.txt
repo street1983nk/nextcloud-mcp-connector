@@ -30,3 +30,5 @@ GATE 42-05 vulture exit=0
 GATE 42-05 gesamt exit=0 passed=10232 skipped=35 failed=0 summe=10267 gesammelt=10267 (Zählung über Fortschrittszeichen, raw/42-04-count_run.py.txt; doppeltes -q aus addopts unterdrückt die Summenzeile)
 WARNUNGEN 42-05 neu=0 art=nur-anyio-CallSpec2
 STORE-TEXT unveraendert pin=ec397832 (FREIGABE store-text antwort=K, info.xml und tests/unit/test_store_texts_frozen.py nicht angefasst)
+VERIFY 42-05 task3 exit=0 passed=189 (test_store_texts_frozen, test_exapp_env_setup; Pin ec397832 grün gegen unverändertes info.xml)
+GATE 42-05 ende budget=0 ruff=0 format=0 dateien=467 pyright=0 vulture=0; unit/contract und Gesamtlauf aus dem Lauf oben gelten (Code seit 9477cc5c unverändert, git diff --quiet exit=0 für src tests scripts docs appinfo README* CHANGELOG* pyproject.toml uv.lock vulture_whitelist.py)
