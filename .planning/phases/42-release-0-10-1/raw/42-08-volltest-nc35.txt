@@ -1,0 +1,257 @@
+# 42-08 Volltest 0.10.1 auf Nextcloud 35.0.0 (Stapel nc35-*, 2026-12-16)
+HEAD-VOR-LAUF 36bebc33 (main, 56 Commits vor origin/main, ungepusht)
+FREIGABE volltest-nc35 offen (Owner-Checkpoint am Planende laut Auftrag der Hauptsitzung, wie 42-07; Task-1-Entscheid nicht von Claude getroffen, siehe SUMMARY)
+REFERENZ TOOLS standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 (raw/42-07-volltest-nc34.txt, Zeile TOOLS 42-07)
+VORLAGE Matrix aus raw/42-07-volltest-nc34.txt; Probe-Programm raw/42-08-volltest_probe.py.txt (Kopie der 42-07-Probe, Instanz-Etikett und Sperre auf den Admin-Host im Modus quelle)
+
+== Task 2: Übergabe aus 42-07, Docker- und RAM-Gate, Start
+DOCKER vorher laufend=nc_app_mcp_connector,nc-mcp-exapp-harp,-caddy,-nc,-registry,-greenmail (NC34 auf Auftrag aus 42-07 lauffähig) fremd=0 (beendete Fremdcontainer nicht angefasst)
+RAM frei_kib=4405256 schwelle=4194304 ergebnis=ok
+NC34 vorher occ app_api:app:list "mcp_connector (MCP Connector): 0.10.1 [enabled]"
+$ occ app_api:app:unregister mcp_connector --force (auf NC34, nc-mcp-exapp-nc) exit=0 ("successfully disabled / removed / unregistered"; Containername nc_app_mcp_connector damit frei, Falle 6; Container durch AppAPI entfernt, kein docker rm)
+STOPP NC34 NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml stop exit=0 (HP_SHARED_KEY für die Interpolation aus nc-mcp-exapp-harp in die Shell, nicht ausgegeben); danach docker start nc-mcp-exapp-registry (Falle 6, NC35 baut über diese Registry); eine Nextcloud-Instanz zur Zeit
+RAM frei_kib=4376668 schwelle=4194304 ergebnis=ok (vor dem NC35-Start)
+START docker start nc35-nc, Schleife bis occ status installed=true; docker start nc35-harp nc35-caddy nc35-greenmail (nc35-test-issuer nicht gestartet); nc35-nc healthy
+NC nc35 version=35.0.0 intern=35.0.0.10 installed=true maintenance=false
+INSTANZ nc35 apps=app_api:35.0.0,calendar:6.7.0,contacts:8.10.1,deck:1.19.0,forms:5.4.5,mail:5.12.0,notes:6.1.0,profile_fields:fehlt,spreed:25.0.0,tables:2.3.1,tasks:0.18.1,firstrunwizard:8.0.0 (occ app:list --output=json)
+HINWEIS profile_fields nc35 installiert=nein (Store für 35 weiter nur Nightly, benannte Lücke seit 35-05, wie 39-08)
+EXAPP nc35 vorher=nicht-registriert (occ app_api:app:list: "ExApps:" ohne Eintrag) daemons=harp_proxy_docker(Standard),manual_install
+ADMIN-SPRACHE start=en (occ user:setting admin core lang)
+
+== BASELINE vorher (vor der Registrierung)
+BASELINE nc35 konto=alice calendars=2 objekte=33 geloescht=30 shares=0 abos=0 phase=vorher (scripts/tasks_modify_measure.py baseline --instance nc35)
+BASELINE nc35 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE-DATEN nc35 konto=alice dateien_wurzel=71 namen_sha=49d410f26a20 papierkorb=2 notizen=56 karten_contacts=1 formulare=0 phase=vorher (p42/volltest_probe08.py baseline, WebDAV/Notes/OCS als Konto)
+BASELINE-DATEN nc35 konto=bob dateien_wurzel=50 namen_sha=ff1f9fba4f42 papierkorb=0 notizen=0 karten_contacts=1 formulare=0 phase=vorher
+KONTROLLE satz_hinter_512_gemeldet=ja hint_ohne_ask_gemeldet=ja content_schluessel_gemeldet=ja (Positivkontrollen der Urteile des Probe-Programms)
+
+== Installierte Kette
+BOOTSTRAP-WEG Bau aus git archive HEAD in Scratchpad p42/build08 (nicht Arbeitsbaum); Repo-Skript aus dem Archiv unverändert (Daemon harp_proxy_docker von nc35, keine Scratch-Kopie nötig); ENV_FILE_NC35 zeigt auf .env.nc35 des Hauptrepos (nicht kopiert); HP_SHARED_KEY aus nc35-harp in die Shell (Länge 64, nicht ausgegeben)
+BOOTSTRAP nr=1 instanz=nc35 code=36bebc3323c0a66843b605c35f7b4847dfbebe40 arbeitsbaum=sauber ergebnis=ok (git diff --quiet HEAD -- src appinfo exit=0; image 127.0.0.1:5000/mcp_connector:0.10.1 built and pushed sha256:beb24be5ab6dbf10aa5936e7c2178ce26464004fa60fe509e5ea5a0842f00cc7, digest unchanged since the push; "registered and deployed", "enabled"; app passwords alice und bob neu; .env.nc35 neu geschrieben; Freigabeordner, Testdatei, Talk-Raum und Mailkonto "already there"/"exists", 6 Testmails an greenmail zugestellt)
+EXAPP nc35 version=0.10.1 image=127.0.0.1:5000/mcp_connector:0.10.1 image_id=sha256:beb24be5ab6d status=running health=healthy daemon=harp_proxy_docker netz=nc-mcp-nc35-net (occ app_api:app:list "mcp_connector (MCP Connector): 0.10.1 [enabled]"; __version__ im Container 0.10.1)
+HINWEIS image Tag 0.10.1 der lokalen Registry zeigt jetzt auf beb24be5 (Neubau aus HEAD 36bebc33); NC34 lief zuletzt mit 9fbeac86 (Stand cdde2d9c, Quellcode src seitdem unverändert)
+CODE module=138 gleich=138 abweichend=0 fehlend=0 (alle .py unter src/mcp_connector: docker cp aus dem Container gegen den HEAD-Blob, LF-normiert, p42/08_code.py); KONTROLLE gepflanztes Byte gemeldet=ja (gleich=137 abweichend=1)
+PROBE POST /exapps/mcp_connector/mcp ohne Token http=401 www-authenticate=Bearer (Kette steht, Falle 5 ausgeschlossen)
+KONTROLLE nach_bootstrap BASELINE und BASELINE-DATEN alice und bob unverändert gleich vorher
+ERWARTUNG zustand=standard anzahl=28 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py; Namenslisten gleich 42-07)
+ERWARTUNG zustand=files_update anzahl=29
+ERWARTUNG zustand=files_update_attachment_allein anzahl=28
+ERWARTUNG zustand=files_update+attachment anzahl=29
+ERWARTUNG zustand=tasks_update anzahl=31
+ERWARTUNG zustand=profile_fields_read anzahl=29
+ERWARTUNG zustand=forms anzahl=30
+ERWARTUNG zustand=alle anzahl=35
+TOKEN nc35 OAuth-Verbindung über die ganze Kette (scripts/oauth_flow_check.connect) für alice und bob, Tokendateien nur im Scratchpad
+SCHALTER vorher files_update=off files_update_attachment=<not found> attachment_hosts=<not found> tasks_update=off profile_fields_read=off forms=off
+
+== Schalterfolge (je Schritt: occ app_api:app:config:set, App aus und ein, Container neu gestartet durch enable, health=healthy, POST /mcp ohne Token 401; tools/list als alice über die Kette, Namensliste gegen die Registry; p42/sw08.sh)
+SCHALTER s1 alle=off (files_update_attachment einmal ohne --update-only angelegt) app_neu_gestartet=ja
+WERKZEUGE zustand=standard anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER s2a files_update=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=files_update anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja
+SCHALTER s2b files_update_attachment=on allein app_neu_gestartet=ja
+WERKZEUGE zustand=files_update_attachment_allein anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER s2c files_update=on files_update_attachment=on app_neu_gestartet=ja
+WERKZEUGE zustand=files_update+attachment anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja
+SCHALTER s2d tasks_update=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=tasks_update anzahl=31 erwartung=31 gleich=ja namen_gleich_registry=ja
+SCHALTER s2e profile_fields_read=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=profile_fields_read anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja (App Profile Fields fehlt auf nc35; das Werkzeug registriert trotzdem, wie 39-08)
+SCHALTER s2f forms=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=forms anzahl=30 erwartung=30 gleich=ja namen_gleich_registry=ja
+SCHALTER s3 profile_fields_read=vielleicht, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=ungueltig anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja warnung_im_log=ja (2 Zeilen: Prozessstart und Enable-Hook)
+LOG s3 | WARNING mcp_connector.exapp.config_values: the admin value for profile_fields_read is neither on nor off (understood are 1, on, true, yes and 0, false, no, off), so it is ignored and the deploy environment stays in force for it. Correct it in the Nextcloud administration settings of this app.
+SCHALTER s4 files_update=on files_update_attachment=on tasks_update=on profile_fields_read=on forms=on app_neu_gestartet=ja
+WERKZEUGE zustand=alle anzahl=35 erwartung=35 gleich=ja namen_gleich_registry=ja
+VERGLEICH nc34=nc35 werkzeuge=ja (alle zehn Zustände gleich den WERKZEUGE-Zeilen von raw/42-07-volltest-nc34.txt, nach_aus siehe Rückbau)
+
+== Live-Fälle 0.10.1 (über die Kette, Konto alice bzw. bob, Gegenprobe je Fall über WebDAV/Notes/OCS als Konto oder In-Memory-Client)
+LIVE instructions satz_in_512=ja start=53 ende=360 laenge=803 sha=bbb987350bb6 instanz=nc35 (Zustand alle)
+LIVE instructions satz_in_512=ja start=53 ende=360 laenge=457 sha=f2e5ae9b8278 instanz=nc35 (Zustand standard, nach dem Rückbau der Schalter)
+GEGENPROBE instructions inmemory standard laenge=457 sha=f2e5ae9b8278 alle laenge=803 sha=bbb987350bb6 gleich_kette=ja gleich_nc34=ja (p42/instr_mem.py, In-Memory-Client statt Kette)
+MOCK container=nc35-p42mock bild=python:3.13-alpine netz=nc-mcp-nc35-net aliase=p42.anhang.test,oaisdmntpreastus2.blob.core.windows.net,oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 programm=p42/mock/mock_server.py (Kopie von raw/41-05-mock_server.py.txt) gestartet mit docker run --rm (entfernt sich beim Stopp selbst, kein docker rm)
+MOCK tls ca=Wegwerf-CA dieses Laufs (3 Tage, Schlüssel nur im Scratchpad, basicConstraints CA:TRUE kritisch, keyUsage keyCertSign,cRLSign kritisch) blatt=SAN genau die drei Namen (openssl verify -x509_strict OK)
+AUFLOESUNG p42.anhang.test ip=172.30.42.133 mock=ja (getent hosts im ExApp-Container)
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.30.42.133 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.30.42.133 mock=ja
+SCHALTER live alle=on attachment_hosts=p42.anhang.test (einmal ohne --update-only angelegt, 15 Bytes) app_neu_gestartet=ja
+QUELLE ursache=tls-unbekannte-ca host=p42.anhang.test tool=files_upload ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=0 meldung='Error executing tool files_upload: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file to the ChatGPT message again, then retry; if it keeps failing, '
+QUELLE ursache=tls-unbekannte-ca host=p42.anhang.test tool=files_update ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=0 meldung='Error executing tool files_update: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file to the ChatGPT message again, then retry; if it keeps failing, '
+EINORDNUNG tls-unbekannte-ca: Mock lief, CA dem Container noch nicht bekannt; Ziel nur der Admin-Host (Lehre VORFALL 42-07), mock_get_delta=0 (Abbruch im TLS-Handschlag vor jedem GET)
+MOCK ca_im_exapp_container an certifi/cacert.pem angehängt (docker exec -u 0, Original nach /tmp gesichert, sha256 50f79f98dac1 vorher, 8c15bad703fe danach), danach docker restart nc_app_mcp_connector, healthy, POST /mcp ohne Token 401
+DOCX ersatz ok=True host=eastus2 mock_get_delta=1 webdav_sha_gleich_quelle=ja dokument_xml_neu=ja etag_alt="ade20b0 etag_neu="974557a (Original per WebDAV als alice angelegt, ETag per files_download über die Kette)
+DOCX etag_alt ok=False abgelehnt=ja host=eastus3 mock_get_delta=0 webdav_sha_gleich_vorher=ja meldung="Error executing tool files_update: The file '/p42-...-anhang.docx' changed or was deleted before it could be updated. H..." (Ablehnung vor jedem Abruf)
+LIVE files_update-anhang docx ersetzt=ja etag_alt abgelehnt=ja datei_unveraendert=ja instanz=nc35
+RUECKBAU docx dateien=1 rest=0
+READK files_read ok=True schluessel=content_type,etag,path,size,text,truncated text=ja content=nein inhalt_gleich_quelle=ja
+READK files_read_as_markdown ok=True schluessel=content_type,format,markdown_length,path,size,text,truncated text=ja content=nein inhalt_gleich_quelle=ja
+READK notes_read ok=True schluessel=category,favorite,id,modified,text,title,url text=ja content=nein inhalt_gleich_quelle=ja
+LIVE text-key files_read=text files_read_as_markdown=text notes_read=text instanz=nc35 (Quellen per WebDAV bzw. Notes-API als alice angelegt, Inhalt gegen die Quelle verglichen)
+RUECKBAU textkey dateien=2 rest=0 notiz_delete=200
+
+== Admin-Liste attachment_hosts (Wirkung über files_upload mit Anhang von p42.anhang.test gegen den Mock; je Stand occ config:set, App aus und ein; gespeicherter Wert nur als Hex der occ-Ausgabe)
+HOSTS stand=exakt wert=p42.anhang.test tool=files_upload host=p42.anhang.test ergebnis=angelegt erwartet=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+LIVE attachment_hosts exakt angenommen=ja instanz=nc35
+HOSTS stand=hex wert="p42.anhang.test,1.2.3.0x4" (25 Bytes, occ-Hex 7034322e...2c312e322e332e307834) tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt
+LOG hex | WARNING mcp_connector.exapp.config_values: the admin value for attachment_hosts is not a list of exact host names (an entry looks like an IP address, only host names are allowed), so it is ignored ... (2 Zeilen: Prozessstart und Enable-Hook)
+HOSTS stand=kelvin wert="p42.anhang.test,p42.<U+212A>elvin.test" (33 Bytes, also das 3-Byte-Zeichen gesendet) tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt
+LOG kelvin | WARNING mcp_connector.exapp.config_values: the admin value for attachment_hosts is not a list of exact host names (an entry contains a character outside ASCII), so it is ignored ... (2 Zeilen)
+HINWEIS kelvin occ app_api:app:config:get zeigt das Zeichen als ASCII "K" (Hex 4b), die App erhielt U+212A (Log-Grund "character outside ASCII"); wie auf NC34
+HOSTS stand=leer wert='' tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt (keine Warnung, leerer Wert ist gültig)
+LOG wert_im_log je Stand: Zeilen mit "0x4"=0, mit "elvin"=0; "anhang" je 1 Zeile nur in der Ablehnung des Werkzeugaufrufs (Host der angefragten URL, nicht der Admin-Wert), Treffer zeigt zugleich, dass die Suche greift
+LIVE attachment_hosts hex verworfen=ja kelvin verworfen=ja wert_im_log=nein instanz=nc35
+RUECKBAU hosts dateien=4 rest=0
+
+== Hinweise an den Nutzer (42-02, FIXL-01)
+HINWEIS pfad-fehlt tool=files_read konto=alice ok=False hint="List the parent folder first to get the exact spelling of the path." beginnt_mit_ask_the_user=nein (Modell-Hinweis, Owner-Entscheid FREIGABE 42-07-pfadhinweis: so lassen)
+HINWEIS schreibrecht-fehlt tool=files_upload konto=bob ziel=nur-lesend-geteilter-ordner ok=False hint="Ask the user to check the share permissions of the target folder in Nextcloud." beginnt_mit_ask_the_user=ja datei_bei_alice=nein datei_bei_bob=nein
+LIVE hinweis schreibrecht-fehlt beginnt_mit_ask_the_user=ja pfad-fehlt hint_an_modell=ja instanz=nc35
+
+== Anhangquelle nicht erreichbar (neuer Fall aus 42-07, Fix fd699f11), nur über den nicht auflösbaren Admin-Host
+SCHALTER attachment_hosts=p42.anhang.test (zurück auf exakt) app_neu_gestartet=ja
+MOCK gestoppt (docker stop nc35-p42mock, --rm: Container weg, docker ps -a ohne p42mock)
+GETENT p42.anhang.test exit=2 (im ExApp-Container vor dem Lauf geprüft: der Name löst ohne Mock nicht auf; kein eingebauter Host benutzt, Lehre VORFALL 42-07)
+QUELLE ursache=keine-verbindung-dns host=p42.anhang.test tool=files_upload ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_upload: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file to the ChatGPT message again, then retry; if it keeps failing, '
+QUELLE ursache=keine-verbindung-dns host=p42.anhang.test tool=files_update ok=False nennt_anhangquelle=ja alter_text=nein hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja mock_get_delta=- meldung='Error executing tool files_update: The ChatGPT attachment could not be downloaded from its source. Hint: Ask the user to attach the file to the ChatGPT message again, then retry; if it keeps failing, '
+RUECKBAU quelle dateien=2 rest=0 (je Fall)
+LOG quelle host_p42=0 host_eastus=0 sig_p42=0 alter_text=0 (docker logs des ExApp-Containers seit Laufbeginn; Gegenprobe der Suche: "p42.anhang" im Log des Stands leer 1 Treffer)
+LIVE quelle-nicht-erreichbar tls=neue_meldung keine_verbindung=neue_meldung hint_an_nutzer=ja host_oder_link_im_text=nein datei_unveraendert=ja aussenwirkung=keine instanz=nc35
+
+== stdio-Volltest (scripts/acceptance_all_tools.py, Konto alice, NC_MCP_USER/NC_MCP_APP_PASSWORD aus den Testvariablen der .env.nc35 umgelegt, APP_ID/APP_SECRET/APP_VERSION/HP_SHARED_KEY aus der Shell entfernt, Server nc-mcp.exe aus dem Hauptrepo, src gleich HEAD)
+VORBEREITUNG aufgabenliste gemessen statt angenommen (p42/08_listen.py, CalDAV PROPFIND als alice): eigene Listen personal (VEVENT,VTODO,VJOURNAL) und contact_birthdays (VEVENT), dazu 12 app-generated Deck-Listen (VTODO, nur lesend); keine Zusatzliste "aufgaben" wie auf NC34, also keine Sicherung und keine Wiederherstellung nötig (wie 39-08)
+STDIO nc35-lauf-a exit=3 faelle=50 ok=49 prereq=1 fehler=0 schalter=an tools_list=35 grund="INCOMPLETE: 34 of 35 tools of the registry answered, and 1 step met a missing prerequisite of the test instance (see PREREQ above). This is not a pass." (NC_MCP_FILES_UPDATE, _ATTACHMENT, TASKS_UPDATE, PROFILE_FIELDS_READ, FORMS je on)
+PREREQ profile_fields_browse nc35 erwartet=ja (App Profile Fields auf nc35 nicht installiert, Store nur Nightly; benannte Lücke seit 35-05, FREIGABE pf-nc35 antwort=luecke; gleiches Ergebnis wie 39-08 Lauf A)
+ETAG stdio files_update nc35: Update angenommen, Aufruf mit dem veralteten ETag abgelehnt, danach hält die Datei den Text des Updates (drei OK-Zeilen); tasks_update mit veraltetem ETag abgelehnt (OK)
+STDIO nc35 exit=0 faelle=40 fehler=0 schalter=aus tools_list=28 grund="OK: all 28 tools of the registry answered over stdio." (keine Schaltervariable gesetzt; 40 OK, 0 FAIL, 0 PREREQ, 0 SKIP)
+ZAEHLUNG an=35 erwartet_an=35 aus=28 erwartet_aus=28 gleich=ja
+VERGLEICH nc34=nc35 stdio=ja (tools_list an 35 und aus 28 auf beiden; Unterschied nur PREREQ profile_fields_browse auf nc35 wegen der fehlenden App, auf NC34 mit Profile Fields 4.0.0 OK)
+
+== Rückbau
+RUECKBAU marker der stdio-Läufe aus der Ausgabe gelesen: abnahme480462bd4a (Lauf A), abnahmece460793dc (Lauf B) und abnahme00b4fffc98 (FEHLGRIFF, siehe ABWEICHUNG)
+RUECKBAU datei=abnahme480462bd4a-20261216-195710.md delete=204
+RUECKBAU datei=abnahme480462bd4a-20261216-195710-ordner delete=204
+RUECKBAU datei=abnahme480462bd4a-20261216-195710.docx delete=204
+RUECKBAU datei=abnahmece460793dc-20261216-195740.md delete=204
+RUECKBAU datei=abnahmece460793dc-20261216-195740-ordner delete=204
+RUECKBAU datei=abnahmece460793dc-20261216-195740.docx delete=204
+RUECKBAU papierkorb=je .md, .docx, -ordner beider Läufe delete=204 (6)
+RUECKBAU notiz=29600 delete=200
+RUECKBAU notiz=29608 delete=200
+RUECKBAU formular=51 delete=200
+RUECKBAU calendars objekt=4c52fc6e-e572-407a-a069-2a63ef9030bf.ics delete=204
+RUECKBAU calendars objekt=b6a7d717-8bb0-4924-940e-1cf40b79bc1a.ics delete=204
+RUECKBAU calendars objekt=c8388948-581b-49b2-8404-28694462287a.ics delete=204
+RUECKBAU calendars objekt=cfd6172e-614c-4719-a403-cda2d22e362a.ics delete=204
+RUECKBAU addressbooks objekt=4c703557-b8cf-4524-b016-14fa69b1ec94.vcf delete=204
+RUECKBAU addressbooks objekt=b50adf66-69bd-4587-bbb8-593bae7e69f2.vcf delete=204
+RUECKBAU papierkorb=Abnahme abnahme480462bd4a.md delete=204
+RUECKBAU papierkorb=Abnahme abnahmece460793dc.md delete=204
+RUECKBAU papierkorb=p42-20261216-195506-2360b148 note.md delete=204 (Notiz der textkey-Probe)
+PAPIERKORB kalender objekt=7541.ics, 7542.ics, 7543.ics, 7544.ics delete=204 (REPORT auf trashbin/objects, genau die vier UIDs der Läufe; die 30 älteren Einträge unberührt)
+ABWEICHUNG rueckbau-fehlgriff: die Markerliste kam per grep aus der stdio-Ausgabe; files_list zeigt dort die Wurzel von alice, in der Altlasten eines Abnahmelaufs vom 2026-11-20 lagen (Marker abnahme00b4fffc98, von 39-08 bewusst stehen gelassen, "RUECKBAU bleibt"). Dadurch gelöscht und aus dem Papierkorb entfernt: abnahme00b4fffc98-20261120-203217.md, -ordner, .docx und die Notiz 26232 (Papierkorbeintrag "Abnahme abnahme00b4fffc98.md"). Nur Testobjekte eines früheren Abnahmelaufs im Testkonto alice, keine Produktdaten, nicht wiederherstellbar (Papierkorb geleert). Folge: BASELINE-DATEN alice nachher dateien_wurzel 68 statt 71, notizen 55 statt 56, namen_sha neu. Lehre: Marker nur aus der Kopfzeile des eigenen Laufs nehmen, nie per grep aus Listenausgaben
+RUECKBAU bleibt: Deck-Karten, Tabellenzeilen und Talk-Nachrichten der stdio-Läufe im Testkonto alice (nicht in der BASELINE, wie 39-08 und 42-07)
+BASELINE nc35 konto=alice calendars=2 objekte=33 geloescht=30 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc35 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE-DATEN nc35 konto=alice dateien_wurzel=68 namen_sha=cbc01c7db887 papierkorb=2 notizen=55 karten_contacts=1 formulare=0 phase=nachher gleich=nein (Differenz genau die vier Altlasten aus ABWEICHUNG rueckbau-fehlgriff: 3 Wurzeleinträge, 1 Notiz; papierkorb, karten, formulare gleich)
+BASELINE-DATEN nc35 konto=bob dateien_wurzel=50 namen_sha=ff1f9fba4f42 papierkorb=0 notizen=0 karten_contacts=1 formulare=0 phase=nachher gleich=ja
+CA ende buendel_sha=50f79f98dac1 gleich_original=ja (Original aus /tmp zurückkopiert, /tmp-Kopien und CA-Datei im Container gelöscht, tmp_rest=0; nach dem Neustart weiter 50f79f98dac1)
+MOCK entfernt=ja (docker stop, --rm; docker ps -a ohne p42mock)
+SCHALTER ende files_update=off files_update_attachment=<not found> attachment_hosts=<not found> tasks_update=off profile_fields_read=off forms=off (occ app_api:app:config:get, App aus und ein) | WERKZEUGE zustand=nach_aus anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER ende alle=aus
+ANHANGHOSTS ende=leer (Schlüssel gelöscht, wie Endstand 42-07)
+REVOKE konto=alice status=200
+REVOKE konto=bob status=200
+ADMIN-SPRACHE ende=en (nach den Bildern zurückgestellt, occ user:setting admin core lang = en)
+
+== Bilder für die gemeinsame Sichtprüfung (Admin-Formular, Werkszustand der Schalter, nach dem Rückbau)
+WERKZEUG Playwright über uv run --no-sync --with playwright (chromium headless), Programm raw/42-08-shots.py.txt; Admin-Zugang nur aus der Umgebung (printenv im nc35-nc direkt in Variablen, nie ausgegeben); Sprache je Lauf per occ user:setting admin core lang de|fr|en, im Browser als html lang gegengeprüft
+UV with-playwright lock_unveraendert=ja (git diff --quiet -- uv.lock vorher und nachher exit=0)
+KONTROLLE sprache=de breite=360 ueberlauf_gepflanzt_im_adressfeld=ja feld=600/300 rechts_ueber_abschnitt=1 feld_gepflanzt zaehlung=14 (ohne Pflanze 13)
+HINWEIS firstrunwizard nc35 aktiv; Dialog je Sprache nur im DOM entfernt (modal_entfernt_im_dom=ja), nichts an der Instanz verändert
+HINWEIS die Texte des Formulars sind in allen drei Sprachen englisch (Formular ohne Übersetzung, wie bisher); übersetzt ist die Nextcloud-Oberfläche drumherum
+ABSCHNITT sprache=de breite=360 modus=hell felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=de breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=de breite=768 modus=hell felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=de breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=de breite=1280 modus=hell felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=de breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=de breite=360 modus=dunkel felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=de breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=de breite=768 modus=dunkel felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=de breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=de breite=1280 modus=dunkel felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=de breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=de breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=360 modus=hell felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=fr breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=768 modus=hell felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=fr breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=1280 modus=hell felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=fr breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=360 modus=dunkel felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=fr breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=768 modus=dunkel felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=fr breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=fr breite=1280 modus=dunkel felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=fr breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=fr breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=360 modus=hell felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=en breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=360 modus=hell ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=768 modus=hell felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=en breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=768 modus=hell ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=1280 modus=hell felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=en breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=1280 modus=hell ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=360 modus=dunkel felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+SICHT feld=adresse sprache=en breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=360 modus=dunkel ueberlauf=nein feld=300/300 innen=300/300(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=768 modus=dunkel felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+SICHT feld=adresse sprache=en breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=768 modus=dunkel ueberlauf=nein feld=708/708 innen=708/708(div) rechts_ueber_abschnitt=0
+ABSCHNITT sprache=en breite=1280 modus=dunkel felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+SICHT feld=adresse sprache=en breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+SICHT feld=attachment_hosts sprache=en breite=1280 modus=dunkel ueberlauf=nein feld=900/900 innen=900/900(div) rechts_ueber_abschnitt=0
+BILDER scratch=p42/shots08 (54 Dateien: je Sprache de/fr/en, Modus hell/dunkel, Breite 360/768/1280 ein Abschnittsbild und je ein Bild des Adressfelds und des Felds attachment_hosts; Abschnittsbilder mit Sichtfenster auf Elementhöhe, kein full_page); Galerie p42/shots08/abnahme-42-08.html (54 Bilder); Bilder nie im Repo
+SICHT abschnitt-de-hell-360 und feld-attachment_hosts-fr-dunkel-360 sowie feld-adresse-de-hell-768 von Claude angesehen: Beschriftung und Beschreibung vollständig, umbrechen innerhalb der Feldbreite, nichts abgeschnitten (die Abnahme selbst ist gemeinsam mit dem Owner offen)
+
+== Abgleich Werkzeugfläche und Budget (nach dem Lauf, Arbeitsbaum src gleich HEAD)
+TOOLS 42-08 standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 anzahl_standard=28 anzahl_alle=35
+DRAHT bytes_standard=19571 bytes_alle=26394 groesstes_alle=files_upload:1398 groesstes_standard=files_upload:1398
+KONTROLLE tools_sha gepflanzte_aenderung_erkannt=ja
+ABGLEICH tools referenz_42-07 standard=gleich alle=gleich (Phase 42 ändert seit 42-07 keine Beschreibung und kein Schema)
+
+== Gates (42-RULES C), Ausgaben in <scratch>/p42/gate-42-08-*.txt
+GATE 42-08 unit exit=0 passed=10238 skipped=35 failed=0
+GATE 42-08 budget exit=0 standard=28 alle=35 standard_bytes=19571 alle_bytes=26394 budget=30000 groesstes=files_upload:1398
+GATE 42-08 ruff exit=0
+GATE 42-08 format exit=0 dateien=467
+GATE 42-08 pyright exit=0 errors=0 warnings=0
+GATE 42-08 vulture exit=0
+GATE 42-08 gesamt exit=0 passed=10238 skipped=35 failed=0 gesammelt=10273 (Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen, p42/08_zaehle.py; --collect-only gegengezählt über die Dateisummen, p42/08_collect.py: 206 Dateien, 10273)
+BUDGET 42-08 ende standard=28 standard_bytes=19571 alle=35 alle_bytes=26394 gleich_42-07=ja
+WARNUNGEN 42-08 neu=0 art=nur anyio CallSpec2 (bekannt, fremd)
+
+== Release-Notiz (Abschnitt Tested)
+RELEASE-NOTIZ raw/42-06-release-notes.md Abschnitt "Tested": Platzhalter durch vier Zeilen aus den Ergebnissen von 42-07 (NC34) und diesem Lauf (NC35) ersetzt (p42/08_tested.py auf Bytes, CRLF erhalten, git diff --numstat 4/1); Dash 0, Nicht-ASCII 0, Schließwort vor # 0, je mit Positivkontrolle der Dash-Suche
+
+== Docker-Endzustand und Geheimnisse
+EXAPP ende nc35 version=0.10.1 image=127.0.0.1:5000/mcp_connector:0.10.1 image_id=sha256:beb24be5ab6d [enabled] daemon=harp_proxy_docker (bleibt registriert, Container läuft für die gemeinsame Sichtprüfung); NC34 hat seit dem unregister dieses Plans keinen ExApp-Container mehr (vor dem nächsten NC34-Einsatz Bootstrap ohne Flag)
+DOCKER ende eigene=7 laufend (nc35-nc, nc35-harp, nc35-caddy, nc35-greenmail, nc_app_mcp_connector, nc-mcp-exapp-registry; nc35-test-issuer nicht gestartet) für die gemeinsame Sichtprüfung lauffähig gelassen (Abweichung von 42-RULES D "am Planende keine eigene Instanz", wie 42-07 auf Auftrag der Hauptsitzung); NC34-Stapel gestoppt; kein down, kein rm; fremde Container nicht angefasst
+PROZESS nc-mcp=0
+SCAN gesamt treffer=2 kontrolle=20 je_env_datei (dieses Protokoll, alle raw/42-08-Textkopien, 42-ablauf.txt, 42-freigaben.txt und die Release-Notiz je gegen .env.nc35, .env.exapp und .env.test per set -a geladen, dazu beide OAuth-Tokendateien und der Wegwerf-CA-Schlüssel, voll und erste 12 Zeichen; Positivkontrolle mit gepflanzten 12 Zeichen je Datei meldet 20 Treffer; die beiden Treffer ohne Kontrolle sind der Suchbegriff AUTHORIZATION-APP-API im Quelltext des Scan-Programms selbst, kein Geheimnis, und zeigen zugleich, dass die Suche greift)
+TOKENDATEIEN geloescht=ja (tok-alice.json, tok-bob.json, Wegwerf-CA und Blatt-Schlüssel, Mock-Nutzdateien im Scratchpad gelöscht)
+
+VOLLTEST nc35 ergebnis=gruen weg=option-a(owner-freigabe-offen) kette=gruen schalterfolge=10/10 live=gruen quelle-nicht-erreichbar=gruen stdio_an=INCOMPLETE(49_OK+1_PREREQ_profile_fields, erwartet wie 39-08) stdio_aus=OK(40/40) sicht=54_bilder_ohne_ueberlauf | offen: FREIGABE volltest-nc35 und FREIGABE volltest (gemeinsame Sichtprüfung mit dem Owner); Abweichung rueckbau-fehlgriff siehe oben

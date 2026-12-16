@@ -1,0 +1,8 @@
+"""Plan 42-08: sum of the per-file counts of a `pytest -q --collect-only` run."""
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+pairs = re.findall(r"^(\S+\.py): (\d+)$", text, re.M)
+print("COLLECT dateien=%d gesammelt=%d" % (len(pairs), sum(int(n) for _, n in pairs)))

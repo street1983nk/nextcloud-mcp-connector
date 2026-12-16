@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Plan 42-08 (copy of 42-07 sw.sh for nc35): set admin values of the ExApp, then disable and enable the app (switches take
+# effect only after a restart, Falle 7). Values are passed as key=value; never echoed for
+# attachment_hosts (only the key and the byte length).
+export MSYS_NO_PATHCONV=1
+O="docker exec -u www-data nc35-nc php occ"
+for kv in "$@"; do
+  k="${kv%%=*}"; v="${kv#*=}"
+  if [ "$v" = "__delete__" ]; then
+    $O app_api:app:config:delete mcp_connector "$k" >/dev/null 2>&1; echo "SET $k geloescht exit=$?"; continue
+  fi
+  if $O app_api:app:config:set mcp_connector "$k" --value "$v" --update-only >/dev/null 2>&1; then
+    echo "SET $k update-only=ja bytes=$(printf '%s' "$v" | wc -c)"
+  else
+    $O app_api:app:config:set mcp_connector "$k" --value "$v" >/dev/null 2>&1; echo "SET $k angelegt exit=$? bytes=$(printf '%s' "$v" | wc -c)"
+  fi
+done
+before=$(docker inspect -f '{{.State.StartedAt}}' nc_app_mcp_connector)
+$O app_api:app:disable mcp_connector >/dev/null 2>&1; d=$?
+$O app_api:app:enable mcp_connector >/dev/null 2>&1; e=$?
+after=$(docker inspect -f '{{.State.StartedAt}}' nc_app_mcp_connector)
+if [ "$before" = "$after" ]; then docker restart nc_app_mcp_connector >/dev/null; r=docker-restart; else r=durch-enable; fi
+for i in $(seq 1 60); do
+  h=$(docker inspect -f '{{.State.Health.Status}}' nc_app_mcp_connector); [ "$h" = healthy ] && break; sleep 2
+done
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8082/exapps/mcp_connector/mcp)
+echo "NEUSTART app_aus=$d app_ein=$e container_neu=$r health=$h mcp_ohne_token=$code"

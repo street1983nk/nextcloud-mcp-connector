@@ -1,0 +1,6 @@
+"""Plan 42-08: versions of the relevant apps from occ app:list --output=json."""
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+want = ["app_api", "calendar", "contacts", "deck", "forms", "mail", "notes", "profile_fields", "spreed", "tables", "tasks", "firstrunwizard"]
+en, dis = d.get("enabled", {}), d.get("disabled", {})
+print(",".join(f"{a}:{en[a]}" if a in en else (f"{a}:aus({dis[a]})" if a in dis else f"{a}:fehlt") for a in want))

@@ -1,0 +1,23 @@
+"""Plan 42-08: calendar collections of the test account alice with their component sets
+(CalDAV PROPFIND as alice, never the connector). Shows whether alice writes to more than one
+task list (VTODO), which would make tasks_create refuse without a list name in the stdio run."""
+import os
+import httpx
+from lxml import etree
+
+url = os.environ["NC_MCP_URL"].rstrip("/")
+user = os.environ["NC_MCP_TEST_USER"]
+body = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+        b"<d:prop><d:displayname/><d:resourcetype/><c:supported-calendar-component-set/></d:prop></d:propfind>")
+with httpx.Client(auth=(user, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=30) as c:
+    r = c.request("PROPFIND", f"{url}/remote.php/dav/calendars/{user}/", headers={"Depth": "1"}, content=body)
+print("PROPFIND", r.status_code)
+vtodo = 0
+for resp in etree.fromstring(r.content).iter("{DAV:}response"):
+    href = resp.findtext("{DAV:}href") or ""
+    if resp.find(".//{urn:ietf:params:xml:ns:caldav}calendar") is None:
+        continue
+    comps = [e.get("name") for e in resp.iter("{urn:ietf:params:xml:ns:caldav}comp")]
+    vtodo += "VTODO" in comps
+    print(f"LISTE {href.rstrip('/').rsplit('/', 1)[-1]} komponenten={','.join(comps)}")
+print(f"AUFGABENLISTEN vtodo={vtodo}")

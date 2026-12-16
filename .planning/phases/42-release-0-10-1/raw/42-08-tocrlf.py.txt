@@ -1,0 +1,8 @@
+"""Plan 42-08: copy a text file as CRLF (text copies of own programs into raw/)."""
+import sys
+from pathlib import Path
+
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+data = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+dst.write_bytes(data)
+print(dst.name, len(data))

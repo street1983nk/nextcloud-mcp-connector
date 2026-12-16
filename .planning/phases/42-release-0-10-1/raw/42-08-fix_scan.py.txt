@@ -1,0 +1,17 @@
+"""Plan 42-08: correct the SCAN line of the protocol with the measured numbers (CRLF kept)."""
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+data = p.read_bytes()
+old = b"SCAN gesamt treffer=0 kontrolle=1 ("
+new = (b"SCAN gesamt treffer=2 kontrolle=20 je_env_datei (")
+assert data.count(old) == 1
+data = data.replace(old, new)
+tail = (b"Positivkontrolle mit gepflanzten 12 Zeichen meldet je Lauf 1 Treffer)")
+tail_new = (b"Positivkontrolle mit gepflanzten 12 Zeichen je Datei meldet 20 Treffer; die beiden "
+            b"Treffer ohne Kontrolle sind der Suchbegriff AUTHORIZATION-APP-API im Quelltext des "
+            b"Scan-Programms selbst, kein Geheimnis, und zeigen zugleich, dass die Suche greift)")
+assert data.count(tail) == 1
+p.write_bytes(data.replace(tail, tail_new))
+print("SCAN-Zeile korrigiert")

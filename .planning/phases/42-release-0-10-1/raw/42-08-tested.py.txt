@@ -1,0 +1,10 @@
+"""Plan 42-08: replace the placeholder of the section Tested in raw/42-06-release-notes.md (CRLF kept)."""
+import sys
+from pathlib import Path
+
+target, block = Path(sys.argv[1]), Path(sys.argv[2]).read_bytes().replace(b"\r\n", b"\n").strip(b"\n")
+data = target.read_bytes()
+old = b"- [Filled in from the full tests of plans 42-07 (Nextcloud 34) and 42-08 (Nextcloud 35) before the release is published.]\r\n"
+assert data.count(old) == 1, "placeholder not found exactly once"
+target.write_bytes(data.replace(old, block.replace(b"\n", b"\r\n") + b"\r\n"))
+print("ersetzt", block.count(b"\n") + 1, "zeilen")

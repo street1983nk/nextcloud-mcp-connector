@@ -1,0 +1,11 @@
+"""Plan 42-08: append the lines of a UTF-8 text file to a CRLF file, keeping CRLF."""
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+add = Path(sys.argv[2]).read_bytes().replace(b"\r\n", b"\n").strip(b"\n")
+data = target.read_bytes() if target.exists() else b""
+if data and not data.endswith(b"\r\n"):
+    raise SystemExit("target does not end with CRLF")
+target.write_bytes(data + add.replace(b"\n", b"\r\n") + b"\r\n")
+print(target.name, "lines_added", add.count(b"\n") + 1)

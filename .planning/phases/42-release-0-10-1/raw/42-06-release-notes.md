@@ -42,7 +42,10 @@
 
 ### Tested
 
-- [Filled in from the full tests of plans 42-07 (Nextcloud 34) and 42-08 (Nextcloud 35) before the release is published.]
+- Full test of the installed app on Nextcloud 34.0.3 and on Nextcloud 35.0.0, each freshly registered through AppAPI and HaRP from the release source: on both, 28 tools by default, 29 with `NC_MCP_FILES_UPDATE`, 28 with `NC_MCP_FILES_UPDATE_ATTACHMENT` alone, 29 with both, 31 with `NC_MCP_TASKS_UPDATE`, 29 with `NC_MCP_PROFILE_FIELDS_READ`, 30 with `NC_MCP_FORMS` and 35 with every switch on; an invalid admin value is ignored with a warning in the log.
+- On both instances: a docx replaced from a ChatGPT attachment on the eastus2 host, a stale ETag refused before any download (eastus3), `text` instead of `content` in the three reading tools, the instruction sentence within the first 512 characters, the admin host list accepting an exact name and ignoring the whole value for a hex IP entry or a Kelvin sign, a failing attachment source (unknown certificate authority, host that does not resolve) reported to the user without host or link, and the hint about a read-only share addressed to the user. The attachment host was a stand-in server inside the test network.
+- Every tool answered over stdio with the switches on and off. On Nextcloud 35 Profile Fields is only available as a nightly, so there `profile_fields_browse` was checked for its message that the app is missing.
+- Admin form: 13 fields; the address field and the host field stay inside the content area at 360, 768 and 1280 px, light and dark, with the Nextcloud interface in English, German and French (Nextcloud 35; English on Nextcloud 34).
 
 ### Requirements
 

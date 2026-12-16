@@ -1,0 +1,14 @@
+"""Plan 42-08: names in the file trash bin of alice (WebDAV as alice), read only."""
+import os
+from urllib.parse import quote
+import httpx
+from lxml import etree
+
+url, user = os.environ["NC_MCP_URL"].rstrip("/"), os.environ["NC_MCP_TEST_USER"]
+body = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+        b"<d:prop><nc:trashbin-filename/><nc:trashbin-deletion-time/></d:prop></d:propfind>")
+with httpx.Client(auth=(user, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=30) as c:
+    r = c.request("PROPFIND", f"{url}/remote.php/dav/trashbin/{quote(user)}/trash/", headers={"Depth": "1"}, content=body)
+for resp in list(etree.fromstring(r.content).iter("{DAV:}response"))[1:]:
+    print("PAPIERKORB", resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename"),
+          resp.findtext(".//{http://nextcloud.org/ns}trashbin-deletion-time"))

@@ -1,0 +1,16 @@
+"""Plan 42-08: count the progress characters of a quiet pytest run and the items of a
+--collect-only run (the summary line is swallowed by the doubled -q, see 42-07)."""
+import re
+import sys
+from pathlib import Path
+
+run = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+body = run.split("warnings summary")[0]
+chars = "".join(re.findall(r"^[.sFEx]+", body, re.M))
+print("GESAMT zeichen=%d passed=%d skipped=%d failed=%d error=%d"
+      % (len(chars), chars.count("."), chars.count("s"), chars.count("F"), chars.count("E")))
+col = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+items = [l for l in col.split("\n") if "::" in l]
+print("COLLECT zeilen_mit_doppelpunkt=%d" % len(items))
+m = re.search(r"(\d+) tests? collected", col)
+print("COLLECT summenzeile=%s" % (m.group(0) if m else "fehlt"))

@@ -1,0 +1,167 @@
+"""Plan 42-08 Task 2: shots and overflow measurement of the admin form of MCP Connector 0.10.1 on
+Nextcloud 35 for the joint visual check with the owner.
+
+Derived from raw/42-07-adminbild.py.txt and raw/41-05-shots.py.txt. Credentials only from the
+environment (SICHT_URL, SICHT_USER, SICHT_PW); the admin language is switched outside this
+program per run (occ user:setting admin core lang), SICHT_LANG names it; SICHT_OUT is the shot
+folder. Per colour scheme and width (360, 768, 1280):
+
+- one SICHT line per field (address field "Public address of this connector" and the field
+  attachment_hosts "Extra hosts for ChatGPT attachments"): scrollWidth/clientWidth of the field
+  box (div.declarative-form-field) and of the widest block inside it, and whether the right edge
+  of any element of the field lies past the right edge of the section;
+- one ABSCHNITT line: number of fields, scrollWidth/clientWidth of the section;
+- a section shot and one shot per field, each of the element with the viewport set to its
+  height (never full_page).
+
+The firstrunwizard mask is removed in the DOM only. Positive controls (SICHT_KONTROLLE=1): a
+nowrap element of 600 px planted into the address field must be reported as ueberlauf=ja, and
+a planted extra field must raise the field count to 14.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ["SICHT_URL"].rstrip("/")
+USER = os.environ["SICHT_USER"]
+PW = os.environ["SICHT_PW"]
+LANG = os.environ["SICHT_LANG"]
+OUT = Path(os.environ["SICHT_OUT"])
+CONTROL = os.environ.get("SICHT_KONTROLLE") == "1"
+WIDTHS = (360, 768, 1280)
+SCHEMES = {"light": "hell", "dark": "dunkel"}
+PAGE = "/index.php/settings/admin/security"
+FIELDS = {"adresse": "Public address of this connector", "attachment_hosts": "Extra hosts for ChatGPT attachments"}
+
+MEASURE = """([fields, plantOverflow, plantField]) => {
+    const sec = Array.from(document.querySelectorAll('.settings-section'))
+        .find(e => (e.querySelector('h2,h3')?.innerText || '').trim() === 'MCP Connector');
+    if (!sec) return {found: false};
+    sec.setAttribute('data-p42', 'section');
+    if (plantField) {
+        const f = document.createElement('div'); f.className = 'declarative-form-field p42-planted';
+        sec.appendChild(f);
+    }
+    const all = Array.from(sec.querySelectorAll('.declarative-form-field'));
+    const sr = sec.getBoundingClientRect();
+    const out = {found: true, count: all.length, secScroll: sec.scrollWidth, secClient: sec.clientWidth,
+                 secHeight: Math.round(sr.height), fields: {}};
+    for (const [key, label] of Object.entries(fields)) {
+        const box = all.find(f => (f.innerText || '').includes(label));
+        if (!box) { out.fields[key] = {found: false}; continue; }
+        box.setAttribute('data-p42', key);
+        if (plantOverflow && key === 'adresse') {
+            const p = document.createElement('p'); p.className = 'p42-planted';
+            p.style.cssText = 'white-space: nowrap;';
+            p.innerHTML = '<span style="display:inline-block;width:600px">' + 'x'.repeat(80) + '</span>';
+            box.appendChild(p);
+        }
+        let widest = box, worst = 0, past = 0;
+        box.querySelectorAll('*').forEach(el => {
+            const d = el.scrollWidth - el.clientWidth;
+            if (el.clientWidth > 0 && d > worst) { worst = d; widest = el; }
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.right > sr.right + 1) past += 1;
+        });
+        const br = box.getBoundingClientRect();
+        out.fields[key] = {found: true, scroll: box.scrollWidth, client: box.clientWidth,
+                           innerScroll: widest.scrollWidth, innerClient: widest.clientWidth,
+                           innerTag: widest.tagName.toLowerCase(), past: past,
+                           height: Math.round(br.height)};
+    }
+    document.querySelectorAll('.p42-planted').forEach(e => e.remove());
+    return out;
+}"""
+
+
+def dismiss_wizard(page) -> bool:
+    if page.locator(".modal-mask").count() == 0:
+        return False
+    page.evaluate("() => { document.querySelectorAll('.modal-mask').forEach((el) => el.remove()); }")
+    page.wait_for_timeout(300)
+    return True
+
+
+def open_settings(page, width: int) -> bool:
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{BASE}{PAGE}", wait_until="domcontentloaded")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(1500)
+    return dismiss_wizard(page)
+
+
+def overflow(f: dict) -> bool:
+    return f["scroll"] > f["client"] or f["innerScroll"] > f["innerClient"] or f["past"] > 0
+
+
+def shoot(page, selector: str, width: int, height: int, path: Path) -> None:
+    page.set_viewport_size({"width": width, "height": min(max(height, 200) + 200, 12000)})
+    page.wait_for_timeout(600)
+    loc = page.locator(selector).first
+    loc.scroll_into_view_if_needed()
+    page.wait_for_timeout(400)
+    loc.screenshot(path=str(path))
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+problems: list[str] = []
+wizard = False
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    for scheme, modus in SCHEMES.items():
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, color_scheme=scheme)
+        page = ctx.new_page()
+        page.goto(f"{BASE}/index.php/login", wait_until="domcontentloaded")
+        page.fill("#user", USER)
+        page.fill("#password", PW)
+        page.press("#password", "Enter")
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(1000)
+        if "/login" in page.url:
+            print(f"LOGIN FAILED scheme={scheme}")
+            sys.exit(2)
+        html_lang = page.evaluate("() => document.documentElement.lang")
+        print(f"SPRACHE soll={LANG} html_lang={html_lang} modus={modus}")
+        if html_lang.split("-")[0] != LANG:
+            problems.append(f"sprache-{html_lang}-statt-{LANG}")
+        if CONTROL and scheme == "light":
+            wizard = open_settings(page, 360) or wizard
+            k = page.evaluate(MEASURE, [FIELDS, True, True])
+            ka = k["fields"]["adresse"]
+            print(f"KONTROLLE sprache={LANG} breite=360 ueberlauf_gepflanzt_im_adressfeld={'ja' if overflow(ka) else 'nein'} "
+                  f"feld={ka['scroll']}/{ka['client']} innen={ka['innerScroll']}/{ka['innerClient']} rechts_ueber_abschnitt={ka['past']} "
+                  f"feld_gepflanzt zaehlung={k['count']} (ohne Pflanze erwartet 13)")
+        for width in WIDTHS:
+            wizard = open_settings(page, width) or wizard
+            res = page.evaluate(MEASURE, [FIELDS, False, False])
+            if not res.get("found"):
+                problems.append(f"abschnitt-fehlt-{modus}-{width}")
+                continue
+            sec_over = res["secScroll"] > res["secClient"]
+            print(f"ABSCHNITT sprache={LANG} breite={width} modus={modus} felder={res['count']} "
+                  f"ueberlauf={'ja' if sec_over else 'nein'} abschnitt={res['secScroll']}/{res['secClient']} hoehe={res['secHeight']}")
+            if res["count"] != 13 or sec_over:
+                problems.append(f"abschnitt-{modus}-{width}")
+            for key, f in res["fields"].items():
+                if not f.get("found"):
+                    problems.append(f"feld-fehlt-{key}-{modus}-{width}")
+                    continue
+                over = overflow(f)
+                print(f"SICHT feld={key} sprache={LANG} breite={width} modus={modus} ueberlauf={'ja' if over else 'nein'} "
+                      f"feld={f['scroll']}/{f['client']} innen={f['innerScroll']}/{f['innerClient']}({f['innerTag']}) "
+                      f"rechts_ueber_abschnitt={f['past']}")
+                if over:
+                    problems.append(f"ueberlauf-{key}-{modus}-{width}")
+            shoot(page, "[data-p42='section']", width, res["secHeight"], OUT / f"abschnitt-{LANG}-{modus}-{width}.png")
+            for key, f in res["fields"].items():
+                if f.get("found"):
+                    shoot(page, f"[data-p42='{key}']", width, f["height"], OUT / f"feld-{key}-{LANG}-{modus}-{width}.png")
+        ctx.close()
+    browser.close()
+print(f"HINWEIS sprache={LANG} modal_entfernt_im_dom={'ja' if wizard else 'nein'}")
+if problems:
+    print("PROBLEME:", ", ".join(problems))
+sys.exit(1 if problems else 0)

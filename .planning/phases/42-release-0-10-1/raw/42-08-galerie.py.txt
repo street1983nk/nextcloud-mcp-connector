@@ -1,0 +1,27 @@
+"""Plan 42-08: local gallery of the shots for the joint visual check (one HTML file next to the shots)."""
+import html
+import sys
+from pathlib import Path
+
+d = Path(sys.argv[1])
+langs, modes, widths = ("de", "fr", "en"), ("hell", "dunkel"), (360, 768, 1280)
+parts = ["<!doctype html><meta charset='utf-8'><title>42-08 Sichtpruefung Admin-Formular NC35</title>",
+         "<style>body{font-family:sans-serif;margin:24px}figure{display:inline-block;vertical-align:top;margin:8px;"
+         "padding:8px;border:1px solid #ddd}img{max-width:100%;display:block}h2{margin-top:40px}</style>",
+         "<h1>MCP Connector 0.10.1 auf Nextcloud 35: Admin-Formular</h1>",
+         "<p>Je Sprache und Modus: Adressfeld, Feld attachment_hosts, dann der ganze Abschnitt (13 Felder). "
+         "Breiten 360, 768, 1280 px. Messwerte in raw/42-08-volltest-nc35.txt (SICHT-Zeilen).</p>"]
+count = 0
+for lang in langs:
+    for mode in modes:
+        parts.append(f"<h2>Sprache {lang}, {mode}</h2>")
+        for kind in ("feld-adresse", "feld-attachment_hosts", "abschnitt"):
+            parts.append(f"<h3>{kind}</h3>")
+            for w in widths:
+                name = f"{kind}-{lang}-{mode}-{w}.png"
+                if (d / name).exists():
+                    count += 1
+                    parts.append(f"<figure><figcaption>{html.escape(name)}</figcaption>"
+                                 f"<img src='{html.escape(name)}' style='width:{w}px'></figure>")
+(d / "abnahme-42-08.html").write_text("\n".join(parts), encoding="utf-8")
+print(f"GALERIE datei=abnahme-42-08.html bilder={count}")
