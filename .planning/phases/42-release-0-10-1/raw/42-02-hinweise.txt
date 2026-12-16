@@ -70,3 +70,51 @@ HINWEIS src/mcp_connector/tools/tables.py:103 art=admin-pruefung text=Check that
 ZAEHLUNG vorher muster=ast oeffnen=15 admin=30 grenzfall=3
 # Einordnung: grep und AST treffen dieselben 15 Stellen (Datei:Zeile identisch). Die Planung nannte für Muster B 50 Treffer; hier 48 (15+30+3), Unterschied nur bei admin-pruefung (Bezugsmuster des Skripts enger), keine Öffnen-Stelle fehlt oder kommt hinzu. ui-mensch=0: exapp/ui/strings.py trägt keinen Satz mit Anfang Open/Check. Der Instructions-Satz (server/__init__.py:70 "Do not open the Nextcloud web interface ...") beginnt nicht mit Open und ist kein Treffer (art=instructions, Ausnahme im Vertragstest).
 # Umfang: 15 Öffnen-Imperative + 3 Grenzfälle = 18 Stellen in 7 Dateien
+# Task 2: Vertragstest tests/contract/test_hints_address_the_user.py (AST über alle .py unter src/mcp_connector, ohne Docstrings; Regeln: Satzanfang Wort "Open", Satzanfang "Check" mit "in (the) Nextcloud", "web interface" oder "in a browser"; benannte Ausnahmen exapp/ui/strings.py und der Instructions-Satz in server/__init__.py; Positivkontrollen im Test: gepflanzter Open-, Check-in-Nextcloud- und Browser-Hinweis gemeldet, "Ask the user ...", Log-/App-Prüfung, "OpenDocument" und Docstring nicht gemeldet, veraltete Ausnahme schlägt fehl)
+# Erster RED-Lauf meldete zusätzlich 4 Fehltreffer tools/attachment_type.py:230-233 ("OpenDocument text (odt)" usw., Typnamen, kein Hinweis); Regel auf Wortgrenze "Open\b" geschärft und "OpenDocument" als Negativkontrolle aufgenommen, danach:
+RED 42-02 treffer=18 (15 oeffnen-imperativ + 3 grenzfall, Datei:Zeile identisch mit ZAEHLUNG vorher; Lauf exit=1, 1 failed 4 passed)
+AENDERUNG nextcloud/clients/caldav.py:63 alt="Open the Calendar app once in the Nextcloud web interface, or ask an administrator" neu="Ask the user to open the Calendar app once in Nextcloud, or an administrator" (Rest "to run 'occ dav:create-calendar <user> personal'." wörtlich)
+AENDERUNG nextcloud/clients/caldav.py:550 alt="Open that event in the Nextcloud Calendar app; it may be damaged." neu="Ask the user to check that event in the Nextcloud Calendar app; it may be damaged." (jetzt Zeile 551, auf zwei Literale umbrochen wegen E501)
+AENDERUNG nextcloud/clients/carddav.py:78 alt="Open the Contacts app once in the Nextcloud web interface, or ask an administrator" neu="Ask the user to open the Contacts app once in Nextcloud, or an administrator" (Rest "to run 'occ dav:create-addressbook <user> contacts'." wörtlich; fließt auch über tools/contacts.py _NO_BOOK_WAY_OUT in Hinweise, nicht in Beschreibungen)
+AENDERUNG nextcloud/clients/carddav.py:839 alt="Open that contact in the Nextcloud Contacts app; it may be damaged." neu="Ask the user to check that contact in the Nextcloud Contacts app; it may be damaged." (jetzt Zeile 840, umbrochen wegen E501)
+AENDERUNG nextcloud/clients/dav.py:226 alt="Check the path in the Nextcloud web interface and try again." neu="Ask the user to check the path in Nextcloud, then try again."
+AENDERUNG nextcloud/clients/dav.py:315 alt="Check the path in the Nextcloud web interface and try again." neu="Ask the user to check the path in Nextcloud, then try again."
+AENDERUNG nextcloud/clients/dav.py:773 alt="Check the path in the Nextcloud web interface and try again." neu="Ask the user to check the path in Nextcloud, then try again."
+AENDERUNG nextcloud/clients/dav.py:994 alt="Check the share permissions of the file in Nextcloud." neu="Ask the user to check the share permissions of the file in Nextcloud." (Grenzfall, FREIGABE 42-02-umfang)
+AENDERUNG nextcloud/clients/dav.py:1283 alt="Check the share permissions of the target folder in Nextcloud." neu="Ask the user to check the share permissions of the target folder in Nextcloud." (Grenzfall, FREIGABE 42-02-umfang)
+AENDERUNG nextcloud/clients/dav.py:1339 alt="Check the share permissions of the target folder in Nextcloud." neu="Ask the user to check the share permissions of the target folder in Nextcloud." (Grenzfall, FREIGABE 42-02-umfang)
+AENDERUNG nextcloud/clients/forms.py:413 alt="Open the Forms app in Nextcloud to finish or remove the form by hand;" neu="Ask the user to finish or remove the form in the Forms app by hand;" (Rest "forms_browse shows what is there now." wörtlich)
+AENDERUNG nextcloud/clients/mail.py:254 alt="Open Mail in Nextcloud and check that account:" neu="Ask the user to check that account in Nextcloud Mail:" (Diagnose "the usual causes are a mail server that cannot be reached, ..." wörtlich)
+AENDERUNG tools/chatgpt.py:288 alt="Open the url in a browser to read it: {link}" neu="Give the user this link to read it: {link}"
+AENDERUNG tools/chatgpt.py:686 alt="Open that message in the Mail app of Nextcloud:" neu="Ask the user to read that message in the Mail app of Nextcloud:" (Rest "an encrypted mail can be read where its key is, and this connector holds no key." wörtlich, neu umbrochen wegen E501)
+AENDERUNG tools/chatgpt.py:701 alt="Open it in the Mail app:" neu="Ask the user to read it in the Mail app:" (Rest "the usual reason is a message that consists of attachments alone, and this connector reads no attachment." wörtlich, neu umbrochen wegen E501)
+AENDERUNG tools/chatgpt.py:926 alt="Open this message in Nextcloud Talk to read it in full." neu="Ask the user to read this message in full in Nextcloud Talk."
+AENDERUNG tools/forms.py:119 alt="Open the form in Nextcloud Forms to review and publish it." neu="The user reviews and publishes the form in Nextcloud Forms." (CREATE_NEXT, Antwortfeld next; Pin tests/unit/test_forms_tools.py:893 nachgezogen)
+AENDERUNG tools/forms.py:214 alt="Open the Forms app in Nextcloud to find the new form; forms_browse lists it." neu="The user finds the new form in the Forms app; forms_browse lists it."
+AENDERUNG tests/unit/test_shared_calendar_hits.py:548 Kommentar alt=chatgpt.py:285 (hint "Open the url in a browser") neu=chatgpt.py:288 (hint "Give the user this link")
+SUMME aenderungen=18 caldav=2 carddav=2 dav=6 clients_forms=1 mail=1 chatgpt=4 tools_forms=2
+GREEN 42-02 vertrag=gruen familien_exit=0 (Vertrag+test_forms_tools 78 passed exit=0; Familien -k "caldav or carddav or dav or forms or mail or chatgpt or fetch" 1148 passed exit=0)
+# Commits Task 2: 98dd58d5 fix(42-02) (src + Pin + Kommentar), 5095d8d9 test(42-02) (Vertragstest). Reihenfolge fix vor test, weil 42-RULES B keinen roten Commit erlaubt; der RED-Lauf ist oben mit echtem Exit-Code belegt.
+# Task 3: Zählung nachher (Stand HEAD 5095d8d9)
+ZAEHLUNG nachher muster=grep oeffnen=0
+ZAEHLUNG nachher muster=ast oeffnen=0 admin=30 grenzfall=0 (Grenzfälle mitgenommen laut FREIGABE 42-02-umfang; die 30 admin-pruefung-Zeilen sind Datei:Zeile-gleich zur Zählung vorher; Positivkontrolle des Skripts ist die Zählung vorher mit 15+3 Treffern)
+# Draht-Gegenprobe (anderes Muster als der Quelltext-Scan): In-Memory-Client Client(mcp), Nextcloud per respx gemockt, Wächter aktiv (tests/unit/guard_routes.active), Skript raw/42-02-wire_check.py.txt
+DRAHT fall=files_read hint=Ask the user to check the path in Nextcloud, then try again. beginnt_mit_ask_the_user=ja
+DRAHT fall=fetch_event hint=Ask the user to check that event in the Nextcloud Calendar app; it may be damaged. beginnt_mit_ask_the_user=ja
+DRAHT-KONTROLLE stand=a1b1ed3b (src per git archive nur lesend in $S42/alt, kein Worktree, kein Checkout) files_read="Check the path in the Nextcloud web interface and try again." fetch_event="Open that event in the Nextcloud Calendar app; it may be damaged." beginnt_mit_ask_the_user=nein meldet_alt=ja
+# Referenz aus 42-01 (raw/42-01-parser.txt Zeilen BUDGET und TOOLS), gemessen mit scripts/check_tool_budget.py und raw/42-01-tools_sha.py.txt
+BUDGET standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 groesstes=files_upload:1398 budget_bytes=30000 exit=0
+TOOLS standard_sha=e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0 alle_sha=bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931 anzahl_standard=28 anzahl_alle=35
+REFERENZ ende gleich=ja (BUDGET und TOOLS identisch zu 42-01; keine der 18 Stellen fließt in eine Tool-Beschreibung, READMEs nicht betroffen)
+GATE 42-02 unit exit=0 passed=10232 skipped=35 failed=0
+NACHLAUF 42-02 unit erster_lauf=rot (1 failed, test_documents_docx.py::test_twenty_thousand_paragraphs_convert_quickly 2,33 s gegen Grenze 2 s, lief parallel zur Draht-Gegenprobe unter Last; Datei einzeln 8 passed; voller Gate-Wiederholungslauf grün; Test unverändert, nicht gelockert)
+GATE 42-02 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394
+GATE 42-02 ruff exit=0
+GATE 42-02 format exit=0 (erster Lauf rot, 1 Datei: caldav.py:551 von Hand umbrochen, ruff format zog die Zeile zusammen; vor dem fix-Commit behoben)
+GATE 42-02 pyright exit=0 errors=0 warnings=0
+GATE 42-02 vulture exit=0
+GATE 42-02 gesamt exit=0 passed=10232 skipped=35 failed=0 gesammelt=10267 (collect-only gegengezählt; Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen ohne die Zeile ".venv...")
+WARNUNGEN 42-02 neu=0 art=nur anyio CallSpec2 (bekannt)
+DASH 42-02 kontrolle=ok hinzugefuegte_zeilen=0 (vorhandene U+2014 in nextcloud/clients/forms.py:160 und tools/forms.py:35 stammen aus dem Stand a1b1ed3b, nicht aus 42-02; BEFUND, außerhalb des Umfangs)
+PITFALL1 42-02 MOVE/DELETE/COPY/PROPPATCH in hinzugefuegten_zeilen=0
+DIFFBEWEIS 42-02 fremd=0 (geändert seit a1b1ed3b: die 7 src-Dateien, tests/contract/test_hints_address_the_user.py, tests/unit/test_forms_tools.py, tests/unit/test_shared_calendar_hits.py, raw/42-ablauf.txt, raw/42-02-hinweise.txt, raw/42-02-hint_scan.py.txt; dazu raw/42-02-wire_check.py.txt als Textkopie des Messprogramms nach 42-RULES B und 42-02-SUMMARY.md im Abschluss-Commit)

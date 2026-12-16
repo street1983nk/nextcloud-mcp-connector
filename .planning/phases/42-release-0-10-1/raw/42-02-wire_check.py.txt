@@ -1,0 +1,83 @@
+"""Wire check of plan 42-02: two hints read from the in-memory MCP client.
+
+The tools run through the real registry (``Client(mcp)``), Nextcloud is mocked with respx.
+Case 1: files_read on a path whose PROPFIND answers an empty 207 (dav.py "no properties").
+Case 2: fetch of an event whose calendar object cannot be parsed (caldav.parse_ics).
+Prints one line per case with the hint text as the client saw it.
+Usage (PYTHONPATH=<src>;tests/unit): wire_check.py
+"""
+
+import asyncio
+import json
+import os
+
+import guard_routes
+import httpx
+import respx
+from mcp import Client
+
+from mcp_connector.nextcloud import capabilities
+from mcp_connector.server import mcp
+
+BASE = guard_routes.BASE
+USER = guard_routes.USER
+FILES = f"{BASE}/remote.php/dav/files/{USER}"
+EMPTY_207 = (
+    '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" '
+    'xmlns:oc="http://owncloud.org/ns"></d:multistatus>'
+)
+
+
+def hint_of(result) -> str:
+    dump = result.model_dump(mode="json", by_alias=True)
+    texts = [part.get("text", "") for part in dump.get("content", [])]
+    blob = "\n".join(texts)
+    for line in blob.splitlines():
+        if "hint" in line.lower() or line.startswith(("Ask", "Open", "Check", "Give", "The user")):
+            return line
+    return blob.replace("\n", " | ")
+
+
+async def call(tool: str, args: dict, mocks) -> str:
+    guard_routes.reset()
+    capabilities.clear_cache()
+    with respx.mock(assert_all_called=False) as mock:
+        guard_routes.active(mock)
+        mocks(mock)
+        mock.route().mock(return_value=httpx.Response(599))
+        async with Client(mcp) as client:
+            result = await client.call_tool(tool, args)
+    assert result.is_error if hasattr(result, "is_error") else result.isError, json.dumps(
+        result.model_dump(mode="json"), ensure_ascii=False
+    )[:400]
+    return hint_of(result)
+
+
+def case_files(mock: respx.MockRouter) -> None:
+    mock.route(method="PROPFIND", url=f"{FILES}/Docs/weg.txt").mock(
+        return_value=httpx.Response(207, text=EMPTY_207)
+    )
+
+
+def case_event(mock: respx.MockRouter) -> None:
+    mock.get(f"{BASE}/remote.php/dav/calendars/{USER}/personal/kaputt.ics").mock(
+        return_value=httpx.Response(200, text="BEGIN:VCALENDAR\nthis is not ics\n")
+    )
+
+
+async def main() -> None:
+    os.environ["NC_MCP_URL"] = BASE
+    os.environ["NC_MCP_USER"] = USER
+    os.environ["NC_MCP_APP_PASSWORD"] = "app-password-test"
+    os.environ.pop("NC_MCP_STATIC_BEARER", None)
+    for name, tool, args, mocks in (
+        ("files_read", "files_read", {"path": "Docs/weg.txt"}, case_files),
+        ("fetch_event", "fetch", {"id": "event:personal:kaputt.ics"}, case_event),
+    ):
+        hint = await call(tool, args, mocks)
+        hint = hint.split("Hint: ", 1)[-1]
+        flag = "ja" if hint.startswith("Ask the user") else "nein"
+        print(f"DRAHT fall={name} hint={hint} beginnt_mit_ask_the_user={flag}")
+
+
+asyncio.run(main())
