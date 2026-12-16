@@ -9,7 +9,11 @@ the process, counted on the wire by a catch-all route that must stay uncalled.
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import subprocess
+import sys
 
 import httpx
 import pytest
@@ -356,3 +360,67 @@ async def test_list_follows_the_environment_without_reimport(
         with pytest.raises(ToolError):
             await _upload(clients, url)
     assert anywhere.call_count == 0
+
+
+# Test 6: what the attachment mode takes, read from tools/list of the in-memory client in a
+# fresh interpreter (the switches are read at import), not from the source of the tools.
+
+_WIRE_TOOLS = """
+import asyncio, json
+from mcp import Client
+from mcp_connector.server import mcp
+
+async def main():
+    async with Client(mcp, raise_exceptions=True) as client:
+        result = await client.list_tools()
+    return {tool.name: tool.description for tool in result.tools}
+
+print(json.dumps(asyncio.run(main())))
+"""
+
+_FILES_SWITCHES = ("NC_MCP_FILES_UPDATE", "NC_MCP_FILES_UPDATE_ATTACHMENT")
+
+
+def _wire_descriptions(files_update: str, attachment: str) -> dict[str, str]:
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in _FILES_SWITCHES and key != "NC_MCP_DISABLED_TOOLS"
+    }
+    env.update(
+        {
+            "PYTHONUTF8": "1",
+            "NC_MCP_FILES_UPDATE": files_update,
+            "NC_MCP_FILES_UPDATE_ATTACHMENT": attachment,
+        }
+    )
+    done = subprocess.run(  # noqa: S603 - the interpreter of this test run, a fixed snippet
+        [sys.executable, "-c", _WIRE_TOOLS],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def test_files_upload_says_attachment_mode_takes_only_path_and_file() -> None:
+    description = _wire_descriptions("off", "off")["files_upload"]
+    assert "ChatGPT attachment (then only path and file; the type comes from it)." in description
+
+
+def test_files_update_with_attachment_says_only_path_etag_and_file() -> None:
+    description = _wire_descriptions("on", "on")["files_update"]
+    assert "With file, send only path, etag and file." in description
+
+
+def test_text_files_update_does_not_speak_of_attachments() -> None:
+    """The text variant has no file parameter, so it keeps its wording of before 41-05."""
+    description = _wire_descriptions("on", "off")["files_update"]
+    assert description.startswith(
+        "Replace an existing UTF-8 text file only when its ETag still matches."
+    )
+    assert "etag and file" not in description
+    assert "ChatGPT" not in description

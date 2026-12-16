@@ -151,22 +151,22 @@ async def files_download(
 )
 @graceful
 async def files_upload(
-    path: Annotated[str, Field(description="New file path; must not exist")],
+    path: Annotated[str, Field(description="New path; must not exist")],
     content: Annotated[
         str | None,
         Field(description="UTF-8 text; omit for binary"),
     ] = None,
     content_base64: Annotated[
         str | None,
-        Field(description="Base64 chunk for binary upload"),
+        Field(description="Base64 chunk of binary"),
     ] = None,
     total_bytes: Annotated[
         int | None,
-        Field(ge=0, description="Total binary size in bytes"),
+        Field(ge=0, description="Total binary bytes"),
     ] = None,
     chunk_index: Annotated[
         int,
-        Field(ge=1, le=files_tools.MAX_UPLOAD_CHUNKS, description="Chunk number, starting at 1"),
+        Field(ge=1, le=files_tools.MAX_UPLOAD_CHUNKS, description="Chunk number from 1"),
     ] = 1,
     upload_id: Annotated[
         str,
@@ -183,7 +183,7 @@ async def files_upload(
     file: OpenAIFile = None,
     ctx: Context | None = None,
 ) -> str:
-    """Create a new file from text, base64 or a ChatGPT attachment."""
+    """Create a new file from text, base64 or a ChatGPT attachment (then only path and file; the type comes from it)."""  # noqa: E501
     clients = deps.resolve_clients(ctx)
     if file is not None:
         if content is not None or content_base64 is not None:
@@ -301,7 +301,7 @@ elif config.files_update_enabled():
     )
     @graceful
     async def files_update(
-        path: Annotated[str, Field(description="Existing file path; must already exist")],
+        path: Annotated[str, Field(description="Existing file path; must exist")],
         etag: Annotated[str, Field(description="ETag returned by files_read or files_download")],
         content: Annotated[
             str | None,
@@ -313,12 +313,11 @@ elif config.files_update_enabled():
         """Replace an existing file only when its ETag still matches.
 
         Send content (complete new UTF-8 text) or file (a ChatGPT attachment), with the ETag
-        from files_read or files_download. This replaces the whole file, which must already
-        exist and keeps its path. An attachment must be of the same known type as the
-        existing file (Office and OpenDocument by their type markers, PDF and images by
-        their first bytes only). If the file changed or was deleted, the update is rejected;
-        read it again and decide. Whether an older version is kept depends on the storage
-        backend.
+        from files_read or files_download. With file, send only path, etag and file. This
+        replaces the whole file, which must exist and keeps its path. An attachment must be of
+        the existing file's known type (Office and OpenDocument by type markers, PDF and images
+        by first bytes only). If the file changed or was deleted, the update is rejected; read
+        it again and decide. Whether an old version is kept depends on the storage backend.
         """
 
         if content is not None and file is not None:
