@@ -58,7 +58,8 @@ GEGENPROBE env-weg kelvin leer=ja wert_im_log=nein warnungen=1
 KONTROLLE env-weg files.example.co leer=nein hosts=files.example.co warnungen=0
 KONTROLLE log-pruefung gepflanzt_erkannt=ja
 GEGENPROBE env-weg hex leer=ja wert_im_log=nein
-GATE 42-01 unit exit=0 passed=10227 skipped=35 failed=0 (erster Lauf exit=1: 1 failed, test_exapp_files_update_switch[off-on-True] subprocess.TimeoutExpired nach 120 s unter Last, Datei einzeln 6 passed, voller Gate-Wiederholungslauf grün; Test unverändert, nicht gelockert)
+GATE 42-01 unit exit=0 passed=10227 skipped=35 failed=0
+NACHLAUF 42-01 unit erster_lauf=rot (1 failed, test_exapp_files_update_switch[off-on-True] subprocess.TimeoutExpired nach 120 s unter Last, Datei einzeln 6 passed, voller Gate-Wiederholungslauf grün; Test unverändert, nicht gelockert)
 GATE 42-01 budget exit=0 standard=28 alle=35 bytes_standard=19571 bytes_alle=26394 groesstes=files_upload:1398
 GATE 42-01 ruff exit=0
 GATE 42-01 format exit=0 dateien=466
