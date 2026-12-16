@@ -1,0 +1,22 @@
+"""Macht aus [Unreleased] den Block 0.10.1 und setzt die Vergleichslinks, byte-genau mit CRLF."""
+import sys
+from pathlib import Path
+
+DATE = sys.argv[1]
+BASE = "https://github.com/street1983nk/nextcloud-mcp-connector/compare/"
+for name in ("CHANGELOG.md", "CHANGELOG.de.md", "CHANGELOG.fr.md"):
+    p = Path(name)
+    data = p.read_bytes()
+    head_old = b"## [Unreleased]\r\n"
+    head_new = b"## [Unreleased]\r\n\r\n## [0.10.1] - " + DATE.encode() + b"\r\n"
+    link_old = b"[Unreleased]: " + BASE.encode() + b"v0.10.0...HEAD\r\n"
+    link_new = (
+        b"[Unreleased]: " + BASE.encode() + b"v0.10.1...HEAD\r\n"
+        b"[0.10.1]: " + BASE.encode() + b"v0.10.0...v0.10.1\r\n"
+    )
+    for old in (head_old, link_old):
+        if data.count(old) != 1:
+            raise SystemExit(f"{name}: {old!r} {data.count(old)}x")
+    data = data.replace(head_old, head_new).replace(link_old, link_new)
+    p.write_bytes(data)
+    print(f"{name} ok")

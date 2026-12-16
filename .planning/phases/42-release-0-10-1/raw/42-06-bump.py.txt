@@ -1,0 +1,18 @@
+"""Ersetzt die Versionszeichenkette byte-genau an den bekannten Stellen, je genau einmal."""
+from pathlib import Path
+
+OLD, NEW = "0.10.0", "0.10.1"
+SPOTS = [
+    ("pyproject.toml", f'version = "{OLD}"\r\n', f'version = "{NEW}"\r\n'),
+    ("src/mcp_connector/__init__.py", f'__version__ = "{OLD}"\r\n', f'__version__ = "{NEW}"\r\n'),
+    ("appinfo/info.xml", f"\t<version>{OLD}</version>\r\n", f"\t<version>{NEW}</version>\r\n"),
+    ("appinfo/info.xml", f"<image-tag>{OLD}</image-tag>\r\n", f"<image-tag>{NEW}</image-tag>\r\n"),
+]
+for path, old, new in SPOTS:
+    p = Path(path)
+    data = p.read_bytes()
+    n = data.count(old.encode())
+    if n != 1:
+        raise SystemExit(f"{path}: {old!r} {n}x gefunden")
+    p.write_bytes(data.replace(old.encode(), new.encode()))
+    print(f"ersetzt {path} {old.strip()!r}")

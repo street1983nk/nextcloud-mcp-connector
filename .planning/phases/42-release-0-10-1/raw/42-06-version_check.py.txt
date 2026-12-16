@@ -1,0 +1,25 @@
+"""42-06: Versionsgleichheit per Import, XML-Parser und TOML-Parser (nicht per grep).
+
+--kontrolle: liest info.xml aus einer Kopie mit gepflanzter 0.10.0 im image-tag (muss gleich=nein).
+"""
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import mcp_connector
+
+R = Path("C:/Users/Student/nextcloud-mcp-connector")
+xml_text = (R / "appinfo/info.xml").read_text(encoding="utf-8")
+if len(sys.argv) > 1 and sys.argv[1] == "--kontrolle":
+    xml_text = xml_text.replace("<image-tag>0.10.1<", "<image-tag>0.10.0<")
+root = ET.fromstring(xml_text.encode("utf-8"))
+infoxml = root.findtext("version")
+tag = root.findtext("external-app/docker-install/image-tag")
+py = tomllib.loads((R / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+lock = tomllib.loads((R / "uv.lock").read_text(encoding="utf-8"))
+lockv = [p["version"] for p in lock["package"] if p["name"] == "nextcloud-mcp-connector"]
+vals = {"import": mcp_connector.__version__, "infoxml": infoxml, "imagetag": tag,
+        "pyproject": py, "uvlock": ",".join(lockv)}
+same = len(set(vals.values())) == 1 and len(lockv) == 1
+print("VERSION " + " ".join(f"{k}={v}" for k, v in vals.items()) + f" gleich={'ja' if same else 'nein'}")

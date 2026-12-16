@@ -17,3 +17,5 @@ PLAN 42-05 checkpoint main_vor_abschluss=9b852cb6 commits=9b852cb6 offen=FREIGAB
 PLAN 42-05 ende main_vor_abschluss=bd6ba341 commits=9b852cb6,7cbbc362,bd6ba341 freigabe=store-text antwort=K store_text=unveraendert pin=ec397832 abschluss=docs(42-05) complete store text plan (dieser Commit) gepusht=nein datum=2026-12-16
 GATE-EINGANG 42-06 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
 PLAN 42-06 start main=7d7ef62ba4809ea2fed44951d0b58dfafd21253b origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=42 datum=2026-12-16
+DIFFBEWEIS 42-06 fremd=0 (außer docs/hardening.de.md und docs/hardening.fr.md aus Task 2, Sprachbefunde laut Plan direkt behoben, sieben Pflicht-Textkopien der Skripte und 42-06-SUMMARY.md)
+PLAN 42-06 ende main_vor_abschluss=a7474144 commits=13592fe2,a063176e,a7474144 version=0.10.1 changelog=13/13/13 sprache_befunde=7 offen=0 tools_sha_neu=f372b656/c012f0af abschluss=docs(42-06) complete version and texts plan (dieser Commit) gepusht=nein datum=2026-12-16

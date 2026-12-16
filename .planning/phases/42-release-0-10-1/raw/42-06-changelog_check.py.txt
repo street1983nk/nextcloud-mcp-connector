@@ -1,0 +1,46 @@
+"""42-06: Block 0.10.1 gleich dem Unreleased-Inhalt von HEAD, Unreleased leer, Paritaet EN/DE/FR.
+
+Unabhaengig vom Muster der Umsetzung: liest HEAD per git show und vergleicht den Text, zaehlt
+Eintraege per Regex je Abschnitt. --kontrolle entfernt im DE-Block einen Eintrag (muss nein melden).
+"""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = "C:/Users/Student/nextcloud-mcp-connector"
+FILES = ("CHANGELOG.md", "CHANGELOG.de.md", "CHANGELOG.fr.md")
+
+
+def between(text: str, start: str, end: str) -> str:
+    t = text.replace("\r\n", "\n")
+    a = t.index(start + "\n") + len(start) + 1
+    b = t.index("\n" + end, a)
+    return t[a:b]
+
+
+def counts(body: str) -> list[int]:
+    parts = re.split(r"(?m)^### .*$", body)[1:]
+    return [len(re.findall(r"(?m)^- ", p)) for p in parts]
+
+
+kontrolle = len(sys.argv) > 1 and sys.argv[1] == "--kontrolle"
+res = {}
+ok = True
+for name in FILES:
+    now = Path(REPO, name).read_text(encoding="utf-8")
+    old = subprocess.run(["git", "-C", REPO, "show", f"HEAD:{name}"], capture_output=True,
+                         check=True).stdout.decode("utf-8")
+    block = between(now, "## [0.10.1] - 2026-12-16", "## [0.10.0]")
+    if kontrolle and name == "CHANGELOG.de.md":
+        m = list(re.finditer(r"(?m)^- ", block))
+        block = block[: m[3].start()] + block[m[4].start():]
+    old_unrel = between(old, "## [Unreleased]", "## [0.10.0]")
+    unrel_now = between(now, "## [Unreleased]", "## [0.10.1]")
+    same = block.strip() == old_unrel.strip()
+    empty = unrel_now.strip() == ""
+    res[name] = counts(block)
+    ok = ok and same and empty
+    print(f"BLOCK {name} gleich_head_unreleased={'ja' if same else 'nein'} unreleased_leer={'ja' if empty else 'nein'} je_abschnitt={res[name]} summe={sum(res[name])}")
+par = len({tuple(v) for v in res.values()}) == 1
+print(f"CHANGELOG-PARITAET 0.10.1 en={sum(res['CHANGELOG.md'])} de={sum(res['CHANGELOG.de.md'])} fr={sum(res['CHANGELOG.fr.md'])} gleich={'ja' if par and ok else 'nein'}" + (" (kontrolle)" if kontrolle else ""))

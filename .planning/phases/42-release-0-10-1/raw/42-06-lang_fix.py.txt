@@ -1,0 +1,33 @@
+"""42-06 Task 2: Sprachbefunde byte-genau beheben (je Ersetzung genau ein Treffer, CRLF bleibt).
+
+Die Altstrings enthalten die echten Zeilenumbrueche der Dateien (CRLF + zwei Leerzeichen)."""
+from pathlib import Path
+
+NL = "\r\n  "
+FIXES = [
+    # CHANGELOG.fr.md: Infinitiv ohne passendes Subjekt, haengendes Partizip, Begriff
+    ("CHANGELOG.fr.md",
+     "prend effet après avoir désactivé puis réactivé cette app. Désactivé, `files_update` dans la",
+     "prend effet une fois l'application désactivée puis réactivée. Commutateur désactivé,"
+     " `files_update` dans la"),
+    ("CHANGELOG.fr.md", "- Lorsque l'interrupteur est activé,", "- Lorsque le commutateur est activé,"),
+    ("CHANGELOG.fr.md", " ; interrupteur désactivé, la réponse", " ; commutateur désactivé, la réponse"),
+    ("CHANGELOG.fr.md", "la combinaison d'interrupteurs,", "la combinaison de commutateurs,"),
+    # hardening.de.md: vertrauen verlangt den Dativ
+    ("docs/hardening.de.md", "sodass kein zusätzlicher Host vertraut wird.",
+     "sodass keinem zusätzlichen Host vertraut wird."),
+    # hardening.fr.md: Zaehlweise, haengendes Partizip, Kongruenz
+    ("docs/hardening.fr.md", "dans 158 sur 158 cas", "dans 158 cas sur 158"),
+    ("docs/hardening.fr.md", "PDF. Une fois activé, la pièce jointe ChatGPT",
+     "PDF. Une fois l'interrupteur activé, la pièce jointe ChatGPT"),
+    ("docs/hardening.fr.md", "64 Mio au plus, décompressé par blocs",
+     "64 Mio au plus, décompressée par blocs"),
+]
+for path, old, new in FIXES:
+    p = Path(path)
+    data = p.read_bytes()
+    o, n = old.encode("utf-8"), new.encode("utf-8")
+    if data.count(o) != 1:
+        raise SystemExit(f"{path}: {old!r} {data.count(o)}x")
+    p.write_bytes(data.replace(o, n))
+    print(f"behoben {path}: {old[:50]!r}")

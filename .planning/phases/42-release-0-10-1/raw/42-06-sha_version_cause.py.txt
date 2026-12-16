@@ -1,0 +1,38 @@
+"""42-06: belegt, dass die neue tools/list-SHA nur aus der Versionszeichenkette stammt.
+
+Liest den Draht (In-Memory-Client ueber tools_sha.child), sucht jede Fundstelle von "0.10.1"
+im JSON (Pfad), setzt sie testweise auf "0.10.0" zurueck und vergleicht die SHA mit der
+Referenz TOOLS aus 42-01. --kontrolle aendert zusaetzlich eine Beschreibung (muss gleich=nein).
+"""
+import json
+import sys
+
+import tools_sha
+
+REF = {
+    "standard": "e6044d1a998a015376268b8eba1115f43f5fde63abeef05d9a4963476ef953f0",
+    "alle": "bf6a4be60e83aaa845af5191cb3c7fc684decf92e39b1b635302e3a96aaae931",
+}
+
+
+def paths(node, where=""):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from paths(v, f"{where}/{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            yield from paths(v, f"{where}[{i}]")
+    elif isinstance(node, str) and "0.10.1" in node:
+        yield where
+
+
+kontrolle = len(sys.argv) > 1 and sys.argv[1] == "--kontrolle"
+sw = tools_sha.switches()
+for label, on in (("standard", False), ("alle", True)):
+    payload = tools_sha.child(on, sw)
+    found = list(paths(payload))
+    back = json.loads(json.dumps(payload).replace("0.10.1", "0.10.0"))
+    if kontrolle:
+        back["tools"][0]["description"] += "x"
+    same = tools_sha.canonical_sha(back) == REF[label]
+    print(f"SHA-URSACHE {label} fundstellen_0.10.1={len(found)} pfade={';'.join(sorted(set(p.split('[')[0] + ('[*]' if '[' in p else '') for p in found)))} zurueckgesetzt_gleich_referenz={'ja' if same else 'nein'}" + (" (kontrolle)" if kontrolle else ""))

@@ -1,0 +1,36 @@
+"""42-06: listet in hinzugefuegten Zeilen seit v0.10.0 jedes Wort mit ae/oe/ue/ss (DE) und
+jedes : ; ? ! mit dem Zeichen davor (FR). --kontrolle pflanzt 'Groesse' bzw. 'x: y' ein."""
+import re
+import subprocess
+import sys
+from collections import Counter
+
+REPO = "C:/Users/Student/nextcloud-mcp-connector"
+DE = ["README.de.md", "CHANGELOG.de.md", "docs/hardening.de.md"]
+FR = ["README.fr.md", "CHANGELOG.fr.md", "docs/hardening.fr.md"]
+kontrolle = len(sys.argv) > 1 and sys.argv[1] == "--kontrolle"
+
+
+def added(path: str) -> list[str]:
+    out = subprocess.run(["git", "-C", REPO, "diff", "-U0", "v0.10.0", "--", path],
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    lines = [l[1:] for l in out.splitlines() if l.startswith("+") and not l.startswith("+++")]
+    return lines
+
+
+for p in DE:
+    lines = added(p)
+    if kontrolle:
+        lines.append("die Groesse")
+    prose = [re.sub(r"`[^`]*`", " ", l) for l in lines]
+    words = Counter(w for l in prose for w in re.findall(r"[A-Za-zÄÖÜäöüß-]*(?:ae|oe|ue|ss)[A-Za-zÄÖÜäöüß-]*", l, re.I))
+    print(f"DE {p} zeilen={len(lines)} fundstellen={sum(words.values())} woerter={dict(sorted(words.items()))}")
+for p in FR:
+    lines = added(p)
+    if kontrolle:
+        lines.append("x: y")
+    prose = [re.sub(r"`[^`]*`", " ", l) for l in lines]
+    marks = [(l, m.start()) for l in prose for m in re.finditer(r"[:;?!]", l)]
+    bad = [l[max(0, i - 15): i + 5] for l, i in marks if i > 0 and l[i - 1] not in " \u00a0\u202f" and not l[:i].endswith("http") and not l[:i].endswith("https")]
+    # Zeilenanfang mit Satzzeichen: Leerzeichen stand am Ende der Vorzeile
+    print(f"FR {p} zeilen={len(lines)} zeichen={len(marks)} ohne_leerzeichen={len(bad)} {bad}")
