@@ -116,7 +116,7 @@ _STATE_WORDS = {0: "open", 1: "closed", 2: "archived"}
 
 #: The one next step of a created form. Fixed wording on purpose: it is part of the answer
 #: shape of this tool.
-CREATE_NEXT = "Open the form in Nextcloud Forms to review and publish it."
+CREATE_NEXT = "The user reviews and publishes the form in Nextcloud Forms."
 
 _TYPES_HINT = f"Use one of: {', '.join(TYPES)}."
 
@@ -211,7 +211,7 @@ async def create(
                     "for its edit link."
                 )
             ),
-            hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
+            hint="The user finds the new form in the Forms app; forms_browse lists it.",
         )
     return {
         "created": True,

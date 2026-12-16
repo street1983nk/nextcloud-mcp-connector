@@ -890,7 +890,7 @@ async def test_create_reports_the_form_as_unshared_with_its_edit_url(clients: Nc
         "form": {"id": 1, "title": "استبيان التعاونيات", "question_count": 8},
         "edit_url": f"{BASE}/index.php/apps/forms/cWPRZkqNBMHjEN7q/edit",
         "shared": False,
-        "next": "Open the form in Nextcloud Forms to review and publish it.",
+        "next": "The user reviews and publishes the form in Nextcloud Forms.",
     }
 
 

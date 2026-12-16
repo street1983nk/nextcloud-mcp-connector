@@ -285,7 +285,7 @@ async def fetch(
             link = provider_map.public_link(clients.creds.base_url, parts[0])
             raise ToolError(
                 message=_UNFETCHABLE,
-                hint=f"Open the url in a browser to read it: {link}",
+                hint=f"Give the user this link to read it: {link}",
             )
 
 
@@ -683,8 +683,8 @@ async def _fetch_mail(clients: NcClients, message_id: str) -> dict[str, Any]:
                 "there is no text to read."
             ),
             hint=(
-                "Open that message in the Mail app of Nextcloud: an encrypted mail can be "
-                "read where its key is, and this connector holds no key."
+                "Ask the user to read that message in the Mail app of Nextcloud: an encrypted "
+                "mail can be read where its key is, and this connector holds no key."
             ),
         )
 
@@ -698,8 +698,8 @@ async def _fetch_mail(clients: NcClients, message_id: str) -> dict[str, Any]:
         raise ToolError(
             message=f"The mail {message_id} carries no text that can be read.",
             hint=(
-                "Open it in the Mail app: the usual reason is a message that consists of "
-                "attachments alone, and this connector reads no attachment."
+                "Ask the user to read it in the Mail app: the usual reason is a message that "
+                "consists of attachments alone, and this connector reads no attachment."
             ),
         )
 
@@ -923,7 +923,7 @@ async def _fetch_message(clients: NcClients, token: str, message_id: str) -> dic
     if entry.get("message_truncated"):
         raise ToolError(
             message="The resolved Talk message exceeds the fetched-text byte budget.",
-            hint="Open this message in Nextcloud Talk to read it in full.",
+            hint="Ask the user to read this message in full in Nextcloud Talk.",
         )
     if screen.unavailable:
         # A message is not a file: it stays readable with its file placeholders raw, and the

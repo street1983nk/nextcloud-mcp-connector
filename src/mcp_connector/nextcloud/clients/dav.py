@@ -223,7 +223,7 @@ async def stat(client: httpx.AsyncClient, creds: Credentials, path: str) -> dict
     if not entries:
         raise ToolError(
             message=f"Nextcloud returned no properties for {target}.",
-            hint="Check the path in the Nextcloud web interface and try again.",
+            hint="Ask the user to check the path in Nextcloud, then try again.",
         )
     props = entries[0][1]
     resourcetype = props.get(f"{{{xml.DAV}}}resourcetype", "")
@@ -312,7 +312,7 @@ async def probe_folder(
     if not entries:
         raise ToolError(
             message=f"Nextcloud returned no properties for {target}.",
-            hint="Check the path in the Nextcloud web interface and try again.",
+            hint="Ask the user to check the path in Nextcloud, then try again.",
         )
     props = entries[0][1]
     return {
@@ -770,7 +770,7 @@ async def propfind_children(
     if itself is None:
         raise ToolError(
             message=f"Nextcloud returned no properties for {target}.",
-            hint="Check the path in the Nextcloud web interface and try again.",
+            hint="Ask the user to check the path in Nextcloud, then try again.",
         )
     children = [entry for entry in entries if entry["path"] != target]
     return itself, children
@@ -991,7 +991,7 @@ def _check_update(response: httpx.Response, path: str) -> None:
     if status == 403:
         raise ToolError(
             message=f"No permission to write to {path}.",
-            hint="Check the share permissions of the file in Nextcloud.",
+            hint="Ask the user to check the share permissions of the file in Nextcloud.",
             reason=REASON_PERMISSION_DENIED,
         )
     if status == 423:
@@ -1280,7 +1280,7 @@ def _check_chunk_response(response: httpx.Response, path: str) -> None:
     if status == 403:
         raise ToolError(
             message=f"No permission to write to {path}.",
-            hint="Check the share permissions of the target folder in Nextcloud.",
+            hint="Ask the user to check the share permissions of the target folder in Nextcloud.",
             reason=REASON_PERMISSION_DENIED,
         )
     if status in (404, 409):
@@ -1336,7 +1336,7 @@ def _check_write(response: httpx.Response, path: str) -> None:
     if status == 403:
         raise ToolError(
             message=f"No permission to write to {path}.",
-            hint="Check the share permissions of the target folder in Nextcloud.",
+            hint="Ask the user to check the share permissions of the target folder in Nextcloud.",
             # Why the identifier sits at the status branches only: see the docstring of
             # ``_status_error`` in ``ocs.py`` (D-17).
             reason=REASON_PERMISSION_DENIED,

@@ -75,7 +75,7 @@ _URI_HINT = (
 _NO_ADDRESSBOOK = (
     "No address book found for this account.",
     (
-        "Open the Contacts app once in the Nextcloud web interface, or ask an administrator "
+        "Ask the user to open the Contacts app once in Nextcloud, or an administrator "
         "to run 'occ dav:create-addressbook <user> contacts'."
     ),
 )
@@ -836,7 +836,10 @@ def parse_vcard(text: str, *, addressbook: str) -> list[dict[str, Any]]:
     except (ParseError, ValueError, UnicodeDecodeError) as exc:
         raise ToolError(
             message=f"Nextcloud returned a contact that could not be read ({exc}).",
-            hint="Open that contact in the Nextcloud Contacts app; it may be damaged.",
+            hint=(
+                "Ask the user to check that contact in the Nextcloud Contacts app; "
+                "it may be damaged."
+            ),
         ) from None
 
     found: list[dict[str, Any]] = []

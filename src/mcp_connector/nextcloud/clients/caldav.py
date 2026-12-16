@@ -60,7 +60,7 @@ _URI_HINT = (
 _NO_CALENDAR = (
     "No calendar found for this account.",
     (
-        "Open the Calendar app once in the Nextcloud web interface, or ask an administrator "
+        "Ask the user to open the Calendar app once in Nextcloud, or an administrator "
         "to run 'occ dav:create-calendar <user> personal'."
     ),
 )
@@ -547,7 +547,9 @@ def parse_ics(
     except ValueError as exc:
         raise ToolError(
             message=f"Nextcloud returned a calendar object that could not be read ({exc}).",
-            hint="Open that event in the Nextcloud Calendar app; it may be damaged.",
+            hint=(
+                "Ask the user to check that event in the Nextcloud Calendar app; it may be damaged."
+            ),
         ) from None
 
     events: list[dict[str, Any]] = []

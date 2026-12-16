@@ -545,7 +545,7 @@ async def test_chatgpt_search_carries_no_owner_of_a_shared_calendar(clients: NcC
 
 @pytest.mark.anyio
 async def test_fetch_of_a_url_id_names_no_owner(clients: NcClients) -> None:
-    # ort=src/mcp_connector/tools/chatgpt.py:285 (hint "Open the url in a browser")
+    # ort=src/mcp_connector/tools/chatgpt.py:288 (hint "Give the user this link")
     old = f"{BASE}{EDIT}{_b64(_dav_path(PROJEKT, 'x.ics'))}"
     for identifier in (f"url:{CALENDAR_START}", f"url:{old}"):
         with pytest.raises(ToolError) as caught:

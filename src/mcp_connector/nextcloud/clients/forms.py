@@ -410,7 +410,7 @@ def _unfinished_form(form_id: int, title: str, stored: int, total: int) -> ToolE
             )
         ),
         hint=(
-            "Open the Forms app in Nextcloud to finish or remove the form by hand; "
+            "Ask the user to finish or remove the form in the Forms app by hand; "
             "forms_browse shows what is there now."
         ),
     )
