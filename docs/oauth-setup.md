@@ -123,8 +123,7 @@ variable. A store installation needs this: with a single Docker daemon, Nextclou
 an ExApp without asking for deploy options, so `--env` never happens and every declared
 variable arrives empty.
 
-The form sits in **Administration settings, Security, MCP Connector** and carries thirteen
-fields:
+The form sits in **Administration settings, Security, MCP Connector** and carries thirteen fields:
 
 | Field | Config key | What it sets |
 |-------|------------|--------------|
