@@ -1,0 +1,8 @@
+"""Plan 42-07: copy a text file into the repo with CRLF line endings (bytes)."""
+import sys
+from pathlib import Path
+
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+data = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+dst.write_bytes(data)
+print(dst.name, len(data))

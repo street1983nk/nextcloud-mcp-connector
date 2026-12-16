@@ -1,0 +1,124 @@
+"""Plan 42-07 (FREIGABE 42-07-adminbild): section shot of the admin form of MCP Connector 0.10.1
+on /settings/admin/security, for docs/screenshots/admin-settings-0.10.1.png.
+
+Derived from raw/41-05-shots.py.txt. Credentials only from the environment (SICHT_URL,
+SICHT_USER, SICHT_PW); SICHT_OUT is the shot folder. Per colour scheme and width (360, 768,
+1280) one BILD line: number of form fields in the section (div.declarative-form-field), their
+labels read from the DOM, overflow scrollWidth/clientWidth of the section, section height;
+the shot is taken of the section element with the viewport set to its height (never
+full_page). The firstrunwizard mask is removed in the DOM only. A planted nowrap element is
+the positive control of the overflow check, and a planted extra field the one of the count.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ["SICHT_URL"].rstrip("/")
+USER = os.environ["SICHT_USER"]
+PW = os.environ["SICHT_PW"]
+OUT = Path(os.environ["SICHT_OUT"])
+WIDTHS = (360, 768, 1280)
+SCHEMES = {"light": "hell", "dark": "dunkel"}
+PAGE = "/index.php/settings/admin/security"
+SECTION = ".settings-section:has(h2:text-is('MCP Connector')), .settings-section:has(h3:text-is('MCP Connector'))"
+
+MEASURE = """(planted) => {
+    const sec = Array.from(document.querySelectorAll('.settings-section'))
+        .find(e => (e.querySelector('h2,h3')?.innerText || '').trim() === 'MCP Connector');
+    if (!sec) return {found: false};
+    if (planted) {
+        const f = document.createElement('div'); f.className = 'declarative-form-field'; f.id = 'p42-planted';
+        sec.appendChild(f);
+    }
+    const fields = Array.from(sec.querySelectorAll('.declarative-form-field'));
+    const labels = fields.map(f => {
+        const l = f.querySelector('label, .checkbox-content__text, .input-field__label');
+        return (l ? l.innerText : f.innerText.split('\\n')[0] || '').trim().slice(0, 60);
+    });
+    const desc = (sec.querySelector('p, .settings-section__desc')?.innerText || '').slice(0, 400);
+    const r = sec.getBoundingClientRect();
+    const res = {found: true, count: fields.length, labels, desc, secScroll: sec.scrollWidth,
+                 secClient: sec.clientWidth, height: Math.round(r.height)};
+    const p = document.getElementById('p42-planted'); if (p) p.remove();
+    return res;
+}"""
+
+PLANTED_OVERFLOW = """() => {
+    const host = document.createElement('div');
+    host.style.cssText = 'width: 100%; max-width: 100%; overflow: hidden;';
+    const el = document.createElement('p');
+    el.style.cssText = 'white-space: nowrap; overflow: auto;';
+    el.innerHTML = '<span style="display:inline-block;width:600px">' + 'x'.repeat(600) + '</span>';
+    host.appendChild(el); document.body.appendChild(host);
+    const res = {scroll: el.scrollWidth, client: el.clientWidth}; host.remove(); return res;
+}"""
+
+
+def open_settings(page, width: int) -> bool:
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{BASE}{PAGE}", wait_until="domcontentloaded")
+    page.wait_for_timeout(2000)
+    seen = page.locator(".modal-mask").count() > 0
+    if seen:
+        page.evaluate("() => { document.querySelectorAll('.modal-mask').forEach((el) => el.remove()); }")
+        page.wait_for_timeout(300)
+    return seen
+
+
+OUT.mkdir(parents=True, exist_ok=True)
+problems: list[str] = []
+wizard = False
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    for scheme, modus in SCHEMES.items():
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, color_scheme=scheme, ignore_https_errors=True)
+        page = ctx.new_page()
+        page.goto(f"{BASE}/index.php/login", wait_until="domcontentloaded")
+        page.fill("#user", USER)
+        page.fill("#password", PW)
+        page.press("#password", "Enter")
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(1000)
+        if "/login" in page.url:
+            print(f"LOGIN FAILED scheme={scheme}")
+            sys.exit(2)
+        if scheme == "light":
+            page.set_viewport_size({"width": 360, "height": 900})
+            o = page.evaluate(PLANTED_OVERFLOW)
+            wizard = open_settings(page, 1280) or wizard
+            k = page.evaluate(MEASURE, True)
+            print(f"KONTROLLE ueberlauf_gepflanzt={o['scroll']}/{o['client']} gemeldet={'ja' if o['scroll'] > o['client'] else 'nein'} "
+                  f"feld_gepflanzt zaehlung={k.get('count')} (ohne Pflanze erwartet 13)")
+        for width in WIDTHS:
+            wizard = open_settings(page, width) or wizard
+            res = page.evaluate(MEASURE, False)
+            if not res.get("found"):
+                problems.append(f"abschnitt-fehlt-{modus}-{width}")
+                continue
+            over = "ja" if res["secScroll"] > res["secClient"] else "nein"
+            print(f"BILD modus={modus} breite={width} felder={res['count']} ueberlauf={over} "
+                  f"abschnitt={res['secScroll']}/{res['secClient']} hoehe={res['height']}")
+            if width == 1280 and scheme == "light":
+                print("LABELS " + json.dumps(res["labels"], ensure_ascii=False))
+                print("BESCHREIBUNG " + res["desc"].replace("\n", " "))
+            if res["count"] != 13 or over == "ja":
+                problems.append(f"felder-oder-ueberlauf-{modus}-{width}")
+            section = page.locator(SECTION).first
+            page.set_viewport_size({"width": width, "height": min(res["height"] + 320, 12000)})
+            page.wait_for_timeout(800)
+            section.scroll_into_view_if_needed()
+            page.wait_for_timeout(500)
+            shot = OUT / f"admin-{modus}-{width}.png"
+            section.screenshot(path=str(shot))
+            if not shot.exists() or shot.stat().st_size == 0:
+                problems.append(f"bild-fehlt-{shot.name}")
+        ctx.close()
+    browser.close()
+print(f"HINWEIS modal_entfernt_im_dom={'ja' if wizard else 'nein'}")
+if problems:
+    print("PROBLEME:", ", ".join(problems))
+sys.exit(1 if problems else 0)

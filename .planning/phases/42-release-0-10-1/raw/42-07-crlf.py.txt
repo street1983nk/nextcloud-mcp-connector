@@ -1,0 +1,10 @@
+"""Plan 42-07: restore CRLF line endings on the given files (bytes, no other change)."""
+import sys
+from pathlib import Path
+
+for name in sys.argv[1:]:
+    p = Path(name)
+    data = p.read_bytes()
+    fixed = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    p.write_bytes(fixed)
+    print(name, "lf_vorher", data.count(b"\n") - data.count(b"\r\n"), "lf_nachher", fixed.count(b"\n") - fixed.count(b"\r\n"))

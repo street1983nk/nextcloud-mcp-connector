@@ -1,0 +1,297 @@
+# 42-07 Volltest 0.10.1 auf Nextcloud 34.0.3 (Stapel nc-mcp-exapp, 2026-12-16)
+HEAD-VOR-LAUF ab1adfcf (main, 48 Commits vor origin/main, ungepusht)
+FREIGABE volltest-nc34 offen (Owner-Checkpoint am Planende laut Auftrag der Hauptsitzung; Task-1-Entscheid nicht von Claude getroffen, siehe SUMMARY)
+FREIGABE 42-07-adminbild antwort=neu aufnehmen im Volltest mit versioniertem Bildnamen (raw/42-freigaben.txt)
+REFERENZ TOOLS standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 (raw/42-06-abschluss.txt)
+
+== Task 2: Docker- und RAM-Gate, Start
+DOCKER fremd=0 laufend=0 (docker ps leer; beendete eigene Container nc-mcp-exapp-*, nc35-*, nc_app_mcp_connector, beendeter Fremdcontainer nc_app_findling_backend nicht angefasst)
+RAM frei_kib=6173840 schwelle=4194304 ergebnis=ok
+START NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml up -d --wait exit=0 (HP_SHARED_KEY per set -a aus .env.exapp, nicht ausgegeben; alle fünf Dienste healthy)
+INSTANZ nc34 nextcloud=34.0.3 (occ status version=34.0.3.2 installed=true maintenance=false) apps=app_api:34.0.0,calendar:6.7.0,contacts:8.10.1,deck:1.18.7,forms:5.4.5,mail:5.13.3,notes:6.1.1,profile_fields:4.0.0,spreed:24.0.8,tables:2.4.0,tasks:0.18.1
+
+== Installierte Kette
+EXAPP vorher version=0.10.0 image=127.0.0.1:5000/mcp_connector:0.10.0 image_id=sha256:09c2ae9cd6b2 status=exited (Endbau 41-05) daemon=harp_docker_3708a
+RUECKWEG image=127.0.0.1:5000/mcp_connector:0.10.0-vor42 image_id=sha256:09c2ae9cd6b2f285f8fb4354eca51c3aaa32f0837b056180f0036ce0ad28bb59 gepusht_lokal=ja (nur 127.0.0.1:5000, Tag in /v2/mcp_connector/tags/list belegt; 0.10.0-vor4105 b80faf32bff1 unangetastet)
+$ occ app_api:app:unregister mcp_connector --force exit=0 (Falle 5)
+BOOTSTRAP-WEG Bau aus git archive HEAD in Scratchpad p42/build (nicht Arbeitsbaum); Scratch-Kopie p42/bootstrap_3708a.sh, diff gegen scripts/bootstrap_exapp.sh genau zwei Zeilen (cd auf p42/build, DAEMON_NAME=harp_docker_3708a); ENV_FILE=.env.exapp des Hauptrepos per Variable, nicht kopiert
+BOOTSTRAP nr=0 instanz=nc34 abbruch=ja grund=HP_SHARED_KEY fehlte in der Shell, docker compose exec scheiterte an der Interpolation, Bootstrap wartete in wait_for_install; vor jedem Bau abgebrochen (kill), nichts gebaut, nichts registriert
+BOOTSTRAP nr=1 instanz=nc34 code=ab1adfcf71682befef102861036894fc65fb6e89 arbeitsbaum=sauber ergebnis=ok (git diff --quiet HEAD -- src appinfo exit=0; image 127.0.0.1:5000/mcp_connector:0.10.1 sha256:a57341049c022811a1b449f220b3df4d4f6af01d7c8afb9e5d85db23c178f7d0; "registered and deployed", "enabled", app passwords alice und bob neu, .env.exapp neu geschrieben)
+EXAPP nc34 version=0.10.1 image=127.0.0.1:5000/mcp_connector:0.10.1 image_id=sha256:a57341049c02 status=running health=healthy daemon=harp_docker_3708a (occ app_api:app:list "mcp_connector (MCP Connector): 0.10.1 [enabled]"; __version__ im Container 0.10.1)
+CODE 10 Module (__init__, config, tools/files, server/reg_files, server/__init__, exapp/config_values, exapp/admin_settings, exapp/ui/strings, nextcloud/clients/dav, entry_exapp) container=archiv bytegleich=ja, LF-normiert gleich HEAD-Blob=ja (Archiv mit CRLF wegen core.autocrlf=true, wie bisherige Bauten)
+PROBE POST /exapps/mcp_connector/mcp ohne Token http=401 www-authenticate=Bearer (Kette steht, Falle 5 ausgeschlossen)
+ERWARTUNG zustand=standard anzahl=28 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=files_update anzahl=29 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=files_update_attachment_allein anzahl=28 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=files_update+attachment anzahl=29 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=tasks_update anzahl=31 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=profile_fields_read anzahl=29 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=forms anzahl=30 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+ERWARTUNG zustand=alle anzahl=35 (Registry HEAD, frischer Interpreter je Zustand, p42/erwartung.py)
+
+== BASELINE vorher
+BASELINE nc34 konto=alice calendars=3 objekte=6 geloescht=0 shares=0 abos=0 phase=vorher (scripts/tasks_modify_measure.py baseline --instance nc32, Ziel zeigt auf nc-mcp-exapp-nc)
+BASELINE nc34 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=vorher
+BASELINE-DATEN nc34 konto=alice dateien_wurzel=51 namen_sha=edab00bd08b3 papierkorb=13 notizen=15 karten_contacts=2 formulare=0 phase=vorher (p42/volltest_probe.py baseline, WebDAV/Notes/OCS als Konto)
+BASELINE-DATEN nc34 konto=bob dateien_wurzel=21 namen_sha=39f5a6a243ca papierkorb=0 notizen=0 karten_contacts=1 formulare=0 phase=vorher
+KONTROLLE satz_hinter_512_gemeldet=ja hint_ohne_ask_gemeldet=ja content_schluessel_gemeldet=ja (Positivkontrollen der Urteile des Probe-Programms auf gepflanzten Werten)
+TOKEN nc34 OAuth-Verbindung über die ganze Kette (scripts/oauth_flow_check.connect) für alice und bob, Tokendateien nur im Scratchpad
+SCHALTER vorher files_update=off files_update_attachment=<not found> attachment_hosts=<not found> tasks_update=off profile_fields_read=off forms=off
+
+== Schalterfolge (je Schritt: occ app_api:app:config:set, App aus und ein über occ app_api:app:disable/enable, Container neu gestartet, health=healthy, POST /mcp ohne Token 401; tools/list als alice über die Kette, Namensliste gegen die Registry verglichen)
+SCHALTER s1 alle=off (files_update_attachment einmal ohne --update-only angelegt) app_neu_gestartet=ja
+WERKZEUGE zustand=standard anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER s2a files_update=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=files_update anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja
+SCHALTER s2b files_update_attachment=on allein app_neu_gestartet=ja
+WERKZEUGE zustand=files_update_attachment_allein anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER s2c files_update=on files_update_attachment=on app_neu_gestartet=ja
+WERKZEUGE zustand=files_update+attachment anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja
+SCHALTER s2d tasks_update=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=tasks_update anzahl=31 erwartung=31 gleich=ja namen_gleich_registry=ja
+SCHALTER s2e profile_fields_read=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=profile_fields_read anzahl=29 erwartung=29 gleich=ja namen_gleich_registry=ja
+SCHALTER s2f forms=on, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=forms anzahl=30 erwartung=30 gleich=ja namen_gleich_registry=ja
+SCHALTER s3 profile_fields_read=vielleicht, Rest off app_neu_gestartet=ja
+WERKZEUGE zustand=ungueltig anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja warnung_im_log=ja (2 Zeilen: Prozessstart und Enable-Hook)
+LOG s3 | WARNING mcp_connector.exapp.config_values: the admin value for profile_fields_read is neither on nor off (understood are 1, on, true, yes and 0, false, no, off), so it is ignored and the deploy environment stays in force for it. Correct it in the Nextcloud administration settings of this app.
+SCHALTER s4 files_update=on files_update_attachment=on tasks_update=on profile_fields_read=on forms=on app_neu_gestartet=ja
+WERKZEUGE zustand=alle anzahl=35 erwartung=35 gleich=ja namen_gleich_registry=ja
+
+== Live-Fälle 0.10.1 (über die Kette, Konto alice bzw. bob, Gegenprobe je Fall über WebDAV/Notes/OCS als Konto oder In-Memory-Client; Probe-Programm raw/42-07-volltest_probe.py.txt)
+LIVE instructions satz_in_512=ja start=53 ende=360 laenge=457 sha=f2e5ae9b8278 (Zustand standard)
+LIVE instructions satz_in_512=ja start=53 ende=360 laenge=803 sha=bbb987350bb6 (Zustand alle)
+GEGENPROBE instructions inmemory standard laenge=457 sha=f2e5ae9b8278 alle laenge=803 sha=bbb987350bb6 gleich_kette=ja (p42/instr_mem.py, In-Memory-Client statt Kette)
+MOCK container=nc-mcp-exapp-p42mock bild=python:3.13-alpine netz=nc-mcp-exapp-net aliase=p42.anhang.test,oaisdmntpreastus2.blob.core.windows.net,oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 programm=Kopie von raw/41-05-mock_server.py.txt (Host p42), gestartet mit docker run --rm (entfernt sich beim Stopp selbst, kein docker rm)
+MOCK tls ca=Wegwerf-CA dieses Laufs (3 Tage, Schlüssel nur im Scratchpad, basicConstraints CA:TRUE kritisch, keyUsage keyCertSign kritisch) blatt=SAN genau die drei Namen (openssl verify -x509_strict OK)
+MOCK ca_im_exapp_container an certifi/cacert.pem angehängt (docker exec -u 0, Original nach /tmp gesichert, sha256 50f79f98dac1), danach Container neu gestartet
+AUFLOESUNG p42.anhang.test ip=172.29.42.134 mock=ja (getent hosts im ExApp-Container)
+AUFLOESUNG oaisdmntpreastus2.blob.core.windows.net ip=172.29.42.134 mock=ja
+AUFLOESUNG oaisdmntpreastus3.blob.core.windows.net ip=172.29.42.134 mock=ja
+HARNESS docx versuch1 und versuch2 verworfen: files_update mit Anhang meldete "Could not reach Nextcloud", mock_get_delta=0. Ursache gemessen (p42/tls_probe.py mit dem Python des ExApp-Containers): erste Wegwerf-CA ohne keyUsage, Python 3.13 prüft strikt ("CA cert does not include key usage extension"); curl mit demselben Bündel kam durch. Kein Produktfehler; CA neu mit keyUsage, danach grün. Gegencheck im selben Zustand: Text-Update (files_update content) über die Kette ok=True, nur der Anhang-Abruf scheiterte
+BEFUND 42-07-01 (LOW, kein Blocker) ein TLS- oder Verbindungsfehler beim Abruf des ChatGPT-Anhangs erreicht das Modell als "Could not reach Nextcloud. Hint: check the configured Nextcloud URL and that the server is online." (server/__init__.py fängt httpx.RequestError allgemein); die Meldung nennt die falsche Gegenstelle. Vorschlag für 0.10.2: Abruffehler der Anhangquelle in _staged_attachment als eigenen ToolError ("The ChatGPT attachment could not be downloaded") melden. Nicht in 0.10.1 behoben (Umfang nicht ausweiten, Owner-Entscheid)
+DOCX ersatz ok=True host=eastus2 mock_get_delta=1 webdav_sha_gleich_quelle=ja dokument_xml_neu=ja etag_alt="de0fc59 etag_neu="4f7f91f (Original per WebDAV als alice angelegt, ETag per files_download über die Kette)
+DOCX etag_alt ok=False abgelehnt=ja host=eastus3 mock_get_delta=0 webdav_sha_gleich_vorher=ja meldung="Error executing tool files_update: The file '/p42-...-anhang.docx' changed or was deleted before it could be updated. H..." (Ablehnung vor jedem Abruf, wie im Docstring von update_attachment)
+LIVE files_update-anhang docx ersetzt=ja etag_alt abgelehnt=ja datei_unveraendert=ja
+RUECKBAU docx dateien=1 rest=0
+READK files_read ok=True schluessel=content_type,etag,path,size,text,truncated text=ja content=nein inhalt_gleich_quelle=ja
+READK files_read_as_markdown ok=True schluessel=content_type,format,markdown_length,path,size,text,truncated text=ja content=nein inhalt_gleich_quelle=ja
+READK notes_read ok=True schluessel=category,favorite,id,modified,text,title,url text=ja content=nein inhalt_gleich_quelle=ja
+LIVE text-key files_read=text files_read_as_markdown=text notes_read=text (Quellen per WebDAV bzw. Notes-API als alice angelegt, Inhalt gegen die Quelle verglichen)
+RUECKBAU textkey dateien=2 rest=0 notiz_delete=200
+== Admin-Liste attachment_hosts (Wirkung über files_upload mit Anhang von p42.anhang.test gegen den Mock; je Stand occ config:set, App aus und ein; Container-ID gleich, CA im Bündel weiter vorhanden; gespeicherter Wert nur als Hex der occ-Ausgabe, im ExApp-Log nie gesucht gefunden)
+HOSTS stand=exakt wert=p42.anhang.test tool=files_upload host=p42.anhang.test ergebnis=angelegt erwartet=angelegt mock_get_delta=1 datei=da sha_gleich=ja
+LIVE attachment_hosts exakt angenommen=ja
+HOSTS stand=hex wert="p42.anhang.test,1.2.3.0x4" tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt
+LOG hex | WARNING mcp_connector.exapp.config_values: the admin value for attachment_hosts is not a list of exact host names (an entry looks like an IP address, only host names are allowed), so it is ignored ... (2 Zeilen: Prozessstart und Enable-Hook)
+HOSTS stand=kelvin wert="p42.anhang.test,p42.<U+212A>elvin.test" tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt
+LOG kelvin | WARNING mcp_connector.exapp.config_values: the admin value for attachment_hosts is not a list of exact host names (an entry contains a character outside ASCII), so it is ignored ... (2 Zeilen)
+HINWEIS kelvin occ app_api:app:config:get zeigt das Zeichen als ASCII "K" (Hex 4b), die App erhielt aber U+212A (Log-Grund "character outside ASCII"); die Faltung liegt in der Anzeige von occ, nicht im gespeicherten Wert, den die App liest
+HOSTS stand=leer wert='' tool=files_upload host=p42.anhang.test ergebnis=abgelehnt-host erwartet=abgelehnt-host mock_get_delta=0 datei=fehlt
+LOG wert_im_log je Stand: Zeilen mit "0x4"=0, mit "elvin"=0; "anhang" nur in der Ablehnung des Werkzeugaufrufs (Host der angefragten URL, nicht der Admin-Wert), Treffer zeigt zugleich, dass die Suche greift
+LIVE attachment_hosts hex verworfen=ja kelvin verworfen=ja wert_im_log=nein
+RUECKBAU hosts dateien=4 rest=0
+
+== Hinweise an den Nutzer (42-02, FIXL-01)
+HINWEIS pfad-fehlt tool=files_read konto=alice ok=False hint="List the parent folder first to get the exact spelling of the path." beginnt_mit_ask_the_user=nein
+EINORDNUNG pfad-fehlt: ein echter 404 liefert dav.not_found mit _NOT_FOUND_HINT, einer Handlung des Modells (Ordner auflisten), keinem Öffnen der Weboberfläche; D-42-01 betrifft nur Öffnen-Imperative, dieser Hinweis gehört bewusst nicht dazu. Der Hinweis "Ask the user to check the path in Nextcloud" (dav.py:226/315/773) entsteht nur bei einer leeren 207-Antwort und ist live nicht provozierbar (in 42-02 am Draht mit Mock belegt, raw/42-02-hinweise.txt DRAHT fall=files_read). Abweichung von der Plan-Zeile, siehe SUMMARY
+HINWEIS schreibrecht-fehlt tool=files_upload konto=bob ziel=nur-lesend-geteilter-ordner (Freigabe alice an bob, permissions=1 aus dem Bootstrap) ok=False hint="Ask the user to check the share permissions of the target folder in Nextcloud." beginnt_mit_ask_the_user=ja datei_bei_alice=nein datei_bei_bob=nein
+LIVE hinweis schreibrecht-fehlt beginnt_mit_ask_the_user=ja pfad-fehlt hint_an_modell=ja
+
+== stdio-Volltest (scripts/acceptance_all_tools.py, Konto alice, NC_MCP_USER/NC_MCP_APP_PASSWORD aus den Testvariablen der .env.exapp umgelegt, APP_ID/APP_SECRET/APP_VERSION/HP_SHARED_KEY aus der Shell entfernt, Server nc-mcp.exe aus dem Hauptrepo, src gleich HEAD)
+STDIO versuch1 schalter=an tools_list=35 exit=1 grund="FAIL: 4 tools failed: tasks_create, tasks_search, tasks_read, fetch" (42 OK, 4 FAIL; tasks_update, tasks_complete, tasks_move danach nie aufgerufen) | Ursache: Vorbedingung der Testinstanz, alice hält neben personal die Zusatzliste "aufgaben" (VTODO, 2 Objekte); tasks_create verweigert ohne Listennamen richtig ("more than one task list to write to"); 39-06 hatte diese Liste vor Lauf A gesichert und entfernt (VORBEREITUNG aufgabenliste), dieser Schritt fehlte im ersten Versuch. Kein Produktfehler; Versuch 1 bleibt als Beleg stehen
+VORBEREITUNG aufgabenliste: wie 39-06 gesichert (Eigenschaften und 2 Objekte im Scratchpad, PROPFIND 207) und per DAV als alice entfernt (DELETE 204 mit X-NC-CalDAV-No-Trashbin), nach Lauf B wiederhergestellt (siehe WIEDERHERSTELLUNG)
+STDIO nc34 exit=0 faelle=50 fehler=0 schalter=an tools_list=35 grund="OK: all 35 tools of the registry answered over stdio." (NC_MCP_FILES_UPDATE, _ATTACHMENT, TASKS_UPDATE, PROFILE_FIELDS_READ, FORMS je on; 50 OK, 0 FAIL, 0 PREREQ, 0 SKIP)
+VOLLTEST files_upload schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.md","etag":"\"3fa55875e97d46530a405dbd2b95988e
+VOLLTEST files_create_folder schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429-ordner/a/b","created":true,"id":"file:5398","c
+VOLLTEST files_create_folder schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429-ordner/a/b","created":false,"id":"file:5398","
+VOLLTEST files_search schalter=an urteil=OK | {"query":"abnahme5386b1da81","folder":"/","count":2,"items":[{"path":"/abnahme5386b1da81-2
+VOLLTEST files_list schalter=an urteil=OK | {"path":"/","count":56,"items":[{"path":"/abnahme19cf9b56db-20261120-182807-ordner","name"
+VOLLTEST files_read schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.md","text":"# abnahme5386b1da81\nAbnahmelauf P
+VOLLTEST files_download schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.md","size":54,"content_type":"text/markdown","
+VOLLTEST files_update schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.md","etag":"\"fe87fc8786d63e1622c88ac903eb342f
+VOLLTEST files_update schalter=an urteil=OK | stale etag refused: Error executing tool files_update: The file '/abnahme5386b1da81-202612
+VOLLTEST files_update schalter=an urteil=OK | after the refusal the file holds the text of the update
+VOLLTEST files_upload schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.docx","etag":"\"7f3c115bd569dadb8f821b62e0a9aa
+VOLLTEST files_read_as_markdown schalter=an urteil=OK | {"path":"/abnahme5386b1da81-20261216-184429.docx","text":"Abnahmelauf abnahme5386b1da81\n"
+VOLLTEST calendar_create_event schalter=an urteil=OK | {"id":"event:personal:6b57ec09-a9d5-4466-a4a5-a0e05dd7c02a.ics","uid":"6b57ec09-a9d5-4466-
+VOLLTEST calendar_list_events schalter=an urteil=OK | {"range":{"start":"2026-12-17T16:44:35+00:00","end":"2026-12-17T19:44:35+00:00","timezone"
+VOLLTEST tasks_create schalter=an urteil=OK | {"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","summary":"Abnahme abnahme5
+VOLLTEST tasks_search schalter=an urteil=OK | {"tasks":[{"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","summary":"Abnahm
+VOLLTEST tasks_read schalter=an urteil=OK | {"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","summary":"Abnahme abnahme5
+VOLLTEST fetch schalter=an urteil=OK | { "id": "task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics", "title": "Abnahme abnahm
+VOLLTEST tasks_update schalter=an urteil=OK | {"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","list":{"name":"personal","
+VOLLTEST tasks_complete schalter=an urteil=OK | {"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","already":false,"status":"c
+VOLLTEST tasks_move schalter=an urteil=OK | {"id":"task:personal:cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics","list":{"name":"personal","
+VOLLTEST tasks_update schalter=an urteil=OK | stale etag refused: Error executing tool tasks_update: The task task:personal:cec0f6b1-af8
+VOLLTEST notes_create schalter=an urteil=OK | {"id":"note:5403","title":"Abnahme abnahme5386b1da81","category":"","modified":1797443076,
+VOLLTEST notes_search schalter=an urteil=OK | {"count":1,"results":[{"id":"note:5403","title":"Abnahme abnahme5386b1da81","excerpt":"Abn
+VOLLTEST notes_read schalter=an urteil=OK | {"id":"note:5403","title":"Abnahme abnahme5386b1da81","text":"Abnahmelauf abnahme5386b1da8
+VOLLTEST deck_browse schalter=an urteil=OK | {"level":"boards","count":2,"results":[{"id":1,"title":"Welcome to Nextcloud Deck!","can_e
+VOLLTEST deck_browse schalter=an urteil=OK | {"level":"stacks","count":4,"results":[{"id":1,"title":"Custom lists - click to rename!","
+VOLLTEST deck_create_card schalter=an urteil=OK | {"id":"card:1:1:105","title":"Abnahme abnahme5386b1da81","url":"http://127.0.0.1:8081/inde
+VOLLTEST tables_browse schalter=an urteil=OK | {"level":"tables","count":3,"results":[{"id":1,"title":"Welcome to Nextcloud Tables!","row
+VOLLTEST tables_browse schalter=an urteil=OK | {"level":"columns","count":4,"results":[{"id":1,"title":"What","type":"text","mandatory":f
+VOLLTEST tables_create_row schalter=an urteil=OK | {"id":132,"table_id":"1","url":"http://127.0.0.1:8081/index.php/apps/tables/#/table/1","va
+VOLLTEST talk_browse schalter=an urteil=OK | {"level":"conversations","count":5,"results":[{"token":"6gqsdmfz","name":"MCP-Talk-offen-G
+VOLLTEST talk_browse schalter=an urteil=OK | {"level":"messages","token":"6gqsdmfz","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg","
+VOLLTEST talk_send schalter=an urteil=OK | {"sent":true,"id":497,"token":"6gqsdmfz","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg"
+VOLLTEST mail_browse schalter=an urteil=OK | {"level":"accounts","count":1,"results":[{"id":1,"email":"alice@example.test"}]}
+VOLLTEST mail_browse schalter=an urteil=OK | {"level":"mailboxes","count":1,"results":[{"id":1,"name":"INBOX","unread":6,"delimiter":".
+VOLLTEST mail_browse schalter=an urteil=OK | {"level":"messages","mailbox_id":"1","count":6,"results":[{"id":"mail:1","subject":"Gruess
+VOLLTEST profile_fields_browse schalter=an urteil=OK | {"level":"me","count":2,"results":[{"definition":{"id":1,"field_key":"p49dept","label":"Ab
+VOLLTEST forms_browse schalter=an urteil=OK | {"forms":[{"id":51,"title":"acceptance abnahme298ac20d99","owned":true,"permissions":["edi
+VOLLTEST forms_create schalter=an urteil=OK | {"created":true,"form":{"id":52,"title":"acceptance abnahme5386b1da81","question_count":1}
+VOLLTEST contacts_create schalter=an urteil=OK | {"full_name":"Abnahme abnahme5386b1da81-8f06c2 Jürgen Groß","addressbook":"contacts","uid"
+VOLLTEST contacts_search schalter=an urteil=OK | {"query":"abnahme5386b1da81","count":1,"contacts":[{"full_name":"Abnahme abnahme5386b1da81
+VOLLTEST contacts_search schalter=an urteil=OK | found: the contact created one second ago, 30580923-42e5-4da6-bbd7-821306f053a5
+VOLLTEST unified_search schalter=an urteil=OK | {"query":"abnahme5386b1da81","count":11,"results":[{"id":"note:5403","title":"Abnahme abna
+VOLLTEST prepare_context schalter=an urteil=OK | {"query":"abnahme5386b1da81","window":{"start":"2026-12-16T17:44:41+00:00","end":"2026-12-
+VOLLTEST search schalter=an urteil=OK | { "results": [ { "id": "note:5403", "title": "Abnahme abnahme5386b1da81", "url": "http://1
+VOLLTEST fetch schalter=an urteil=OK | { "id": "file:5395", "title": "abnahme5386b1da81-20261216-184429.md", "text": "# abnahme53
+VOLLTEST fetch schalter=an urteil=OK | { "id": "mail:1", "title": "Gruesse aus Hamburg, die Masse stehen unten", "text": "Moin,\n
+VOLLTEST fetch schalter=an urteil=OK | { "id": "message:6gqsdmfz:496", "title": "MCP-Talk-offen-Grüße-aus-Hamburg", "text": "From
+VOLLTEST fetch schalter=an urteil=OK | { "id": "table:1", "title": "Welcome to Nextcloud Tables!", "text": "Welcome to Nextcloud 
+STDIO nc34-lauf-b exit=0 faelle=40 fehler=0 schalter=aus tools_list=28 grund="OK: all 28 tools of the registry answered over stdio." (keine Schaltervariable gesetzt; 40 OK, 0 FAIL, 0 PREREQ, 0 SKIP)
+VOLLTEST files_upload schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452.md","etag":"\"6ca755c6d5707bb5eab3be31f9e6d375
+VOLLTEST files_create_folder schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452-ordner/a/b","created":true,"id":"file:5407","c
+VOLLTEST files_create_folder schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452-ordner/a/b","created":false,"id":"file:5407","
+VOLLTEST files_search schalter=aus urteil=OK | {"query":"abnahmef7044c265a","folder":"/","count":2,"items":[{"path":"/abnahmef7044c265a-2
+VOLLTEST files_list schalter=aus urteil=OK | {"path":"/","count":59,"items":[{"path":"/abnahme19cf9b56db-20261120-182807-ordner","name"
+VOLLTEST files_read schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452.md","text":"# abnahmef7044c265a\nAbnahmelauf P
+VOLLTEST files_download schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452.md","size":54,"content_type":"text/markdown","
+VOLLTEST files_upload schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452.docx","etag":"\"e3c692bb1ea042f91cbb65220717a2
+VOLLTEST files_read_as_markdown schalter=aus urteil=OK | {"path":"/abnahmef7044c265a-20261216-184452.docx","text":"Abnahmelauf abnahmef7044c265a\n"
+VOLLTEST calendar_create_event schalter=aus urteil=OK | {"id":"event:personal:24789aac-5227-4715-a7a1-4016759c1494.ics","uid":"24789aac-5227-4715-
+VOLLTEST calendar_list_events schalter=aus urteil=OK | {"range":{"start":"2026-12-17T16:44:54+00:00","end":"2026-12-17T19:44:54+00:00","timezone"
+VOLLTEST tasks_create schalter=aus urteil=OK | {"id":"task:personal:19436558-aa21-4623-b82a-bc37bdd6a4a7.ics","summary":"Abnahme abnahmef
+VOLLTEST tasks_search schalter=aus urteil=OK | {"tasks":[{"id":"task:personal:19436558-aa21-4623-b82a-bc37bdd6a4a7.ics","summary":"Abnahm
+VOLLTEST tasks_read schalter=aus urteil=OK | {"id":"task:personal:19436558-aa21-4623-b82a-bc37bdd6a4a7.ics","summary":"Abnahme abnahmef
+VOLLTEST fetch schalter=aus urteil=OK | { "id": "task:personal:19436558-aa21-4623-b82a-bc37bdd6a4a7.ics", "title": "Abnahme abnahm
+VOLLTEST notes_create schalter=aus urteil=OK | {"id":"note:5411","title":"Abnahme abnahmef7044c265a","category":"","modified":1797443095,
+VOLLTEST notes_search schalter=aus urteil=OK | {"count":1,"results":[{"id":"note:5411","title":"Abnahme abnahmef7044c265a","excerpt":"Abn
+VOLLTEST notes_read schalter=aus urteil=OK | {"id":"note:5411","title":"Abnahme abnahmef7044c265a","text":"Abnahmelauf abnahmef7044c265
+VOLLTEST deck_browse schalter=aus urteil=OK | {"level":"boards","count":2,"results":[{"id":1,"title":"Welcome to Nextcloud Deck!","can_e
+VOLLTEST deck_browse schalter=aus urteil=OK | {"level":"stacks","count":4,"results":[{"id":1,"title":"Custom lists - click to rename!","
+VOLLTEST deck_create_card schalter=aus urteil=OK | {"id":"card:1:1:106","title":"Abnahme abnahmef7044c265a","url":"http://127.0.0.1:8081/inde
+VOLLTEST tables_browse schalter=aus urteil=OK | {"level":"tables","count":3,"results":[{"id":1,"title":"Welcome to Nextcloud Tables!","row
+VOLLTEST tables_browse schalter=aus urteil=OK | {"level":"columns","count":4,"results":[{"id":1,"title":"What","type":"text","mandatory":f
+VOLLTEST tables_create_row schalter=aus urteil=OK | {"id":133,"table_id":"1","url":"http://127.0.0.1:8081/index.php/apps/tables/#/table/1","va
+VOLLTEST talk_browse schalter=aus urteil=OK | {"level":"conversations","count":5,"results":[{"token":"6gqsdmfz","name":"MCP-Talk-offen-G
+VOLLTEST talk_browse schalter=aus urteil=OK | {"level":"messages","token":"6gqsdmfz","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg","
+VOLLTEST talk_send schalter=aus urteil=OK | {"sent":true,"id":498,"token":"6gqsdmfz","conversation":"MCP-Talk-offen-Grüße-aus-Hamburg"
+VOLLTEST mail_browse schalter=aus urteil=OK | {"level":"accounts","count":1,"results":[{"id":1,"email":"alice@example.test"}]}
+VOLLTEST mail_browse schalter=aus urteil=OK | {"level":"mailboxes","count":1,"results":[{"id":1,"name":"INBOX","unread":6,"delimiter":".
+VOLLTEST mail_browse schalter=aus urteil=OK | {"level":"messages","mailbox_id":"1","count":6,"results":[{"id":"mail:1","subject":"Gruess
+VOLLTEST contacts_create schalter=aus urteil=OK | {"full_name":"Abnahme abnahmef7044c265a-4465ed Jürgen Groß","addressbook":"contacts","uid"
+VOLLTEST contacts_search schalter=aus urteil=OK | {"query":"abnahmef7044c265a","count":1,"contacts":[{"full_name":"Abnahme abnahmef7044c265a
+VOLLTEST contacts_search schalter=aus urteil=OK | found: the contact created one second ago, b5343929-1067-4dbd-869c-94cf3f0e9fb8
+VOLLTEST unified_search schalter=aus urteil=OK | {"query":"abnahmef7044c265a","count":10,"results":[{"id":"note:5411","title":"Abnahme abna
+VOLLTEST prepare_context schalter=aus urteil=OK | {"query":"abnahmef7044c265a","window":{"start":"2026-12-16T17:44:59+00:00","end":"2026-12-
+VOLLTEST search schalter=aus urteil=OK | { "results": [ { "id": "note:5411", "title": "Abnahme abnahmef7044c265a", "url": "http://1
+VOLLTEST fetch schalter=aus urteil=OK | { "id": "file:5404", "title": "abnahmef7044c265a-20261216-184452.md", "text": "# abnahmef7
+VOLLTEST fetch schalter=aus urteil=OK | { "id": "mail:1", "title": "Gruesse aus Hamburg, die Masse stehen unten", "text": "Moin,\n
+VOLLTEST fetch schalter=aus urteil=OK | { "id": "message:6gqsdmfz:497", "title": "MCP-Talk-offen-Grüße-aus-Hamburg", "text": "From
+VOLLTEST fetch schalter=aus urteil=OK | { "id": "table:1", "title": "Welcome to Nextcloud Tables!", "text": "Welcome to Nextcloud 
+ZAEHLUNG an=35 erwartet_an=35 aus=28 erwartet_aus=28 gleich=ja
+
+== Rückbau
+RUECKBAU datei=abnahme298ac20d99-20261216-184300.md delete=204
+RUECKBAU datei=abnahme298ac20d99-20261216-184300-ordner delete=204
+RUECKBAU datei=abnahme298ac20d99-20261216-184300.docx delete=204
+RUECKBAU datei=abnahme5386b1da81-20261216-184429.md delete=204
+RUECKBAU datei=abnahme5386b1da81-20261216-184429-ordner delete=204
+RUECKBAU datei=abnahme5386b1da81-20261216-184429.docx delete=204
+RUECKBAU datei=abnahmef7044c265a-20261216-184452.md delete=204
+RUECKBAU datei=abnahmef7044c265a-20261216-184452-ordner delete=204
+RUECKBAU datei=abnahmef7044c265a-20261216-184452.docx delete=204
+RUECKBAU papierkorb=abnahmef7044c265a-20261216-184452.md delete=204
+RUECKBAU papierkorb=abnahmef7044c265a-20261216-184452-ordner delete=204
+RUECKBAU papierkorb=abnahmef7044c265a-20261216-184452.docx delete=204
+RUECKBAU papierkorb=abnahme298ac20d99-20261216-184300-ordner delete=204
+RUECKBAU papierkorb=abnahme298ac20d99-20261216-184300.docx delete=204
+RUECKBAU papierkorb=abnahme5386b1da81-20261216-184429.md delete=204
+RUECKBAU papierkorb=abnahme5386b1da81-20261216-184429-ordner delete=204
+RUECKBAU papierkorb=abnahme5386b1da81-20261216-184429.docx delete=204
+RUECKBAU papierkorb=abnahme298ac20d99-20261216-184300.md delete=204
+RUECKBAU notiz=5394 delete=200
+RUECKBAU notiz=5403 delete=200
+RUECKBAU notiz=5411 delete=200
+RUECKBAU formular=52 delete=200
+RUECKBAU formular=51 delete=200
+RUECKBAU calendars objekt=187e4d3f-26c3-4e87-9a83-6eac6e64096a.ics delete=204
+RUECKBAU calendars objekt=19436558-aa21-4623-b82a-bc37bdd6a4a7.ics delete=204
+RUECKBAU calendars objekt=24789aac-5227-4715-a7a1-4016759c1494.ics delete=204
+RUECKBAU calendars objekt=6b57ec09-a9d5-4466-a4a5-a0e05dd7c02a.ics delete=204
+RUECKBAU calendars objekt=cec0f6b1-af87-4219-9820-b37ede0dd4d2.ics delete=204
+RUECKBAU addressbooks objekt=30580923-42e5-4da6-bbd7-821306f053a5.vcf delete=204
+RUECKBAU addressbooks objekt=6f1ebb79-24e7-4970-94f4-041aa7ff2a63.vcf delete=204
+RUECKBAU addressbooks objekt=b5343929-1067-4dbd-869c-94cf3f0e9fb8.vcf delete=204
+RUECKBAU papierkorb=Abnahme abnahme298ac20d99.md delete=204
+RUECKBAU papierkorb=Abnahme abnahme5386b1da81.md delete=204
+RUECKBAU papierkorb=Abnahme abnahmef7044c265a.md delete=204
+RUECKBAU papierkorb=p42-20261216-183908-eb24d9e1 note.md delete=204
+PAPIERKORB kalender objekt=746.ics delete=204
+PAPIERKORB kalender objekt=750.ics delete=204
+PAPIERKORB kalender objekt=749.ics delete=204
+PAPIERKORB kalender objekt=747.ics delete=204
+PAPIERKORB kalender objekt=748.ics delete=204
+RUECKBAU bleibt: Deck-Karten, Tabellenzeilen und Talk-Nachrichten der stdio-Läufe im Testkonto alice (nicht in der BASELINE, wie 39-06)
+WIEDERHERSTELLUNG aufgabenliste=aufgaben mkcalendar=201 komponenten=VTODO
+WIEDERHERSTELLUNG objekt=1 put=201
+WIEDERHERSTELLUNG objekt=2 put=201
+AUFGABENLISTE aufgaben objekte=2 (wie vorher)
+BASELINE nc34 konto=alice calendars=3 objekte=6 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE nc34 konto=bob calendars=2 objekte=1 geloescht=0 shares=0 abos=0 phase=nachher gleich=ja
+BASELINE-DATEN nc34 konto=alice dateien_wurzel=51 namen_sha=edab00bd08b3 papierkorb=13 notizen=15 karten_contacts=2 formulare=0 phase=nachher gleich=ja
+BASELINE-DATEN nc34 konto=bob dateien_wurzel=21 namen_sha=39f5a6a243ca papierkorb=0 notizen=0 karten_contacts=1 formulare=0 phase=nachher gleich=ja
+SCHALTER ende files_update=off files_update_attachment=<not found> attachment_hosts=<not found> tasks_update=off profile_fields_read=off forms=off (occ app_api:app:config:get, App aus und ein) | WERKZEUGE zustand=nach_aus anzahl=28 erwartung=28 gleich=ja namen_gleich_registry=ja
+SCHALTER ende alle=aus
+ANHANGHOSTS ende=leer (Schlüssel gelöscht, wie Endstand 41-05)
+REVOKE konto=alice status=200
+REVOKE konto=bob status=200
+CA ende buendel_sha=50f79f98dac1 gleich_original=ja (Original aus /tmp zurückkopiert; /tmp-Kopien, Wegwerf-CA und tls_probe.py im Container gelöscht)
+MOCK entfernt=ja (docker stop, --rm; docker ps -a ohne p42mock)
+ADMIN-SPRACHE ende=en (occ user:setting admin core lang)
+EXAPP ende nc34 version=0.10.1 image=127.0.0.1:5000/mcp_connector:0.10.1 image_id=sha256:a57341049c02 [enabled], Container nc_app_mcp_connector gestoppt; NC35 ohne Registrierung (42-08 registriert dort mit --nc35; der gemeinsame Containername ist dann vorher auf NC34 freizugeben, Falle 6)
+DOCKER ende eigene=0 (docker stop nc_app_mcp_connector, docker compose -f compose.exapp.yml stop exit=0; docker ps leer; kein down, kein rm; fremde Container nicht angefasst)
+
+== Admin-Bild (FREIGABE 42-07-adminbild, BEFUND 42-04-01)
+WERKZEUG Playwright über uv run --no-sync --with playwright (chromium headless), Programm p42/adminbild.py (abgeleitet von raw/41-05-shots.py.txt); Admin-Zugang nur aus der Umgebung (printenv im nc-Container direkt in Variablen, nie ausgegeben); Admin-Sprache en; Werkszustand der Schalter (nach dem Rückbau der Schalter, vor dem Stopp)
+UV with-playwright lock_unveraendert=ja (git diff --quiet -- uv.lock)
+KONTROLLE ueberlauf_gepflanzt=4131/360 gemeldet=ja feld_gepflanzt zaehlung=14 (ohne Pflanze 13)
+BILD modus=hell breite=360 felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+BILD modus=hell breite=768 felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+BILD modus=hell breite=1280 felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+BILD modus=dunkel breite=360 felder=13 ueberlauf=nein abschnitt=360/360 hoehe=4531
+BILD modus=dunkel breite=768 felder=13 ueberlauf=nein abschnitt=768/768 hoehe=2408
+BILD modus=dunkel breite=1280 felder=13 ueberlauf=nein abschnitt=963/963 hoehe=2070
+LABELS 13 aus dem DOM: Public address of this connector | Let assistant apps register themselves | Let assistant apps identify themselves by their own document | Allow only the apps listed below | Allowed apps | Let assistant apps send Talk messages | Keep a record of tool calls | Allow editing existing text files | Allow replacing existing files with an attachment | Extra hosts for ChatGPT attachments | Allow changing existing tasks | Allow reading Profile Fields | Allow reading and creating forms
+BESCHREIBUNG Abschnitt nennt "Of the thirteen fields" (gleich der Zählung)
+HINWEIS modal_entfernt_im_dom=nein (kein firstrunwizard-Dialog sichtbar; Entfernen nur im DOM wäre der Weg gewesen)
+SICHT admin-hell-1280 und admin-dunkel-1280 von Claude angesehen: alle 13 Felder mit Beschreibung vollständig, nichts abgeschnitten, Schalter im Werkszustand (an: Selbstregistrierung, eigenes Dokument, Talk; aus: alle anderen), keine Konto- oder Instanzdaten im Bild; im hellen Bild rechts ein schmaler Rand des Hintergrundverlaufs
+BILD repo=docs/screenshots/admin-settings-0.10.1.png quelle=admin-hell-1280 groesse=963x2070 sha256=59d5af8668099c8d (gleich der Aufnahme) altdatei=docs/screenshots/admin-settings.png bleibt unverändert im Repo (versionierter Name, Altlinks bleiben gültig; Löschen nur mit Owner-Entscheid)
+README-REFERENZ README.md:289 README.de.md:317 README.fr.md:329 auf admin-settings-0.10.1.png umgestellt (je eine Zeile, CRLF erhalten, git diff --numstat 1/1 je Datei); keine weitere Referenz auf das Bild außerhalb .planning (git grep)
+BILDER scratch=p42/shots (6 Dateien: admin-<hell|dunkel>-<360|768|1280>.png) für die Owner-Sicht
+
+== Abgleich Werkzeugfläche und Budget (nach dem Lauf, Arbeitsbaum src gleich HEAD)
+TOOLS 42-07 standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 anzahl_standard=28 anzahl_alle=35
+DRAHT bytes_standard=19571 bytes_alle=26394 groesstes_alle=files_upload:1398 groesstes_standard=files_upload:1398
+KONTROLLE tools_sha gepflanzte_aenderung_erkannt=ja
+ABGLEICH tools referenz_42-06 standard=gleich alle=gleich
+
+== Gates (42-RULES C), Ausgaben in <scratch>/p42/gate-42-07-*.txt, Arbeitsbaum mit Bild und README-Zeilen
+GATE 42-07 unit exit=0 passed=10232 skipped=35 failed=0
+GATE 42-07 budget exit=0 standard=28 alle=35 standard_bytes=19571 alle_bytes=26394 budget=30000 groesstes=files_upload:1398
+GATE 42-07 ruff exit=0
+GATE 42-07 format exit=0 dateien=467
+GATE 42-07 pyright exit=0 errors=0 warnings=0
+GATE 42-07 vulture exit=0
+GATE 42-07 gesamt exit=0 passed=10232 skipped=35 failed=0 gesammelt=10267 (--collect-only gegengezählt; Summenzeile durch doppeltes -q verschluckt, Zählung über die Fortschrittszeichen, letzte Zeile ohne Prozentangabe wegen MESSWERT-Ausgabe eines Tests)
+BUDGET 42-07 ende standard=28 standard_bytes=19571 alle=35 alle_bytes=26394 gleich_42-06=ja
+WARNUNGEN 42-07 neu=0 art=nur anyio CallSpec2 (bekannt, fremd)
+SCAN gesamt treffer=0 kontrolle=1 (Protokoll, alle raw/42-07-Textkopien, 42-ablauf.txt, 42-freigaben.txt je Env-Datei .env.exapp, .env.nc35, .env.test per set -a geladen, dazu beide OAuth-Tokendateien und der Wegwerf-CA-Schlüssel, voll und erste 12 Zeichen; einziger Fund ist der Suchbegriff AUTHORIZATION-APP-API im Quelltext des Scan-Programms und in dieser SCAN-Zeile selbst (Name des Kopfes, kein Wert), kein Geheimnis; Positivkontrolle mit gepflanzten 12 Zeichen meldet je Env-Datei 1 Treffer)
+TOKENDATEIEN geloescht=ja (tok-alice.json, tok-bob.json, Wegwerf-CA-Schlüssel und Blatt-Schlüssel, Mock-Nutzdateien, Sicherung der Aufgabenliste im Scratchpad gelöscht)
+
+VOLLTEST nc34 ergebnis=gruen weg=option-a(owner-freigabe-offen) kette=gruen schalterfolge=10/10 live=gruen stdio_an=OK(50/50) stdio_aus=OK(40/40) admin_bild=13_felder | BEFUND 42-07-01 (LOW, Meldetext bei Abruffehler der Anhangquelle) offen für Owner; Abweichung Plan-Zeile pfad-fehlt siehe EINORDNUNG; verworfene Versuche (Bootstrap 0, docx 1 und 2, stdio 1) bleiben als Beleg stehen

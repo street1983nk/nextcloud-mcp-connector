@@ -1,0 +1,13 @@
+"""Plan 42-07: TLS reachability of the mock from inside the ExApp container (own harness)."""
+import asyncio, ssl, certifi, httpx
+print("certifi", certifi.where())
+print("ssl_default_verify", ssl.get_default_verify_paths())
+async def main():
+    for url in ("https://oaisdmntpreastus2.blob.core.windows.net/f/none", "https://p42.anhang.test/f/none"):
+        try:
+            async with httpx.AsyncClient(follow_redirects=False, timeout=10) as c:
+                r = await c.get(url)
+                print("OK", url, r.status_code)
+        except Exception as e:
+            print("FEHLER", url, type(e).__name__, repr(e)[:300])
+asyncio.run(main())

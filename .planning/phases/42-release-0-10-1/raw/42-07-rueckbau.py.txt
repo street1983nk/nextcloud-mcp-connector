@@ -1,0 +1,83 @@
+"""Plan 42-07: remove the objects of the stdio runs as the test account (never via the connector).
+
+Markers name the runs (abnahme<10 hex>); only objects that carry one of them are touched.
+Files in the account root (and their trash entries), notes, calendar objects (events and
+tasks) in every own calendar, contact cards in "contacts" and forms. Deck cards, table rows
+and Talk messages stay, as in 39-06 (not part of the baseline).
+
+  rueckbau.py MARKER [MARKER ...]
+"""
+
+import os
+import sys
+from urllib.parse import quote
+
+import httpx
+from lxml import etree
+
+URL = os.environ["NC_MCP_URL"].rstrip("/")
+USER = os.environ["NC_MCP_TEST_USER"]
+AUTH = (USER, os.environ["NC_MCP_TEST_APP_PASSWORD"])
+OCS = {"OCS-APIRequest": "true", "Accept": "application/json"}
+
+
+def hrefs(client: httpx.Client, url: str, body: bytes | None = None) -> list[tuple[str, etree._Element]]:
+    r = client.request("PROPFIND", url, headers={"Depth": "1"}, content=body)
+    if r.status_code != 207:
+        return []
+    return [(resp.findtext("{DAV:}href") or "", resp) for resp in etree.fromstring(r.content).iter("{DAV:}response")][1:]
+
+
+def main(markers: list[str]) -> int:
+    hit = lambda text: any(m in text for m in markers)  # noqa: E731
+    with httpx.Client(auth=AUTH, timeout=60) as c:
+        root = f"{URL}/remote.php/dav/files/{quote(USER)}/"
+        names = []
+        for href, _ in hrefs(c, root):
+            name = href.rstrip("/").rsplit("/", 1)[-1]
+            if hit(name):
+                names.append(name)
+                c.cookies.clear()
+                print(f"RUECKBAU datei={name} delete={c.delete(URL + href).status_code}")
+        tb = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+              b"<d:prop><nc:trashbin-filename/></d:prop></d:propfind>")
+        for href, resp in hrefs(c, f"{URL}/remote.php/dav/trashbin/{quote(USER)}/trash/", tb):
+            original = resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename") or ""
+            if original in names or hit(original):
+                c.cookies.clear()
+                print(f"RUECKBAU papierkorb={original} delete={c.delete(URL + href).status_code}")
+        c.cookies.clear()
+        notes = c.get(f"{URL}/index.php/apps/notes/api/v1/notes", params={"exclude": "content"}).json()
+        for n in notes:
+            if hit(n.get("title", "")):
+                c.cookies.clear()
+                print(f"RUECKBAU notiz={n['id']} delete={c.delete(f'{URL}/index.php/apps/notes/api/v1/notes/{n['id']}').status_code}")
+        for cal, _ in hrefs(c, f"{URL}/remote.php/dav/calendars/{quote(USER)}/"):
+            if any(s in cal for s in ("/inbox/", "/outbox/", "/trashbin/", "contact_birthdays", "app-generated")):
+                continue
+            for href, _ in hrefs(c, URL + cal):
+                if not href.endswith(".ics"):
+                    continue
+                c.cookies.clear()
+                body = c.get(URL + href).text
+                if hit(body):
+                    c.cookies.clear()
+                    st = c.delete(URL + href, headers={"X-NC-CalDAV-No-Trashbin": "1"}).status_code
+                    print(f"RUECKBAU objekt={href.rsplit('/', 1)[-1]} kalender={cal.rstrip('/').rsplit('/', 1)[-1]} delete={st}")
+        for href, _ in hrefs(c, f"{URL}/remote.php/dav/addressbooks/users/{quote(USER)}/contacts/"):
+            c.cookies.clear()
+            if hit(c.get(URL + href).text):
+                c.cookies.clear()
+                print(f"RUECKBAU kontakt={href.rsplit('/', 1)[-1]} delete={c.delete(URL + href).status_code}")
+        c.cookies.clear()
+        forms = c.get(f"{URL}/ocs/v2.php/apps/forms/api/v3/forms", headers=OCS).json()["ocs"]["data"]
+        for f in forms:
+            if hit(f.get("title", "")):
+                c.cookies.clear()
+                st = c.delete(f"{URL}/ocs/v2.php/apps/forms/api/v3/forms/{f['id']}", headers=OCS).status_code
+                print(f"RUECKBAU formular={f['id']} delete={st}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

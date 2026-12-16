@@ -1,0 +1,87 @@
+"""Plan 42-07: set the extra task list "aufgaben" of alice aside for the stdio run and put it back
+(the preparation of 39-06, VORBEREITUNG aufgabenliste). Everything as alice over CalDAV, never
+through the connector. The backup lives in the scratchpad only.
+
+  aufgaben.py sichern DIR      properties and every object into DIR
+  aufgaben.py entfernen        DELETE of the list without trash bin
+  aufgaben.py wiederherstellen DIR   MKCALENDAR with the saved properties, PUT of every object
+  aufgaben.py zaehlen          objects in the list (or "fehlt")
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+import httpx
+from lxml import etree
+
+URL = os.environ["NC_MCP_URL"].rstrip("/")
+USER = os.environ["NC_MCP_TEST_USER"]
+AUTH = (USER, os.environ["NC_MCP_TEST_APP_PASSWORD"])
+LIST = f"{URL}/remote.php/dav/calendars/{USER}/aufgaben/"
+NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav", "a": "http://apple.com/ns/ical/"}
+PROPS = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" '
+         b'xmlns:a="http://apple.com/ns/ical/"><d:prop><d:displayname/><a:calendar-color/>'
+         b"<c:supported-calendar-component-set/></d:prop></d:propfind>")
+
+
+def objects(client: httpx.Client) -> list[str] | None:
+    r = client.request("PROPFIND", LIST, headers={"Depth": "1"})
+    if r.status_code == 404:
+        return None
+    hrefs = [e.text or "" for e in etree.fromstring(r.content).iter("{DAV:}href")]
+    return [h for h in hrefs if h.endswith(".ics")]
+
+
+def main() -> int:
+    mode = sys.argv[1]
+    with httpx.Client(auth=AUTH, timeout=30) as client:
+        if mode == "zaehlen":
+            obj = objects(client)
+            print(f"AUFGABENLISTE aufgaben objekte={'fehlt' if obj is None else len(obj)}")
+            return 0
+        if mode == "sichern":
+            out = Path(sys.argv[2])
+            out.mkdir(parents=True, exist_ok=True)
+            r = client.request("PROPFIND", LIST, headers={"Depth": "0"}, content=PROPS)
+            root = etree.fromstring(r.content)
+            name = root.findtext(".//d:displayname", namespaces=NS)
+            color = root.findtext(".//a:calendar-color", namespaces=NS)
+            comps = [c.get("name") for c in root.iter("{urn:ietf:params:xml:ns:caldav}comp")]
+            obj = objects(client) or []
+            for i, href in enumerate(obj, 1):
+                g = client.get(URL + href)
+                (out / f"obj{i}.ics").write_bytes(g.content)
+            (out / "props.json").write_text(json.dumps({"name": name, "color": color, "comps": comps,
+                                                         "files": [unquote(h.rsplit('/', 1)[-1]) for h in obj]}),
+                                            encoding="utf-8")
+            print(f"SICHERUNG aufgaben propfind={r.status_code} name={name} komponenten={','.join(comps)} objekte={len(obj)}")
+            return 0
+        if mode == "entfernen":
+            r = client.request("DELETE", LIST, headers={"X-NC-CalDAV-No-Trashbin": "1"})
+            print(f"ENTFERNT aufgaben delete={r.status_code} danach={'fehlt' if objects(client) is None else 'da'}")
+            return 0
+        if mode == "wiederherstellen":
+            src = Path(sys.argv[2])
+            meta = json.loads((src / "props.json").read_text(encoding="utf-8"))
+            comps = "".join(f'<c:comp name="{c}"/>' for c in meta["comps"])
+            color = f"<a:calendar-color>{meta['color']}</a:calendar-color>" if meta["color"] else ""
+            body = ('<?xml version="1.0"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" '
+                    'xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>'
+                    f"<d:displayname>{meta['name']}</d:displayname>{color}"
+                    f"<c:supported-calendar-component-set>{comps}</c:supported-calendar-component-set>"
+                    "</d:prop></d:set></c:mkcalendar>")
+            r = client.request("MKCALENDAR", LIST, content=body.encode())
+            print(f"WIEDERHERSTELLUNG aufgabenliste=aufgaben mkcalendar={r.status_code} komponenten={','.join(meta['comps'])}")
+            for i, fname in enumerate(meta["files"], 1):
+                p = client.put(LIST + fname, content=(src / f"obj{i}.ics").read_bytes(),
+                               headers={"Content-Type": "text/calendar; charset=utf-8"})
+                print(f"WIEDERHERSTELLUNG objekt={i} put={p.status_code}")
+            return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

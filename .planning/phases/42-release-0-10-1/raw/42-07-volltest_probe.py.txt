@@ -1,0 +1,473 @@
+"""Plan 42-07: live cases of release 0.10.1 over the installed chain on Nextcloud 34.
+
+Own program of the plan, not part of the product. Derived from raw/41-05-live_hosts.py.txt.
+Every tool call goes over the whole chain (OAuth bearer, reverse proxy, HaRP, ExApp
+container, Nextcloud) through scripts/oauth_flow_check.py. Every effect is checked on an
+independent path: WebDAV, the Notes REST API or the OCS API as the test account with its
+app password (SHA-256 of the content), never through the connector. The ChatGPT file host
+is a mock container on the test network (aliases p42.anhang.test and the two built-in
+eastus2/eastus3 names, throwaway CA trusted only inside the ExApp container); every GET it
+receives is a line in its docker log.
+
+  volltest_probe.py token --konto alice|bob --out F
+  volltest_probe.py revoke --token-file F
+  volltest_probe.py baseline --konto alice|bob --phase vorher|nachher
+  volltest_probe.py tools --token-file F --zustand Z --erwartung E.json --erwartung-zustand Z2
+  volltest_probe.py instructions --token-file F
+  volltest_probe.py textkey --token-file F
+  volltest_probe.py docx --token-file F --mock-dir D --mock-container C
+  volltest_probe.py hosts --token-file F --stand exakt|hex|kelvin|leer --mock-dir D --mock-container C
+  volltest_probe.py hinweis --token-file F --token-file-bob G
+  volltest_probe.py kontrolle
+
+Environment: NC_MCP_URL, NC_MCP_EXAPP_BASE, NC_MCP_TEST_USER(2), NC_MCP_TEST_APP_PASSWORD(2),
+NC_MCP_TEST_PASSWORD(2), NC_MCP_TEST_SHARED_DIR. Nothing secret is printed; ETags are cut.
+"""
+
+import argparse
+import asyncio
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+ADMIN_HOST = "p42.anhang.test"
+EASTUS2 = "oaisdmntpreastus2.blob.core.windows.net"
+EASTUS3 = "oaisdmntpreastus3.blob.core.windows.net"
+REFUSED = "is not an allowed ChatGPT file host"
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+SENTENCE_START = "Work on this Nextcloud only through these tools."
+SENTENCE_END = "opening a file there can modify it."
+LIMIT = 512
+KONTO = {
+    "alice": ("NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD", "NC_MCP_TEST_PASSWORD"),
+    "bob": ("NC_MCP_TEST_USER2", "NC_MCP_TEST_APP_PASSWORD2", "NC_MCP_TEST_PASSWORD2"),
+}
+_PKG = "http://schemas.openxmlformats.org/package/2006"
+_ODOC = "http://schemas.openxmlformats.org/officeDocument/2006"
+_WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+
+
+def minimal_docx(text: str) -> bytes:
+    """A valid OOXML package with one paragraph (pattern of tests/integration/test_files_roundtrip.py)."""
+    head = '<?xml version="1.0" encoding="UTF-8"?>'
+    parts = {
+        "[Content_Types].xml": (
+            f'{head}<Types xmlns="{_PKG}/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            f'<Override PartName="/word/document.xml" ContentType="{_WORD}"/></Types>'
+        ),
+        "_rels/.rels": (
+            f'{head}<Relationships xmlns="{_PKG}/relationships">'
+            f'<Relationship Id="rId1" Type="{_ODOC}/relationships/officeDocument" Target="word/document.xml"/>'
+            "</Relationships>"
+        ),
+        "word/document.xml": (
+            f'{head}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            f"<w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"
+        ),
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as package:
+        for name, xml in parts.items():
+            package.writestr(name, xml)
+    return buffer.getvalue()
+
+
+def flow_module():
+    spec = importlib.util.spec_from_file_location("oauth_flow_check", REPO / "scripts" / "oauth_flow_check.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class Account:
+    """The independent path: the test account with its app password, never the connector."""
+
+    def __init__(self, konto: str) -> None:
+        u, p, _ = KONTO[konto]
+        self.url = os.environ["NC_MCP_URL"].rstrip("/")
+        self.user = os.environ[u]
+        assert self.user and self.user != "admin", "a normal account, never admin"
+        self.http = httpx.Client(auth=(self.user, os.environ[p]), timeout=60.0)
+
+    def file_url(self, path: str) -> str:
+        return f"{self.url}/remote.php/dav/files/{quote(self.user)}{quote(path)}"
+
+    def put(self, path: str, data: bytes) -> int:
+        self.http.cookies.clear()
+        return self.http.put(self.file_url(path), content=data).status_code
+
+    def get(self, path: str) -> bytes | None:
+        self.http.cookies.clear()
+        r = self.http.get(self.file_url(path))
+        return r.content if r.status_code == 200 else None
+
+    def exists(self, path: str) -> bool:
+        self.http.cookies.clear()
+        return self.http.request("PROPFIND", self.file_url(path), headers={"Depth": "0"}).status_code == 207
+
+    def remove(self, path: str) -> None:
+        self.http.cookies.clear()
+        self.http.delete(self.file_url(path))
+        self.purge_trash(path.rsplit("/", 1)[-1])
+
+    def purge_trash(self, name: str) -> None:
+        from lxml import etree
+
+        trash = f"{self.url}/remote.php/dav/trashbin/{quote(self.user)}/trash/"
+        body = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+                b"<d:prop><nc:trashbin-filename/></d:prop></d:propfind>")
+        self.http.cookies.clear()
+        r = self.http.request("PROPFIND", trash, headers={"Depth": "1"}, content=body)
+        if r.status_code != 207:
+            return
+        for resp in etree.fromstring(r.content).iter("{DAV:}response"):
+            if resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename") == name:
+                href = resp.findtext("{DAV:}href") or ""
+                self.http.cookies.clear()
+                self.http.delete(str(httpx.URL(self.url).copy_with(path=href, query=None)))
+
+    def listing(self, dav_path: str) -> list[str]:
+        from lxml import etree
+
+        self.http.cookies.clear()
+        r = self.http.request("PROPFIND", f"{self.url}{dav_path}", headers={"Depth": "1"})
+        if r.status_code != 207:
+            return [f"status-{r.status_code}"]
+        hrefs = [e.text or "" for e in etree.fromstring(r.content).iter("{DAV:}href")]
+        return sorted(hrefs[1:])
+
+    def notes(self) -> list[dict]:
+        self.http.cookies.clear()
+        r = self.http.get(f"{self.url}/index.php/apps/notes/api/v1/notes", params={"exclude": "content"})
+        return r.json() if r.status_code == 200 else []
+
+    def note_create(self, title: str, content: str) -> int:
+        self.http.cookies.clear()
+        r = self.http.post(f"{self.url}/index.php/apps/notes/api/v1/notes", json={"title": title, "content": content})
+        r.raise_for_status()
+        return int(r.json()["id"])
+
+    def note_delete(self, note_id: int) -> int:
+        self.http.cookies.clear()
+        return self.http.delete(f"{self.url}/index.php/apps/notes/api/v1/notes/{note_id}").status_code
+
+    def forms(self) -> int:
+        self.http.cookies.clear()
+        r = self.http.get(f"{self.url}/ocs/v2.php/apps/forms/api/v3/forms",
+                          headers={"OCS-APIRequest": "true", "Accept": "application/json"})
+        if r.status_code != 200:
+            return -1
+        return len(r.json()["ocs"]["data"])
+
+
+class Chain:
+    def __init__(self, token_file: str) -> None:
+        self.flow = flow_module()
+        self.base = os.environ["NC_MCP_EXAPP_BASE"].rstrip("/")
+        self.token = json.loads(Path(token_file).read_text(encoding="utf-8"))["access_token"]
+
+    async def call(self, tool: str, args: dict[str, Any]) -> tuple[bool, str, dict]:
+        result = await self.flow.tool_call(self.base, self.token, tool, args)
+        texts = [c.text for c in result.content if getattr(c, "text", None)]
+        text = " ".join(texts)
+        if result.is_error:
+            return False, text, {}
+        try:
+            return True, text, json.loads(texts[0]) if texts else {}
+        except ValueError:
+            return True, text, {}
+
+    async def tools(self) -> list[str]:
+        return sorted(await self.flow.list_tools(self.base, self.token))
+
+    async def instructions(self) -> str:
+        async with self.flow._session(self.base, self.token) as client:  # noqa: SLF001 - own harness
+            return client.instructions or ""
+
+
+def mock_count(container: str) -> int:
+    out = subprocess.run(["docker", "logs", container], capture_output=True, text=True, check=True)
+    return sum(1 for line in (out.stdout + out.stderr).splitlines() if line.startswith("MOCK GET "))
+
+
+def stamp() -> str:
+    return f"p42-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}"
+
+
+def hint_of(text: str) -> str:
+    return text.split("Hint: ", 1)[1].strip() if "Hint: " in text else ""
+
+
+# --- modes ------------------------------------------------------------------------------------
+
+
+def m_baseline(konto: str, phase: str) -> int:
+    a = Account(konto)
+    files = a.listing(f"/remote.php/dav/files/{quote(a.user)}/")
+    trash = a.listing(f"/remote.php/dav/trashbin/{quote(a.user)}/trash/")
+    cards = a.listing(f"/remote.php/dav/addressbooks/users/{quote(a.user)}/contacts/")
+    names = sha("\n".join(files).encode())[:12]
+    print(f"BASELINE-DATEN nc34 konto={konto} dateien_wurzel={len(files)} namen_sha={names} papierkorb={len(trash)} "
+          f"notizen={len(a.notes())} karten_contacts={len(cards)} formulare={a.forms()} phase={phase}")
+    return 0
+
+
+async def m_tools(chain: Chain, zustand: str, erwartung: Path, ez: str) -> int:
+    expected = json.loads(erwartung.read_text(encoding="utf-8"))[ez]
+    names = await chain.tools()
+    same = names == expected
+    extra = sorted(set(names) - set(expected))
+    missing = sorted(set(expected) - set(names))
+    print(f"WERKZEUGE zustand={zustand} anzahl={len(names)} erwartung={len(expected)} "
+          f"gleich={'ja' if len(names) == len(expected) else 'nein'} namen_gleich_registry={'ja' if same else 'nein'}"
+          + (f" mehr={','.join(extra)}" if extra else "") + (f" fehlt={','.join(missing)}" if missing else ""))
+    return 0 if same else 3
+
+
+async def m_instructions(chain: Chain) -> int:
+    text = await chain.instructions()
+    start = text.find(SENTENCE_START)
+    end_at = text.find(SENTENCE_END)
+    end = end_at + len(SENTENCE_END) if end_at >= 0 else -1
+    ok = start >= 0 and end_at >= 0 and end <= LIMIT
+    print(f"LIVE instructions satz_in_512={'ja' if ok else 'nein'} start={start} ende={end} laenge={len(text)} "
+          f"sha={sha(text.encode())[:12]}")
+    return 0 if ok else 3
+
+
+def keys_of(data: dict) -> str:
+    return ",".join(sorted(data))
+
+
+async def m_textkey(chain: Chain) -> int:
+    a = Account("alice")
+    base = stamp()
+    txt, docx = f"/{base}-text.txt", f"/{base}-doc.docx"
+    made = [txt, docx]
+    note_id = None
+    bad = 0
+    try:
+        assert a.put(txt, f"p42 text key {base}\n".encode()) in (201, 204)
+        assert a.put(docx, minimal_docx(f"p42 docx {base}")) in (201, 204)
+        note_id = a.note_create(f"{base} note", f"p42 note {base}")
+        await asyncio.sleep(1.1)
+        verdicts = {}
+        for tool, args, marker in (
+            ("files_read", {"path": txt}, f"p42 text key {base}"),
+            ("files_read_as_markdown", {"path": docx}, f"p42 docx {base}"),
+            ("notes_read", {"note_id": f"note:{note_id}"}, f"p42 note {base}"),
+        ):
+            ok, text, data = await chain.call(tool, args)
+            has_text = "text" in data
+            has_content = "content" in data
+            carries = marker in str(data.get("text", ""))
+            verdict = "text" if ok and has_text and not has_content and carries else "FEHLER"
+            if verdict != "text":
+                bad += 1
+            verdicts[tool] = verdict
+            print(f"READK {tool} ok={ok} schluessel={keys_of(data)} text={'ja' if has_text else 'nein'} "
+                  f"content={'ja' if has_content else 'nein'} inhalt_gleich_quelle={'ja' if carries else 'nein'}")
+        print(f"LIVE text-key files_read={verdicts['files_read']} files_read_as_markdown="
+              f"{verdicts['files_read_as_markdown']} notes_read={verdicts['notes_read']}")
+    finally:
+        for p in made:
+            a.remove(p)
+        status = a.note_delete(note_id) if note_id is not None else "-"
+        rest = sum(1 for p in made if a.exists(p))
+        print(f"RUECKBAU textkey dateien={len(made)} rest={rest} notiz_delete={status}")
+    return 0 if bad == 0 else 3
+
+
+async def m_docx(chain: Chain, mock_dir: Path, container: str) -> int:
+    a = Account("alice")
+    base = stamp()
+    path = f"/{base}-anhang.docx"
+    original = minimal_docx(f"p42 original {base}")
+    edited = minimal_docx(f"p42 edited {base}")
+    third = minimal_docx(f"p42 third {base}")
+    bad = 0
+    try:
+        assert a.put(path, original) in (201, 204)
+        await asyncio.sleep(1.1)
+        ok, text, first = await chain.call("files_download", {"path": path})
+        assert ok and first.get("etag"), f"files_download gave no etag: {text[:200]}"
+        old_etag = first["etag"]
+        name = f"{secrets.token_hex(6)}.docx"
+        (mock_dir / name).write_bytes(edited)
+        before = mock_count(container)
+        ok, text, result = await chain.call("files_update", {
+            "path": path, "etag": old_etag,
+            "file": {"download_url": f"https://{EASTUS2}/f/{name}?sig=p42", "file_id": "file-p42", "mime_type": DOCX_TYPE}})
+        delta = mock_count(container) - before
+        got = a.get(path)
+        replaced = ok and got == edited
+        inner = b""
+        if got and zipfile.is_zipfile(io.BytesIO(got)):
+            with zipfile.ZipFile(io.BytesIO(got)) as pkg:
+                inner = pkg.read("word/document.xml")
+        if not replaced:
+            bad += 1
+        print(f"DOCX ersatz ok={ok} host=eastus2 mock_get_delta={delta} webdav_sha_gleich_quelle={'ja' if got == edited else 'nein'} "
+              f"dokument_xml_neu={'ja' if b'p42 edited' in inner else 'nein'} etag_alt={old_etag[:8]} "
+              f"etag_neu={str(result.get('etag', ''))[:8]}" + ("" if ok else f" text={text[:160]}"))
+        await asyncio.sleep(1.1)
+        name3 = f"{secrets.token_hex(6)}.docx"
+        (mock_dir / name3).write_bytes(third)
+        before = mock_count(container)
+        ok2, text2, _ = await chain.call("files_update", {
+            "path": path, "etag": old_etag,
+            "file": {"download_url": f"https://{EASTUS3}/f/{name3}?sig=p42", "file_id": "file-p42b", "mime_type": DOCX_TYPE}})
+        delta2 = mock_count(container) - before
+        after = a.get(path)
+        refused = (not ok2) and "changed or was deleted" in text2
+        unchanged = after == edited
+        if not (refused and unchanged):
+            bad += 1
+        print(f"DOCX etag_alt ok={ok2} abgelehnt={'ja' if refused else 'nein'} host=eastus3 mock_get_delta={delta2} "
+              f"webdav_sha_gleich_vorher={'ja' if unchanged else 'nein'} meldung={text2[:140]!r}")
+        print(f"LIVE files_update-anhang docx ersetzt={'ja' if replaced else 'nein'} etag_alt abgelehnt={'ja' if refused else 'nein'} "
+              f"datei_unveraendert={'ja' if unchanged else 'nein'}")
+    finally:
+        a.remove(path)
+        print(f"RUECKBAU docx dateien=1 rest={1 if a.exists(path) else 0}")
+    return 0 if bad == 0 else 3
+
+
+async def m_hosts(chain: Chain, stand: str, mock_dir: Path, container: str) -> int:
+    a = Account("alice")
+    expected = {"exakt": "angelegt", "hex": "abgelehnt-host", "kelvin": "abgelehnt-host", "leer": "abgelehnt-host"}[stand]
+    data = f"p42 {stand} {secrets.token_hex(8)}\n".encode()
+    name = f"{secrets.token_hex(6)}.txt"
+    (mock_dir / name).write_bytes(data)
+    path = f"/{stamp()}-{stand}.txt"
+    before = mock_count(container)
+    ok, text, _ = await chain.call("files_upload", {
+        "path": path, "file": {"download_url": f"https://{ADMIN_HOST}/f/{name}?sig=p42", "file_id": "file-p42", "mime_type": "text/plain"}})
+    delta = mock_count(container) - before
+    got = a.get(path)
+    if ok:
+        result = "angelegt"
+    elif REFUSED in text:
+        result = "abgelehnt-host"
+    else:
+        result = "fehler:" + text[:120].replace(" ", "_")
+    print(f"HOSTS stand={stand} tool=files_upload host={ADMIN_HOST} ergebnis={result} erwartet={expected} mock_get_delta={delta} "
+          f"datei={'da' if got is not None else 'fehlt'} sha_gleich={('ja' if got == data else 'nein') if got is not None else '-'}")
+    a.remove(path)
+    print(f"RUECKBAU hosts stand={stand} dateien=1 rest={1 if a.exists(path) else 0}")
+    return 0 if result == expected and (delta == (1 if expected == "angelegt" else 0)) else 3
+
+
+async def m_hinweis(chain: Chain, chain_bob: Chain) -> int:
+    alice, bob = Account("alice"), Account("bob")
+    bad = 0
+    missing = f"/{stamp()}-gibt-es-nicht/weg.txt"
+    ok, text, _ = await chain.call("files_read", {"path": missing})
+    h = hint_of(text)
+    print(f"HINWEIS pfad-fehlt tool=files_read konto=alice ok={ok} meldung_beginnt={text[:40]!r} hint={h!r} "
+          f"beginnt_mit_ask_the_user={'ja' if h.startswith('Ask the user') else 'nein'}")
+    shared = "/" + os.environ["NC_MCP_TEST_SHARED_DIR"].strip("/")
+    target = f"{shared}/{stamp()}-nur-lesen.txt"
+    ok2, text2, _ = await chain_bob.call("files_upload", {"path": target, "content": "p42 darf nicht entstehen\n"})
+    h2 = hint_of(text2)
+    starts = h2.startswith("Ask the user")
+    created_alice = alice.exists(target)
+    created_bob = bob.exists(target)
+    if ok2 or not starts or created_alice or created_bob:
+        bad += 1
+    print(f"HINWEIS schreibrecht-fehlt tool=files_upload konto=bob ziel=nur-lesend-geteilter-ordner ok={ok2} hint={h2!r} "
+          f"beginnt_mit_ask_the_user={'ja' if starts else 'nein'} datei_bei_alice={'ja' if created_alice else 'nein'} "
+          f"datei_bei_bob={'ja' if created_bob else 'nein'}")
+    print(f"LIVE hinweis schreibrecht-fehlt beginnt_mit_ask_the_user={'ja' if starts else 'nein'} "
+          f"pfad-fehlt hint_an_modell={'ja' if h and not h.startswith('Ask the user') else 'nein'}")
+    return 0 if bad == 0 else 3
+
+
+def m_kontrolle() -> int:
+    """Positive controls of the verdicts on planted values."""
+    planted = "x" * 600 + SENTENCE_START + " y " + SENTENCE_END
+    s, e = planted.find(SENTENCE_START), planted.find(SENTENCE_END) + len(SENTENCE_END)
+    late = not (s >= 0 and e <= LIMIT)
+    hint_bad = hint_of("No permission. Hint: Check the share permissions in Nextcloud.")
+    content_key = {"content": "a", "path": "/x"}
+    print(f"KONTROLLE satz_hinter_512_gemeldet={'ja' if late else 'nein'} "
+          f"hint_ohne_ask_gemeldet={'ja' if not hint_bad.startswith('Ask the user') else 'nein'} "
+          f"content_schluessel_gemeldet={'ja' if 'content' in content_key and 'text' not in content_key else 'nein'}")
+    return 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("modus", choices=["token", "revoke", "baseline", "tools", "instructions", "textkey", "docx",
+                                     "hosts", "hinweis", "kontrolle"])
+    p.add_argument("--konto", choices=sorted(KONTO))
+    p.add_argument("--out")
+    p.add_argument("--token-file")
+    p.add_argument("--token-file-bob")
+    p.add_argument("--phase")
+    p.add_argument("--zustand")
+    p.add_argument("--erwartung")
+    p.add_argument("--erwartung-zustand")
+    p.add_argument("--stand")
+    p.add_argument("--mock-dir")
+    p.add_argument("--mock-container")
+    a = p.parse_args(argv)
+    if a.modus == "token":
+        flow = flow_module()
+        u, _, pw = KONTO[a.konto]
+        c = flow.connect(os.environ["NC_MCP_EXAPP_BASE"].rstrip("/"), os.environ["NC_MCP_URL"].rstrip("/"),
+                         os.environ[u], os.environ[pw])
+        Path(a.out).write_text(json.dumps({"access_token": c.access_token, "refresh_token": c.refresh_token,
+                                           "client_id": c.client_id, "client_secret": c.client_secret,
+                                           "base": c.base, "user": c.user}), encoding="utf-8")
+        print(f"TOKEN konto={a.konto} angelegt=ja (Datei im Scratchpad, Wert nicht ausgegeben)")
+        return 0
+    if a.modus == "revoke":
+        flow = flow_module()
+        d = json.loads(Path(a.token_file).read_text(encoding="utf-8"))
+        c = flow.Connection(d["base"], d["client_id"], d["client_secret"], d["access_token"], d["refresh_token"], d["user"])
+        print(f"REVOKE konto={d['user']} status={flow.revoke(c)}")
+        return 0
+    if a.modus == "baseline":
+        return m_baseline(a.konto, a.phase)
+    if a.modus == "kontrolle":
+        return m_kontrolle()
+    chain = Chain(a.token_file)
+    if a.modus == "tools":
+        return asyncio.run(m_tools(chain, a.zustand, Path(a.erwartung), a.erwartung_zustand or a.zustand))
+    if a.modus == "instructions":
+        return asyncio.run(m_instructions(chain))
+    if a.modus == "textkey":
+        return asyncio.run(m_textkey(chain))
+    if a.modus == "docx":
+        return asyncio.run(m_docx(chain, Path(a.mock_dir), a.mock_container))
+    if a.modus == "hosts":
+        return asyncio.run(m_hosts(chain, a.stand, Path(a.mock_dir), a.mock_container))
+    if a.modus == "hinweis":
+        return asyncio.run(m_hinweis(chain, Chain(a.token_file_bob)))
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

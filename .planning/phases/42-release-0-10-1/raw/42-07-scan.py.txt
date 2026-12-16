@@ -1,0 +1,57 @@
+"""Plan 42-07: secret scan of protocol files (42-RULES E). The env file is loaded by the shell
+with set -a (never read here); the scan takes every NC_*, APP_* and HP_* value of the process
+environment that is not public by design, plus the OAuth token files and the throwaway CA key
+of this run, and checks each in full and in its first 12 characters. It never prints a value,
+only the variable name and the file of a hit. --kontrolle plants the first 12 characters of
+one secret as the positive control.
+
+  scan.py [--kontrolle] FILE...
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+SCRATCH = Path(__file__).parent
+PREFIXES = ("NC_", "APP_", "HP_")
+PUBLIC = {"NC_MCP_URL", "NC_MCP_EXAPP_BASE", "NC_MCP_PUBLIC_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_USER2", "APP_ID",
+          "APP_VERSION", "NC_MCP_TEST_SHARED_DIR", "NC_MCP_TEST_SHARED_FILE", "NC_MCP_TEST_PRIVATE_FILE",
+          "NC_MCP_TEST_SHARED_MARKER", "NC_MCP_TEST_TALK_ROOM", "NC_MCP_TEST_TALK_READONLY_ROOM", "NC_MCP_USER"}
+
+
+def secrets_() -> list[tuple[str, str]]:
+    out = [(f"env:{k}", v.strip()) for k, v in os.environ.items()
+           if k.startswith(PREFIXES) and k not in PUBLIC and len(v.strip()) >= 8]
+    for tok in SCRATCH.glob("tok-*.json"):
+        for k, v in json.loads(tok.read_text(encoding="utf-8")).items():
+            if k in ("access_token", "refresh_token", "client_secret") and v:
+                out.append((f"{tok.name}:{k}", v))
+    key = SCRATCH / "ca" / "ca.key"
+    if key.exists():
+        out.append(("ca.key", "".join(key.read_text().splitlines()[1:-1])[:64]))
+    out.append(("literal", "AUTHORIZATION-APP-API"))
+    return out
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    control = bool(args) and args[0] == "--kontrolle"
+    files = [Path(a) for a in (args[1:] if control else args)]
+    secs = secrets_()
+    hits = 0
+    for f in files:
+        text = f.read_text(encoding="utf-8", errors="replace")
+        if control:
+            text += "\n" + secs[0][1][:12]
+        for name, v in secs:
+            for probe in {v, v[:12]}:
+                if probe and probe in text:
+                    hits += 1
+                    print(f"TREFFER datei={f.name} wert={name} laenge={len(probe)}")
+    print(f"SCAN dateien={len(files)} werte={len(secs)} treffer={hits} kontrolle={'ja' if control else 'nein'}")
+    return 0 if hits == 0 or control else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

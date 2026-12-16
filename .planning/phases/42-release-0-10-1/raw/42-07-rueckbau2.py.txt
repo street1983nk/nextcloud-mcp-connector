@@ -1,0 +1,33 @@
+"""Plan 42-07: second removal pass for objects the first pass missed (calendar objects, cards,
+trash entries of deleted notes). Only names and contents carrying the given markers."""
+import os
+import sys
+from urllib.parse import quote
+
+import httpx
+from lxml import etree
+
+URL = os.environ["NC_MCP_URL"].rstrip("/")
+USER = os.environ["NC_MCP_TEST_USER"]
+M = sys.argv[1:]
+with httpx.Client(auth=(USER, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=60) as c:
+    for book in ("calendars/{u}/personal/", "addressbooks/users/{u}/contacts/"):
+        c.cookies.clear()
+        r = c.request("PROPFIND", f"{URL}/remote.php/dav/{book.format(u=quote(USER))}", headers={"Depth": "1"})
+        print("PROPFIND", book.split("/")[0], r.status_code)
+        for href in [e.text for e in etree.fromstring(r.content).iter("{DAV:}href")][1:]:
+            c.cookies.clear()
+            g = c.get(URL + href)
+            if any(m in g.text for m in M):
+                c.cookies.clear()
+                st = c.delete(URL + href, headers={"X-NC-CalDAV-No-Trashbin": "1"}).status_code
+                print(f"RUECKBAU {book.split('/')[0]} objekt={href.rsplit('/', 1)[-1]} delete={st}")
+    tb = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+          b"<d:prop><nc:trashbin-filename/></d:prop></d:propfind>")
+    c.cookies.clear()
+    r = c.request("PROPFIND", f"{URL}/remote.php/dav/trashbin/{quote(USER)}/trash/", headers={"Depth": "1"}, content=tb)
+    for resp in list(etree.fromstring(r.content).iter("{DAV:}response"))[1:]:
+        name = resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename") or ""
+        if any(m in name for m in M):
+            c.cookies.clear()
+            print(f"RUECKBAU papierkorb={name} delete={c.delete(URL + resp.findtext('{DAV:}href')).status_code}")

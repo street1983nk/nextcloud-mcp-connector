@@ -1,0 +1,35 @@
+"""Plan 42-07 diagnosis: which step of files_update fails over the chain (text path, upload
+attachment, update attachment with a txt). Uses the probe's helpers; prints no secret."""
+
+import asyncio
+import secrets
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import volltest_probe as vp  # noqa: E402
+
+
+async def main(token_file: str, mock_dir: str) -> None:
+    chain = vp.Chain(token_file)
+    a = vp.Account("alice")
+    base = vp.stamp()
+    txt = f"/{base}-diag.txt"
+    a.put(txt, b"diag alt\n")
+    await asyncio.sleep(1.2)
+    ok, text, data = await chain.call("files_read", {"path": txt})
+    print("files_read", ok, str(data.get("etag", ""))[:8])
+    ok, text, _ = await chain.call("files_update", {"path": txt, "etag": data.get("etag", ""), "content": "diag neu\n"})
+    print("files_update text", ok, text[:200])
+    name = f"{secrets.token_hex(6)}.txt"
+    (Path(mock_dir) / name).write_bytes(b"diag upload\n")
+    up = f"/{base}-diag-up.txt"
+    ok, text, _ = await chain.call("files_upload", {"path": up, "file": {
+        "download_url": f"https://{vp.EASTUS2}/f/{name}?sig=p42", "file_id": "file-d", "mime_type": "text/plain"}})
+    print("files_upload eastus2", ok, text[:200])
+    for p in (txt, up):
+        a.remove(p)
+    print("rest", sum(1 for p in (txt, up) if a.exists(p)))
+
+
+asyncio.run(main(sys.argv[1], sys.argv[2]))

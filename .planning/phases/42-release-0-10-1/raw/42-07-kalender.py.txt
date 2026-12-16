@@ -1,0 +1,19 @@
+"""Plan 42-07: read-only inventory of the calendars of the test account (CalDAV PROPFIND as the account)."""
+import os
+import httpx
+from lxml import etree
+
+url = os.environ["NC_MCP_URL"].rstrip("/")
+user = os.environ["NC_MCP_TEST_USER"]
+body = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" '
+        b'xmlns:cs="http://calendarserver.org/ns/" xmlns:oc="http://owncloud.org/ns"><d:prop><d:displayname/>'
+        b'<c:supported-calendar-component-set/><d:resourcetype/><oc:owner-principal/><d:getlastmodified/><cs:getctag/></d:prop></d:propfind>')
+r = httpx.request("PROPFIND", f"{url}/remote.php/dav/calendars/{user}/", headers={"Depth": "1"}, content=body,
+                  auth=(user, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=30)
+ns = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav", "oc": "http://owncloud.org/ns"}
+for resp in etree.fromstring(r.content).iter("{DAV:}response"):
+    href = resp.findtext("d:href", namespaces=ns)
+    name = resp.findtext(".//d:displayname", namespaces=ns)
+    comps = [c.get("name") for c in resp.iter("{urn:ietf:params:xml:ns:caldav}comp")]
+    owner = resp.findtext(".//oc:owner-principal", namespaces=ns)
+    print(f"KALENDER href={href} name={name} komponenten={','.join(comps)} owner={owner}")

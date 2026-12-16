@@ -1,0 +1,16 @@
+"""Plan 42-07: server instructions from the in-memory client (independent path to the chain value)."""
+import asyncio
+import hashlib
+
+from mcp import Client
+
+from mcp_connector.server import mcp
+
+
+async def main() -> None:
+    async with Client(mcp, raise_exceptions=True) as client:
+        text = client.instructions or ""
+    print(f"INMEMORY laenge={len(text)} sha={hashlib.sha256(text.encode()).hexdigest()[:12]}")
+
+
+asyncio.run(main())

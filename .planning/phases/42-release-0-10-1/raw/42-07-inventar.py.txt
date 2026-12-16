@@ -1,0 +1,25 @@
+"""Plan 42-07: read-only listing of trash entries, calendar objects and contact cards of alice."""
+
+import os
+from urllib.parse import quote
+
+import httpx
+from lxml import etree
+
+URL = os.environ["NC_MCP_URL"].rstrip("/")
+USER = os.environ["NC_MCP_TEST_USER"]
+with httpx.Client(auth=(USER, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=60) as c:
+    tb = (b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">'
+          b"<d:prop><nc:trashbin-filename/><nc:trashbin-deletion-time/></d:prop></d:propfind>")
+    r = c.request("PROPFIND", f"{URL}/remote.php/dav/trashbin/{quote(USER)}/trash/", headers={"Depth": "1"}, content=tb)
+    for resp in list(etree.fromstring(r.content).iter("{DAV:}response"))[1:]:
+        print("TRASH", resp.findtext(".//{http://nextcloud.org/ns}trashbin-filename"),
+              resp.findtext(".//{http://nextcloud.org/ns}trashbin-deletion-time"))
+    for book in ("calendars/{u}/personal/", "addressbooks/users/{u}/contacts/"):
+        c.cookies.clear()
+        r = c.request("PROPFIND", f"{URL}/remote.php/dav/{book.format(u=quote(USER))}", headers={"Depth": "1"})
+        for href in [e.text for e in etree.fromstring(r.content).iter("{DAV:}href")][1:]:
+            c.cookies.clear()
+            g = c.get(URL + href)
+            lines = [ln for ln in g.text.splitlines() if ln.startswith(("SUMMARY", "FN:", "UID"))]
+            print("OBJ", g.status_code, href.rsplit("/", 1)[-1], "|", " ; ".join(lines)[:160])

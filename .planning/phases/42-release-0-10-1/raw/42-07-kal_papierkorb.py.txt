@@ -1,0 +1,24 @@
+"""Plan 42-07: purge the calendar trash bin objects of the given UIDs (REPORT calendar-query on
+trashbin/objects, PROPFIND there answers 501; pattern of 39-06)."""
+import os
+import sys
+from urllib.parse import quote
+
+import httpx
+from lxml import etree
+
+URL = os.environ["NC_MCP_URL"].rstrip("/")
+USER = os.environ["NC_MCP_TEST_USER"]
+UIDS = sys.argv[1:]
+body = (b'<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+        b'<d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"/></c:filter></c:calendar-query>')
+with httpx.Client(auth=(USER, os.environ["NC_MCP_TEST_APP_PASSWORD"]), timeout=60) as c:
+    r = c.request("REPORT", f"{URL}/remote.php/dav/calendars/{quote(USER)}/trashbin/objects/",
+                  headers={"Depth": "1"}, content=body)
+    print("REPORT", r.status_code)
+    for resp in etree.fromstring(r.content).iter("{DAV:}response"):
+        href = resp.findtext("{DAV:}href") or ""
+        data = resp.findtext(".//{urn:ietf:params:xml:ns:caldav}calendar-data") or ""
+        if any(f"UID:{u}" in data for u in UIDS):
+            c.cookies.clear()
+            print(f"PAPIERKORB kalender objekt={href.rsplit('/', 1)[-1]} delete={c.delete(URL + href).status_code}")
