@@ -1,0 +1,77 @@
+"""Pattern B (42-02): AST scan of string constants under src/mcp_connector.
+
+Walks every module, skips docstrings, joins implicitly concatenated literals
+(ast already folds them into one Constant) and f-strings (literal parts only),
+splits into sentences and reports each sentence that starts with "Open" or
+"Check" and names Nextcloud, an app, a browser or the web interface.
+Output: file:line|start|class, with exapp/ui/strings.py flagged separately.
+Usage: hint_scan.py <src_root>
+"""
+
+import ast
+import re
+import sys
+from pathlib import Path
+
+REF = re.compile(r"Nextcloud|\bapp\b|App\b|browser|web interface|\bMail\b|\bTalk\b|Forms\b", re.I)
+START = re.compile(r"^(Open|Check)\b")
+
+
+def docstring_nodes(tree):
+    ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            body = node.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                ids.add(id(body[0].value))
+    return ids
+
+
+def strings(tree):
+    skip = docstring_nodes(tree)
+    inside_fstring = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            for v in node.values:
+                inside_fstring.add(id(v))
+            text = "".join(v.value if isinstance(v, ast.Constant) else "{}" for v in node.values)
+            yield node.lineno, text
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in skip or id(node) in inside_fstring:
+                continue
+            yield node.lineno, node.value
+
+
+def classify(sentence):
+    s = sentence
+    if s.startswith("Open"):
+        return "oeffnen-imperativ"
+    if "web interface" in s or "in a browser" in s:
+        return "oeffnen-imperativ"
+    if s.startswith("Check the share permissions"):
+        return "grenzfall"
+    return "admin-pruefung"
+
+
+def main():
+    root = Path(sys.argv[1])
+    counts = {}
+    for path in sorted(root.rglob("*.py")):
+        rel = path.as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for line, text in sorted(strings(tree)):
+            for sent in re.split(r"(?<=[.;:!?])\s+", text.strip()):
+                sent = sent.strip()
+                if not START.match(sent) or not REF.search(sent):
+                    continue
+                art = classify(sent)
+                if rel.endswith("exapp/ui/strings.py"):
+                    art = "ui-mensch"
+                counts[art] = counts.get(art, 0) + 1
+                print(f"HINWEIS {rel}:{line} art={art} text={sent[:70]}")
+    print("SUMME " + " ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+
+
+if __name__ == "__main__":
+    main()

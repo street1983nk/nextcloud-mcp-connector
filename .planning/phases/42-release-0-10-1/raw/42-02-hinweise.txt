@@ -1,0 +1,72 @@
+# Plan 42-02: Öffnen-Hinweise an den Nutzer richten (FIXL-01, L-41-01)
+# Stand vorher: main=a1b1ed3bd3c0c8492e4cb206bdd13844b06d3e38, datum=2026-12-16
+FREIGABE q42-01 antwort=mitnehmen quelle=raw/42-freigaben.txt Zeile "FREIGABE 42-02-umfang" (Owner 16.12.: alle 15 plus die 3 Grenzfälle dav.py:994/1283/1339) datum=2026-12-16
+# Muster A (grep auf String-Literale): grep -rnIE '"(Open (the|that|this|it|Mail)|Check the path in the Nextcloud)|in a browser to' src
+GREP src/mcp_connector/nextcloud/clients/caldav.py:63 text="Open the Calendar app once in the Nextcloud web interface, or ask an administrator "
+GREP src/mcp_connector/nextcloud/clients/caldav.py:550 text=hint="Open that event in the Nextcloud Calendar app; it may be damaged.",
+GREP src/mcp_connector/nextcloud/clients/carddav.py:78 text="Open the Contacts app once in the Nextcloud web interface, or ask an administrator "
+GREP src/mcp_connector/nextcloud/clients/carddav.py:839 text=hint="Open that contact in the Nextcloud Contacts app; it may be damaged.",
+GREP src/mcp_connector/nextcloud/clients/dav.py:226 text=hint="Check the path in the Nextcloud web interface and try again.",
+GREP src/mcp_connector/nextcloud/clients/dav.py:315 text=hint="Check the path in the Nextcloud web interface and try again.",
+GREP src/mcp_connector/nextcloud/clients/dav.py:773 text=hint="Check the path in the Nextcloud web interface and try again.",
+GREP src/mcp_connector/nextcloud/clients/forms.py:413 text="Open the Forms app in Nextcloud to finish or remove the form by hand; "
+GREP src/mcp_connector/nextcloud/clients/mail.py:254 text="Open Mail in Nextcloud and check that account: the usual causes are a mail "
+GREP src/mcp_connector/tools/chatgpt.py:288 text=hint=f"Open the url in a browser to read it: {link}",
+GREP src/mcp_connector/tools/chatgpt.py:686 text="Open that message in the Mail app of Nextcloud: an encrypted mail can be "
+GREP src/mcp_connector/tools/chatgpt.py:701 text="Open it in the Mail app: the usual reason is a message that consists of "
+GREP src/mcp_connector/tools/chatgpt.py:926 text=hint="Open this message in Nextcloud Talk to read it in full.",
+GREP src/mcp_connector/tools/forms.py:119 text=CREATE_NEXT = "Open the form in Nextcloud Forms to review and publish it."
+GREP src/mcp_connector/tools/forms.py:214 text=hint="Open the Forms app in Nextcloud to find the new form; forms_browse lists it.",
+ZAEHLUNG vorher muster=grep oeffnen=15
+# Muster B (AST, raw/42-02-hint_scan.py.txt): String-Konstanten und f-Strings ohne Docstrings, je Satz Anfang Open/Check mit Bezug Nextcloud/App/Browser/web interface
+HINWEIS src/mcp_connector/exapp/purge.py:113 art=admin-pruefung text=Check that the app is enabled and that its volume is readable, then ru
+HINWEIS src/mcp_connector/nextcloud/clients/caldav.py:63 art=oeffnen-imperativ text=Open the Calendar app once in the Nextcloud web interface, or ask an a
+HINWEIS src/mcp_connector/nextcloud/clients/caldav.py:245 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/caldav.py:463 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/caldav.py:550 art=oeffnen-imperativ text=Open that event in the Nextcloud Calendar app;
+HINWEIS src/mcp_connector/nextcloud/clients/carddav.py:78 art=oeffnen-imperativ text=Open the Contacts app once in the Nextcloud web interface, or ask an a
+HINWEIS src/mcp_connector/nextcloud/clients/carddav.py:289 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/carddav.py:516 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/carddav.py:643 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/carddav.py:839 art=oeffnen-imperativ text=Open that contact in the Nextcloud Contacts app;
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:226 art=oeffnen-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:315 art=oeffnen-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:773 art=oeffnen-imperativ text=Check the path in the Nextcloud web interface and try again.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:994 art=grenzfall text=Check the share permissions of the file in Nextcloud.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1011 art=admin-pruefung text=Check the Nextcloud log for that request.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1210 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1283 art=grenzfall text=Check the share permissions of the target folder in Nextcloud.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1308 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1339 art=grenzfall text=Check the share permissions of the target folder in Nextcloud.
+HINWEIS src/mcp_connector/nextcloud/clients/dav.py:1369 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/deck.py:231 art=admin-pruefung text=Check that the Deck app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/deck.py:240 art=admin-pruefung text=Check that the Deck app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/forms.py:61 art=admin-pruefung text=Check that the Forms app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/forms.py:413 art=oeffnen-imperativ text=Open the Forms app in Nextcloud to finish or remove the form by hand;
+HINWEIS src/mcp_connector/nextcloud/clients/mail.py:106 art=admin-pruefung text=Check that the Mail app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/mail.py:254 art=oeffnen-imperativ text=Open Mail in Nextcloud and check that account:
+HINWEIS src/mcp_connector/nextcloud/clients/notes.py:97 art=admin-pruefung text=Check that the Notes app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/notes.py:149 art=admin-pruefung text=Check that the Notes app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/ocs.py:60 art=admin-pruefung text=Check the app password and that the configured URL points at the Nextc
+HINWEIS src/mcp_connector/nextcloud/clients/ocs.py:168 art=admin-pruefung text=Check that the configured URL points at a Nextcloud;
+HINWEIS src/mcp_connector/nextcloud/clients/ocs.py:262 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/systemtags.py:273 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/tables.py:87 art=admin-pruefung text=Check that the Tables app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/talk.py:111 art=admin-pruefung text=Check that the Talk app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/nextcloud/clients/tasks.py:174 art=admin-pruefung text=Check the Nextcloud log for that request;
+HINWEIS src/mcp_connector/nextcloud/clients/tasks.py:228 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/tasks.py:471 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/nextcloud/clients/xml.py:77 art=admin-pruefung text=Check that the base URL points at Nextcloud itself and not at a login 
+HINWEIS src/mcp_connector/oauth/crypto.py:122 art=admin-pruefung text=Check that the app is registered and enabled and that Nextcloud is rea
+HINWEIS src/mcp_connector/tools/chatgpt.py:288 art=oeffnen-imperativ text=Open the url in a browser to read it:
+HINWEIS src/mcp_connector/tools/chatgpt.py:686 art=oeffnen-imperativ text=Open that message in the Mail app of Nextcloud:
+HINWEIS src/mcp_connector/tools/chatgpt.py:701 art=oeffnen-imperativ text=Open it in the Mail app:
+HINWEIS src/mcp_connector/tools/chatgpt.py:926 art=oeffnen-imperativ text=Open this message in Nextcloud Talk to read it in full.
+HINWEIS src/mcp_connector/tools/files.py:1290 art=admin-pruefung text=Check that Nextcloud and any proxy in front of it send the Date header
+HINWEIS src/mcp_connector/tools/forms.py:119 art=oeffnen-imperativ text=Open the form in Nextcloud Forms to review and publish it.
+HINWEIS src/mcp_connector/tools/forms.py:124 art=admin-pruefung text=Check that the Forms app is enabled and up to date on that instance.
+HINWEIS src/mcp_connector/tools/forms.py:214 art=oeffnen-imperativ text=Open the Forms app in Nextcloud to find the new form;
+HINWEIS src/mcp_connector/tools/tables.py:103 art=admin-pruefung text=Check that the Tables app is enabled and up to date on that instance, 
+ZAEHLUNG vorher muster=ast oeffnen=15 admin=30 grenzfall=3
+# Einordnung: grep und AST treffen dieselben 15 Stellen (Datei:Zeile identisch). Die Planung nannte für Muster B 50 Treffer; hier 48 (15+30+3), Unterschied nur bei admin-pruefung (Bezugsmuster des Skripts enger), keine Öffnen-Stelle fehlt oder kommt hinzu. ui-mensch=0: exapp/ui/strings.py trägt keinen Satz mit Anfang Open/Check. Der Instructions-Satz (server/__init__.py:70 "Do not open the Nextcloud web interface ...") beginnt nicht mit Open und ist kein Treffer (art=instructions, Ausnahme im Vertragstest).
+# Umfang: 15 Öffnen-Imperative + 3 Grenzfälle = 18 Stellen in 7 Dateien
