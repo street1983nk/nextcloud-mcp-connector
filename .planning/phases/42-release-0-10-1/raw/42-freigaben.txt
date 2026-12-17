@@ -10,3 +10,6 @@ ANTWORT wortlaut="ABGENOMMEN" datum=2026-12-16 (Frage: Owner-Checkpoint volltest
 FREIGABE 42-07-pfadhinweis antwort=so lassen (404-Hinweis "List the parent folder first" bleibt ans Modell gerichtet; Arbeitsanweisungen fuer den naechsten Tool-Schritt sind erlaubt, nur Oeffnen-Imperative mussten an den Nutzer) datum=2026-12-16
 FREIGABE 42-07-befund-01 antwort=jetzt in 0.10.1 beheben (eigener Fehlertext in _staged_attachment, an den Nutzer gerichtet, keine Host-/Wertdetails; RED/GREEN, Livebeleg NC34, CHANGELOG EN/DE/FR, Release-Notiz) datum=2026-12-16
 FREIGABE 42-07-altbild antwort=loeschen (git rm docs/screenshots/admin-settings.png nach Referenz-Grep) datum=2026-12-16
+FREIGABE volltest-nc35 antwort=abgenommen datum=2026-12-16
+FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-16
+ANTWORT wortlaut="abgenommen" datum=2026-12-16 (Fragen: Zustandsaenderungen auf NC35 und Abnahme beider Volltests nach der gemeinsamen Sichtpruefung der Galerie abnahme-42-08.html; uebermittelt durch die Hauptsitzung)

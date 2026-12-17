@@ -3,7 +3,7 @@ phase: 42-release-0-10-1
 plan: 08
 subsystem: Volltest 0.10.1 auf Nextcloud 35 (installierte Kette, Live-Fälle, stdio, Bilder für die gemeinsame Sichtprüfung)
 tags: [rel-01, volltest, nc35, live, attachment-hosts, sichtpruefung]
-status: checkpoint
+status: complete
 requires:
   - phase: 42-07 (Volltest NC34 abgenommen, Fix BEFUND 42-07-01, TOOLS-Referenz f372b656/c012f0af)
 provides:
@@ -33,9 +33,9 @@ duration: ca. 2 h (19:45 bis 21:45), darin ein Gate-Lauf von 35 min
 completed: 2026-12-16
 ---
 
-# Phase 42 Plan 08: Volltest 0.10.1 auf Nextcloud 35 (Checkpoint)
+# Phase 42 Plan 08: Volltest 0.10.1 auf Nextcloud 35
 
-0.10.1 aus sauberem HEAD 36bebc33 (git archive) mit `bootstrap_exapp.sh --nc35` auf Nextcloud 35.0.0 neu registriert (vorher nicht registriert), 138 von 138 Modulen im Container gleich HEAD, alle zehn Schalterstände gleich der Registry und gleich NC34, alle Live-Fälle von 0.10.1 grün mit Gegenprobe (inklusive des neuen Falls "Anhangquelle nicht erreichbar", ausschließlich über den Admin-Host), stdio ohne Schalter 40/40 und mit Schaltern 49 OK plus die bekannte Lücke Profile Fields, Admin-Formular in DE/FR/EN auf drei Breiten hell und dunkel ohne Überlauf (54 Bilder, Galerie im Scratchpad). NC35 läuft weiter: die gemeinsame Sichtprüfung und die beiden Owner-Freigaben sind offen.
+0.10.1 aus sauberem HEAD 36bebc33 (git archive) mit `bootstrap_exapp.sh --nc35` auf Nextcloud 35.0.0 neu registriert (vorher nicht registriert), 138 von 138 Modulen im Container gleich HEAD, alle zehn Schalterstände gleich der Registry und gleich NC34, alle Live-Fälle von 0.10.1 grün mit Gegenprobe (inklusive des neuen Falls "Anhangquelle nicht erreichbar", ausschließlich über den Admin-Host), stdio ohne Schalter 40/40 und mit Schaltern 49 OK plus die bekannte Lücke Profile Fields, Admin-Formular in DE/FR/EN auf drei Breiten hell und dunkel ohne Überlauf (54 Bilder, Galerie im Scratchpad). Der Owner hat nach der gemeinsamen Sichtprüfung beide Volltests abgenommen; NC35 ist zurückgebaut und gestoppt.
 
 ## Ablauf
 
@@ -103,6 +103,13 @@ completed: 2026-12-16
 
 - `FREIGABE volltest-nc35` (Zustandsänderungen auf NC35, rückwirkend) und `FREIGABE volltest` (Abnahme beider Volltests nach der gemeinsamen Sichtprüfung) stehen aus. Danach: Rückbau-Zeilen ergänzen, NC35 stoppen, `VOLLTEST nc35 ergebnis=` bestätigen und der Abschluss-Commit `docs(42-08): full test on nextcloud 35 and owner acceptance`.
 - Die Galerie liegt im Scratchpad und wird mit den übrigen Bildordnern in 42-13 gelöscht (D-42-11).
+
+## Nachtrag nach der gemeinsamen Sichtpruefung (2026-12-16)
+
+- Owner-Antwort woertlich "abgenommen" zu beiden Fragen: `FREIGABE volltest-nc35 antwort=abgenommen` und `FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam`.
+- Gemeinsame Sichtpruefung der Galerie `abnahme-42-08.html`: Adressfeld, Feld attachment_hosts und der ganze Abschnitt in de hell und de dunkel, stichprobenartig in 360, 768 und 1280 px; kein Ueberlauf, kein Abschneiden, Dunkelmodus in Ordnung, 0 Befunde. Dass die Formulartexte in allen drei Sprachen englisch sind, war dem Owner vorher genannt und ist kein Befund.
+- Rueckbau abgeschlossen: `docker stop` der sechs eigenen Container (kein `down`, kein `rm`, kein `volume rm`), `DOCKER ende eigene=0`, RAM danach 4503020 KiB frei. NC35 bleibt mit registrierter ExApp 0.10.1 stehen, der Container ist gestoppt; NC34 ist weiter ohne Registrierung.
+- Damit ist Erfolgskriterium 1 der Phase erfuellt (Volltest auf beiden Hauptversionen, vom Owner abgenommen); offen bleibt nur, was 42-09 uebernimmt.
 
 ## Threat-Register
 

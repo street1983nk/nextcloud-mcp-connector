@@ -255,3 +255,18 @@ SCAN gesamt treffer=2 kontrolle=20 je_env_datei (dieses Protokoll, alle raw/42-0
 TOKENDATEIEN geloescht=ja (tok-alice.json, tok-bob.json, Wegwerf-CA und Blatt-Schlüssel, Mock-Nutzdateien im Scratchpad gelöscht)
 
 VOLLTEST nc35 ergebnis=gruen weg=option-a(owner-freigabe-offen) kette=gruen schalterfolge=10/10 live=gruen quelle-nicht-erreichbar=gruen stdio_an=INCOMPLETE(49_OK+1_PREREQ_profile_fields, erwartet wie 39-08) stdio_aus=OK(40/40) sicht=54_bilder_ohne_ueberlauf | offen: FREIGABE volltest-nc35 und FREIGABE volltest (gemeinsame Sichtprüfung mit dem Owner); Abweichung rueckbau-fehlgriff siehe oben
+== Nachtrag nach der gemeinsamen Sichtpruefung (2026-12-16, Antworten ueber die Hauptsitzung, raw/42-freigaben.txt)
+FREIGABE volltest-nc35 antwort=abgenommen datum=2026-12-16
+FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-16
+SICHTPRUEFUNG gemeinsam galerie=abnahme-42-08.html durchgesehen=Adressfeld, attachment_hosts und ganzer Abschnitt in de hell und de dunkel, stichprobenartig 360/768/1280 ergebnis=kein Ueberlauf, kein Abschneiden, Dunkelmodus in Ordnung befunde=0
+HINWEIS dem Owner vor der Abnahme genannt: die Formulartexte sind in allen drei Sprachen englisch (das Formular hat keine Uebersetzung), uebersetzt ist die Nextcloud-Oberflaeche drumherum; kein Befund
+STOPP docker stop nc_app_mcp_connector nc35-caddy nc35-harp nc35-greenmail nc35-nc nc-mcp-exapp-registry exit=0 (kein down, kein rm, kein volume rm; fremde Container nicht angefasst)
+DOCKER ende eigene=0 (docker ps leer; beendete eigene Container nc35-*, nc-mcp-exapp-*, nc_app_mcp_connector bleiben stehen; nc35-p42mock existiert nicht mehr)
+RAM nach dem Stopp frei_kib=4503020
+EXAPP ende nc35 mcp_connector 0.10.1 registriert und enabled, Container gestoppt; NC34 ohne Registrierung (vor dem naechsten Einsatz Bootstrap ohne Flag)
+SCHALTER ende alle=aus
+ANHANGHOSTS ende=leer
+ADMIN-SPRACHE ende=en
+TOKENDATEIEN geloescht=ja
+VOLLTEST nc35 ergebnis=gruen abnahme=owner-abgenommen (FREIGABE volltest-nc35 und FREIGABE volltest, je antwort=abgenommen); beide Volltests der Phase damit abgenommen, Erfolgskriterium 1 erfuellt
+SCAN nachtrag dateien=5 treffer=4 kontrolle=9 (Protokoll, Freigaben, Ablauf, SUMMARY und die Textkopie des Abschlussprogramms je gegen .env.nc35 und .env.exapp; die vier Treffer sind der Name des Kopfes AUTHORIZATION-APP-API im Protokoll und in der SUMMARY, kein Wert und kein Geheimnis; Positivkontrolle mit gepflanzten 12 Zeichen meldet je Datei einen Treffer)

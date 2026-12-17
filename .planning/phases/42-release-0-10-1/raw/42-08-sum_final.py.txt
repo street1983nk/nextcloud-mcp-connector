@@ -1,0 +1,35 @@
+"""Plan 42-08: mark the summary as complete after the owner acceptance (bytes, CRLF kept)."""
+from pathlib import Path
+
+p = Path("C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/42-08-SUMMARY.md")
+data = p.read_bytes()
+pairs = [
+    (b"status: checkpoint\r\n", b"status: complete\r\n"),
+    (b"# Phase 42 Plan 08: Volltest 0.10.1 auf Nextcloud 35 (Checkpoint)\r\n",
+     b"# Phase 42 Plan 08: Volltest 0.10.1 auf Nextcloud 35\r\n"),
+    (b"NC35 l\xc3\xa4uft weiter: die gemeinsame Sichtpr\xc3\xbcfung und die beiden Owner-Freigaben sind offen.",
+     b"Der Owner hat nach der gemeinsamen Sichtpr\xc3\xbcfung beide Voll"
+     b"tests abgenommen; NC35 ist zur\xc3\xbcckgebaut und gestoppt."),
+]
+for old, new in pairs:
+    assert data.count(old) == 1, old[:40]
+    data = data.replace(old, new)
+nachtrag = (
+    "\r\n## Nachtrag nach der gemeinsamen Sichtpruefung (2026-12-16)\r\n\r\n"
+    "- Owner-Antwort woertlich \"abgenommen\" zu beiden Fragen: `FREIGABE volltest-nc35 antwort=abgenommen` und"
+    " `FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam`.\r\n"
+    "- Gemeinsame Sichtpruefung der Galerie `abnahme-42-08.html`: Adressfeld, Feld attachment_hosts und der ganze"
+    " Abschnitt in de hell und de dunkel, stichprobenartig in 360, 768 und 1280 px; kein Ueberlauf, kein Abschneiden,"
+    " Dunkelmodus in Ordnung, 0 Befunde. Dass die Formulartexte in allen drei Sprachen englisch sind, war dem Owner"
+    " vorher genannt und ist kein Befund.\r\n"
+    "- Rueckbau abgeschlossen: `docker stop` der sechs eigenen Container (kein `down`, kein `rm`, kein `volume rm`),"
+    " `DOCKER ende eigene=0`, RAM danach 4503020 KiB frei. NC35 bleibt mit registrierter ExApp 0.10.1 stehen, der"
+    " Container ist gestoppt; NC34 ist weiter ohne Registrierung.\r\n"
+    "- Damit ist Erfolgskriterium 1 der Phase erfuellt (Volltest auf beiden Hauptversionen, vom Owner abgenommen);"
+    " offen bleibt nur, was 42-09 uebernimmt.\r\n"
+)
+marker = b"\r\n## Threat-Register\r\n"
+assert data.count(marker) == 1
+data = data.replace(marker, nachtrag.encode() + marker)
+p.write_bytes(data)
+print("SUMMARY auf complete gesetzt, Nachtrag ergaenzt")

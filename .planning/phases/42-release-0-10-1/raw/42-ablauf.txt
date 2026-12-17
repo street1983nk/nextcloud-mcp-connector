@@ -32,3 +32,5 @@ PLAN 42-08 start main=36bebc3323c0a66843b605c35f7b4847dfbebe40 origin_main=2d3f5
 UMLAUT raw/42-08-volltest-nc35.txt geprueft=294 fehler=0 (Fundstellen ae/oe/ue/ss sind ASCII-Marker, englische Woerter, Hexwerte oder echte deutsche Woerter wie dass, Adresse, Prozessstart)
 DIFFBEWEIS 42-08 fremd=0 (ausser 16 Pflicht-Textkopien der eigenen Programme, der Release-Notiz nach Auftrag der Hauptsitzung und 42-08-SUMMARY.md)
 PLAN 42-08 checkpoint main_vor_abschluss=9f1823fa commits=9f1823fa offen=FREIGABE volltest-nc35 und FREIGABE volltest (gemeinsame Sichtpruefung mit dem Owner, NC35 laeuft) gepusht=nein datum=2026-12-16
+FREIGABE-EINTRAG 42-08 volltest-nc35 antwort=abgenommen, volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-16
+PLAN 42-08 ende main_vor_abschluss=74478bda commits=9f1823fa,3515759c,74478bda,abschluss=docs(42-08) full test on nextcloud 35 and owner acceptance (dieser Commit) nc35=gestoppt docker_ende_eigene=0 gepusht=nein datum=2026-12-16
