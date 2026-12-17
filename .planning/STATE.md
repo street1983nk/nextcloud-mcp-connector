@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-07 KOMPLETT (16.12.; Volltest NC34 abgenommen, Befund 42-07-01 in 0.10.1 gefixt + live belegt, CHANGELOG 14/14/14, altes Admin-Bild geloescht, neues admin-settings-0.10.1.png). NAECHSTES: 42-08 Volltest NC35 (vorher NC34 stoppen + unregister --force wegen Containername/Falle 6; bootstrap_exapp.sh --nc35; Anhangquelle-Fehlerfall NUR ueber nicht aufloesbaren Admin-Host; CA braucht keyUsage; Checkpoint gemeinsame Sichtpruefung). 55 Commits lokal ungepusht. OFFEN Owner: 2 Em-Dashes Altbestand; 0.10.2-Notizen (Wortlaut causes..., ggf. weitere). NC34 laeuft noch fuer 42-08"
-last_updated: "2026-12-16T18:44:36.000Z"
-last_activity: 2026-12-16, 41-05 komplett mit Owner-Abnahme des Admin-Felds (FREIGABE antwort=Ok), ATTH/TESTH abgehakt
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-08 KOMPLETT (16./17.12.; BEIDE Volltests abgenommen, NC34 in 42-07 und NC35 in 42-08 mit gemeinsamer Sichtpruefung der Galerie, 54 Ansichten ohne Ueberlauf, befunde=0; stdio aus 40/40 exit 0, an 49 OK + 1 PREREQ wegen fehlender App Profile Fields auf NC35 wie 39-08, kein Produktbefund). NAECHSTES: 42-09 (42-SECURITY.md, secure-phase 42 durch die Hauptsitzung, danach erst FREIGABE push-branch, Push main->plan/release-0101, Draft-PR). 60 Commits lokal ungepusht. Docker: alle Container gestoppt (nur stop, nichts entfernt), NC35 behaelt die ExApp 0.10.1, NC34 ohne Registrierung (vor naechstem Einsatz Bootstrap ohne Flag). OFFEN Owner: 2 Em-Dashes Altbestand; 0.10.2-Notizen (Wortlaut causes..., ggf. weitere)"
+last_updated: "2026-12-17T00:30:00.000Z"
+last_activity: 2026-12-17, 42-08 komplett mit Owner-Abnahme beider Volltests (FREIGABE volltest-nc35 und FREIGABE volltest, je antwort=abgenommen), NC35 gestoppt
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 17
+  completed_plans: 18
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-07 komplett (NC34 abgenommen), 42-08 naechster (Volltest NC35)
-Status: Phase 42 Plan 7 von 13 fertig; Befund 42-07-01 in 0.10.1 behoben und live belegt
-Last activity: 2026-12-16 -- 42-07 komplett (Gates 10238/35, CHANGELOG 14 je Sprache, TOOLS-SHAs unveraendert)
+Plan: 42-08 komplett (NC35 abgenommen), 42-09 naechster (Sicherheitsvertrag, secure-phase, Push-Frage)
+Status: Phase 42 Plan 8 von 13 fertig; Erfolgskriterium 1 (beide Volltests abgenommen) erfuellt
+Last activity: 2026-12-17 -- 42-08 komplett (Gates 10238/35, Budget 28/35 und 19571/26394, TOOLS-SHAs unveraendert, 54 Sichtmessungen ohne Ueberlauf)
 
 Progress: [███░░░░░░░] 33%
 

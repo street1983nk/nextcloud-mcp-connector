@@ -57,7 +57,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Release 0.10.1 (REL)
 
-- [ ] **REL-01**: READMEs, CHANGELOGs und Doku in DE/EN/FR tragen die 0.10.1-Fakten (Faktencheck je Datei, Tool-Zahlen gemessen), Budget-Gate gruen, Volltest DE/EN/FR vor dem Tag, Umlaut-Audit.
+- [x] **REL-01**: READMEs, CHANGELOGs und Doku in DE/EN/FR tragen die 0.10.1-Fakten (Faktencheck je Datei, Tool-Zahlen gemessen), Budget-Gate gruen, Volltest DE/EN/FR vor dem Tag, Umlaut-Audit.
 - [ ] **REL-02**: Tag v0.10.1, Release-Workflow gruen (Image amd64+arm64, Signatur Verified OK), Store-Submit HTTP 201, Nachweise mit Gegenprobe wie bei 0.10.0.
 - [ ] **REL-03**: Nach dem Store-Release sind die Melder beantwortet: PR #54 (Dank + Merge-Hinweis), #84 (angenommen + Release-Hinweis + Bitte um Nachmessung), #59 (Fix im Release, Rueckfrage Testbuild), Entwuerfe vor dem Posten dem Owner zeigen. Ergänzt 16.12.2026 (Owner-Entscheid "volle Liste", D-42-09): auch #88 und #89 (eastus2/eastus3 eingebaut, Admin-Liste für weitere Regionen); wer postet, entscheidet der Owner je Ziel.
 - [x] **REL-04**: Die Doku- und CHANGELOG-Nachträge aus Phase 41 sind erledigt (Owner 16.12.2026, D-42-05 bis D-42-08): docs/n8n-setup.md ohne "23 tools" (gemessene Zahl), docs/exchange-evidence.md mit datiertem Hinweis über den unveränderten Mitschnitten, docs/client-setup.md Hostliste mit eastus2/eastus3 und Admin-Liste, docs/exapp-install.md Zeile NC_MCP_ATTACHMENT_HOSTS und Instructions-Satz, hardening EN/DE/FR und threat-model mit Admin-Liste und Restgrenze T-41-24, README DE/EN/FR mit Hostliste und Anhang-Modus von files_upload, CHANGELOG-Nachträge INST/FIX-02/FIX-03/ATTH/FIXL in DE/EN/FR.
@@ -103,7 +103,7 @@ Neue IDs setzen die bestehende Systematik fort.
 | ATTH-02 | Phase 41 | Complete (41-05, 16.12.2026) |
 | ATTH-03 | Phase 41 | Complete (41-05, 16.12.2026) |
 | TESTH-01 | Phase 41 | Complete (41-05, 16.12.2026) |
-| REL-01 | Phase 42 | Pending |
+| REL-01 | Phase 42 | Complete |
 | REL-02 | Phase 42 | Pending |
 | REL-03 | Phase 42 | Pending |
 | REL-04 | Phase 42 | Complete (42-03/42-04, 16.12.2026) |
