@@ -13,7 +13,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
-## [0.10.1] - 2026-12-16
+## [0.10.1] - 2026-12-17
 
 ### Ajouté
 

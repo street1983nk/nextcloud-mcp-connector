@@ -12,7 +12,7 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
-## [0.10.1] - 2026-12-16
+## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt
 
