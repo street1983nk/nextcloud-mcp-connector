@@ -1,0 +1,19 @@
+# Phase 42, Plan 09, Tasks 3 und 4: Push des Release-Zweiges, PR-Anlage, CI
+# Stand vor der Owner-Frage: main=7dacc39f, origin/main=2d3f5564, 65 Commits ungepusht, Datum 2026-12-17
+
+== Voraussetzungen (42-09 Task 3, vor der Frage geprueft)
+VORAUS-PUSH volltest_nc34=option-a volltest_nc35=option-a abnahme=ja secure_phase=ja
+QUELLE volltest_nc34=raw/42-07-volltest-nc34.txt:297 "VOLLTEST nc34 ergebnis=gruen weg=option-a" volltest_nc35=raw/42-08-volltest-nc35.txt:257 "VOLLTEST nc35 ergebnis=gruen weg=option-a" abnahme=raw/42-freigaben.txt "FREIGABE volltest-nc35 antwort=abgenommen" und "FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam" secure_phase=raw/42-freigaben.txt "FREIGABE secure-phase antwort=threats_open=0"
+HINWEIS beide Instanzen liefen den vollen Weg ueber die Kette (option-a), eine Zeile FREIGABE risiko-volltest-nc34 oder -nc35 ist daher nicht noetig
+
+== Vorschau der Pflichtpruefung (noch kein Push)
+PRUEFUNG vor=push-branch-vorschau bereich=origin/main..main commits=65 autor_committer_fremd=0 trailer=0 closes_woerter=0
+PRUEFUNG-DETAIL gemessen mit git log --format='%an <%ae>|%cn <%ce>' (eine einzige Paarung: street1983nk <k.cherif@outlook.de>), git log --format=%B gegen Co-Authored-By, Claude-Session, Assisted-by, Signed-off-by, Generated with (0 Zeilen), gegen claude|session_|anthropic (0 Zeilen) und gegen (close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9] (0 Zeilen)
+PRUEFUNG-HINWEIS die verbindliche Zeile PRUEFUNG vor=push-branch wird unmittelbar vor dem Push erneut gemessen; weicht sie ab, wird nicht gepusht
+
+== Umfang des Pushes (65 Commits, nach Plan gruppiert)
+UMFANG 41-05=11 42-01=6 42-02=6 42-03=5 42-04=5 42-05=5 42-06=6 42-07=8 42-08=5 42-09=4 sonstige=4 (cb6d0099 docs(41-security), c0245018 Phasenplanung, 01da763d und ae60f624 Owner-Entscheide der Hauptsitzung)
+UMFANG code_anteil=src/mcp_connector/config.py, nextcloud/clients/caldav.py, carddav.py, dav.py, forms.py, mail.py, tools/chatgpt.py, tools/files.py, tools/forms.py, Tests dazu; Rest Doku, Texte, Version, Planungsdateien, Bilder
+
+== Offene Entscheidung des Owners
+FRAGE push-branch gestellt=noch nicht beantwortet (Vorlage an den Owner ueber die Hauptsitzung, 2026-12-17)
