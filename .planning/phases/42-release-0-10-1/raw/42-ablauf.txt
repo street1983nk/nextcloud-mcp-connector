@@ -68,3 +68,10 @@ CI-MAIN 42-10 laeufe=50043257724(CI),50043257734(Security scans) jobs=8 success=
 BILD-200 42-10 connections-0101.png=200/853509 Bytes connections-page-v2.png=200/41825 Bytes, beide byteweise gleich den Dateien unter docs/screenshots (cmp exit=0, Positivkontrolle meldet ein gepflanztes Byte); URLs aus appinfo/info.xml:146 und :147
 DASH 42-10 task2 dateien=raw/42-10-release.txt,raw/42-freigaben.txt,raw/42-ablauf.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
 PLAN 42-10 checkpoint main=37d32e6d offen=Task 3 (Owner-Frage tag-v0.10.1), danach Task 4 (Tag, release-Workflow, Release-Notiz) gepusht=main und plan/release-0101 bis 37d32e6d datum=2026-12-17
+FREIGABE-EINTRAG 42-10 tag-v0.10.1 antwort=tag datum=2026-12-17 (Owner-Wortlaut "Ja", nicht "tag"; der Unterschied steht unveraendert in raw/42-freigaben.txt:30; mit derselben Antwort ist die Release-Notiz ohne Aenderungswunsch abgenommen)
+DATUM 42-10 tag=2026-12-17 changelog_main=2026-12-17 gleich=ja (gelesen aus git show 37d32e6d:CHANGELOG.md, .de.md, .fr.md)
+PRUEFUNG 42-10 vor=tag bereich=origin/main..v0.10.1 commits=0 tag_auf_main=ja autor_committer_fremd=0 trailer=0 closes_woerter=0
+TAG 42-10 v0.10.1 sha=37d32e6d5b06754ac19fd098d397424285dd5a12 art=leichtgewichtig (git cat-file -t ergibt commit, wie bei v0.10.0) gepusht=2026-12-17T11:53:46Z
+RELEASE-WORKFLOW 42-10 run=50046679984 conclusion=success job=publish; Image ghcr.io/street1983nk/mcp_connector:0.10.1 als OCI-Index mit linux/amd64 und linux/arm64, Index-Digest sha256:253b0643; Asset mcp_connector-0.10.1.tar.gz 82774 Bytes, sha256 7711c760 selbst nachgerechnet
+NOTIZ 42-10 gesetzt=ja aus raw/42-06-release-notes.md; Body am Release zeichengleich zur Quelle bis auf eine von GitHub angehaengte Leerzeile
+DASH 42-10 task4 dateien=raw/42-10-release.txt,raw/42-freigaben.txt,raw/42-ablauf.txt,raw/42-10-index.py.txt,raw/42-06-release-notes.md treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)

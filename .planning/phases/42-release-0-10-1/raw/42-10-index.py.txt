@@ -1,0 +1,14 @@
+"""Liest den OCI-Index eines Images und nennt je Eintrag Plattform und Digest."""
+
+import json
+import sys
+from pathlib import Path
+
+daten = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+print(f"MEDIATYPE {daten.get('mediaType')}")
+for eintrag in daten.get("manifests", []):
+    plattform = eintrag.get("platform", {})
+    name = f"{plattform.get('os')}/{plattform.get('architecture')}"
+    if plattform.get("variant"):
+        name += "/" + plattform["variant"]
+    print(f"EINTRAG {name} digest={eintrag['digest']} size={eintrag['size']}")

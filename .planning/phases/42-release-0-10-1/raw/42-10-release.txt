@@ -77,3 +77,26 @@ BILD-200 connections-0101.png http=200 bytes=853509 etag=31acd571 gemessen=2026-
 BILD-200 connections-page-v2.png http=200 bytes=41825 etag=92a8f525 gemessen=2026-12-17T11:34Z
 BILD-IDENTITAET beide URLs liefern byteweise genau die Dateien aus dem Repo (cmp exit=0; sha256 gekuerzt e947f9a650053eb6 fuer connections-0101.png und 7066b74467509a7b fuer connections-page-v2.png, identisch zu docs/screenshots/); Positivkontrolle: eine Kopie mit einem gepflanzten Byte meldet cmp als ungleich
 BILD-QUELLE die beiden geprueften URLs stehen woertlich in appinfo/info.xml:146 und appinfo/info.xml:147
+
+== Task 4: Datum am Tag-Tag, Tag v0.10.1, release-Workflow, Release-Notiz (2026-12-17)
+FREIGABE tag-v0.10.1 antwort=tag datum=2026-12-17 (raw/42-freigaben.txt:29 "FREIGABE tag-v0.10.1 antwort=tag datum=2026-12-17" und :30 mit dem Wortlaut; der Owner antwortete woertlich "Ja" und nicht "tag"; mit derselben Antwort ist die englische Release-Notiz ohne Aenderungswunsch abgenommen)
+DATUM tag=2026-12-17 changelog_main=2026-12-17 gleich=ja (gelesen mit git show 37d32e6d:CHANGELOG.md, :CHANGELOG.de.md und :CHANGELOG.fr.md, je Kopfzeile "## [0.10.1] - 2026-12-17")
+SICHERHEIT vor dem Tag: 42-SECURITY.md:6 "threats_open: 0", :4 "status: verified", :15 "secure_phase_run: 2026-12-17"; Audit Trail ab Zeile 207 mit der Zeile zum Lauf /gsd:secure-phase 42 auf 8fc5a840
+TAG-ART git cat-file -t v0.10.1 ergibt commit, genau wie git cat-file -t v0.10.0; also leichtgewichtig wie bei v0.9.1 und v0.10.0
+PRUEFUNG vor=tag bereich=origin/main..v0.10.1 commits=0 tag_auf_main=ja autor_committer_fremd=0 trailer=0 closes_woerter=0 (Bereich leer, git merge-base --is-ancestor v0.10.1 origin/main exit=0; claude_zeilen=0; Positivkontrolle der Schliesswortsuche auf "closes #42" meldet 1)
+TAG v0.10.1 sha=37d32e6d5b06754ac19fd098d397424285dd5a12 gepusht=2026-12-17T11:53:46Z (git push origin v0.10.1 exit=0, Meldung "new tag"); git ls-remote --tags origin v0.10.1 liefert denselben SHA
+TAG-GRENZE der lokale Commit 4b19c6f3 liegt ueber origin/main und traegt den Tag ausdruecklich nicht
+RELEASE-WORKFLOW run=50046679984 conclusion=success job=publish headBranch=v0.10.1 headSha=37d32e6d5b06754ac19fd098d397424285dd5a12 (gestartet 2026-12-17T11:53:49Z durch den Tag-Push, ein Versuch, keine Wiederholung)
+IMAGE ghcr.io/street1983nk/mcp_connector:0.10.1 mediatype=application/vnd.oci.image.index.v1+json index_digest=sha256:253b06434b07dde178eaebcb9272376f57ed0aa4e7250924f0515a5863c106c6 eintraege=4 (gelesen ueber die Registry mit anonymem Pull-Token, nicht ueber docker)
+IMAGE-PLATTFORM linux/amd64 digest=sha256:575ed923b943a645f5e93b7f89bb52df8bb8957c8d76421e9eda8b71a7672f39 size=2386
+IMAGE-PLATTFORM linux/arm64 digest=sha256:44618090bd63715ee8ec1485576e88e39c664b6da9b13651dbfd3ef296f4b1f8 size=2386
+IMAGE-HINWEIS die zwei weiteren Eintraege ohne Plattform (unknown/unknown, je 838 Bytes) sind die Attestierungen, wie bei den Releases davor
+ASSET mcp_connector-0.10.1.tar.gz groesse=82774
+ASSET-PRUEFSUMME sha256=7711c7605e9f4df274b921313e947634b057c67a602c65bba71b429008bfde3b, selbst heruntergeladen und gehasht; gleich dem Feld digest der Release-API (sha256:7711c7605e9f4df274b921313e947634b057c67a602c65bba71b429008bfde3b)
+ASSET-ERREICHBAR curl -sSIL auf die Download-URL endet mit http=200 nach einer Weiterleitung
+ASSET-INHALT 8 Eintraege; mcp_connector/appinfo/info.xml traegt genau einmal <version>0.10.1</version>, mcp_connector/CHANGELOG.md traegt genau einmal "## [0.10.1] - 2026-12-17"; das Datum reist also im Archiv mit, das in 42-11 signiert wird
+NOTIZ gesetzt=ja (gh release edit v0.10.1 --notes-file raw/42-06-release-notes.md, exit=0)
+NOTIZ-BELEG der Body am Release ist zeichengleich zur Quelldatei bis auf eine von GitHub angehaengte Leerzeile (diff meldet nur 62d61); Stichproben im Body: "MCP Connector 0.10.1" einmal, "Excauboi" dreimal, "ghcr.io/street1983nk/mcp_connector:0.10.1" einmal; Positivkontrolle: eine in die Kopie gepflanzte Zeile wird vom diff gemeldet
+NOTIZ-ABNAHME die Notiz ist unveraendert die vom Owner abgenommene Fassung; die Abnahme steht in raw/42-freigaben.txt:30 als Teil der Antwort auf die Tag-Frage, ohne Aenderungswunsch
+RELEASE v0.10.1 isDraft=false isPrerelease=false targetCommitish=main url=https://github.com/street1983nk/nextcloud-mcp-connector/releases/tag/v0.10.1
+GRENZE kein Asset geloescht, kein Tag umgeschrieben, kein zweiter Tag, keine Wiederholung eines Laufes; Signatur ueber das heruntergeladene Asset und die Store-Einreichung bleiben 42-11 mit je eigener Owner-Frage
