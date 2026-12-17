@@ -17,3 +17,7 @@ UMFANG code_anteil=src/mcp_connector/config.py, nextcloud/clients/caldav.py, car
 
 == Offene Entscheidung des Owners
 FRAGE push-branch gestellt=noch nicht beantwortet (Vorlage an den Owner ueber die Hauptsitzung, 2026-12-17)
+
+== Owner-Antwort (42-09 Task 3, 2026-12-17)
+FREIGABE push-branch antwort=push datum=2026-12-17 (Wortlaut "push", raw/42-freigaben.txt)
+FREIGABE 42-09-pr-kaestchen antwort=vorher abhaken datum=2026-12-17 (Wortlaut "Vorher abhaken"; die drei erledigten Punkte der Liste "Open before the merge" werden vor der PR-Anlage abgehakt, "CI green on this branch" bleibt offen)

@@ -20,3 +20,7 @@ ANTWORT wortlaut="Beim Release bitte das Hauptbild im Store aendern" datum=2026-
 ANTWORT wortlaut="Es soll das vorhandene ersetzen" datum=2026-12-17 (Rueckfrage: ersetzen oder als drittes Bild zusaetzlich)
 FREIGABE 42-09-pintest antwort=als Befund aufnehmen und erst in 0.10.2 schliessen, jetzt nichts umbauen datum=2026-12-17
 ANTWORT wortlaut="Ok" datum=2026-12-17 (Frage: der Store-Pin deckt die screenshot-Eintraege nicht ab, Befund B-42-09-02; Vorschlag der Hauptsitzung "als Befund aufnehmen und in 0.10.2 schliessen, damit der Release jetzt nicht groesser wird")
+FREIGABE push-branch antwort=push datum=2026-12-17
+ANTWORT wortlaut="push" datum=2026-12-17 (Frage: main als plan/release-0101 auf origin pushen und Draft-PR gegen main anlegen; main selbst bleibt unveraendert bis 42-10; uebermittelt durch die Hauptsitzung)
+FREIGABE 42-09-pr-kaestchen antwort=die drei erledigten Kaestchen der Liste "Open before the merge" vor der PR-Anlage abhaken, offen bleibt nur "CI green on this branch" datum=2026-12-17
+ANTWORT wortlaut="Vorher abhaken" datum=2026-12-17 (Rueckfrage: die drei erledigten Punkte im PR-Entwurf vor der Anlage abhaken oder die Haken erst im PR setzen)
