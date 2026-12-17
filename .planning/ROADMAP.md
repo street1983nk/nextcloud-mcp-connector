@@ -207,7 +207,7 @@ Plans:
 - [x] 42-10-PLAN.md - Datum, Fast-Forward main, CI main, Tag v0.10.1, release-Workflow (REL-02)
 - [x] 42-11-PLAN.md - Signatur über das heruntergeladene Asset, Store-Submit (REL-02)
 - [x] 42-12-PLAN.md - Fünf Nachweise, Runbook-Zeilen, Sicherheitsnachtrag, Push des Nachtrags (REL-02)
-- [ ] 42-13-PLAN.md - Antworten an PR #54, #84, #59, #88, #89 nach Owner-Wort, Aufräumen der Bildordner (REL-03)
+- [x] 42-13-PLAN.md - Antworten an PR #54, #84, #59, #88, #89 nach Owner-Wort, Aufräumen der Bildordner (REL-03)
 
 
 ## Progress

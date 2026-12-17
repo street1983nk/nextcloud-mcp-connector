@@ -6,7 +6,7 @@ threats_total: 46
 threats_open: 0
 threats_offen_bis_push: 0
 ci_sha: cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
-findings_open: { crit: 0, high: 0, medium: 0, low: 3 }
+findings_open: { crit: 0, high: 0, medium: 0, low: 6 }
 asvs_level: 2
 block_on: high
 register_authored_at_plan_time: true
@@ -17,6 +17,8 @@ secure_phase_run_2: 2026-12-17
 ci_sha_nachtrag: 32f1b3c0ee66dfd92f3509596e0f61d082ca52c4
 created: 2026-12-17
 audited_head: 02295ab4
+secure_phase_run_3: 2026-12-17
+audited_head_run_3: 284e877e
 secure_phase_run: 2026-12-17
 unregistered_flags: 1
 ---
@@ -258,6 +260,7 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-17 | Nachtrag 42-12 auf `05b2b1f0`: Register der Pläne 42-10 bis 42-13 ergänzt, nachdem Fast-Forward, Tag, Signatur und Store-Einreichung gelaufen sind; die fünf Nachweise aus Runbook-Schritt 8 in dieser Sitzung neu gemessen | `threats_total` 32 auf 46, `threats_open` bleibt 0; 42-10 (4) und 42-11 (3) je mit Beleg geschlossen, von 42-12 zwei geschlossen und T-42-12-03 offen bis zum Push des Nachtrags (`threats_offen_bis_push` 1), die vier Einträge von 42-13 offen bis zu den Antworten an die Melder (`threats_offen_bis_42_13` 4); erneuter Lauf von `/gsd:secure-phase 42` an die Hauptsitzung übergeben |
 | 2026-12-17 | `/gsd:secure-phase 42`, zweiter Lauf (State A) auf `02295ab4`, ASVS 2: die 14 Einträge der Register 42-10 bis 42-13 gegen Code, Protokoll und eigene Messungen geprüft, die 28 Zitate in einem anderen Muster als der Ausführer, Signatur, Asset, Tag und beide CI-Läufe selbst nachgerechnet | 13 der 14 Einträge belegt, T-42-12-03 von OPEN auf CLOSED berichtigt, die vier Einträge von 42-13 offen wie gekennzeichnet; sechs eigene Befunde C-42-12-01 bis C-42-12-06, davon vier in diesem Lauf geschlossen, C-42-12-03 als Lehre und C-42-12-05 mit B-42-09-02 offen |
 | 2026-12-17 | Abschluss 42-13: die fünf Antworten an die Melder nach je eigener Freigabe gepostet und zeichengleich gegengeprüft, kein Ziel geschlossen, fünf Bildordner nach `FREIGABE aufraeumen-shots` gelöscht | T-42-13-01 bis T-42-13-04 CLOSED, `threats_offen_bis_42_13` 4 auf 0; Befund C-42-12-04 mit der Löschung geschlossen, `findings_open.low` 4 auf 3; der Umfang der Behebung für 0.10.2 nach Befund C-42-12-05 erweitert; die Gates aus 42-RULES C erneut gefahren |
+| 2026-12-17 | `/gsd:secure-phase 42`, dritter Lauf (State A) auf `284e877e`, ASVS 2: nur der Abschluss durch 42-13 geprüft, die fünf Kommentare selbst aus der GitHub-API geholt (Autor, Zeit, Länge, sha256, genau einer je Ziel, kein Ziel geschlossen), die Löschung im Dateisystem nachgesehen, der Regelverstoß und die Mengenaussage der Gates nachgerechnet | T-42-13-01 bis T-42-13-04 bestätigt geschlossen, `threats_open: 0` im geschlossenen Zustand ehrlich; vier eigene LOW-Befunde E-42-13-01 bis E-42-13-04, davon E-42-13-04 in diesem Lauf geschlossen, `findings_open.low` 3 auf 6; kein CRIT, HIGH oder MEDIUM, `block_on: high` nicht berührt |
 
 ## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
 
@@ -467,7 +470,7 @@ Zur Bewertung der Talk-Kennungen der Wegwerf-Instanz NC34: es ist eine einzige K
 | C-42-12-05 | LOW (Befund B-42-09-02 ist enger beschrieben als die Lücke) | Der Pin friert `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`). Nicht nur die `screenshot`-Einträge stehen außerhalb: ebenso `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`, also jede weitere Angabe, die der Store öffentlich zeigt. Der Vorschlag für 0.10.2 (zweite Markenliste plus ein PNG-Kastentest) deckt die URL-Felder weiterhin nicht ab | tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit B-42-09-02 in 0.10.2; der Befund ist angenommen, und der Umfang für 0.10.2 ist am 17.12.2026 im Abschnitt "Abschluss von 42-13" entsprechend erweitert worden (nicht nur `screenshot`, sondern auch `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`) |
 | C-42-12-06 | LOW (Nachspielbarkeit eines Belegs) | `ZAHLEN gesamt=86 gefunden=86` lässt sich am committeten Stand nicht wiederholen, weil das Programm gegen `git diff HEAD` misst; ein Lauf heute sieht 0 hinzugefügte Zeilen und meldet `ZAHLEN gesamt=0`. Der Beleg ist dadurch an den Augenblick gebunden | raw/42-12-nachweise.txt:23 und :25, raw/42-12-zahlen.py.txt:36 | CLOSED in diesem Lauf durch eine eigene Nachmessung gegen den Commit 39b372ee (59 Token, 0 fehlend) |
 
-Offen blieben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der Belegführung, C-42-12-04 bis zur Löschung in 42-13 und C-42-12-05 zusammen mit B-42-09-02 in 0.10.2. C-42-12-04 ist am 17.12.2026 mit der Löschung geschlossen, das Frontmatter trägt die verbliebenen als `findings_open: { crit: 0, high: 0, medium: 0, low: 3 }`; keiner davon ist eine fehlende Minderung im ausgelieferten Stand, und keiner hebt `block_on: high`.
+Offen blieben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der Belegführung, C-42-12-04 bis zur Löschung in 42-13 und C-42-12-05 zusammen mit B-42-09-02 in 0.10.2. C-42-12-04 ist am 17.12.2026 mit der Löschung geschlossen, das Frontmatter trug die verbliebenen als `findings_open: { crit: 0, high: 0, medium: 0, low: 3 }` (seit dem dritten Auditlauf `low: 6`, siehe dort); keiner davon ist eine fehlende Minderung im ausgelieferten Stand, und keiner hebt `block_on: high`.
 
 ### B-42-09-02, Stand der Verschiebung
 
@@ -584,3 +587,202 @@ richtig, beim nächsten Textwechsel muss er auffallen. Nichts davon wird in 0.10
 Der erneute Lauf von `/gsd:secure-phase 42` (State A) nach diesem Abschluss gehört der
 Hauptsitzung, ebenso der Push der lokalen Commits, die Buchführung in STATE, ROADMAP und
 REQUIREMENTS und der Abschluss des Milestones. Der Ausführer hat nichts gepusht.
+
+## Audit /gsd:secure-phase 42, dritter Lauf (17.12.2026, Stand 284e877e)
+
+Dieser Lauf prüft nur den Abschluss durch den Plan 42-13: die vier Einträge T-42-13-01 bis
+T-42-13-04 gegen ihre Belege, die Frage, ob `threats_open: 0` im geschlossenen Zustand ehrlich
+ist, die Einstufung der drei verbliebenen LOW-Befunde, den selbst gemeldeten Regelverstoß und
+die Mengenaussage der Gates. Die übrigen 42 Einträge sind im ersten und zweiten Lauf geprüft
+und hier nicht erneut aufgerollt; geprüft ist nur, dass ihr Codebeleg noch steht:
+`git diff --name-only v0.10.1 HEAD -- src tests appinfo` ist leer, der Arbeitsbaum ist sauber,
+und die Änderungen des Plans liegen ausschließlich unter `.planning` (18 Pfade, selbst gezählt
+gegen `ff188d67`). Keine Implementierungsdatei und kein öffentlicher Kommentar wurde angefasst,
+nichts gepostet, nichts committet, kein Container gestartet.
+
+### Die fünf Kommentare, selbst aus der GitHub-API geholt
+
+Abgerufen wurden die fünf Ids einzeln über `repos/.../issues/comments/<id>`, nicht über die
+Zusammenfassung des Ausführers:
+
+| Ziel | Id | Autor | created_at | updated_at | Zeichen | sha256 (12) eigene Messung |
+|------|----|-------|------------|------------|---------|----------------------------|
+| PR 54 | 7810207279 | street1983nk (OWNER) | 2026-12-17T15:03:54Z | gleich created | 333 | c227a298efab |
+| 84 | 7810211725 | street1983nk (OWNER) | 2026-12-17T15:04:02Z | gleich created | 909 | fbd7f6b21933 |
+| 59 | 7810216449 | street1983nk (OWNER) | 2026-12-17T15:04:11Z | gleich created | 317 | 1f52ccb658e5 |
+| 88 | 7810220783 | street1983nk (OWNER) | 2026-12-17T15:04:19Z | gleich created | 604 | 85c36fb40002 |
+| 89 | 7810224492 | street1983nk (OWNER) | 2026-12-17T15:04:26Z | gleich created | 713 | 232c75465eee |
+
+Alle fünf Hashes und alle fünf Zeichenzahlen stimmen mit der Tabelle im Abschnitt "Abschluss
+von 42-13" überein. `updated_at` ist je gleich `created_at`, kein Kommentar ist nachträglich
+bearbeitet worden. Eine Falle dabei, hier benannt, damit sie beim nächsten Mal niemanden
+irreführt: schreibt man den Body unter Git Bash mit `jq -j` in eine Datei, wandelt die
+Textausgabe jedes LF in CRLF, und der einzige mehrzeilige Body (84) hasht dann 9159f60ad448
+statt fbd7f6b21933. Das rohe JSON trägt viermal `\n` und keinmal `\r\n`; mit LF stimmt der Hash
+des Ausführers auf das Zeichen.
+
+Je Ziel steht genau ein Kommentar seit 2026-12-17T00:00:00Z (54=1, 84=1, 59=1, 88=1, 89=1;
+Gesamtzahl der Kommentare je Ziel 11, 1, 4, 2, 2). Kein Ziel ist geschlossen: 84, 59, 88 und 89
+antworten je `state=open` mit `closed_at=null`, und die Ereignisliste dieser vier nennt kein
+`closed`-Ereignis überhaupt. PR 54 trägt `merged=true` mit `merged_at=2026-12-14T17:21:14Z` und
+dem Merge-Commit d8fc506d, also seit dem 14.12. und nicht durch diesen Plan; die Ereignisliste
+bestätigt `merged` und `closed` am 14.12.2026.
+
+Die geposteten Texte sind zeichengleich mit dem Abschnitt "Text (englisch, zum Posten)" der
+fünf Entwürfe im Repo: eigener Vergleich Zeile für Zeile, Unterschied nur die Leerzeile vor dem
+Abschnitt und das Dateiende. Die fünf Bodys sind reines ASCII (eigene Prüfung mit
+Positivkontrolle auf ein gepflanztes U+2014), tragen kein `@`, kein Schließwort vor einer
+Nummer und keine Attributions- oder Session-Zeile. Die Entwurfsänderung des Plans (Commit
+5a585033) liegt um 14:33Z und damit vor dem ersten Posten um 15:03:54Z, der Protokoll-Commit
+af5e381b um 15:06:04Z danach; die Reihenfolge Entwurf, Freigabe, Posten, Protokoll stimmt.
+
+### Jede Sachaussage der fünf Texte gegen den ausgelieferten Stand
+
+Geprüft am Tag `v0.10.1` selbst (`git show v0.10.1:<datei>`), nicht am Arbeitsbaum:
+
+* PR 54: `strings.py:846` trägt die Marke "Allow replacing existing files with an attachment",
+  `config.py:52` den Namen `NC_MCP_FILES_UPDATE_ATTACHMENT`, und `reg_files.py` schaltet den
+  Anhangweg nur zusammen mit `files_update_enabled()`. Die Aussage "together with
+  NC_MCP_FILES_UPDATE" trägt also am Code, nicht nur am CHANGELOG.
+* 84: der zitierte Satz steht wortgleich in `server/__init__.py:68-72` und wortgleich im
+  Vorschlag des Melders (Zeile 15 des Issue-Textes, 307 Zeichen, eigener Abgleich gegen
+  `TOOL_BOUNDARY_SENTENCE` in tests/contract/test_tool_surface.py:1576-1581). "right after the
+  first sentence" hält der Test mit `startswith(first + TOOL_BOUNDARY_SENTENCE)`, "in every
+  switch combination" ist die Parametrisierung über `itertools.product` der fünf Schalter
+  (test_tool_surface.py:1679-1690), die 512er-Grenze die Zusicherung auf :1724.
+* 59: `files.py:464`, `files.py:556` und `notes.py:208` geben den Text unter `text` zurück.
+* 88: `files.py` führt `oaisdmntpreastus2.blob.core.windows.net` im eingebauten Satz,
+  `strings.py:865` die Marke "Extra hosts for ChatGPT attachments", `config.py:53` den Namen
+  `NC_MCP_ATTACHMENT_HOSTS`.
+* 89: `oaisdmntpreastus3...` steht neben Denmark East und East US 2 im selben Satz, die
+  Beschreibung von `files_upload` nennt den Anhangweg (`reg_files.py:186`).
+* "0.10.1 is in the app store now": eigener Abruf der Store-Detailseite, HTTP 200, nennt 0.10.1
+  zwölfmal und 0.10.0 kein einziges Mal.
+
+Eine Aussage trägt nicht in jeder Lesart, siehe Befund E-42-13-01.
+
+### Das Aufräumen, selbst im Dateisystem nachgesehen
+
+Alle fünf Ordner sind weg (`p41-shots`, `p4105-shots`, `p42/shots`, `p42/shots08`,
+`p39sicht/shots`, je `test ! -e` Exit 0 in einem eigenen Lauf). Die Elternverzeichnisse stehen
+und tragen ihre alten Dateien mit ihren alten Zeitstempeln: `p42` 344 Einträge mit 10
+Unterordnern, `p39sicht` 10 Dateien (alle vom 11.12.2026), die Temp-Wurzel 837 Einträge, je mit
+zwei Zählmethoden gemessen. Eine Suche nach Ordnern mit "shots" im Namen findet im Temp-Baum
+nur `screenshots`-Ordner fremder Projekte (deutsche Oberflächenbilder mit Landlock- und
+Jail-Marken, also PII Redaction, nicht der Connector) und keinen Bildordner dieses Projekts
+mehr. Das ausgelieferte Adminbild `docs/screenshots/admin-settings-0.10.1.png` trägt den im
+Vertrag genannten sha256-Anfang `59d5af8668099c8d`. Zuviel gelöscht wurde nichts, und die drei
+Zahlen im Protokoll zu den Elternverzeichnissen sind trotzdem nicht die des Zustands nach der
+Löschung, siehe Befund E-42-13-02.
+
+### Ist `threats_open: 0` jetzt ehrlich, wo kein Eintrag mehr offen ist?
+
+Ja, und anders als im zweiten Lauf ohne Einschränkung an einem Eintrag.
+
+Der zweite Lauf musste die Zahl an vier Stellen relativieren: drei Einträge minderten eine
+Handlung, die noch nicht stattgefunden hatte, und T-42-13-04 beschrieb sogar einen bestehenden
+Zustand, dessen Minderung ausstand. Beides ist erledigt und in diesem Lauf nicht geglaubt,
+sondern nachgemessen worden: die Handlungen haben stattgefunden (fünf Kommentare mit Autor,
+Zeit, Länge und Hash aus der API; kein Ziel geschlossen), und der Zustand ist beendet (fünf
+Ordner im Dateisystem nachweislich weg, Eltern unberührt). Damit beschreiben alle 46 Einträge
+entweder eine Eigenschaft des ausgelieferten Standes oder eine abgeschlossene Handlung mit
+Beleg, und `threats_offen_bis_push` wie `threats_offen_bis_42_13` stehen beide auf 0, ohne dass
+noch etwas hinter einer Nebenzahl wartet.
+
+Zwei Sätze gehören weiter dazu. Erstens bleibt die Form der Zirkularität bestehen, die der
+erste Lauf benannt hat: T-42-09-02 schließt gegen eben diese Zahl. Sie verdeckt jetzt nichts
+mehr, weil beide Nebenzahlen 0 sind, aber die Zahl allein bleibt kein Urteil. Zweitens sagt
+`threats_open: 0` nichts über die offenen LOW-Befunde; die stehen getrennt in `findings_open`
+und heben `block_on: high` nicht.
+
+Zur Einstufung der drei verbliebenen LOW-Befunde: LOW ist bei allen dreien vertretbar.
+C-42-12-03 betrifft die Zählweise eines Geheimnis-Scans, nicht ein Geheimnis; das Ergebnis des
+Scans ist unabhängig geprüft. C-42-12-05 beschreibt den Umfang eines anderen Befundes genauer
+und wirkt nicht im Erzeugnis. B-42-09-02 ist die einzige der drei mit öffentlicher Wirkung, und
+dort gehört ein Satz nachgeschoben, der in der bisherigen Beschreibung fehlt: die
+empfindlichsten der ungepinnten Felder sind nicht die `screenshot`-Einträge, sondern die beiden
+`donation`-Adressen (appinfo/info.xml:160-161, PayPal und Stripe). Eine stille Änderung dort
+leitet Geld um, nicht nur ein Bild. Voraussetzung bleibt Schreibzugriff auf das Repo, also das
+Owner-Konto selbst, und genau deshalb bleibt die Einstufung LOW und die Behebung in 0.10.2
+richtig. Der Satz steht hier, damit der Umfang für 0.10.2 nach Wirkung sortiert wird und nicht
+nach der Reihenfolge im Befundtext.
+
+### Der selbst gemeldete Regelverstoß (`python -`)
+
+Die Darstellung trägt, soweit sie nachprüfbar ist, und der eine Punkt, der sie hätte widerlegen
+können, löst sich.
+
+Nachgeprüft: es läuft heute kein `python.exe` und kein `uv.exe` mehr. Der Arbeitsbaum ist
+sauber, und die Änderungen des Plans liegen ausschließlich unter `.planning` (18 Pfade gegen
+`ff188d67`, darunter keine Datei unter `src`, `tests` oder `appinfo`); gegen den Tag v0.10.1
+ist in `src`, `tests` und `appinfo` nichts geändert. Alle acht Gates haben `exit=0` in ihrer
+eigenen Datei, auch die beiden, die zeitlich im Fenster des Vorfalls liegen (Dateizeit 16:26,
+Löschung 16:12). Ein durch `taskkill` beendeter pytest-Lauf hätte einen Exit-Code ungleich 0
+hinterlassen.
+
+Der Punkt, der zunächst gegen die Darstellung sprach: in den Ausgaben der beiden letzten Gates
+(`pytest-voll` und `collect`) fehlt die Abschlusszeile, während das erste pytest-Gate sie
+trägt. Das sieht aus wie ein abgeschnittener Lauf. Die Ursache ist eine andere und
+reproduzierbar: `addopts` in pyproject.toml:58 enthält bereits `-q`, und beide Gates geben
+zusätzlich `-q` auf der Befehlszeile, also zweimal `-q`; das erste pytest-Gate setzt
+`-o addopts=""` und hat damit nur ein `-q`. Eigene Gegenprobe auf einer einzigen Testdatei: mit
+zwei `-q` fehlt die Zeile "11 tests collected in 0.05s", mit einem `-q` steht sie da, beide
+Male `exit=0`. Der Vorfall hat die Gates also nicht berührt.
+
+Nicht prüfbar sind die beiden Prozessnummern selbst (12384 beendet, 24676 schon weg); dazu gibt
+es kein Artefakt, und das bleibt so. Prüfbar ist, dass nichts Unbeabsichtigtes zurückgeblieben
+ist: keine fremde Datei, kein veränderter Produktcode, keine abgebrochene Messung. "Kein Code
+ausgeführt, keine Datei geändert" ist damit so weit getragen, wie es nachträglich getragen
+werden kann.
+
+### Trägt die Mengenaussage des Gesamtlaufs?
+
+Sie trägt, aber nicht mit der Begründung, die im Protokoll steht, und die Lücke ist in diesem
+Lauf geschlossen worden, nicht zugerechnet.
+
+Der Ausführer hat richtig gehandelt, als er aus der fehlenden Abschlusszeile keine Zahl
+zitierte. Seine Gegenprobe (`collect` 10273 gleich der Summe 10238 passed plus 35 skipped) ist
+aber eine Probe innerhalb eines Umfangs: beide Läufe sehen dieselben Tests, weil `addopts`
+`-m 'not integration and not matrix'` setzt und die Sammelliste ausschließlich Dateien unter
+`tests/unit` (9862 Tests in 192 Dateien) und `tests/contract` (411 in 14 Dateien) nennt. Über
+den Gesamtlauf selbst sagt die Gleichung damit nichts; sie bestätigt den Umfang, nicht seine
+Ausführung.
+
+Deshalb hier eigenständig gezählt, direkt in der Fortschrittsausgabe des Gesamtlaufs: 10238
+Punkte, 35 `s`, 0 `F`, 0 `E`, 0 `x`, letzte Zeile `[100%]`. Summe 10273, genau die Zahl der
+Sammelliste und genau die Summe der Abschlusszeile des ersten pytest-Gates. Eine Falle steckte
+darin: eine Fortschrittszeile ist mitten im Lauf durch die Ausgabe eines Tests zerrissen
+(`MESSWERT kettenbericht_bytes=3641 ids=50`), die 65 Marken davor stehen auf einer Zeile ohne
+Prozentmarke. Wer nur die Zeilen mit Prozentmarke zählt, kommt auf 10208 und meint eine Lücke
+von 65 Tests zu sehen; die gibt es nicht. Der Gesamtlauf ist vollständig und ohne Fehlschlag
+gelaufen.
+
+### Befunde dieses Laufs
+
+| ID | Schwere | Befund | Fundstelle | Status |
+|----|---------|--------|------------|--------|
+| E-42-13-01 | LOW (Formulierung in einer öffentlichen Antwort, kein Codemangel) | Der Kommentar an Issue 84 sagt "the tool list is unchanged". Gegen 0.10.0 gelesen stimmt das nicht: `git diff v0.10.0 v0.10.1 -- src/mcp_connector/server/reg_files.py` kürzt vier Parameterbeschreibungen von `files_upload` und erweitert dessen Docstring, und mit dem neuen Schalter tritt eine zweite Fassung von `files_update` an. Gemeint ist ersichtlich "die Instruktionsänderung lässt die Werkzeugliste unberührt", und genau dieser Satz steht so schon im veröffentlichten CHANGELOG, zwei Punkte vor dem Punkt, der die geänderten Beschreibungen ansagt. Im Kommentar steht er ohne diesen Zusammenhang | Kommentar 7810211725, CHANGELOG.md Abschnitt 0.10.1 "Changed", `git diff v0.10.0 v0.10.1 -- src/mcp_connector/server` | OFFEN als Lehre: Aussagen über "unverändert" in öffentlichen Antworten an ihren Bezugspunkt binden (unverändert gegenüber 0.10.0 oder unverändert durch diese eine Änderung). Eine Korrektur des Kommentars ist nicht empfohlen, der Melder liest ihn im Zusammenhang seiner eigenen Messung |
+| E-42-13-02 | LOW (Belegführung) | Die Zeile `AUFRAEUMEN-GEGENPROBE ... Elternverzeichnisse unberührt (p42 ... 345 Einträge, p39sicht 11, Temp 839)` beschreibt nicht den Zustand nach der Löschung. Selbst gemessen mit zwei Methoden: p42 344, p39sicht 10, Temp 837. Die Unterschiede sind genau die gelöschten Ordner (Temp ohne die zwei Ordner der Wurzel, p39sicht ohne `shots`), die Zahlen stammen also aus der Zählung vor oder zwischen den Löschungen. Die Aussage selbst ist richtig, ihr Beleg belegt sie nicht | raw/42-13-antworten.txt:78 gegen eigene Zählung am 17.12.2026 | OFFEN: die Protokollzeile gehört auf die Zahlen nach der Löschung gebracht oder als Zählung davor gekennzeichnet. Der Auditor ändert kein Protokoll; die gemessenen Zahlen stehen oben in diesem Abschnitt |
+| E-42-13-03 | LOW (Umfang eines künftigen Plans) | Die erweiterte Tabelle für 0.10.2 nennt `documentation` mit "(user, admin, developer)", appinfo/info.xml:125-128 hat nur `user` und `admin`; sie führt `donation` als ein Feld, es sind zwei Einträge (:160 und :161); und sie lässt `author` aus, obwohl der Store ihn öffentlich zeigt und der Nachweis in 42-12 ausdrücklich die Autor-Adresse des Katalogs gegen info.xml geprüft hat | Abschnitt "Erweiterter Umfang für 0.10.2" gegen appinfo/info.xml:9, :125-128, :134-139, :146-147, :160-161 | OFFEN: in die Planung von 0.10.2 übernehmen, keine Wirkung auf 0.10.1 |
+| E-42-13-04 | LOW (Belegführung, in diesem Lauf geschlossen) | `GATE 42-13 collect ... (Gegenprobe zum Gesamtlauf, gleich der Summe 10238 passed + 35 skipped aus unit+contract)` stellt zwei Messungen desselben Umfangs gegenüber und trägt den Gesamtlauf damit nicht; dass beide Umfänge gleich sind, steht nirgends | raw/42-13-antworten.txt:89-90 | CLOSED in diesem Lauf: Umfangsgleichheit belegt (pyproject.toml:58 und die Sammelliste aus 206 Dateien, alle unter tests/unit und tests/contract) und der Gesamtlauf selbst ausgezählt (10238 Punkte, 35 s, 0 F, 0 E, `[100%]`) |
+
+Kein Befund dieses Laufs ist CRIT, HIGH oder MEDIUM; `block_on: high` ist nicht berührt. Mit
+E-42-13-01, E-42-13-02 und E-42-13-03 steht `findings_open.low` auf 6 (B-42-09-02, C-42-12-03,
+C-42-12-05 und diese drei).
+
+### Urteil dieses Laufs
+
+Aus Sicht der Sicherheit darf die Phase 42 abgehakt werden. Alle 46 Registereinträge sind
+geschlossen und je mit Beleg, die vier Einträge von 42-13 in diesem Lauf unabhängig
+nachgemessen; es gibt keine offene CRIT-, HIGH- oder MEDIUM-Feststellung, und die sechs offenen
+LOW-Befunde sind je mit Schwere, Fundstelle und Zielrelease geführt. Was noch offen ist, ist
+keine Sicherheitsfrage, sondern Buchführung: der Push der lokalen Commits, STATE, ROADMAP,
+REQUIREMENTS und der Milestone gehören der Hauptsitzung.
+
+### Was dieser Lauf nicht abdeckt
+
+Die 42 Einträge der Register 42-01 bis 42-12 sind nicht erneut einzeln belegt. Die Gates sind
+nicht erneut gefahren; gelesen sind die Ausgabedateien des Ausführers samt Exit-Zeile, dazu
+eine eigene, sekundenschnelle Gegenprobe zum Verhalten von `-q -q` auf einer einzigen
+Testdatei. Kein Container wurde gestartet, kein fremdes Repo angefasst; geändert ist nur dieser
+Vertrag.
