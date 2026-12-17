@@ -80,3 +80,19 @@ BEFUND 42-13-01 ausserhalb des Auftrags liegen weitere Bilder im Temp: sieben ab
 
 == Abweichung, selbst gemeldet
 ABWEICHUNG 42-13-01 regelverstoss=ja art="python -" zeitpunkt=2026-12-17 nach dem Löschen, vor dem Schließen des Vertrags: in einem Shell-Aufruf stand versehentlich ein nacktes "python -" vor dem eigentlichen sed-Befehl. 42-RULES B verbietet "python -" ausdrücklich. Folge: der Aufruf hing am offenen Eingabekanal und lief in die Hintergrundausführung. Behebung: genau die zwei hängenden Interpreter-Prozesse per Id beendet (12384 beendet, 24676 war schon weg), die laufenden pytest-Prozesse der Gates und die vom Test selbst gestarteten "-c"-Unterprozesse blieben unangetastet. Wirkung auf das Ergebnis: keine, es wurde kein Code ausgeführt und keine Datei geändert; der Verstoß steht hier, weil er stattgefunden hat
+GATE 42-13 pytest-unit-contract exit=0 10238 passed, 35 skipped, 1 warning in 435.97s
+GATE 42-13 budget exit=0 Standard 28 Werkzeuge/19571 Bytes, alle Schalter 35/26394 bei Decke 30000, groesstes files_upload 1398
+GATE 42-13 ruff-check exit=0 All checks passed
+GATE 42-13 ruff-format exit=0 467 files already formatted
+GATE 42-13 pyright exit=0 0 errors, 0 warnings, 0 informations
+GATE 42-13 vulture exit=0 keine Ausgabe
+GATE 42-13 pytest-voll exit=0 keine F- oder E-Marke in der Fortschrittsausgabe, 35 s-Marken; die Abschlusszeile fehlt in dieser Ausgabe, deshalb wird keine Zahl aus ihr zitiert
+GATE 42-13 collect exit=0 10273 Tests in 206 Dateien (Gegenprobe zum Gesamtlauf, gleich der Summe 10238 passed + 35 skipped aus unit+contract)
+WARNUNGEN 42-13 neu=0 art=nur anyio CallSpec2 (bekannt)
+TOOLS 42-13 standard_sha=f372b656012b843fa728452916879fdbc4710d04c40f309c769a10e6fea95342 alle_sha=c012f0af5305ec08757c7121986f77a9e619d12675fddb3d8f5d348c4d32b511 anzahl_standard=28 anzahl_alle=35 gleich_referenz=ja (Referenz seit 42-06, erneut am Draht gemessen)
+DRAHT 42-13 bytes_standard=19571 bytes_alle=26394 groesstes_alle=files_upload:1398 groesstes_standard=files_upload:1398
+KONTROLLE tools_sha gepflanzte_aenderung_erkannt=ja (Arbeitsbaum nach der Kontrolle wieder sauber)
+DIFFBEWEIS 42-13 fremd=0 (git diff --name-only ff188d67 HEAD ergibt die sechs Pfade aus files_modified und die zehn Pflicht-Textkopien nach 42-RULES B; 42-13-SUMMARY.md kommt mit dem Abschluss-Commit dazu; die Entwuerfe zu 84 und 59 sind unveraendert)
+SELBSTPRUEFUNG 42-13 dateien=18 gefunden=18 fehlend=0 commits=3 gefunden=3 kommentare=5 gefunden=5 (Positivkontrollen auf eine erfundene Datei, einen erfundenen Hash und einen um ein Zeichen veraenderten Body melden je "fehlend" bzw. "ungleich")
+SCRATCH 42-13 Bodys, API-Antworten und Kontrolldateien bleiben im Scratchpad dieser Sitzung; keine Token-Datei, kein Geheimnis beruehrt, kein Container gestartet, kein Repo ausser nextcloud-mcp-connector angefasst
+PLAN 42-13 ende commits=5a585033,af5e381b,7ab21171,abschluss=docs(42-13) summary of the replies and the cleanup; alle liegen nur lokal ueber origin/main, ihr Push bleibt beim Owner und der Hauptsitzung datum=2026-12-17

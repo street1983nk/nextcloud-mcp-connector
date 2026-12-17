@@ -109,3 +109,7 @@ SELBSTPRUEFUNG 42-12 dateien=5 gefunden=5 commits=2 gefunden=2 refs=2 gefunden=2
 PLAN 42-12 ende commits=39b372ee,32f1b3c0,abschluss=docs(42-12) summary of the live proofs and the pushed record (dieser Commit, nur .planning, liegt lokal ueber origin/main); gepusht=main und plan/release-0101 bis 32f1b3c0; offen fuer die Hauptsitzung: erneuter Lauf von /gsd:secure-phase 42 (State A), dann 42-13 datum=2026-12-17
 GATE-EINGANG 42-13 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
 PLAN 42-13 start main=ff188d67e19aae933190fb507e3282288213d301 origin_main=32f1b3c0ee66dfd92f3509596e0f61d082ca52c4 ungepusht=3 datum=2026-12-17
+GATE 42-13 alle acht exit=0 (pytest unit+contract 10238 passed 35 skipped, Budget 28/19571 und 35/26394 bei Decke 30000, ruff check und format, pyright 0/0/0, vulture leer, Gesamtlauf ohne F- oder E-Marke mit Gegenprobe 10273 in 206 Dateien); WARNUNGEN 42-13 neu=0; TOOLS 42-13 gleich der Referenz seit 42-06
+DIFFBEWEIS 42-13 fremd=0 (git diff --name-only ff188d67 HEAD: sechs Pfade aus files_modified plus zehn Pflicht-Textkopien nach 42-RULES B)
+SELBSTPRUEFUNG 42-13 dateien=18 gefunden=18 commits=3 gefunden=3 kommentare=5 gefunden=5 (je mit Positivkontrolle)
+PLAN 42-13 ende commits=5a585033,af5e381b,7ab21171,abschluss=docs(42-13) summary of the replies and the cleanup; nichts gepusht, Push bleibt beim Owner und der Hauptsitzung datum=2026-12-17
