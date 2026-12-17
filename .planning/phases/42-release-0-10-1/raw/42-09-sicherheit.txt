@@ -1,0 +1,57 @@
+# Phase 42, Plan 09, Task 1: Sicherheitsvertrag vor dem Push (42-RULES J)
+# Stand main=cc5a7e16, origin/main=2d3f5564, 61 Commits ungepusht, Datum 2026-12-17
+
+== Eingangs-Gate (42-RULES A)
+GATE-EINGANG 42-09 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+QUELLE vertrag40=.planning/phases/40-pr-54-anhang-ersatz-review-und-merge/40-SECURITY.md:5 "threats_open: 0" vertrag41=.planning/phases/41-melder-themen-und-kleine-befunde/41-SECURITY.md:6 "threats_open: 0"
+
+== Register der Phase 42 (aus den threat_model-Blöcken der Pläne 42-01 bis 42-09)
+REGISTER plaene=9 eintraege=32 je_plan=42-01:5,42-02:4,42-03:3,42-04:3,42-05:3,42-06:3,42-07:4,42-08:3,42-09:4
+REGISTER accept=2 (T-42-01-05 und T-42-02-04 laut Plan; T-42-02-04 ist durch FREIGABE 42-02-umfang zu mitigate geworden und belegt, also bleibt genau ein accept: T-42-01-05 = AR-41-03)
+REGISTER offen_bis_push=4 (T-42-09-01 bis T-42-09-04, schließen mit Task 4 dieses Plans)
+
+== Eigene Prüfung der vier LOW-Befunde aus 41-SECURITY.md (Owner-Regel 17.12.: jedem Befund nachgehen)
+# Programm raw/42-09-audit_low.py.txt, Lauf am 2026-12-17 auf cc5a7e16, je ein anderes Muster als die Umsetzung.
+AUDIT L-41-01 grep_muster treffer=0 positivkontrolle=4/4 docstrings_ausgenommen=ja
+AUDIT L-41-01 dateien_mit_nutzersatz=5/5 (caldav 2, carddav 2, dav 8, forms 1, mail 1)
+AUDIT L-41-01 nachlauf: das erste Muster meldete 4 Treffer und die Positivkontrolle STUMM, also war das Muster falsch, nicht das Erzeugnis. Nach der Reparatur (Satzanfang nach Anführungszeichen oder Satzzeichen, Docstring-Blöcke und Kommentare lexikalisch ausgenommen) meldet die Kontrolle 4 von 4 gepflanzten Sätzen und das Erzeugnis 0. Die vier Treffer des ersten Laufs waren Docstrings (oauth/connect.py, exchange_enroll.py, loginflow.py, provider.py), die drei des zweiten Laufs Kommentare (oauth/connections.py, oauth/store.py, tools/chatgpt.py); beide Textarten erreichen kein Modell.
+AUDIT L-41-02 gesamt ip_schreibweisen=18 durchgelassen=0 kontrolle_echter_name_angenommen=ja
+AUDIT L-41-02 orakel=socket.inet_aton und ipaddress.ip_address (nicht die TLD-Regel der Umsetzung); jede der 18 Schreibweisen, die der C-Parser als Adresse annimmt, verwirft parse_attachment_hosts: 127.0.0.1, 127.0x1, 1.2.3.0x4, 0x7f.1, 0177.0.0.1, 10.1, 1.2.3.04, 2130706433, 0x7f000001, 017700000001, 192.168.0.1, 0.0.0.0, 255.255.255.255, 1.1, 3.4.5.6, 127.1, 0177.1, 0xa.0xb.0xc.0xd
+AUDIT L-41-02 gruende: 15 mit "an entry looks like an IP address, only host names are allowed", 3 einteilige (2130706433, 0x7f000001, 017700000001) mit "an entry is not a host name with at least two labels"
+AUDIT L-41-03 faltende_zeichen=1 durchgelassen=0 kontrolle_ascii_angenommen=ja kelvin_im_satz=ja
+AUDIT L-41-03 orakel=Sweep über U+0080 bis U+10FFF nach Zeichen, deren lower() ein ASCII-Buchstabe oder eine ASCII-Ziffer ist (nicht der eine Kelvin-Fall der Umsetzung): genau ein Zeichen fällt darunter, U+212A, und es wird mit dem ASCII-Grund verworfen
+AUDIT L-41-04 n=2000 sekunden=0.000054 bytes=26889 label_pruefungen=0
+AUDIT L-41-04 n=20000 sekunden=0.000488 bytes=288889 label_pruefungen=0
+AUDIT L-41-04 n=200000 sekunden=0.009976 bytes=3088889 label_pruefungen=0
+AUDIT L-41-04 kontrolle_alte_schleife n=20000 sekunden=1.150038 faktor=2355 neu_200000_unter_1s=ja skalierung_2000_zu_200000=185.1
+AUDIT L-41-04 orakel=Wanduhr plus Zähler auf _host_entry_reason, dazu die alte Schleife (Dedup über eine Liste, Grenze danach) als Positivkontrolle im selben Lauf: 20000 Einträge kosten dort 1,15 s gegen 0,000488 s
+AUDIT gesamt L-41-01=geschlossen L-41-02=geschlossen L-41-03=geschlossen L-41-04=geschlossen geschlossen=4/4 exit=0
+TEST 42-09 pytest tests/contract/test_hints_address_the_user.py tests/unit/test_attachment_hosts.py exit=0 passed=168
+FUNDSTELLE L-41-01 tests/contract/test_hints_address_the_user.py:95-107 (open_hints über den Syntaxbaum), :125-131 test_the_check_reports_a_planted_hint, :150-161 test_every_exception_still_exists
+FUNDSTELLE L-41-02 src/mcp_connector/config.py:812-813 (letztes Label muss mit einem Buchstaben beginnen), _HOST_LETTER :779
+FUNDSTELLE L-41-03 src/mcp_connector/config.py:836-838 (isascii auf dem getrimmten Rohwert :836, Ablehnung :837, .lower() erst :838), zweite Linie :793
+FUNDSTELLE L-41-04 src/mcp_connector/config.py:830 (set), :839-842 (Dedup über das set), :843-844 (20er-Grenze in der Schleife), :845-848 (Label-Prüfung erst danach)
+
+== Eigene Nachmessung der Entwürfe (T-42-06-02)
+ENTWUERFE dateien=7 (42-06-antwort-59/84/88/89/pr54.md, 42-06-pr-text.md, 42-06-release-notes.md) claude=0 session=0 trailer=0 closes_woerter=0 dash=0 kontrolle=meldet (Positivkontrolle der Dash-Suche mit gepflanztem U+2014)
+
+== Weitere Gegenproben dieses Vertrags
+GEGENPROBE bilder git ls-files des Phasenordners ohne .md und .txt = 0 Dateien
+GEGENPROBE docker laufende_container=0 (docker ps)
+GEGENPROBE vertraege grep "^threats_open: 0" 40-SECURITY.md:5 exit=0, 41-SECURITY.md:6 exit=0, Scratch-Kopie mit threats_open: 1 exit=1
+
+== Befund zur CI auf origin/main (eigene Messung, ein einziger Abruf)
+CI-BEFUND lauf=49763367203 sha=2d3f556489e37e3599dd066dbe2cc47966637d9b conclusion=failure job_integration=failure job_unit=success job_exapp=success job_image=success job_canary-nc35=success titel="docs(41-04): requirements FIX-02 and FIX-03 complete, state on plan 4..." erstellt=2026-12-16T09:23:56Z
+CI-BEFUND tests=tests/integration/test_files_roundtrip.py::test_read_then_update_round_trip_uses_the_returned_etag (ConflictError, die Datei habe sich vor dem Update geändert), ::test_update_attachment_replaces_a_binary_and_guards_with_the_download_etag (Erwartungsmuster traf nicht)
+CI-URSACHE gemessen: die Sekunden-Sperre aus 41-03 liegt BEREITS auf origin/main (git show origin/main:src/mcp_connector/tools/files.py | grep -c _changed_this_second = 3, gleich main). Die Annahme der Hauptsitzung, die Mitigation aus Phase 41 stecke in den ungepushten Commits, trifft so nicht zu: gepusht ist die Sperre, ungepusht ist die Anpassung der beiden Integrationstests an sie (Commit a70ca9a3 "test(41-05): count every file of the round trip run and remove the docx it leaves behind", git log origin/main..main -- tests/integration/test_files_roundtrip.py). Der Commit fügt in beiden Tests ein "await asyncio.sleep(1.1)" mit Begründung "plan 41-03" ein (tests/integration/test_files_roundtrip.py:303-305 und :419-421); im zweiten Test wartet er vor den beiden Ablehnungen, deren zweite auf "not a Word" prüft (:441), was unter der Sekunden-Sperre nie eintritt.
+CI-OFFEN Status: Ursache gelesen, Behebung NICHT belegt. Der Beleg kommt erst aus der CI des Zweiges plan/release-0101 (Task 4 dieses Plans, Zeilen CI <job> und CI_SHA). Bis dahin bleibt dieser Punkt offen und wird nicht als geschlossen geführt.
+
+== Sichtprüfung der Verträge 40 und 41 gegen den heutigen Code
+VERTRAG phase=40 threats_open=0 audited_head=14ab895d6cc169a706ceaaeaca45a341c1bbba8b code_seit_audit=geaendert:src/mcp_connector/tools/files.py beleg_aenderung=56bb1d91 (41-05, Anhang-Hosts) und fd699f11 (42-07, Fehlertext der Anhangquelle); tools/attachment_type.py unverändert seit dem Merge d8fc506d
+VERTRAG phase=41 threats_open=0 audited_head=aba21330 code_seit_audit=geaendert:src/mcp_connector/config.py,src/mcp_connector/nextcloud/clients/caldav.py,carddav.py,dav.py,forms.py,mail.py,src/mcp_connector/tools/chatgpt.py,src/mcp_connector/tools/files.py,src/mcp_connector/tools/forms.py beleg_aenderung=3a78cf2f (42-01, Parser), 98dd58d5 (42-02, Hinweise), fd699f11 (42-07, Fehlertext)
+
+== Zusammenfassung
+SICHERHEIT threats=32 closed=28 open=0 offen_bis_push=4
+SICHERHEIT low_befunde=4 geschlossen=4 offen=0 akzeptiert=0 (L-41-01 bis L-41-04, je Fundstelle und Beleg im Vertrag)
+SICHERHEIT akzeptierte_risiken=1 (AR-41-03, in 42-03 dokumentiert; T-42-01-05 ist derselbe Sachverhalt)
+SICHERHEIT offene_punkte=1 (CI-OFFEN, Beleg erst aus der CI des Release-Zweiges)

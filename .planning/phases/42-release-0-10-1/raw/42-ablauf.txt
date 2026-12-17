@@ -34,3 +34,11 @@ DIFFBEWEIS 42-08 fremd=0 (ausser 16 Pflicht-Textkopien der eigenen Programme, de
 PLAN 42-08 checkpoint main_vor_abschluss=9f1823fa commits=9f1823fa offen=FREIGABE volltest-nc35 und FREIGABE volltest (gemeinsame Sichtpruefung mit dem Owner, NC35 laeuft) gepusht=nein datum=2026-12-16
 FREIGABE-EINTRAG 42-08 volltest-nc35 antwort=abgenommen, volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-16
 PLAN 42-08 ende main_vor_abschluss=74478bda commits=9f1823fa,3515759c,74478bda,abschluss=docs(42-08) full test on nextcloud 35 and owner acceptance (dieser Commit) nc35=gestoppt docker_ende_eigene=0 gepusht=nein datum=2026-12-16
+GATE-EINGANG 42-09 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-09 start main=cc5a7e1649cf3f2840c81f62cf7fa44efdd1823b origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=61 datum=2026-12-17
+UMLAUT 42-SECURITY.md geprueft=102 fehler=0 (Fundstellen sind ASCII-Protokollmarker aus zitierten Zeilen (oeffnen, geloescht, groesstes, gruen, unveraendert, pruefung, rueckbau, buendel, woerter, sichtpruefung, Grenzfaelle), englische Woerter, ein Hexwert oder echte deutsche Woerter wie dass, muss, bewusst, Prozess, Aussage)
+UMLAUT raw/42-09-sicherheit.txt geprueft=41 fehler=0 (gleiche Arten, dazu die Marker der AUDIT-Zeilen)
+DASH 42-09 dateien=42-SECURITY.md,raw/42-09-sicherheit.txt,raw/42-09-audit_low.py.txt,raw/42-09-tocrlf.py.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+GATE 42-09 task1 keine Code-Gates noetig (kein Pfad unter src, tests, scripts, docs, appinfo, README*, CHANGELOG*; nur .planning); gelaufen sind die Pruefungen des Vertrags: pytest tests/contract/test_hints_address_the_user.py tests/unit/test_attachment_hosts.py exit=0 passed=168 und das Auditprogramm exit=0
+DIFFBEWEIS 42-09 task1 fremd=0 (ausser zwei Pflicht-Textkopien der eigenen Programme nach 42-RULES B: raw/42-09-audit_low.py.txt und raw/42-09-tocrlf.py.txt, in files_modified des Plans nicht genannt)
+PLAN 42-09 checkpoint main_vor_abschluss=cc5a7e16 commits=dieser Commit "docs(42-09): security contract before the push" offen=Task 2 (die Hauptsitzung fuehrt /gsd:secure-phase 42 aus), danach Task 3 (FREIGABE push-branch) und Task 4 (Push, PR, CI) gepusht=nein datum=2026-12-17

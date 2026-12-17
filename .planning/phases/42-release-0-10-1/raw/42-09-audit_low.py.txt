@@ -1,0 +1,289 @@
+"""Audit of the four LOW findings L-41-01 to L-41-04 for 42-SECURITY.md.
+
+Each check uses a pattern other than the one the fix was written in:
+
+*   L-41-02: the oracle is ``socket.inet_aton``/``ipaddress``, not the TLD rule. Every
+    value a C IPv4 parser accepts has to be refused with the IP reason.
+*   L-41-03: the oracle is a sweep over all code points whose ``lower()`` folds into
+    ASCII, not the single KELVIN SIGN of the finding.
+*   L-41-04: the oracle is wall clock scaling plus a call counter on the label check,
+    and the old quadratic loop is run next to it as a positive control.
+*   L-41-01: the oracle is a regular expression over the source text, not the syntax
+    tree of the contract test.
+
+Run: uv run --no-sync python audit_low.py
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+import socket
+import sys
+import time
+from pathlib import Path
+
+from mcp_connector import config
+
+REPO = Path(__file__).resolve()
+SRC = Path("src/mcp_connector")
+
+OUT: list[str] = []
+
+
+def say(line: str) -> None:
+    OUT.append(line)
+    print(line)
+
+
+# ---------------------------------------------------------------- L-41-02
+def check_l4102() -> bool:
+    spellings = [
+        "127.0.0.1",
+        "127.0x1",
+        "1.2.3.0x4",
+        "0x7f.1",
+        "0177.0.0.1",
+        "10.1",
+        "1.2.3.04",
+        "2130706433",
+        "0x7f000001",
+        "017700000001",
+        "192.168.0.1",
+        "0.0.0.0",
+        "255.255.255.255",
+        "1.1",
+        "3.4.5.6",
+        "127.1",
+        "0177.1",
+        "0xa.0xb.0xc.0xd",
+    ]
+    bad = 0
+    accepted_by_c = 0
+    for value in spellings:
+        try:
+            socket.inet_aton(value)
+            is_ip = True
+        except OSError:
+            is_ip = False
+        if not is_ip:
+            try:
+                ipaddress.ip_address(value)
+                is_ip = True
+            except ValueError:
+                is_ip = False
+        hosts, reason = config.parse_attachment_hosts(value)
+        if is_ip:
+            accepted_by_c += 1
+            ok = not hosts and reason is not None
+            if not ok:
+                bad += 1
+            say(
+                f"AUDIT L-41-02 wert={value} inet_aton=ja parser_verworfen="
+                f"{'ja' if ok else 'nein'} grund='{reason}'"
+            )
+        else:
+            say(f"AUDIT L-41-02 wert={value} inet_aton=nein parser_hosts={len(hosts)}")
+    # positive control: a real host name the C parser refuses stays accepted
+    hosts, reason = config.parse_attachment_hosts("files.example.co")
+    control = hosts == frozenset({"files.example.co"}) and reason is None
+    say(
+        f"AUDIT L-41-02 gesamt ip_schreibweisen={accepted_by_c} durchgelassen={bad} "
+        f"kontrolle_echter_name_angenommen={'ja' if control else 'nein'}"
+    )
+    return bad == 0 and control
+
+
+# ---------------------------------------------------------------- L-41-03
+def check_l4103() -> bool:
+    folding: list[int] = []
+    for cp in range(0x80, 0x11000):
+        ch = chr(cp)
+        low = ch.lower()
+        if low.isascii() and low.isalnum():
+            folding.append(cp)
+    bad = 0
+    for cp in folding:
+        value = chr(cp) + "evil.example.com"
+        hosts, reason = config.parse_attachment_hosts(value)
+        if hosts or reason != "an entry contains a character outside ASCII":
+            bad += 1
+            say(f"AUDIT L-41-03 durchgelassen cp=U+{cp:04X} hosts={sorted(hosts)} grund='{reason}'")
+    hosts, reason = config.parse_attachment_hosts("kevil.example.com")
+    control = hosts == frozenset({"kevil.example.com"}) and reason is None
+    say(
+        f"AUDIT L-41-03 faltende_zeichen={len(folding)} durchgelassen={bad} "
+        f"kontrolle_ascii_angenommen={'ja' if control else 'nein'} "
+        f"kelvin_im_satz={'ja' if 0x212A in folding else 'nein'}"
+    )
+    return bad == 0 and control and 0x212A in folding
+
+
+# ---------------------------------------------------------------- L-41-04
+def _old_parse(raw: str) -> tuple[frozenset[str], str | None]:
+    """The loop as 41-SECURITY.md described it: dedup over a list, limit afterwards."""
+    entries: list[str] = []
+    for part in (raw or "").split(","):
+        entry = part.strip().lower()
+        if entry and entry not in entries:
+            entries.append(entry)
+    if len(entries) > config.MAX_ATTACHMENT_HOSTS:
+        return frozenset(), f"more than {config.MAX_ATTACHMENT_HOSTS} entries"
+    return frozenset(entries), None
+
+
+def check_l4104() -> bool:
+    calls = {"n": 0}
+    real = config._host_entry_reason
+
+    def counting(entry: str) -> str | None:
+        calls["n"] += 1
+        return real(entry)
+
+    config._host_entry_reason = counting  # type: ignore[assignment]
+    try:
+        times: dict[int, float] = {}
+        for n in (2000, 20000, 200000):
+            value = ",".join(f"h{i}.example" for i in range(n))
+            calls["n"] = 0
+            start = time.perf_counter()
+            hosts, reason = config.parse_attachment_hosts(value)
+            times[n] = time.perf_counter() - start
+            say(
+                f"AUDIT L-41-04 n={n} sekunden={times[n]:.6f} bytes={len(value)} "
+                f"label_pruefungen={calls['n']} hosts={len(hosts)} grund='{reason}'"
+            )
+    finally:
+        config._host_entry_reason = real  # type: ignore[assignment]
+    value = ",".join(f"h{i}.example" for i in range(20000))
+    start = time.perf_counter()
+    _old_parse(value)
+    old = time.perf_counter() - start
+    faktor = old / times[20000] if times[20000] else float("inf")
+    linear = times[200000] < 1.0
+    skaliert = times[200000] / times[2000] if times[2000] else float("inf")
+    say(
+        f"AUDIT L-41-04 kontrolle_alte_schleife n=20000 sekunden={old:.6f} "
+        f"faktor={faktor:.0f} neu_200000_unter_1s={'ja' if linear else 'nein'} "
+        f"skalierung_2000_zu_200000={skaliert:.1f}"
+    )
+    return linear and old > times[20000] * 10
+
+
+# ---------------------------------------------------------------- L-41-01
+#: A sentence start inside a one line string literal, read lexically, not as a syntax tree.
+_OPEN_IMPERATIVE = re.compile(
+    r"""(?:["'(]|[.;:!?]\s)\s*(?:Open\b(?!Document)|Check\b[^"']*?\bin (?:the )?Nextcloud\b)"""
+)
+_PLACE_WORDS = re.compile(r"web interface|in a browser")
+
+
+def _code_lines(text: str) -> list[tuple[int, str]]:
+    """Every line outside a triple quoted block: docstrings never reach a model."""
+    lines: list[tuple[int, str]] = []
+    inside: str | None = None
+    for num, line in enumerate(text.splitlines(), 1):
+        rest = line
+        was_inside = inside is not None
+        while True:
+            if inside is None:
+                hit = min(
+                    (rest.find(q) for q in ('"""', "'''") if rest.find(q) >= 0),
+                    default=-1,
+                )
+                if hit < 0:
+                    break
+                inside = rest[hit : hit + 3]
+                rest = rest[hit + 3 :]
+            else:
+                hit = rest.find(inside)
+                if hit < 0:
+                    rest = ""
+                    break
+                rest = rest[hit + 3 :]
+                inside = None
+        if not was_inside and inside is None and '"""' not in line and "'''" not in line:
+            lines.append((num, _without_comment(line)))
+    return lines
+
+
+def _without_comment(line: str) -> str:
+    """The line without a trailing comment: a comment is developer text too."""
+    quote: str | None = None
+    for index, char in enumerate(line):
+        if quote is None:
+            if char in "\"'":
+                quote = char
+            elif char == "#":
+                return line[:index]
+        elif char == quote and (index == 0 or line[index - 1] != "\\"):
+            quote = None
+    return line
+_PLACES = {
+    "nextcloud/clients/caldav.py": "no calendar",
+    "nextcloud/clients/carddav.py": "no address book",
+    "nextcloud/clients/dav.py": "check the path",
+    "nextcloud/clients/forms.py": "unfinished form",
+    "nextcloud/clients/mail.py": "mail account",
+}
+
+
+def check_l4101() -> bool:
+    hits = 0
+    for path in sorted(SRC.rglob("*.py")):
+        rel = path.relative_to(SRC).as_posix()
+        if rel == "exapp/ui/strings.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for num, line in _code_lines(text):
+            if "Do not open the Nextcloud web interface" in line:
+                continue
+            if "OpenDocument" in line:
+                continue
+            if _OPEN_IMPERATIVE.search(line) or _PLACE_WORDS.search(line):
+                hits += 1
+                say(f"AUDIT L-41-01 treffer {rel}:{num}: {line.strip()[:110]}")
+    controls = [
+        'raise E(hint="Open the Files app in Nextcloud.")',
+        'X = "Gone. Check the share permissions of the file in Nextcloud."',
+        'X = f"Read {link} in a browser."',
+        'X = "Check the path in the Nextcloud web interface and try again."',
+    ]
+    gemeldet = sum(
+        1 for c in controls if _OPEN_IMPERATIVE.search(c) or _PLACE_WORDS.search(c)
+    )
+    control = gemeldet == len(controls)
+    say(
+        f"AUDIT L-41-01 grep_muster treffer={hits} "
+        f"positivkontrolle={gemeldet}/{len(controls)} docstrings_ausgenommen=ja"
+    )
+    # the seven places of the finding now speak about the user
+    ok_places = 0
+    for rel in _PLACES:
+        text = (SRC / rel).read_text(encoding="utf-8")
+        asks = text.count("Ask the user") + text.count("The user ")
+        say(f"AUDIT L-41-01 datei={rel} nutzer_saetze={asks}")
+        if asks:
+            ok_places += 1
+    say(f"AUDIT L-41-01 dateien_mit_nutzersatz={ok_places}/{len(_PLACES)}")
+    return hits == 0 and control and ok_places == len(_PLACES)
+
+
+def main() -> int:
+    results = {
+        "L-41-01": check_l4101(),
+        "L-41-02": check_l4102(),
+        "L-41-03": check_l4103(),
+        "L-41-04": check_l4104(),
+    }
+    geschlossen = sum(1 for v in results.values() if v)
+    say(
+        "AUDIT gesamt "
+        + " ".join(f"{k}={'geschlossen' if v else 'OFFEN'}" for k, v in results.items())
+        + f" geschlossen={geschlossen}/4"
+    )
+    return 0 if geschlossen == 4 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
