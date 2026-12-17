@@ -110,3 +110,13 @@ Keine.
 ## Threat Flags
 
 Keine neue Flaeche ueber die im Vertrag benannten hinaus (B-42-09-01 geschlossen, B-42-09-02 offen bis 0.10.2).
+
+## Self-Check: PASSED
+
+Dateien vorhanden: 42-SECURITY.md, 42-09-SUMMARY.md, raw/42-09-sicherheit.txt, raw/42-09-push.txt und die fuenf Pflicht-Textkopien (audit_low, tocrlf, png_check, patch_sicherheit, patch_prtext, dazu insert_block).
+
+Commits im Log: 5dec18cf, 7dacc39f, bc8320a2, 15d625f4, cdf7875e, 3036cd17 (dieser).
+
+Zweig und PR gegengeprueft: origin/plan/release-0101 = cdf7875e77abfca9a393eada641a1ea3aaf7ed1a, origin/main unveraendert auf 2d3f5564, PR 90 draft=ja base=main head=plan/release-0101. CI_SHA gleich dem Zweigkopf, acht von acht Jobs success.
+
+Hinweis zum lokalen Zustand: durch `git push -u` (laut interfaces-Block des Plans) verfolgt der lokale Zweig main jetzt origin/plan/release-0101. Die Gates vergleichen ausdruecklich gegen origin/main; 42-10 setzt die Verfolgung nach dem Fast-Forward zurueck.
