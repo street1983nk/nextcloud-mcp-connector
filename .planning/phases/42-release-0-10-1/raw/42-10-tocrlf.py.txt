@@ -1,0 +1,38 @@
+"""Plan 42-10: write a text file with CRLF, or append CRLF lines to one.
+
+Usage:
+    tocrlf.py copy <src> <dst>
+    tocrlf.py append <dst> <lines-file>
+"""
+
+import sys
+from pathlib import Path
+
+
+def as_crlf(data: bytes) -> bytes:
+    return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def main() -> int:
+    mode = sys.argv[1]
+    if mode == "copy":
+        src, dst = Path(sys.argv[2]), Path(sys.argv[3])
+        data = as_crlf(src.read_bytes())
+        dst.write_bytes(data)
+        print(f"copy {dst.name} bytes={len(data)}")
+        return 0
+    if mode == "append":
+        dst, lines = Path(sys.argv[2]), Path(sys.argv[3])
+        old = dst.read_bytes()
+        if old and not old.endswith(b"\n"):
+            old += b"\r\n"
+        new = old + as_crlf(lines.read_bytes())
+        dst.write_bytes(new)
+        print(f"append {dst.name} bytes={len(new)} angehaengt={len(new) - len(old)}")
+        return 0
+    print(f"unknown mode: {mode}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

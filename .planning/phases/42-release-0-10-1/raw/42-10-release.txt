@@ -1,0 +1,51 @@
+# Phase 42, Plan 10: Datum, Fast-Forward von main, CI auf main, Tag v0.10.1, release-Workflow
+# Stand bei Planbeginn: main=96cd6f1b, origin/main=2d3f5564, origin/plan/release-0101=cdf7875e, Datum 2026-12-17
+
+== Eingangs-Gate (42-RULES A)
+GATE-EINGANG 42-10 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+QUELLE-VERTRAEGE 40-SECURITY.md:5 "threats_open: 0", 41-SECURITY.md:6 "threats_open: 0", 42-SECURITY.md:6 "threats_open: 0"; Positivkontrolle auf einer Scratch-Kopie mit "threats_open: 1" meldet offen (exit=1)
+PLAN 42-10 start main=96cd6f1bcb4ddcab7c5b673152919fe9f32553ca origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b ungepusht=72 datum=2026-12-17
+
+== Task 1: Datum des 0.10.1-Blocks in allen drei CHANGELOGs
+DATUM changelog=2026-12-16 heute=2026-12-17 gleich=angepasst
+DATUM-BELEG vorher je eine Zeile "## [0.10.1] - 2026-12-16" in CHANGELOG.md:14, CHANGELOG.de.md:15, CHANGELOG.fr.md:16; nachher dieselben Zeilen als "## [0.10.1] - 2026-12-17" (mit grep -nF wiederauffindbar)
+DATUM-COMMIT 0da67871bd6c135683ec03e848972d88b53ba7d0 "docs(42-10): date of the 0.10.1 changelog block" dateien=3 zeilen=+3/-3 autor=street1983nk committer=street1983nk trailer=0 schliesswoerter=0
+DATUM-DIFF git diff -U0 cdf7875e main -- CHANGELOG.md CHANGELOG.de.md CHANGELOG.fr.md: entfernt=3 hinzugefuegt=3 andere_zeilen=0, also je Datei genau eine entfernte und eine hinzugefuegte Kopfzeile
+DATUM-BYTES CRLF erhalten (file meldet weiter "with CRLF line terminators"), bytes_vorher=bytes_nachher je Datei: CHANGELOG.md 90407, CHANGELOG.de.md 24852, CHANGELOG.fr.md 26387; Ersetzung auf Byte-Ebene mit dem Programm raw/42-10-datum.py.txt, kein sed -i
+DATUM-KONTROLLE Positivkontrolle auf einer Scratch-Kopie mit zwei gepflanzten Kopfzeilen: das Programm meldet "erwartet genau einen Treffer, gefunden 2", schreibt nichts und endet mit exit=1
+DASH 42-10 task1 dateien=CHANGELOG.md,CHANGELOG.de.md,CHANGELOG.fr.md treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+UMLAUT 42-10 task1 geaenderte_zeilen=3 fundstellen=0 fehler=0 (die drei Kopfzeilen sind reines ASCII)
+
+== Gates vor dem Datums-Commit (42-RULES C, alle Ausgaben in $S42)
+GATE 42-10 pytest-unit-contract exit=0 passed=10238 skipped=35 failed=0 (Schlusszeile "10238 passed, 35 skipped, 1 warning in 419.88s")
+GATE 42-10 budget exit=0 standard=28 bytes_standard=19571 alle=35 bytes_alle=26394 groesstes=files_upload:1398 budget_bytes=30000 (gleich der Referenzzeile BUDGET in raw/42-01-parser.txt:3)
+GATE 42-10 ruff-check exit=0 "All checks passed!"
+GATE 42-10 ruff-format exit=0 "467 files already formatted"
+GATE 42-10 pyright exit=0 "0 errors, 0 warnings, 0 informations"
+GATE 42-10 vulture exit=0 (keine Ausgabe)
+GATE 42-10 pytest-gesamt exit=0 passed=10238 skipped=35 failed=0 summe=10273; die Schlusszeile fehlt in dieser Ausgabe (bekanntes Verhalten, vgl. raw/39-10-release.txt:3), gezaehlt aus den Fortschrittszeichen mit raw/42-10-zaehle.py.txt
+GATE-GEGENPROBE 42-10 pytest --collect-only -q dateien=206 tests=10273, gleich der Summe des Gesamtlaufs (ABGLEICH gleich=ja); Positivkontrolle des Zaehlprogramms gegen die Gate-1-Ausgabe, deren Schlusszeile dieselben Zahlen nennt
+WARNUNGEN 42-10 neu=0 art=nur anyio CallSpec2 (bekannt)
+
+== Voraussetzungen fuer die Owner-Frage merge-main (gemessen am 2026-12-17)
+VORAUS ci_pr_final_gruen=ja ci_sha=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
+VORAUS threats_open=0 secure_phase=2026-12-17
+VORAUS status_sauber=ja
+VORAUS main_hinter_origin_main=0
+VORAUS ueber_ci_nur_planung=ja-plus-datum
+VORAUS-QUELLE ci_pr_final_gruen=raw/42-09-push.txt:39 bis 46 (acht Zeilen "CI <job> conclusion=success ... final=ja"), ci_sha=raw/42-09-push.txt:48 "CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a", threats_open=42-SECURITY.md:6 "threats_open: 0", secure_phase=raw/42-freigaben.txt:16 "FREIGABE secure-phase antwort=threats_open=0 lauf=2026-12-17 datum=2026-12-17"
+VORAUS-DETAIL main=0da67871bd6c135683ec03e848972d88b53ba7d0 (nach dem Datums-Commit), origin/main=2d3f556489e37e3599dd066dbe2cc47966637d9b, origin/plan/release-0101=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a, ungepusht=73, dahinter=0
+VORAUS-DIFF git diff --name-only cdf7875e main ohne .planning ergibt genau CHANGELOG.de.md, CHANGELOG.fr.md, CHANGELOG.md (der Datums-Commit), sonst nichts
+PRUEFUNG vor=push-main-vorschau bereich=origin/main..main commits=73 autor_committer_fremd=0 trailer=0 closes_woerter=0
+PRUEFUNG-DETAIL git log --format='%an <%ae>|%cn <%ce>' liefert genau eine Paarung "street1983nk <k.cherif@outlook.de>"; Suchen gegen Co-Authored-By, Claude-Session, Assisted-by, Signed-off-by, Generated with = 0 Zeilen, gegen claude|session_|anthropic = 0 Zeilen, gegen (close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9] = 0 Zeilen; Positivkontrollen auf gepflanzte Zeilen "closes #42" und "Claude-Session: https://example" melden je 1 Treffer
+PRUEFUNG-HINWEIS die verbindliche Zeile PRUEFUNG vor=push-main wird unmittelbar vor dem Push erneut gemessen; weicht sie ab, wird nicht gepusht
+PR nummer=90 state=OPEN draft=ja base=main head=plan/release-0101 headRefOid=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a titel="Release 0.10.1"
+
+== Store-Hauptbild: Lage vor dem Fast-Forward
+BILD-VORHER connections-0101.png http=404 auf raw.githubusercontent.com/.../main/docs/screenshots/connections-0101.png (die Datei liegt erst im Release-Stand, noch nicht auf main)
+BILD-VORHER connections-page-v2.png http=200 auf demselben Weg
+BILD-HINWEIS der 200-Beleg fuer beide <screenshot>-URLs aus appinfo/info.xml:146 und :147 wird nach dem Fast-Forward und vor dem Tag gemessen (Runbook docs/store-submission.md, Zeile zu den zwei <screenshot>-Elementen)
+
+== Offene Entscheidung des Owners
+FRAGE merge-main gestellt=2026-12-17 beantwortet=noch nicht (Vorlage an den Owner ueber die Hauptsitzung)
+PROTOKOLL-COMMIT "docs(42-10): changelog date and the prerequisites of the fast-forward" traegt diese Datei, raw/42-ablauf.txt und die vier Textkopien der Pruefprogramme (42-RULES B); nach ihm steht main zwei Commits ueber 96cd6f1b und 74 Commits ueber origin/main, und git diff --name-only cdf7875e main ohne .planning bleibt genau CHANGELOG.de.md, CHANGELOG.fr.md, CHANGELOG.md. Sein eigener SHA wird in Task 2 zusammen mit der Owner-Antwort nachgetragen, weil ein Commit seinen eigenen Namen nicht tragen kann.

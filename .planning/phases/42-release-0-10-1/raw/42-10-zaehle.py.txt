@@ -1,0 +1,43 @@
+"""Zaehlt Gate 7: Ergebnisse aus den Fortschrittszeichen und die Summe des Sammellaufs.
+
+Aufruf: zaehle.py <gesamtlauf.txt> <collect.txt>
+Die Schlusszeile "N passed, M skipped" fehlt im Gesamtlauf (bekanntes Verhalten,
+vgl. raw/39-10-release.txt Zeile 3), deshalb werden die Zeichen gezaehlt.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+gesamt = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+collect = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
+
+zeichen = {".": 0, "s": 0, "F": 0, "E": 0, "x": 0, "X": 0}
+muster = re.compile(r"^([.sFExX]+)\s*(?:\[\s*\d+%\])?\s*$")
+for zeile in gesamt.splitlines():
+    treffer = muster.match(zeile)
+    if treffer:
+        for z in treffer.group(1):
+            zeichen[z] += 1
+summe = sum(zeichen.values())
+print(
+    "GESAMTLAUF passed={} skipped={} failed={} error={} xfail={} xpass={} summe={}".format(
+        zeichen["."],
+        zeichen["s"],
+        zeichen["F"],
+        zeichen["E"],
+        zeichen["x"],
+        zeichen["X"],
+        summe,
+    )
+)
+
+gesammelt = 0
+dateien = 0
+for zeile in collect.splitlines():
+    treffer = re.match(r"^(tests/\S+): (\d+)$", zeile)
+    if treffer:
+        gesammelt += int(treffer.group(2))
+        dateien += 1
+print(f"COLLECT dateien={dateien} tests={gesammelt}")
+print(f"ABGLEICH gleich={'ja' if gesammelt == summe else 'nein'}")

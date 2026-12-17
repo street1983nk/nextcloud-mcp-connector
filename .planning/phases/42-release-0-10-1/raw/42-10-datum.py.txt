@@ -1,0 +1,50 @@
+"""Setzt das Datum der 0.10.1-Kopfzeile in den drei CHANGELOGs auf Byte-Ebene.
+
+Aufruf: datum.py <modus:pruefen|setzen> <altes-datum> <neues-datum> <datei> [...]
+Arbeitet auf Bytes, erhaelt CRLF, erlaubt genau einen Treffer je Datei und
+belegt, dass sich ausser dieser einen Zeile nichts aendert.
+"""
+
+import sys
+from pathlib import Path
+
+modus, alt, neu = sys.argv[1], sys.argv[2], sys.argv[3]
+dateien = sys.argv[4:]
+if modus not in ("pruefen", "setzen"):
+    raise SystemExit("modus muss pruefen oder setzen sein")
+
+kopf_alt = f"## [0.10.1] - {alt}\r\n".encode("ascii")
+kopf_neu = f"## [0.10.1] - {neu}\r\n".encode("ascii")
+fehler = 0
+for name in dateien:
+    pfad = Path(name)
+    roh = pfad.read_bytes()
+    treffer = roh.count(kopf_alt)
+    schon = roh.count(kopf_neu)
+    print(f"DATEI {name} bytes={len(roh)} treffer_alt={treffer} treffer_neu={schon}")
+    if treffer != 1:
+        print(f"FEHLER {name} erwartet genau einen Treffer, gefunden {treffer}")
+        fehler += 1
+        continue
+    if modus == "setzen":
+        ersetzt = roh.replace(kopf_alt, kopf_neu, 1)
+        # Gegenprobe: gleiche Laenge, genau eine abweichende Zeile
+        alte_zeilen = roh.split(b"\r\n")
+        neue_zeilen = ersetzt.split(b"\r\n")
+        abweichung = [
+            i for i, (a, b) in enumerate(zip(alte_zeilen, neue_zeilen)) if a != b
+        ]
+        print(
+            f"GEGENPROBE {name} bytes_vorher={len(roh)} bytes_nachher={len(ersetzt)} "
+            f"zeilen_vorher={len(alte_zeilen)} zeilen_nachher={len(neue_zeilen)} "
+            f"abweichende_zeilen={len(abweichung)} index={abweichung}"
+        )
+        if len(abweichung) != 1 or len(alte_zeilen) != len(neue_zeilen):
+            print(f"FEHLER {name} unerwartete Abweichung, nichts geschrieben")
+            fehler += 1
+            continue
+        pfad.write_bytes(ersetzt)
+        print(f"GESCHRIEBEN {name} zeile={abweichung[0] + 1} neu={kopf_neu!r}")
+
+print(f"ERGEBNIS modus={modus} dateien={len(dateien)} fehler={fehler}")
+raise SystemExit(1 if fehler else 0)
