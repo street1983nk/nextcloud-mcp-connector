@@ -1,0 +1,19 @@
+# Phase 42, Plan 11: Signatur ueber das heruntergeladene Asset und Store-Einreichung 0.10.1
+# Stand bei Planbeginn: main=cbbeaa88, origin/main=37d32e6d, Tag v0.10.1 auf 37d32e6d (leichtgewichtig), Datum 2026-12-17
+
+== Eingangs-Gate (42-RULES A)
+GATE-EINGANG 42-11 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+QUELLE-VERTRAEGE 40-SECURITY.md:5 "threats_open: 0", 41-SECURITY.md:6 "threats_open: 0", 42-SECURITY.md:6 "threats_open: 0" (je grep -nF, exit=0); Positivkontrolle auf einer Scratch-Kopie mit "threats_open: 1" meldet exit=1 und traegt dort die Zeile 6:threats_open: 1
+PLAN 42-11 start main=cbbeaa88334425a09fe9293f5a4dfce3e9e081b2 origin_main=37d32e6d5b06754ac19fd098d397424285dd5a12 ungepusht=4 datum=2026-12-17
+AUSGANGSLAGE selbst gemessen und nicht aus dem Bericht des Vorlaeufers uebernommen: gh release view v0.10.1 meldet isDraft=false isPrerelease=false targetCommitish=main publishedAt=2026-12-17T11:56:20Z und vor dieser Signatur genau ein Asset; git cat-file -t v0.10.1 ergibt commit, git ls-remote --tags origin v0.10.1 denselben SHA 37d32e6d5b06754ac19fd098d397424285dd5a12, kein zweiter Tag
+
+== Task 1: Owner-Frage Signatur
+FREIGABE signatur antwort=signieren datum=2026-12-17 (raw/42-freigaben.txt:31 und :32 mit dem Wortlaut; der Owner antwortete woertlich "Ja" und nicht "signieren", der Wortlaut steht dort unveraendert und wird als die Option signieren gefuehrt; die Store-Einreichung deckt diese Antwort ausdruecklich nicht, sie bleibt die zweite eigene Frage)
+
+== Task 2: Signatur ueber das heruntergeladene Asset
+DOWNLOAD groesse=82774 sha256=7711c7605e9f4df274b921313e947634b057c67a602c65bba71b429008bfde3b (gh release download v0.10.1 -p mcp_connector-0.10.1.tar.gz exit=0 in einen leeren Scratchpad-Ordner; Groesse gleich der ASSET-Zeile raw/42-10-release.txt:94, Pruefsumme gleich raw/42-10-release.txt:95 und gleich dem Feld digest der Release-API)
+SIGNATUR verify=Verified OK groesse=512 (openssl 3.5.6; openssl dgst -sha512 -sign mit dem Pfad ~/.nextcloud/certificates/mcp_connector.key, der Inhalt des Schluessels wurde nie gelesen und nie ausgegeben; Verify gegen den oeffentlichen Schluessel aus mcp_connector.crt, Ausgabe genau die eine Zeile "Verified OK", exit=0)
+SIGNATUR-KONTROLLE dieselbe Pruefung gegen eine Kopie des Assets mit einem gepflanzten Byte an Stelle 40001 meldet "Verification failure" und exit=1, ihre Ausgabe enthaelt kein "Verified OK" (cmp meldet die Kopie als ungleich, Groesse unveraendert 82774); das Pruefmuster ist also nicht stumm
+SIG-UPLOAD ja (gh release upload v0.10.1 exit=0; gh release view v0.10.1 --json assets listet danach mcp_connector-0.10.1.tar.gz 82774 Bytes state=uploaded und mcp_connector-0.10.1.tar.gz.sig 512 Bytes state=uploaded created=2026-12-17T12:22:20Z)
+SIG-GEGENPROBE die vom Release zurueckgeladene .sig ist byteweise gleich der lokalen (cmp exit=0) und ergibt gegen dasselbe Asset erneut "Verified OK" (exit=0); damit ist der Weg geprueft, den auch der Store geht
+SCHLUESSEL kein Schluesselmaterial und keine Base64-Signatur in einer Datei des Repos; die Base64 der Signatur (684 Zeichen) liegt nur im Scratchpad und geht erst beim Submit als Workflow-Eingabe nach GitHub
