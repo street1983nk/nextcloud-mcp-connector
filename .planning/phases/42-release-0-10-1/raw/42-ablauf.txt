@@ -107,3 +107,5 @@ DASH 42-12 task3 dateien=raw/42-12-nachweise.txt,raw/42-freigaben.txt,raw/42-abl
 DIFFBEWEIS 42-12 fremd=0 (git diff --name-only 05b2b1f0 HEAD ergibt nur die fuenf Pfade aus files_modified und die Pflicht-Textkopien nach 42-RULES B; 42-12-SUMMARY.md und die drei Shell-Textkopien kommen mit dem Abschluss-Commit dazu)
 SELBSTPRUEFUNG 42-12 dateien=5 gefunden=5 commits=2 gefunden=2 refs=2 gefunden=2 (Positivkontrollen auf eine erfundene Datei, einen erfundenen Hash und einen erfundenen Ref melden je "fehlend")
 PLAN 42-12 ende commits=39b372ee,32f1b3c0,abschluss=docs(42-12) summary of the live proofs and the pushed record (dieser Commit, nur .planning, liegt lokal ueber origin/main); gepusht=main und plan/release-0101 bis 32f1b3c0; offen fuer die Hauptsitzung: erneuter Lauf von /gsd:secure-phase 42 (State A), dann 42-13 datum=2026-12-17
+GATE-EINGANG 42-13 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-13 start main=ff188d67e19aae933190fb507e3282288213d301 origin_main=32f1b3c0ee66dfd92f3509596e0f61d082ca52c4 ungepusht=3 datum=2026-12-17

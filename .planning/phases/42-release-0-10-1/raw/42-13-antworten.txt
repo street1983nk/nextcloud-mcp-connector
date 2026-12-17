@@ -1,0 +1,57 @@
+# Phase 42, Plan 13: Antworten an die Melder nach dem Store-Release und das Aufräumen der Bildordner
+# Stand bei Planbeginn: main=ff188d67, origin/main=32f1b3c0, drei lokale Commits über origin/main, Tag v0.10.1 auf 37d32e6d, Datum 2026-12-17
+# Prosa dieser Datei trägt echte Umlaute; Protokoll-Marker und Schlüssel bleiben ASCII
+
+== Eingangs-Gate (42-RULES A)
+GATE-EINGANG 42-13 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-13 start main=ff188d67e19aae933190fb507e3282288213d301 origin_main=32f1b3c0ee66dfd92f3509596e0f61d082ca52c4 ungepusht=3 datum=2026-12-17
+VORAUSSETZUNG store-release erfuellt=ja beleg=raw/42-11-store.txt:26 "SUBMIT weg=workflow run=50053072160 http=201 datum=2026-12-17" und raw/42-12-nachweise.txt:17 (Detailseite nennt 0.10.1); ohne diese Zeile wird keine Antwort geschrieben und keine gepostet
+CODE-IDENTITAET 42-13 git diff --name-only v0.10.1 HEAD -- src tests appinfo ist leer; die Zeilennummern dieser Datei gelten daher für den ausgelieferten Stand 0.10.1 (37d32e6d) und für den Arbeitsbaum gleichermaßen
+
+== Verlauf je Ziel erneut gelesen (nur lesend, 17.12.2026, gh view)
+VERLAUF pr54 melder=Excauboi status=MERGED gemergt=2026-12-14T17:21:14Z kommentare=10 letzter=2026-12-14T17:23:32Z (street1983nk, "This ships with 0.10.1.") neue_seit_42_06=0
+VERLAUF 84 melder=Excauboi status=OPEN angelegt=2026-12-12T15:51:38Z kommentare=0 letzter=keiner neue_seit_42_06=0
+VERLAUF 59 melder=Excauboi status=OPEN angelegt=2026-11-25T21:13:58Z kommentare=3 letzter=2026-12-11T08:34:47Z (street1983nk, Testbuild test/261211-issue59-text-key) neue_seit_42_06=0
+VERLAUF 88 melder=tylers-username status=OPEN angelegt=2026-12-14T18:28:56Z kommentare=1 letzter=2026-12-15T01:27:08Z (street1983nk, Triage) neue_seit_42_06=0
+VERLAUF 89 melder=jlipworth status=OPEN angelegt=2026-12-14T19:33:43Z kommentare=1 letzter=2026-12-15T01:27:09Z (street1983nk, Triage) neue_seit_42_06=0
+
+== Prüfung der Bitte um eine Store-Bewertung (Owner-Auftrag 17.12.2026, Entscheid 27.11. als Hintergrund)
+BEWERTUNGS-PRUEFUNG quelle=GitHub-API repos/street1983nk/nextcloud-mcp-connector/issues/comments --paginate kommentare=143 muster=rating|rate (it|the app)|app store would help|helps other people find it|review in the (app )?store treffer=9 davon_fehltreffer=2 ("reviewed both commits" in Issue 6, "separating" in Issue 89)
+BEWERTUNGS-FUND 8 melder=piAreSquare datum=2026-10-18 wortlaut="an honest rating on https://apps.nextcloud.com/apps/mcp_connector helps others find it"
+BEWERTUNGS-FUND 18 melder=slobinger datum=2026-10-18 wortlaut="an honest rating on https://apps.nextcloud.com/apps/mcp_connector helps others find it"
+BEWERTUNGS-FUND 21 melder=samuel-pharma datum=2026-10-18 wortlaut="an honest rating on https://apps.nextcloud.com/apps/mcp_connector would help others find it"
+BEWERTUNGS-FUND 26 melder=Saket7002,DaniW42 datum=2026-10-18 wortlaut="an honest rating on https://apps.nextcloud.com/apps/mcp_connector helps others find it"
+BEWERTUNGS-FUND 60 melder=electroivan datum=2026-11-27 wortlaut="If the connector is useful for you, a rating in the Nextcloud app store would help others find it: https://apps.nextcloud.com/apps/mcp_connector"
+BEWERTUNGS-FUND 66 melder=Excauboi datum=2026-12-06 wortlaut="If the connector is useful to you, a short rating in the app store helps other people find it: https://apps.nextcloud.com/apps/mcp_connector"
+BEWERTUNGS-FUND 66 melder=Excauboi datum=2026-12-11 wortlaut="And if the connector works well for you, a short review in the app store would mean a lot."
+BEWERTUNGS-KONTROLLE positivkontrolle=1 (das Muster findet den gepflanzten Satz "an honest rating in the app store helps other people find it." in einer Kontrolldatei); Fehltreffer wurden einzeln gelesen und verworfen
+BEWERTUNGS-ERGEBNIS Excauboi (PR 54, Issue 84, Issue 59) wurde am 06.12. und am 11.12.2026 in Issue 66 bereits zweimal gefragt und ist zusätzlich Beitragender mit gemergter PR; tylers-username (Issue 88) und jlipworth (Issue 89) wurden nie gefragt
+BEWERTUNGS-ENTSCHEID Owner 17.12.2026 "Ok": in 88 und 89 eine Bitte um eine ehrliche Bewertung aufnehmen; in PR 54, 84 und 59 keine Bitte, nur Dank und Sachinformation, und kein Hinweis darauf, dass schon einmal gefragt wurde
+
+== ANTWORT-PRUEFUNG je Entwurf gegen den ausgelieferten Stand 0.10.1
+ANTWORT-PRUEFUNG pr54 version=0.10.1 werkzeugnamen=ok fakten_aus_changelog=ja neue_kommentare=0 geaendert=ja (Bitte um eine Store-Bewertung gestrichen, Owner-Entscheid 17.12.; Rest unverändert)
+BELEG pr54 src/mcp_connector/exapp/ui/strings.py:846 ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_LABEL = "Allow replacing existing files with an attachment"
+BELEG pr54 src/mcp_connector/config.py:52 ENV_FILES_UPDATE_ATTACHMENT = "NC_MCP_FILES_UPDATE_ATTACHMENT"
+ANTWORT-PRUEFUNG 84 version=0.10.1 werkzeugnamen=ok fakten_aus_changelog=ja neue_kommentare=0 geaendert=nein
+BELEG 84 src/mcp_connector/server/__init__.py:68 "Work on this Nextcloud only through these tools. If a request needs something they "
+BELEG 84 src/mcp_connector/server/__init__.py:71 "user explicitly asks for it: opening a file there can modify it. "
+BELEG 84 tests/contract/test_tool_surface.py:1724 assert end <= 512, f"the tool boundary ends at character {end}, after the first 512" (die Prüfung läuft über itertools.product aller fünf Schalter, der Satz im Entwurf "in every switch combination" ist damit gedeckt, nicht verallgemeinert)
+BELEG 84 src/mcp_connector/documents/__init__.py:65 _DAMAGED_HINT = "Ask the user to check the file in Nextcloud; it may be damaged or mislabelled."
+ANTWORT-PRUEFUNG 59 version=0.10.1 werkzeugnamen=ok fakten_aus_changelog=ja neue_kommentare=0 geaendert=nein
+BELEG 59 src/mcp_connector/tools/files.py:464 "text": content,
+BELEG 59 src/mcp_connector/tools/files.py:556 "text": content,
+BELEG 59 src/mcp_connector/tools/notes.py:208 "text": str(note.get("content") or ""),
+ANTWORT-PRUEFUNG 88 version=0.10.1 werkzeugnamen=ok fakten_aus_changelog=ja neue_kommentare=0 geaendert=ja (Bitte um eine ehrliche Store-Bewertung aufgenommen, Owner-Entscheid 17.12.; Rest unverändert)
+BELEG 88 src/mcp_connector/tools/files.py:139 "oaisdmntpreastus2.blob.core.windows.net",
+BELEG 88 src/mcp_connector/exapp/ui/strings.py:865 ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL = "Extra hosts for ChatGPT attachments"
+BELEG 88 src/mcp_connector/config.py:53 ENV_ATTACHMENT_HOSTS = "NC_MCP_ATTACHMENT_HOSTS"
+ANTWORT-PRUEFUNG 89 version=0.10.1 werkzeugnamen=ok fakten_aus_changelog=ja neue_kommentare=0 geaendert=ja (Bitte um eine ehrliche Store-Bewertung aufgenommen, Owner-Entscheid 17.12.; Rest unverändert)
+BELEG 89 src/mcp_connector/tools/files.py:140 "oaisdmntpreastus3.blob.core.windows.net",
+BELEG 89 src/mcp_connector/server/reg_files.py:186 """Create a new file from text, base64 or a ChatGPT attachment (then only path and file; the type comes from it)."""
+
+== Prüfungen zu Task 1
+DASH 42-13 task1 dateien=raw/42-13-antworten.txt,raw/42-06-antwort-pr54.md,raw/42-06-antwort-88.md,raw/42-06-antwort-89.md treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+SCHLIESSWORT 42-13 task1 dateien=raw/42-13-antworten.txt,raw/42-06-antwort-*.md treffer=0 (Muster aus 42-RULES F, kein close/fix/resolve vor einer Nummer)
+UMLAUT raw/42-13-antworten.txt geprueft=32 fehler=0 (die Fundstellen "geaendert" und "erfuellt" sind Protokoll-Schlüssel nach Plan und bleiben ASCII, "aae" stammt aus einem Commit-Hash, der Rest ist englisch)
+UMLAUT raw/42-06-antwort-pr54.md geprueft=2 fehler=0; raw/42-06-antwort-88.md geprueft=4 fehler=0; raw/42-06-antwort-89.md geprueft=6 fehler=0 (je echte deutsche Wörter, kein ASCII-Ersatz)
+BELEGE 42-13 task1 geprueft=14 fehler=0 (jede BELEG-Zeile aus der Datei an der genannten Zeilennummer selbst gelesen, nicht per grep; Positivkontrolle mit falscher Zeilennummer meldet FEHLER)
