@@ -24,3 +24,5 @@ FREIGABE push-branch antwort=push datum=2026-12-17
 ANTWORT wortlaut="push" datum=2026-12-17 (Frage: main als plan/release-0101 auf origin pushen und Draft-PR gegen main anlegen; main selbst bleibt unveraendert bis 42-10; uebermittelt durch die Hauptsitzung)
 FREIGABE 42-09-pr-kaestchen antwort=die drei erledigten Kaestchen der Liste "Open before the merge" vor der PR-Anlage abhaken, offen bleibt nur "CI green on this branch" datum=2026-12-17
 ANTWORT wortlaut="Vorher abhaken" datum=2026-12-17 (Rueckfrage: die drei erledigten Punkte im PR-Entwurf vor der Anlage abhaken oder die Haken erst im PR setzen)
+FREIGABE merge-main antwort=merge datum=2026-12-17
+ANTWORT wortlaut="Ja" datum=2026-12-17 (Frage: Fast-Forward von main auf den Release-Stand 0.10.1, Schritt 1 von 2 der Phase; der Owner antwortete woertlich 'Ja' und nicht 'merge', der Wortlaut steht hier unveraendert und wird als die Option merge gefuehrt; der Tag v0.10.1 ist eine eigene Frage; uebermittelt durch die Hauptsitzung)

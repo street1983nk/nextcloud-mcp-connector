@@ -49,3 +49,7 @@ BILD-HINWEIS der 200-Beleg fuer beide <screenshot>-URLs aus appinfo/info.xml:146
 == Offene Entscheidung des Owners
 FRAGE merge-main gestellt=2026-12-17 beantwortet=noch nicht (Vorlage an den Owner ueber die Hauptsitzung)
 PROTOKOLL-COMMIT "docs(42-10): changelog date and the prerequisites of the fast-forward" traegt diese Datei, raw/42-ablauf.txt und die vier Textkopien der Pruefprogramme (42-RULES B); nach ihm steht main zwei Commits ueber 96cd6f1b und 74 Commits ueber origin/main, und git diff --name-only cdf7875e main ohne .planning bleibt genau CHANGELOG.de.md, CHANGELOG.fr.md, CHANGELOG.md. Sein eigener SHA wird in Task 2 zusammen mit der Owner-Antwort nachgetragen, weil ein Commit seinen eigenen Namen nicht tragen kann.
+
+== Task 2: Owner-Antwort, Fast-Forward von main, CI auf main (2026-12-17)
+PROTOKOLL-COMMIT-NACHTRAG der oben genannte Commit "docs(42-10): changelog date and the prerequisites of the fast-forward" traegt den SHA e731bc8c1fc577056225d960fe0d33d7d5e12b96; er wird hier nachgetragen, wie angekuendigt
+FREIGABE merge-main antwort=merge datum=2026-12-17 (raw/42-freigaben.txt:27 "FREIGABE merge-main antwort=merge datum=2026-12-17" und :28 mit dem Wortlaut; der Owner antwortete woertlich "Ja" und nicht "merge", der Unterschied steht unveraendert im Freigabeprotokoll)
