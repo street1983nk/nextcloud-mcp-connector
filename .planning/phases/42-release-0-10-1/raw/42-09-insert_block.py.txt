@@ -1,0 +1,29 @@
+"""Plan 42-09: insert a block into a CRLF protocol before a given heading.
+
+The block of Task 4 (PRUEFUNG, PUSH, PR) was written but not appended before the CI block,
+so it goes in at its chronological place instead of at the end. Byte level, CRLF kept, the
+heading has to appear exactly once.
+
+Run: uv run --no-sync python insert_block.py <target> <block-file> <heading>
+"""
+
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    target, block, heading = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3].encode()
+    data = target.read_bytes()
+    if data.count(heading) != 1:
+        print(f"FEHLER: Ueberschrift {heading!r} nicht genau einmal gefunden", file=sys.stderr)
+        return 1
+    extra = block.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    pos = data.index(heading)
+    new = data[:pos] + extra.lstrip(b"\r\n") + b"\r\n" + data[pos:]
+    target.write_bytes(new)
+    print(f"insert {target.name} vor={heading.decode()} bytes={len(new)} eingefuegt={len(new) - len(data)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

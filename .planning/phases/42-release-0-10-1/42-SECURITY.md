@@ -1,10 +1,11 @@
 ---
 phase: 42
 slug: release-0-10-1
-status: draft
+status: verified
 threats_total: 32
 threats_open: 0
-threats_offen_bis_push: 4
+threats_offen_bis_push: 0
+ci_sha: cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
 findings_open: { crit: 0, high: 0, medium: 0, low: 1 }
 asvs_level: 2
 block_on: high
@@ -21,9 +22,9 @@ Phase 42 liefert 0.10.1 aus. Anders als Phase 39 ändert sie noch eigenen Produk
 
 Dieser Vertrag entsteht vor der ersten Außenwirkung der Phase (42-RULES J). Er schließt drei Dinge ab: das eigene Register der Phase 42 (32 Einträge aus den `threat_model`-Blöcken der Pläne 42-01 bis 42-09), den Stand der Verträge 40 und 41 gegen den heutigen Code, und die vier LOW-Befunde der Phase 41, die der Owner am 16.12.2026 zur Behebung in 0.10.1 freigegeben hat.
 
-Die vier Einträge von 42-09, die erst mit dem Push schließen (T-42-09-01 bis T-42-09-04), sind als solche gekennzeichnet; sie zählen nicht in `threats_open` (Muster 39-09). Jeder andere Eintrag ist mit Fundstelle oder Protokollzeile geschlossen.
+Die vier Einträge von 42-09 waren bis zum Push offen (T-42-09-01 bis T-42-09-04) und zählten nicht in `threats_open` (Muster 39-09). Sie sind am 17.12.2026 mit Push, Draft-PR 90 und acht grünen CI-Jobs geschlossen; `threats_offen_bis_push` steht auf 0. Jeder Eintrag des Registers ist damit geschlossen.
 
-Offen bleibt ein Punkt, der nicht in das Register gehört und trotzdem hier steht, weil er das Release betrifft: die CI auf `origin/main` ist rot (Abschnitt "Offener Punkt: rote CI auf origin/main"). Ursache gelesen, Behebung nicht belegt; der Beleg kann erst aus der CI des Release-Zweiges kommen.
+Der Punkt, der beim Verfassen offen blieb, ist ebenfalls erledigt: die CI auf `origin/main` war rot, die Ursache war im Vertrag gelesen und erst zu belegen. Der Lauf auf dem Release-Zweig hat sie belegt, der Job `integration` ist dort grün (Abschnitt "Offener Punkt: rote CI auf origin/main", Nachtrag am Ende).
 
 Geprüft wurde am Stand `cc5a7e16` (lokal `main`, 61 Commits vor `origin/main`, nichts gepusht). Belege sind Fundstellen im Code (Datei:Zeile) oder Zeilen in den Protokollen unter `raw/`; jede zitierte Zeile steht in der genannten Datei. Gegenproben dieses Vertrags laufen in einem anderen Muster als die Umsetzung und tragen je eine Positivkontrolle (Abschnitt "Gegenproben dieses Vertrags").
 
@@ -116,16 +117,16 @@ Nach dem Verfassen ist `/gsd:secure-phase 42` gelaufen (17.12.2026, State A, Sta
 | T-42-08-02 | Information Disclosure (Bilder im Repo) | Screenshots | mitigate | CLOSED | raw/42-08-volltest-nc35.txt:227 `BILDER scratch=p42/shots08 (54 Dateien) ... Bilder nie im Repo`; Gegenprobe dieses Vertrags: `git ls-files` des Phasenordners ohne .md und .txt ergibt 0 Dateien |
 | T-42-08-03 | Repudiation (Abnahme ohne Owner) | FREIGABE volltest | mitigate | CLOSED | raw/42-freigaben.txt `FREIGABE volltest-nc35 antwort=abgenommen` und `FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam`, darunter die wörtliche ANTWORT-Zeile; der Ausführer hat keine Freigabezeile selbst geschrieben (42-08-SUMMARY "der Checkpoint ist offen") |
 
-### 42-09: Push, PR und CI (offen bis zum Push)
+### 42-09: Push, PR und CI (mit dem Push am 17.12.2026 geschlossen)
 
-Diese vier Einträge schließen mit Task 4 dieses Plans. Sie zählen nicht in `threats_open`; ohne ihren Beleg darf `main` in 42-10 nicht weiterziehen.
+Diese vier Einträge waren bis zum Push offen und zählten nicht in `threats_open`. Sie sind am 17.12.2026 mit `PRUEFUNG`, Push, Draft-PR 90 und acht grünen CI-Jobs auf `CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a` geschlossen; `threats_offen_bis_push` steht damit auf 0.
 
-| Threat ID | Category | Component | Disposition | Status | Was den Eintrag schließt |
-|-----------|----------|-----------|-------------|--------|--------------------------|
-| T-42-09-01 | Spoofing (fremder Autor oder Session-Trailer im öffentlichen Verlauf) | Commits | mitigate | OPEN (closes with the push of 42-09) | Zeile `PRUEFUNG vor=push-branch bereich=origin/main..main commits=<n> autor_committer_fremd=0 trailer=0 closes_woerter=0` unmittelbar vor dem Push; jede Abweichung heißt kein Push |
-| T-42-09-02 | Tampering (Release ohne geschlossenen Sicherheitsvertrag) | Push | mitigate | OPEN (closes with the push of 42-09) | dieser Vertrag mit `threats_open: 0`, der Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung (`FREIGABE secure-phase antwort=threats_open=0`) und die Owner-Antwort `FREIGABE push-branch` |
-| T-42-09-03 | Tampering (Issue durch ein Schließwort geschlossen) | PR-Body, Commits | mitigate | OPEN (closes with the push of 42-09) | Grep auf Schließwörter vor der PR-Anlage; der PR-Body kommt aus raw/42-06-pr-text.md, heute schon ohne Treffer gemessen (T-42-06-02) |
-| T-42-09-04 | Denial of Service (ein roter Job wird still wiederholt) | CI | mitigate | OPEN (closes with the push of 42-09) | jede Wiederholung nur nach `FREIGABE rerun-<job>`; je Job eine Zeile `CI <job> conclusion=... final=<ja|nein>` und am Ende `CI_SHA` |
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-42-09-01 | Spoofing (fremder Autor oder Session-Trailer im öffentlichen Verlauf) | Commits | mitigate | CLOSED | raw/42-09-push.txt `PRUEFUNG vor=push-branch bereich=origin/main..main commits=69 autor_committer_fremd=0 trailer=0 closes_woerter=0`, unmittelbar vor dem Push gemessen (dazu `claude_zeilen=0`, Positivkontrolle der Schließwortsuche meldet 1) |
+| T-42-09-02 | Tampering (Release ohne geschlossenen Sicherheitsvertrag) | Push | mitigate | CLOSED | Reihenfolge belegt: Vertrag (Commit 5dec18cf) vor `FREIGABE secure-phase antwort=threats_open=0` (7dacc39f) vor `FREIGABE push-branch antwort=push` (15d625f4) vor dem Push von cdf7875e; alle drei Zeilen in raw/42-freigaben.txt |
+| T-42-09-03 | Tampering (Issue durch ein Schließwort geschlossen) | PR-Body, Commits | mitigate | CLOSED | raw/42-09-push.txt `PR-PRUEFUNG body vor der Anlage: claude_session_attribution=0 closes_woerter=0 dash=0`; im Commitbereich 0 Schließwörter; PR 90 nennt die Issues als `#54`, `#59`, `#84`, `#88`, `#89` ohne Schließwort, kein Issue wurde durch die PR-Anlage geschlossen |
+| T-42-09-04 | Denial of Service (ein roter Job wird still wiederholt) | CI | mitigate | CLOSED | Beide Läufe beim ersten Versuch grün, keine Wiederholung nötig und keine ausgelöst: raw/42-09-push.txt `CI`-Zeilen für unit, image, exapp, canary-nc35, integration (Lauf 50016502659) und codeql, reuse, pip-audit (Lauf 50016502594), je `conclusion=success final=ja` auf demselben SHA; keine Zeile `FREIGABE rerun-` im Register |
 
 ## LOW findings of phase 41
 
@@ -163,6 +164,8 @@ Der letzte CI-Lauf auf `origin/main` ist rot. Stand, eigener Abruf am 17.12.2026
 Zur Ursache: die Annahme, die ETag-Minderung aus Phase 41 liege in den ungepushten Commits und behebe das, trifft so nicht zu. Die Sekunden-Sperre aus 41-03 liegt bereits auf `origin/main` (`git show origin/main:src/mcp_connector/tools/files.py` enthält `_changed_this_second` dreimal, gleich `main`); rot wird die CI gerade deshalb. Ungepusht ist die Anpassung der beiden Integrationstests an die Sperre: Commit a70ca9a3 ("test(41-05): count every file of the round trip run and remove the docx it leaves behind") fügt in beiden Tests ein `await asyncio.sleep(1.1)` mit der Begründung "plan 41-03" ein (tests/integration/test_files_roundtrip.py:303-305 und :419-421). Im zweiten Test steht die Wartezeit vor zwei Ablehnungen, deren zweite auf `match="not a Word"` prüft (:441); unter der Sekunden-Sperre tritt dieser Fall nie ein, das Muster trifft nicht. Beides passt genau zu den beiden gemeldeten Fehlern.
 
 Status: Ursache gelesen, Behebung **nicht belegt**. Der Beleg kann nur aus der CI des Zweiges `plan/release-0101` kommen (Task 4 dieses Plans, Zeilen `CI <job> conclusion=success ... final=ja` und `CI_SHA`). Bis dahin bleibt dieser Punkt offen. Bleibt der Job `integration` auch auf dem Release-Zweig rot, gilt 42-RULES I: anhalten, dem Owner zeigen, kein Fast-Forward und kein Tag.
+
+**Nachtrag vom 17.12.2026, der Punkt ist belegt und geschlossen.** Auf `plan/release-0101` ist der Job `integration` beim ersten Versuch grün (Lauf 50016502659 auf cdf7875e, Schritt "Integration tests against Nextcloud": 68 passed, 278 skipped, 0 failed, gegen zwei Fehlschläge desselben Schritts auf origin/main). Damit ist die im Vertrag gelesene Ursache bestätigt: auf `origin/main` fehlten die zwei Wartezeiten, die Commit a70ca9a3 mitbringt, und die Sekundensperre aus 41-03 war schon dort. Es war ein Testrückstand des veröffentlichten Standes, keine fehlende Minderung. Eine Wiederholung war nicht nötig, es gibt keine Zeile `FREIGABE rerun-`.
 
 ## Gegenproben dieses Vertrags
 
@@ -209,6 +212,7 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-16 | Owner-Entscheid D-42-01 bis D-42-04: alle vier LOW-Befunde in 0.10.1 beheben | 42-01 (Parser) und 42-02 (Hinweise) umgesetzt, je mit TDD und Positivkontrollen |
 | 2026-12-17 | Vertrag der Phase 42 verfasst (42-09 Task 1) auf cc5a7e16, dazu eine eigene Prüfung der vier LOW-Befunde in je einem anderen Muster als die Umsetzung | threats=32, closed=28, open=0, offen_bis_push=4; L-41-01 bis L-41-04 geschlossen (4/4); ein offener Punkt: die rote CI auf origin/main, Ursache gelesen, Behebung erst durch die CI des Release-Zweiges belegbar |
 | 2026-12-17 | `/gsd:secure-phase 42` (State A) auf `8fc5a840`, ASVS 2: jeder der 32 Einträge gegen Code und Protokoll nachgeprüft, die vier LOW-Befunde je in einem dritten Muster gegengeprüft | 28/28 prüfbare Einträge belegt, 4 offen bis zum Push wie gekennzeichnet; drei LOW-Dokumentationsbefunde (A-42-01 bis A-42-03) und ein unregistrierter Flag (B-42-09-01, neues Store-Hauptbild) |
+| 2026-12-17 | Push von `main` als `plan/release-0101` (cdf7875e) nach `FREIGABE push-branch antwort=push`, Draft-PR 90, beide CI-Läufe beim ersten Versuch grün | acht von acht Jobs success auf demselben SHA (unit, image, exapp, canary-nc35, integration, codeql, reuse, pip-audit); T-42-09-01 bis T-42-09-04 mit Beleg geschlossen, `threats_offen_bis_push` 4 auf 0; der offene CI-Punkt ist belegt und geschlossen, `main` selbst unverändert |
 | 2026-12-17 | Nacharbeiten des Verfassers auf `0b160e9a`: A-42-01 bis A-42-03 berichtigt, B-42-09-01 selbst nachgemessen und mit Commit 0b160e9a geschlossen, Owner-Zeile zum Hauptbild nachgetragen, Lauf der secure-phase als `FREIGABE secure-phase antwort=threats_open=0` festgehalten | A-42-01 bis A-42-03 CLOSED, B-42-09-01 CLOSED; ein neuer LOW-Befund B-42-09-02 (der Store-Pin deckt die Bilder nicht ab), nach Owner-Entscheid vom 17.12. offen bis 0.10.2; threats_open bleibt 0, offen_bis_push bleibt 4 |
 
 ## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
@@ -318,8 +322,10 @@ Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure
 
 **`threats_open: 0` allein ist keine Freigabe.** T-42-09-02 schließt ausgerechnet gegen diese Zahl; wer nur sie liest, liest im Kreis. Wer über den Push entscheidet, muss `threats_offen_bis_push: 4` mitlesen (Auflage des Audits vom 17.12.2026). Dieser Satz steht auch in der Push-Vorlage an den Owner.
 
-Offen bis zum Push bleiben die vier Einträge von 42-09; sie schließen mit `PRUEFUNG`, Push, PR und grüner CI in Task 4 dieses Plans.
+Die vier Einträge von 42-09 sind am 17.12.2026 geschlossen: `PRUEFUNG` sauber, Push von cdf7875e als `plan/release-0101`, Draft-PR 90, acht von acht CI-Jobs grün auf `CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a`, keine Wiederholung. Kein Eintrag des Registers ist mehr offen.
 
 Offen bleibt ein LOW-Befund, bewusst und mit Owner-Entscheid: B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) wird in 0.10.2 geschlossen, nicht in diesem Release.
+
+Was dieser Vertrag nicht freigibt: Fast-Forward von `main`, Tag `v0.10.1`, Signatur und Store-Einreichung brauchen je eine eigene Owner-Antwort (42-RULES F). `main` steht unverändert auf 2d3f5564, der geprüfte Stand liegt nur auf dem Release-Zweig.
 
 Offen bleibt die rote CI auf `origin/main`. Die Ursache ist gelesen, die Behebung ist nicht belegt. Deshalb ist dieser Vertrag kein Freibrief für den Push: gepusht wird erst nach dem Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung und nach der Owner-Antwort `FREIGABE push-branch`, und `main` zieht in 42-10 erst weiter, wenn alle acht CI-Jobs auf demselben SHA grün stehen.

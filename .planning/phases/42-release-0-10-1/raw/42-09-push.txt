@@ -24,3 +24,36 @@ FREIGABE 42-09-pr-kaestchen antwort=vorher abhaken datum=2026-12-17 (Wortlaut "V
 PRTEXT kaestchen vorher_offen=4 abgehakt=3 jetzt_offen=1 jetzt_abgehakt=3 bytes=1744 (Programm raw/42-09-patch_prtext.py.txt, Byte-Ebene, je Zeile genau ein Treffer zugesichert; CRLF erhalten, Datei weiter reines ASCII)
 PRTEXT pruefung dash=0 closes_woerter=0 claude_session_attribution=0 (je mit Positivkontrolle der Dash-Suche)
 PRTEXT offen_bleibt="- [ ] CI green on this branch, including `canary-nc35`" (schliesst erst mit der gruenen CI in diesem Plan)
+
+== Pflichtpruefung unmittelbar vor dem Push (42-RULES F)
+PRUEFUNG vor=push-branch bereich=origin/main..main commits=69 autor_committer_fremd=0 trailer=0 closes_woerter=0
+PRUEFUNG-DETAIL stand main=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a origin_main=2d3f556489e37e3599dd066dbe2cc47966637d9b (vorher git fetch origin, nur lesend; origin/main unveraendert, keine fremden Commits oben); zusaetzlich claude_zeilen=0 (claude|session_|anthropic); Positivkontrolle der Schliesswortsuche auf "closes #42" meldet 1
+
+== Push und PR (nur nach FREIGABE push-branch antwort=push)
+PUSH befehl="git push -u origin main:plan/release-0101" ergebnis=neuer Zweig exit=0 branch_sha=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a main_sha=cdf7875e77abfca9a393eada641a1ea3aaf7ed1a origin_main=2d3f5564 (unveraendert, main selbst bewegt sich erst in 42-10)
+PUSH-HINWEIS "-u" laut interfaces-Block des Plans; der lokale Zweig main verfolgt jetzt origin/plan/release-0101. Die Gates vergleichen weiter ausdruecklich gegen origin/main, nicht gegen @{u}; 42-10 setzt die Verfolgung nach dem Fast-Forward zurueck.
+PR nummer=90 draft=ja url=https://github.com/street1983nk/nextcloud-mcp-connector/pull/90 base=main head=plan/release-0101 state=OPEN titel="Release 0.10.1" body=raw/42-06-pr-text.md (Zeilen 8 bis 40, drei Kaestchen abgehakt)
+PR-PRUEFUNG body vor der Anlage: claude_session_attribution=0 closes_woerter=0 dash=0
+
+== CI auf dem Release-Zweig (zwei Laeufe, nacheinander beobachtet, kein paralleles watch)
+CI unit conclusion=success run=50016502659 sha=cdf7875e final=ja
+CI image conclusion=success run=50016502659 sha=cdf7875e final=ja
+CI exapp conclusion=success run=50016502659 sha=cdf7875e final=ja
+CI canary-nc35 conclusion=success run=50016502659 sha=cdf7875e final=ja
+CI integration conclusion=success run=50016502659 sha=cdf7875e final=ja
+CI codeql conclusion=success run=50016502594 sha=cdf7875e final=ja (Anzeigename "CodeQL (python)")
+CI reuse conclusion=success run=50016502594 sha=cdf7875e final=ja (Anzeigename "REUSE licensing lint")
+CI pip-audit conclusion=success run=50016502594 sha=cdf7875e final=ja (Anzeigename "pip-audit over the locked set")
+CI gesamt laeufe=2 jobs=8 success=8 failure=0 wiederholungen=0 (beide Laeufe beim ersten Versuch gruen, keine FREIGABE rerun noetig); Lauf 50016502659 = Arbeitsablauf "CI", Lauf 50016502594 = "Security scans", beide auf demselben Kopf
+CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
+
+== Live-Marker aus dem Log des Jobs integration (Lauf 50016502659)
+CI-LIVE integration | Integration tests against Nextcloud | 68 passed, 278 skipped, 10290 deselected, 16 warnings in 47.35s
+CI-LIVE integration | Forms live proof of forms_browse and forms_create (issue 61) | 9 passed, 1 warning in 12.13s
+CI-LIVE integration | Profile Fields live through a real MCP client (opt-in tool, PR 49) | 10 passed, 1 warning in 14.15s
+CI-LIVE integration | Client matrix against the running HTTP server (SRV-01, SRV-05) | {"status":"ok","version":"0.10.1"} und je 200 OK auf GET /health, POST /mcp, GET /mcp, DELETE /mcp
+CI-BEFUND-ERLEDIGT der Schritt "Integration tests against Nextcloud" ist hier gruen (68 passed, 0 failed); auf origin/main scheiterten in genau diesem Schritt test_read_then_update_round_trip_uses_the_returned_etag und test_update_attachment_replaces_a_binary_and_guards_with_the_download_etag. Damit ist die im Vertrag gelesene Ursache belegt: die Sekundensperre aus 41-03 lag schon auf origin/main, die zwei fehlenden Wartezeiten bringt der ungepushte Commit a70ca9a3 mit. Testrueckstand des veroeffentlichten Standes, keine fehlende Minderung.
+
+== Abschluss von Task 4
+THREATS 42-09 T-42-09-01=CLOSED T-42-09-02=CLOSED T-42-09-03=CLOSED T-42-09-04=CLOSED; 42-SECURITY.md threats_offen_bis_push 4 auf 0, status draft auf verified, ci_sha eingetragen
+GRENZE kein Merge, kein Fast-Forward, kein Tag, keine Signatur, keine Store-Einreichung, keine Antwort an einen Melder in diesem Plan; main steht unveraendert auf 2d3f5564
