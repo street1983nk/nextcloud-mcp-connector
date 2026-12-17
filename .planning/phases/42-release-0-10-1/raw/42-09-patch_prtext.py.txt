@@ -1,0 +1,43 @@
+"""Plan 42-09: tick the three finished boxes in the PR draft (owner answer "Vorher abhaken").
+
+Byte level, so the CRLF endings of the draft stay as they are (42-RULES F). Each of the three
+lines has to be found exactly once; the fourth box ("CI green on this branch") stays open.
+Prints a measurement line with the count before and after.
+
+Run: uv run --no-sync python patch_prtext.py <path-to-42-06-pr-text.md>
+"""
+
+import sys
+from pathlib import Path
+
+DONE = (
+    b"- [ ] Full test on Nextcloud 34 (plan 42-07)",
+    b"- [ ] Full test on Nextcloud 35 and joint visual check with the owner (plan 42-08)",
+    b"- [ ] Security contract of phase 42 and secure-phase, `threats_open: 0` (plan 42-09)",
+)
+OPEN = b"- [ ] CI green on this branch, including `canary-nc35`"
+
+
+def main() -> int:
+    target = Path(sys.argv[1])
+    data = target.read_bytes()
+    offen_vorher = data.count(b"- [ ] ")
+    for line in DONE:
+        if data.count(line) != 1:
+            print(f"FEHLER: {line!r} nicht genau einmal gefunden", file=sys.stderr)
+            return 1
+        data = data.replace(line, line.replace(b"- [ ]", b"- [x]", 1))
+    if data.count(OPEN) != 1:
+        print("FEHLER: das offene Kaestchen fehlt oder ist mehrfach da", file=sys.stderr)
+        return 1
+    target.write_bytes(data)
+    print(
+        f"PRTEXT kaestchen vorher_offen={offen_vorher} abgehakt={len(DONE)} "
+        f"jetzt_offen={data.count(b'- [ ] ')} jetzt_abgehakt={data.count(b'- [x] ')} "
+        f"bytes={len(data)}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

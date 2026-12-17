@@ -21,3 +21,6 @@ FRAGE push-branch gestellt=noch nicht beantwortet (Vorlage an den Owner ueber di
 == Owner-Antwort (42-09 Task 3, 2026-12-17)
 FREIGABE push-branch antwort=push datum=2026-12-17 (Wortlaut "push", raw/42-freigaben.txt)
 FREIGABE 42-09-pr-kaestchen antwort=vorher abhaken datum=2026-12-17 (Wortlaut "Vorher abhaken"; die drei erledigten Punkte der Liste "Open before the merge" werden vor der PR-Anlage abgehakt, "CI green on this branch" bleibt offen)
+PRTEXT kaestchen vorher_offen=4 abgehakt=3 jetzt_offen=1 jetzt_abgehakt=3 bytes=1744 (Programm raw/42-09-patch_prtext.py.txt, Byte-Ebene, je Zeile genau ein Treffer zugesichert; CRLF erhalten, Datei weiter reines ASCII)
+PRTEXT pruefung dash=0 closes_woerter=0 claude_session_attribution=0 (je mit Positivkontrolle der Dash-Suche)
+PRTEXT offen_bleibt="- [ ] CI green on this branch, including `canary-nc35`" (schliesst erst mit der gruenen CI in diesem Plan)

@@ -20,9 +20,9 @@ Tool count: 28 by default, 35 with every switch on (`scripts/check_tool_budget.p
 
 Open before the merge:
 
-- [ ] Full test on Nextcloud 34 (plan 42-07)
-- [ ] Full test on Nextcloud 35 and joint visual check with the owner (plan 42-08)
-- [ ] Security contract of phase 42 and secure-phase, `threats_open: 0` (plan 42-09)
+- [x] Full test on Nextcloud 34 (plan 42-07)
+- [x] Full test on Nextcloud 35 and joint visual check with the owner (plan 42-08)
+- [x] Security contract of phase 42 and secure-phase, `threats_open: 0` (plan 42-09)
 - [ ] CI green on this branch, including `canary-nc35`
 
 Draft until the owner merges by fast-forward.
