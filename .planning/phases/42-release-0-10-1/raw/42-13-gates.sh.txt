@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Plan 42-13: die sieben Gates aus 42-RULES C, je mit echtem Exit-Code in eine eigene Datei.
+cd /c/Users/Student/nextcloud-mcp-connector || exit 2
+S42="C:/Users/Student/AppData/Local/Temp/claude/s/140301516617/scratchpad/p42"
+run() { name="$1"; shift; "$@" > "$S42/gate-42-13-$name.txt" 2>&1; echo "exit=$?" >> "$S42/gate-42-13-$name.txt"; echo "fertig: $name"; }
+run pytest-unit-contract uv run --no-sync pytest tests/unit tests/contract -o addopts="" -m "not integration and not matrix" -p no:xdist -q --import-mode=importlib
+run budget uv run --no-sync python scripts/check_tool_budget.py
+run ruff-check uv run --no-sync ruff check .
+run ruff-format uv run --no-sync ruff format --check .
+PYRIGHT_PYTHON_FORCE_VERSION=latest uv run --no-sync pyright > "$S42/gate-42-13-pyright.txt" 2>&1; echo "exit=$?" >> "$S42/gate-42-13-pyright.txt"; echo "fertig: pyright"
+run vulture uv run --no-sync vulture src scripts vulture_whitelist.py
+run pytest-voll uv run --no-sync pytest -q -p no:xdist
+run collect uv run --no-sync pytest --collect-only -q -p no:xdist
+echo "ALLE GATES DURCH"

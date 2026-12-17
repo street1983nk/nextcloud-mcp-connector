@@ -1,0 +1,155 @@
+"""42-SECURITY.md: Audit-Trail-Zeile einsetzen und den Abschnitt "Abschluss von 42-13" anhaengen."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+VERTRAG = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/42-SECURITY.md"
+)
+
+ANKER = "\n\n## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)"
+
+ZEILE = (
+    "\n| 2026-12-17 | Abschluss 42-13: die f\u00fcnf Antworten an die Melder nach je eigener"
+    " Freigabe gepostet und zeichengleich gegengepr\u00fcft, kein Ziel geschlossen, f\u00fcnf"
+    " Bildordner nach `FREIGABE aufraeumen-shots` gel\u00f6scht | T-42-13-01 bis T-42-13-04"
+    " CLOSED, `threats_offen_bis_42_13` 4 auf 0; Befund C-42-12-04 mit der L\u00f6schung"
+    " geschlossen, `findings_open.low` 4 auf 3; der Umfang der Behebung f\u00fcr 0.10.2 nach"
+    " Befund C-42-12-05 erweitert; die Gates aus 42-RULES C erneut gefahren |"
+)
+
+ABSCHNITT = """
+
+## Abschluss von 42-13 (17.12.2026)
+
+Dieser Abschnitt schlie\u00dft die vier Eintr\u00e4ge des Registers 42-13 und zieht die zwei Befunde
+des zweiten Auditlaufs nach, die den Plan 42-13 betrafen.
+
+### Die f\u00fcnf Antworten an die Melder
+
+Gepostet wurde erst nach dem Store-Release und erst nach einer eigenen Freigabe je Ziel. Dem
+Owner lag jeder der f\u00fcnf Texte einzeln im Wortlaut vor, je mit Ziel, Zweck, englischem Text
+und deutscher \u00dcbersetzung; seine Antwort war "Go" auf die Frage "Soll ich die fuenf Antworten
+so posten, ohne ein Issue zu schliessen?". Es gab eine Antwort, die alle f\u00fcnf vorgelegten
+Texte deckt; sie ist in raw/42-freigaben.txt nicht zu f\u00fcnf getrennten Antworten gegl\u00e4ttet
+worden, weil es f\u00fcnf getrennte Antworten nicht gab.
+
+| Ziel | Melder | Kommentar-Id | Zeichen | sha256 (12) Freigabe = gepostet | Status danach |
+|------|--------|--------------|---------|----------------------------------|---------------|
+| PR 54 | Excauboi | 7810207279 | 333 | c227a298efab = c227a298efab | MERGED (seit 14.12., nicht durch diesen Plan) |
+| 84 | Excauboi | 7810211725 | 909 | fbd7f6b21933 = fbd7f6b21933 | OPEN |
+| 59 | Excauboi | 7810216449 | 317 | 1f52ccb658e5 = 1f52ccb658e5 | OPEN |
+| 88 | tylers-username | 7810220783 | 604 | 85c36fb40002 = 85c36fb40002 | OPEN |
+| 89 | jlipworth | 7810224492 | 713 | 232c75465eee = 232c75465eee | OPEN |
+
+Kein Ziel ist geschlossen worden. Der Owner hat das ausdr\u00fccklich entschieden, mit der
+Begr\u00fcndung, dass vier Melder noch nicht best\u00e4tigt haben, dass es bei ihnen l\u00e4uft, und dass
+ein Issue vor dieser Best\u00e4tigung zuzumachen genau das w\u00e4re, was wir anderen vorwerfen
+w\u00fcrden.
+
+Gegenproben: jeder Kommentar wurde nach dem Posten aus der GitHub-API zur\u00fcckgelesen und
+Zeichen f\u00fcr Zeichen gegen die \u00fcbergebene Body-Datei verglichen, dazu die SHA-256 beider
+Seiten (`POSTINGS geprueft=5 fehler=0`, Positivkontrolle mit einem um ein Zeichen
+ver\u00e4nderten Body meldet UNGLEICH). Je Ziel steht genau ein neuer Kommentar seit
+2026-12-17T00:00:00Z, kein Posten wurde wiederholt. Vor dem Posten lief \u00fcber jeden Body die
+Pr\u00fcfung auf Em-Dash, En-Dash, Schlie\u00dfwort vor einer Nummer, Trailer-Zeile und Erw\u00e4hnung
+mit @; der gepflanzte Kontrollsatz wird erkannt.
+
+Jede Tatsachenbehauptung der f\u00fcnf Texte ist gegen den ausgelieferten Stand gepr\u00fcft, nicht
+gegen eine SUMMARY: 14 BELEG-Zeilen mit Datei und Zeilennummer in raw/42-13-antworten.txt,
+je aus der Datei selbst gelesen statt per grep (`BELEGE geprueft=14 fehler=0`,
+Positivkontrolle mit falscher Zeilennummer meldet FEHLER). `git diff --name-only v0.10.1 HEAD
+-- src tests appinfo` ist leer, die Zeilennummern gelten daher f\u00fcr 0.10.1 (37d32e6d).
+
+Zur Bitte um eine Store-Bewertung: sie steht nur in 88 und 89. Grundlage ist eine eigene
+Messung \u00fcber alle 143 Kommentare des Repos (GitHub-API, Volltexte, Fehltreffer einzeln
+gelesen und verworfen, Positivkontrolle greift): Excauboi wurde am 06.12. und am 11.12.2026
+in Issue 66 bereits zweimal gefragt und ist zus\u00e4tzlich Beitragender mit gemergter PR,
+tylers-username und jlipworth wurden nie gefragt. Die Fundstellen stehen als
+BEWERTUNGS-FUND-Zeilen im Protokoll, damit die Pr\u00fcfung beim n\u00e4chsten Release nicht neu
+gemacht werden muss.
+
+### Das Aufr\u00e4umen der Bildordner (Befund C-42-12-04)
+
+Der Auditor hatte recht: T-42-13-04 beschrieb keinen k\u00fcnftigen Schritt, sondern einen
+bestehenden Zustand, und die Minderung war die L\u00f6schung. Sie ist am 17.12.2026 nach
+`FREIGABE aufraeumen-shots antwort=loeschen` gelaufen (Owner-Wortlaut "Ok deine Empfehlung";
+der Unterschied zum Optionsnamen steht unver\u00e4ndert in raw/42-freigaben.txt). Gel\u00f6scht sind
+f\u00fcnf Ordner, nicht drei: `p41-shots` (40 Dateien, 39 PNG), `p4105-shots` (37/36),
+`p42/shots` der Volltest-Sitzung (6/6), `p42/shots08` (56/54) und `p39sicht/shots` aus Phase
+39 (72/72), den erst dieser Plan gefunden hat. Zusammen 211 Dateien, 207 PNG, 25970186
+Bytes. Je Ordner Z\u00e4hlung vorher, `test ! -e` nachher mit Exit 0, Elternverzeichnisse
+unber\u00fchrt, Suche nach shots-Ordnern findet jetzt 0.
+
+Das L\u00f6schprogramm tr\u00e4gt die f\u00fcnf Pfade w\u00f6rtlich, ohne Platzhalter und ohne Wildcard, und
+pr\u00fcft je Pfad vor dem ersten L\u00f6schen, dass er unterhalb von `Temp` liegt, tief genug steht,
+ein Ordner ist und genau die Zahlen der Owner-Frage tr\u00e4gt; bei jeder Abweichung h\u00e4tte es
+abgebrochen, bevor der erste Ordner f\u00e4llt. Verloren geht nichts: das ausgelieferte Adminbild
+`docs/screenshots/admin-settings-0.10.1.png` ist byte-identisch zu `shots/admin-hell-1280.png`
+(sha256 je `59d5af8668099c8d`), die beiden Abnahme-Galerien sind durch die Freigaben und die
+SUMMARYs ersetzt. Die lokalen R\u00fcckweg-Images `0.10.0-vor4105` und `0.10.0-vor42` bleiben
+unber\u00fchrt.
+
+Nicht gel\u00f6scht und bewusst liegen gelassen (BEFUND 42-13-01): sieben `abnahme-*.png` vom
+10.12.2026 in `Temp/.playwright-mcp`, die zu Findling geh\u00f6ren und nicht zu diesem Projekt,
+sowie die Bildordner anderer Projekte in den Scratchpads. Sie geh\u00f6ren nicht zu D-42-11; der
+Owner entscheidet dar\u00fcber getrennt.
+
+### Erweiterter Umfang f\u00fcr 0.10.2 (Befund C-42-12-05 zu B-42-09-02)
+
+Der Auditor hat den Befund B-42-09-02 zu eng beschrieben gefunden, und das trifft zu. Der
+Pin friert nur `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`,
+tests/unit/test_store_texts_frozen.py:49-53). Au\u00dferhalb stehen nicht nur die
+`screenshot`-Eintr\u00e4ge, sondern jede weitere Angabe, die der Store \u00f6ffentlich zeigt
+(appinfo/info.xml:116-160). Der Vorschlag f\u00fcr 0.10.2 wird deshalb erweitert und deckt ab:
+
+| Feld in appinfo/info.xml | Heute vom Pin gedeckt | In 0.10.2 zu pinnen |
+|--------------------------|-----------------------|---------------------|
+| `summary`, `description` (je drei Sprachen) | ja | bleibt |
+| `name` | nein | ja |
+| `documentation` (user, admin, developer) | nein | ja, als exakte URL |
+| die drei `category` | nein | ja, Menge und Reihenfolge |
+| `website` | nein | ja, als exakte URL |
+| `bugs` | nein | ja, als exakte URL |
+| `repository` | nein | ja, als exakte URL |
+| `donation` | nein | ja, als exakte URL |
+| die `screenshot`-Eintr\u00e4ge | nein | ja, Reihenfolge und Dateiname, dazu ein Kastentest je PNG (keine Metadaten) |
+
+Dazu geh\u00f6rt in 0.10.2 die Frage, ob `FROZEN_AT` von "release 0.10.0" auf den dann
+ausgelieferten Stand gehoben wird; solange die Texte gleich bleiben, ist der alte Wert
+richtig, beim n\u00e4chsten Textwechsel muss er auffallen. Nichts davon wird in 0.10.1 umgebaut
+(Owner-Entscheid vom 17.12.2026 "Ok" auf raw/42-freigaben.txt).
+
+### Was dieser Abschluss nicht abdeckt
+
+Der erneute Lauf von `/gsd:secure-phase 42` (State A) nach diesem Abschluss geh\u00f6rt der
+Hauptsitzung, ebenso der Push der lokalen Commits, die Buchf\u00fchrung in STATE, ROADMAP und
+REQUIREMENTS und der Abschluss des Milestones. Der Ausf\u00fchrer hat nichts gepusht.
+"""
+
+
+def main() -> int:
+    roh = VERTRAG.read_bytes()
+    anker = ANKER.encode("utf-8")
+    if roh.count(anker) != 1:
+        print(f"ABBRUCH: Anker {roh.count(anker)} mal gefunden")
+        return 1
+    if ABSCHNITT.encode("utf-8") in roh:
+        print("ABBRUCH: Abschnitt steht schon in der Datei")
+        return 1
+    roh = roh.replace(anker, ZEILE.encode("utf-8") + anker)
+    if not roh.endswith(b"\n"):
+        roh += b"\n"
+    roh = roh.rstrip(b"\n") + ABSCHNITT.encode("utf-8").rstrip(b"\n") + b"\n"
+    if roh.count(b"\r\n"):
+        print("ABBRUCH: CRLF aufgetaucht")
+        return 1
+    VERTRAG.write_bytes(roh)
+    print(f"GESCHRIEBEN 42-SECURITY.md bytes={len(roh)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

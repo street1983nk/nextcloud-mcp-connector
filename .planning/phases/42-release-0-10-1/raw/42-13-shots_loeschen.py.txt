@@ -1,0 +1,78 @@
+"""Genau die fuenf freigegebenen Bildordner loeschen, keinen anderen.
+
+Sicherungen, alle vor dem ersten Loeschen:
+  * Die Pfade stehen hier woertlich, es gibt keine Platzhalter und keine Wildcard.
+  * Jeder Pfad muss mit einem der erlaubten Elternverzeichnisse beginnen UND tiefer liegen.
+  * Die Zahl der Dateien und der PNG muss der Zaehlung aus der Owner-Frage entsprechen.
+  * Weicht eine Zahl ab, bricht das Programm ab und loescht nichts.
+Nach dem Loeschen prueft es je Ordner, dass er nicht mehr existiert.
+"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+from pathlib import Path
+
+TEMP = Path("C:/Users/Student/AppData/Local/Temp")
+
+# ordner -> (dateien erwartet, png erwartet)
+ORDNER: dict[str, tuple[int, int]] = {
+    "C:/Users/Student/AppData/Local/Temp/p41-shots": (40, 39),
+    "C:/Users/Student/AppData/Local/Temp/p4105-shots": (37, 36),
+    "C:/Users/Student/AppData/Local/Temp/claude/s/691985736293/scratchpad/p42/shots": (6, 6),
+    "C:/Users/Student/AppData/Local/Temp/claude/s/691985736293/scratchpad/p42/shots08": (56, 54),
+    "C:/Users/Student/AppData/Local/Temp/claude/s/216402900978/scratchpad/p39sicht/shots": (72, 72),
+}
+
+
+def zaehle(ordner: Path) -> tuple[int, int, int]:
+    dateien = [p for p in ordner.rglob("*") if p.is_file()]
+    png = [p for p in dateien if p.suffix.lower() == ".png"]
+    bytes_gesamt = sum(p.stat().st_size for p in dateien)
+    return len(dateien), len(png), bytes_gesamt
+
+
+def main() -> int:
+    geprueft: list[tuple[Path, int, int, int]] = []
+    for roh, (erw_dateien, erw_png) in ORDNER.items():
+        ordner = Path(roh)
+        if not ordner.is_absolute() or ordner == TEMP or TEMP not in ordner.parents:
+            print(f"ABBRUCH: {roh} liegt nicht unterhalb von {TEMP}")
+            return 1
+        if len(ordner.parts) < 5:
+            print(f"ABBRUCH: {roh} ist zu nah an der Wurzel")
+            return 1
+        if not ordner.is_dir():
+            print(f"ABBRUCH: {roh} ist kein Ordner oder fehlt")
+            return 1
+        dateien, png, bytes_gesamt = zaehle(ordner)
+        if (dateien, png) != (erw_dateien, erw_png):
+            print(
+                f"ABBRUCH: {roh} zaehlt {dateien} Dateien und {png} PNG,"
+                f" erwartet waren {erw_dateien} und {erw_png}"
+            )
+            return 1
+        geprueft.append((ordner, dateien, png, bytes_gesamt))
+        print(f"GEPRUEFT {roh} dateien={dateien} png={png} bytes={bytes_gesamt}")
+
+    if len(geprueft) != len(ORDNER):
+        print("ABBRUCH: nicht jeder Ordner ist geprueft")
+        return 1
+
+    fehler = 0
+    for ordner, dateien, png, bytes_gesamt in geprueft:
+        shutil.rmtree(ordner)
+        weg = not ordner.exists()
+        if not weg:
+            fehler += 1
+        print(
+            f"GELOESCHT {ordner.as_posix()} vorher_dateien={dateien} vorher_png={png}"
+            f" vorher_bytes={bytes_gesamt} nachher_existiert={'ja' if not weg else 'nein'}"
+        )
+    print(f"AUFRAEUMEN ordner={len(geprueft)} fehler={fehler}")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

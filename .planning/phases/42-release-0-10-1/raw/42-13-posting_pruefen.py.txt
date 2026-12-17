@@ -1,0 +1,62 @@
+"""Gegenprobe: der gepostete Kommentar ist zeichengleich zum freigegebenen Body.
+
+Liest die Antwort der GitHub-API (vorher per gh in eine Datei geholt) und vergleicht
+Zeichen fuer Zeichen mit der Datei, die an gh uebergeben wurde. Vergleicht zusaetzlich
+die SHA-256 beider Seiten. Positivkontrolle: ein um ein Zeichen veraenderter Body
+muss als UNGLEICH erscheinen.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ZIELE = {
+    "pr54": "7810207279",
+    "84": "7810211725",
+    "59": "7810216449",
+    "88": "7810220783",
+    "89": "7810224492",
+}
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def main() -> int:
+    ordner = Path(sys.argv[1])
+    api = Path(sys.argv[2])
+    fehler = 0
+    for name, kid in ZIELE.items():
+        erwartet = (ordner / f"post-{name}.md").read_text(encoding="utf-8")
+        antwort = json.loads((api / f"kommentar-{name}.json").read_text(encoding="utf-8"))
+        gepostet = antwort["body"].replace("\r\n", "\n")
+        gleich = gepostet == erwartet
+        if not gleich:
+            fehler += 1
+            for i, (a, b) in enumerate(zip(erwartet, gepostet, strict=False)):
+                if a != b:
+                    print(f"  erste Abweichung an Zeichen {i}: {a!r} statt {b!r}")
+                    break
+        print(
+            f"GEPOSTET {name} id={antwort['id']} url={antwort['html_url']}"
+            f" autor={antwort['user']['login']} erstellt={antwort['created_at']}"
+            f" zeichen_freigabe={len(erwartet)} zeichen_gepostet={len(gepostet)}"
+            f" sha_freigabe={sha(erwartet)} sha_gepostet={sha(gepostet)}"
+            f" text_gleich_freigabe={'ja' if gleich else 'NEIN'}"
+        )
+        if str(antwort["id"]) != kid:
+            print(f"FEHLER {name}: andere Kommentar-Id als beim Posten gemeldet")
+            fehler += 1
+    probe = (ordner / "post-59.md").read_text(encoding="utf-8")
+    verdreht = probe[:-1] + ("x" if not probe.endswith("x") else "y")
+    print(f"POSITIVKONTROLLE ungleich_erkannt={'ja' if verdreht != probe else 'nein'}")
+    print(f"POSTINGS geprueft={len(ZIELE)} fehler={fehler}")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

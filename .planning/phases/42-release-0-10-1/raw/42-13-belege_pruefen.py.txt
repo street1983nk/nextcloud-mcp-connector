@@ -1,0 +1,55 @@
+"""Jede BELEG-Zeile des Plans 42-13 gegen die genannte Datei und Zeilennummer pruefen.
+
+Unabhaengiges Muster: das Programm liest die Zeile selbst aus der Datei (nicht grep),
+und zaehlt zusaetzlich, wie oft der Ausschnitt in der ganzen Datei vorkommt.
+Positivkontrolle: ein gepflanzter Beleg mit falscher Zeilennummer muss als FEHLER erscheinen.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+MUSTER = re.compile(r"^BELEG \S+ ([^:]+):(\d+) (.*)$")
+
+
+def pruefe(zeile: str) -> tuple[bool, str]:
+    treffer = MUSTER.match(zeile)
+    if treffer is None:
+        return False, "nicht lesbar"
+    rel, nummer, ausschnitt = treffer.group(1), int(treffer.group(2)), treffer.group(3)
+    ausschnitt = ausschnitt.split(" (")[0].rstrip()
+    pfad = REPO / rel
+    if not pfad.exists():
+        return False, f"{rel} fehlt"
+    zeilen = pfad.read_text(encoding="utf-8").splitlines()
+    if nummer > len(zeilen):
+        return False, f"{rel} hat nur {len(zeilen)} Zeilen"
+    gelesen = zeilen[nummer - 1].strip()
+    gesamt = sum(1 for z in zeilen if ausschnitt in z)
+    if ausschnitt not in gelesen:
+        return False, f"{rel}:{nummer} lautet {gelesen[:70]!r}"
+    return True, f"{rel}:{nummer} ok treffer_in_datei={gesamt}"
+
+
+def main() -> int:
+    quelle = Path(sys.argv[1])
+    zeilen = [z.rstrip("\r\n") for z in quelle.read_text(encoding="utf-8").splitlines()]
+    belege = [z for z in zeilen if z.startswith("BELEG ")]
+    fehler = 0
+    for z in belege:
+        ok, text = pruefe(z)
+        print(("OK   " if ok else "FEHLER ") + text)
+        if not ok:
+            fehler += 1
+    gepflanzt = "BELEG kontrolle src/mcp_connector/config.py:1 ENV_ATTACHMENT_HOSTS"
+    ok, text = pruefe(gepflanzt)
+    print(f"POSITIVKONTROLLE erkannt={'nein' if ok else 'ja'} ({text})")
+    print(f"BELEGE geprueft={len(belege)} fehler={fehler}")
+    return 1 if fehler or ok else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

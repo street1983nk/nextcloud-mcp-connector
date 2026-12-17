@@ -6,11 +6,12 @@ threats_total: 46
 threats_open: 0
 threats_offen_bis_push: 0
 ci_sha: cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
-findings_open: { crit: 0, high: 0, medium: 0, low: 4 }
+findings_open: { crit: 0, high: 0, medium: 0, low: 3 }
 asvs_level: 2
 block_on: high
 register_authored_at_plan_time: true
-threats_offen_bis_42_13: 4
+threats_offen_bis_42_13: 0
+abschluss_42_13: 2026-12-17
 nachtrag_register: 2026-12-17
 secure_phase_run_2: 2026-12-17
 ci_sha_nachtrag: 32f1b3c0ee66dfd92f3509596e0f61d082ca52c4
@@ -157,16 +158,16 @@ Diese vier Einträge waren bis zum Push offen und zählten nicht in `threats_ope
 | T-42-12-02 | Information Disclosure (ghcr-Token im Protokoll) | Nachweis image | mitigate | CLOSED | das anonyme Pull-Token lag nur in einer Shell-Variablen und steht in keiner Datei (raw/42-12-nachweise.txt:14); Scan über den Phasenordner mit unverändert breitem Muster, Selbsttreffer als solche benannt und mit der Gegenmessung daneben (`SCAN 42-12` und `SCAN-NACHLAUF 42-12` in raw/42-12-nachweise.txt); enges Muster, privater Schlüssel und lange Base64-Blöcke je 0 Zeilen, drei Positivkontrollen in Scratch-Kopien melden je einen Treffer |
 | T-42-12-03 | Spoofing (fremder Autor im Nachtrag) | Push | mitigate | CLOSED | Vorschau gemessen: raw/42-12-nachweise.txt `PRUEFUNG vor=push-nachtrag-vorschau bereich=origin/main..main`; die verbindliche Zeile `PRUEFUNG vor=push-nachtrag` wird unmittelbar vor dem Push erneut gemessen und erst danach gepusht. Voraussetzung ist die eigene Owner-Antwort `FREIGABE push-nachtrag`, die beim Verfassen dieses Nachtrags noch ausstand. Nachtrag des zweiten Auditlaufs: die Antwort steht in raw/42-freigaben.txt:35 (`FREIGABE push-nachtrag antwort=push datum=2026-12-17`) mit dem Wortlaut auf :36, die verbindliche Messung in raw/42-12-nachweise.txt:62 (`PRUEFUNG vor=push-nachtrag bereich=origin/main..main commits=9 autor_committer_fremd=0 trailer=0 claude_zeilen=0 closes_woerter=0`) und die Nachmessung auf :64, der Push auf :65 (`PUSH 42-12 plan/release-0101 37d32e6d..32f1b3c0 exit=0 und main 37d32e6d..32f1b3c0 exit=0`), die acht grünen Jobs auf :66 bis :74. Unabhängig nachgeprüft: `git rev-parse origin/main origin/plan/release-0101` je 32f1b3c0, Lauf 50065561026 conclusion success auf headSha 32f1b3c0, Autor und Committer im Bereich durchgehend street1983nk |
 
-### 42-13: Antworten an die Melder und Aufräumen (offen, schließt mit 42-13)
+### 42-13: Antworten an die Melder und Aufräumen (geschlossen am 17.12.2026)
 
-Diese vier Einträge sind offen und zählen nicht in `threats_open` (Muster der vier Einträge von 42-09). Sie schließen mit dem Plan 42-13, der je Ziel eine eigene Owner-Antwort braucht.
+Diese vier Einträge waren bis zum Plan 42-13 offen und zählten nicht in `threats_open` (Muster der vier Einträge von 42-09). Sie sind am 17.12.2026 geschlossen: die fünf Antworten sind nach je eigener Freigabe gepostet und zeichengleich belegt, kein Ziel ist geschlossen worden, und die Bildordner sind gelöscht. Der Abschnitt "Abschluss von 42-13" am Ende dieser Datei hält die Belege zusammen; `threats_offen_bis_42_13` steht damit auf 0.
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-42-13-01 | Spoofing (Antwort ohne Owner-Wort im Namen des Owners) | gh comment | mitigate | OPEN, closes with 42-13 | je Ziel eine eigene Zeile `FREIGABE kommentar-<ziel>` in raw/42-freigaben.txt; der Text des Kommentars gleich dem freigegebenen Entwurf (raw/42-06-antwort-*.md), dazu die Beleg-URL je Kommentar |
-| T-42-13-02 | Repudiation (Zusage vor dem Release) | Antworten | mitigate | OPEN, closes with 42-13 | Voraussetzung ist erfüllt und belegt: raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201 datum=2026-12-17` und raw/42-12-nachweise.txt:17 `NACHWEIS detailseite nennt=0.10.1`; gepostet wird erst in 42-13 |
-| T-42-13-03 | Tampering (Issue durch Schließwort oder ohne Melder geschlossen) | Issues/PR | mitigate | OPEN, closes with 42-13 | Schließwort-Grep über jeden Kommentartext vor dem Posten (Muster aus 42-RULES F), Schließen nur auf ausdrückliches Owner-Wort; die Entwürfe sind in 42-06 bereits ohne Schließwort geschrieben |
-| T-42-13-04 | Information Disclosure (alte Screenshots bleiben liegen) | p41-shots, p4105-shots, $S42/shots | mitigate | OPEN, closes with 42-13 | Löschung erst nach `FREIGABE aufraeumen-shots`, danach `test ! -e` je Ordner; der Scratchpad-Stand von 42-11 ist in raw/42-11-store.txt:34 festgehalten |
+| T-42-13-01 | Spoofing (Antwort ohne Owner-Wort im Namen des Owners) | gh comment | mitigate | CLOSED (17.12.2026) | fünf eigene Zeilen `FREIGABE kommentar-<ziel> antwort=claude-postet datum=2026-12-17` in raw/42-freigaben.txt, darunter eine ANTWORT-Zeile mit dem Owner-Wortlaut "Go" und dem Vermerk, dass diese eine Antwort alle fünf einzeln im Wortlaut vorgelegten Texte deckt (nicht zu fünf Antworten geglättet). Je Ziel Id und URL in raw/42-13-antworten.txt (`GEPOSTET ...`); jeder Kommentar nach dem Posten aus der GitHub-API zurückgelesen und Zeichen für Zeichen gegen den übergebenen Body verglichen, SHA-256 beider Seiten gleich, `text_gleich_freigabe=ja` fünfmal, Positivkontrolle mit einem um ein Zeichen veränderten Body meldet UNGLEICH |
+| T-42-13-02 | Repudiation (Zusage vor dem Release) | Antworten | mitigate | CLOSED (17.12.2026) | Voraussetzung belegt vor dem ersten Posten: raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201 datum=2026-12-17` und raw/42-12-nachweise.txt:17 `NACHWEIS detailseite nennt=0.10.1`. Die fünf Kommentare tragen `created_at` zwischen 2026-12-17T15:03:54Z und 15:04:26Z, also nach der Einreichung um 12:29:34Z desselben Tages; jede Aussage im Text ist zusätzlich gegen den Stand des Tags geprüft (14 BELEG-Zeilen mit Datei und Zeilennummer, `BELEGE geprueft=14 fehler=0`, `git diff v0.10.1 HEAD -- src tests appinfo` leer) |
+| T-42-13-03 | Tampering (Issue durch Schließwort oder ohne Melder geschlossen) | Issues/PR | mitigate | CLOSED (17.12.2026) | Schließwort-Grep über jeden Body vor dem Posten (Muster aus 42-RULES F), dazu Prüfung auf Trailer-Zeile und Erwähnung mit @; Positivkontrolle mit einem gepflanzten Schließwort schlägt an. Kein Ziel ist geschlossen worden: der Owner hat ausdrücklich "kein Ziel wird geschlossen" entschieden, weil vier Melder noch nicht bestätigt haben; nach dem Posten stehen 84, 59, 88 und 89 auf OPEN und PR 54 auf MERGED seit dem 14.12., nicht durch diesen Plan. Je Ziel genau ein neuer Kommentar seit 2026-12-17T00:00:00Z (54=1, 84=1, 59=1, 88=1, 89=1) |
+| T-42-13-04 | Information Disclosure (alte Screenshots bleiben liegen) | p41-shots, p4105-shots, $S42/shots (dazu zwei weitere, siehe Beleg) | mitigate | CLOSED (17.12.2026) | Nach `FREIGABE aufraeumen-shots antwort=loeschen datum=2026-12-17` (Owner-Wortlaut "Ok deine Empfehlung") sind fünf Ordner gelöscht, nicht drei: p41-shots (40 Dateien, 39 PNG), p4105-shots (37/36), p42/shots der Volltest-Sitzung (6/6), p42/shots08 (56/54) und der erst in 42-13 gefundene p39sicht/shots aus Phase 39 (72/72), zusammen 211 Dateien, 207 PNG und 25970186 Bytes. Gegenprobe `test ! -e` je Ordner Exit 0, Elternverzeichnisse unberührt, Suche nach shots-Ordnern findet 0. Das Ergebnis der Bilder ist im Repo gesichert: docs/screenshots/admin-settings-0.10.1.png ist byte-identisch zu shots/admin-hell-1280.png (sha256 je 59d5af8668099c8d). Dieser Eintrag minderte einen bestehenden Zustand, nicht eine künftige Handlung (Befund C-42-12-04); mit der Löschung ist der Zustand beendet |
 
 ## LOW findings of phase 41
 
@@ -256,6 +257,7 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-17 | Nacharbeiten des Verfassers auf `0b160e9a`: A-42-01 bis A-42-03 berichtigt, B-42-09-01 selbst nachgemessen und mit Commit 0b160e9a geschlossen, Owner-Zeile zum Hauptbild nachgetragen, Lauf der secure-phase als `FREIGABE secure-phase antwort=threats_open=0` festgehalten | A-42-01 bis A-42-03 CLOSED, B-42-09-01 CLOSED; ein neuer LOW-Befund B-42-09-02 (der Store-Pin deckt die Bilder nicht ab), nach Owner-Entscheid vom 17.12. offen bis 0.10.2; threats_open bleibt 0, offen_bis_push bleibt 4 |
 | 2026-12-17 | Nachtrag 42-12 auf `05b2b1f0`: Register der Pläne 42-10 bis 42-13 ergänzt, nachdem Fast-Forward, Tag, Signatur und Store-Einreichung gelaufen sind; die fünf Nachweise aus Runbook-Schritt 8 in dieser Sitzung neu gemessen | `threats_total` 32 auf 46, `threats_open` bleibt 0; 42-10 (4) und 42-11 (3) je mit Beleg geschlossen, von 42-12 zwei geschlossen und T-42-12-03 offen bis zum Push des Nachtrags (`threats_offen_bis_push` 1), die vier Einträge von 42-13 offen bis zu den Antworten an die Melder (`threats_offen_bis_42_13` 4); erneuter Lauf von `/gsd:secure-phase 42` an die Hauptsitzung übergeben |
 | 2026-12-17 | `/gsd:secure-phase 42`, zweiter Lauf (State A) auf `02295ab4`, ASVS 2: die 14 Einträge der Register 42-10 bis 42-13 gegen Code, Protokoll und eigene Messungen geprüft, die 28 Zitate in einem anderen Muster als der Ausführer, Signatur, Asset, Tag und beide CI-Läufe selbst nachgerechnet | 13 der 14 Einträge belegt, T-42-12-03 von OPEN auf CLOSED berichtigt, die vier Einträge von 42-13 offen wie gekennzeichnet; sechs eigene Befunde C-42-12-01 bis C-42-12-06, davon vier in diesem Lauf geschlossen, C-42-12-03 als Lehre und C-42-12-05 mit B-42-09-02 offen |
+| 2026-12-17 | Abschluss 42-13: die fünf Antworten an die Melder nach je eigener Freigabe gepostet und zeichengleich gegengeprüft, kein Ziel geschlossen, fünf Bildordner nach `FREIGABE aufraeumen-shots` gelöscht | T-42-13-01 bis T-42-13-04 CLOSED, `threats_offen_bis_42_13` 4 auf 0; Befund C-42-12-04 mit der Löschung geschlossen, `findings_open.low` 4 auf 3; der Umfang der Behebung für 0.10.2 nach Befund C-42-12-05 erweitert; die Gates aus 42-RULES C erneut gefahren |
 
 ## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
 
@@ -347,7 +349,7 @@ Jeder Befund des Audits ist nachgegangen worden, auch die drei LOW-Befunde an de
 
 | ID | Schwere | Befund | Fundstelle | Status |
 |----|---------|--------|------------|--------|
-| B-42-09-02 | LOW (Repudiation, öffentliche Store-Angabe ohne Pin) | Der eingefrorene Store-Text schützt nur Text: `tests/unit/test_store_texts_frozen.py:53` setzt `_STORE_TAGS = ("summary", "description")`, der SHA-Pin `ec397832` deckt die `<screenshot>`-Einträge nicht ab. Der Bildwechsel in Commit 8fc5a840 lief deshalb an jedem Test vorbei, der Pin-Test blieb grün. Selbst nachgelesen: `_STORE_TAGS` nennt genau diese zwei Marken, `EXPECTED_COUNT = 6` zählt nur die Textkinder | tests/unit/test_store_texts_frozen.py:49-53 | OFFEN, Behebung in 0.10.2 nach Owner-Entscheid vom 17.12.2026 |
+| B-42-09-02 | LOW (Repudiation, öffentliche Store-Angabe ohne Pin) | Der eingefrorene Store-Text schützt nur Text: `tests/unit/test_store_texts_frozen.py:53` setzt `_STORE_TAGS = ("summary", "description")`, der SHA-Pin `ec397832` deckt die `<screenshot>`-Einträge nicht ab. Der Bildwechsel in Commit 8fc5a840 lief deshalb an jedem Test vorbei, der Pin-Test blieb grün. Selbst nachgelesen: `_STORE_TAGS` nennt genau diese zwei Marken, `EXPECTED_COUNT = 6` zählt nur die Textkinder | tests/unit/test_store_texts_frozen.py:49-53 | OFFEN, Behebung in 0.10.2 nach Owner-Entscheid vom 17.12.2026; Umfang nach Befund C-42-12-05 erweitert, siehe Abschnitt "Abschluss von 42-13" |
 
 Owner-Entscheid vom 17.12.2026 auf den Vorschlag "als Befund aufnehmen und in 0.10.2 schliessen, damit der Release jetzt nicht groesser wird": "Ok". Jetzt wird nichts umgebaut.
 
@@ -384,7 +386,7 @@ Die fünf Nachweise aus Runbook-Schritt 8 sind am 17.12.2026 zwischen 12:50Z und
 
 Unverändert offen und bewusst so: der LOW-Befund B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) schließt nach Owner-Entscheid vom 17.12.2026 erst in 0.10.2.
 
-**`threats_open: 0` allein ist auch hier keine Freigabe.** Wer über den Push des Nachtrags entscheidet, musste `threats_offen_bis_push: 1` mitlesen; der Push ist am 17.12.2026 belegt gelaufen, der Wert steht jetzt auf 0, und wer die Phase abhakt, `threats_offen_bis_42_13: 4`.
+**`threats_open: 0` allein ist auch hier keine Freigabe.** Wer über den Push des Nachtrags entscheidet, musste `threats_offen_bis_push: 1` mitlesen; der Push ist am 17.12.2026 belegt gelaufen, der Wert steht jetzt auf 0, und wer die Phase abhakt, musste `threats_offen_bis_42_13: 4` mitlesen; dieser Wert steht seit dem Abschluss von 42-13 am 17.12.2026 ebenfalls auf 0, siehe den Abschnitt "Abschluss von 42-13".
 
 ## Audit /gsd:secure-phase 42, zweiter Lauf (17.12.2026, Stand 02295ab4)
 
@@ -461,11 +463,11 @@ Zur Bewertung der Talk-Kennungen der Wegwerf-Instanz NC34: es ist eine einzige K
 | C-42-12-01 | MEDIUM (Vertragstreue, kein Codemangel) | Der Nachtrag hat drei ältere Sätze nicht eingeholt, die seitdem etwas Falsches behaupten: die Einleitung sagte "Jeder Eintrag des Registers ist damit geschlossen", der Sign-Off "Kein Eintrag des Registers ist mehr offen", obwohl das Register seit dem Nachtrag fünf als offen gekennzeichnete Einträge trägt. Wer nur Einleitung oder Sign-Off liest, bekommt ein falsches Bild, und `threats_open: 0` wirkt dadurch stärker, als es ist | 42-SECURITY.md:27 und :364 (vor der Berichtigung) | CLOSED in diesem Lauf: beide Sätze auf den Stand von 46 Einträgen gebracht, der Nachtrag ist als die maßgebliche Stelle benannt |
 | C-42-12-02 | MEDIUM (veralteter Registereintrag) | T-42-12-03 stand als "OPEN bis zum Push des Nachtrags" mit dem Zusatz, die Owner-Antwort `FREIGABE push-nachtrag` stehe noch aus, und das Frontmatter trug `threats_offen_bis_push: 1`. Beides war beim Lesen schon falsch: die Antwort steht in raw/42-freigaben.txt:35, die verbindliche Messung in raw/42-12-nachweise.txt:62 und :64, der Push auf :65, die acht grünen Jobs auf :66 bis :74 | 42-SECURITY.md:7 und :156 (vor der Berichtigung) | CLOSED in diesem Lauf: Eintrag auf CLOSED mit Beleg, `threats_offen_bis_push` auf 0 |
 | C-42-12-03 | LOW (Vollständigkeit des Scans, kein Geheimnis) | Das breite Suchmuster des Ausführers hängt an `"token":` und zählt deshalb 6 der 8 Zeilen, die die Talk-Kennung `6gqsdmfz` tragen; raw/42-07-volltest-nc34.txt:154 und :195 führen dieselbe Kennung in der Form `message:6gqsdmfz:496` und sind in der Zeile `SCAN 42-12` nicht genannt. Gezählt werden Treffer eines Musters, nicht Vorkommen einer Kennung | raw/42-12-nachweise.txt:34 gegen raw/42-07-volltest-nc34.txt:137-139, :154, :181-183, :195 | OFFEN als Lehre: Geheimnis-Scans über die Kennung zählen, nicht über ihre Schreibweise; keine Wirkung auf 0.10.1 |
-| C-42-12-04 | LOW (Lesart der offenen Einträge) | T-42-13-04 wird mit derselben Begründung nicht gezählt wie die drei anderen Einträge von 42-13, mindert aber keine künftige Handlung, sondern einen Zustand, der heute besteht: 6 plus 54 PNG der Volltests liegen noch im Scratchpad | 42-SECURITY.md:167, eigene Zählung am 17.12.2026 | OFFEN bis 42-13 (`FREIGABE aufraeumen-shots`), in diesem Lauf benannt statt mitgezählt |
-| C-42-12-05 | LOW (Befund B-42-09-02 ist enger beschrieben als die Lücke) | Der Pin friert `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`). Nicht nur die `screenshot`-Einträge stehen außerhalb: ebenso `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`, also jede weitere Angabe, die der Store öffentlich zeigt. Der Vorschlag für 0.10.2 (zweite Markenliste plus ein PNG-Kastentest) deckt die URL-Felder weiterhin nicht ab | tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit B-42-09-02 in 0.10.2; der Umfang des Vorschlags gehört dabei erweitert |
+| C-42-12-04 | LOW (Lesart der offenen Einträge) | T-42-13-04 wird mit derselben Begründung nicht gezählt wie die drei anderen Einträge von 42-13, mindert aber keine künftige Handlung, sondern einen Zustand, der heute besteht: 6 plus 54 PNG der Volltests liegen noch im Scratchpad | 42-SECURITY.md:167, eigene Zählung am 17.12.2026 | CLOSED am 17.12.2026: die Minderung ist die Löschung, und sie ist gelaufen. Nach `FREIGABE aufraeumen-shots antwort=loeschen` sind fünf Ordner mit 207 PNG gelöscht, je mit Zählung vorher, `test ! -e` nachher und unberührten Elternverzeichnissen (raw/42-13-antworten.txt, Marker AUFRAEUMEN). Der Befund war berechtigt: T-42-13-04 beschrieb einen bestehenden Zustand und ist deshalb nicht mit derselben Begründung geführt worden wie die drei anderen Einträge |
+| C-42-12-05 | LOW (Befund B-42-09-02 ist enger beschrieben als die Lücke) | Der Pin friert `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`). Nicht nur die `screenshot`-Einträge stehen außerhalb: ebenso `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`, also jede weitere Angabe, die der Store öffentlich zeigt. Der Vorschlag für 0.10.2 (zweite Markenliste plus ein PNG-Kastentest) deckt die URL-Felder weiterhin nicht ab | tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit B-42-09-02 in 0.10.2; der Befund ist angenommen, und der Umfang für 0.10.2 ist am 17.12.2026 im Abschnitt "Abschluss von 42-13" entsprechend erweitert worden (nicht nur `screenshot`, sondern auch `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`) |
 | C-42-12-06 | LOW (Nachspielbarkeit eines Belegs) | `ZAHLEN gesamt=86 gefunden=86` lässt sich am committeten Stand nicht wiederholen, weil das Programm gegen `git diff HEAD` misst; ein Lauf heute sieht 0 hinzugefügte Zeilen und meldet `ZAHLEN gesamt=0`. Der Beleg ist dadurch an den Augenblick gebunden | raw/42-12-nachweise.txt:23 und :25, raw/42-12-zahlen.py.txt:36 | CLOSED in diesem Lauf durch eine eigene Nachmessung gegen den Commit 39b372ee (59 Token, 0 fehlend) |
 
-Offen bleiben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der Belegführung, C-42-12-04 bis zur Löschung in 42-13 und C-42-12-05 zusammen mit B-42-09-02 in 0.10.2. Das Frontmatter trägt sie deshalb als `findings_open: { crit: 0, high: 0, medium: 0, low: 4 }`; keiner davon ist eine fehlende Minderung im ausgelieferten Stand, und keiner hebt `block_on: high`.
+Offen blieben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der Belegführung, C-42-12-04 bis zur Löschung in 42-13 und C-42-12-05 zusammen mit B-42-09-02 in 0.10.2. C-42-12-04 ist am 17.12.2026 mit der Löschung geschlossen, das Frontmatter trägt die verbliebenen als `findings_open: { crit: 0, high: 0, medium: 0, low: 3 }`; keiner davon ist eine fehlende Minderung im ausgelieferten Stand, und keiner hebt `block_on: high`.
 
 ### B-42-09-02, Stand der Verschiebung
 
@@ -476,3 +478,109 @@ Größer geworden ist der Befund nicht, genauer beschrieben gehört er trotzdem:
 ### Was dieser Lauf nicht abdeckt
 
 Die 32 Einträge von 42-01 bis 42-09 sind nicht erneut einzeln belegt, sondern nur gegen die Frage geprüft, ob sich der Code seit dem Tag bewegt hat. Die Gates sind nicht erneut gefahren; die Zahlen stammen aus raw/42-12-nachweise.txt:43 bis :49 auf einem Stand, der seit dem Tag keinen Produktcode mehr ändert. Kein Container wurde gestartet, keine Implementierungsdatei angefasst; geändert sind nur dieser Vertrag und nichts sonst.
+
+## Abschluss von 42-13 (17.12.2026)
+
+Dieser Abschnitt schließt die vier Einträge des Registers 42-13 und zieht die zwei Befunde
+des zweiten Auditlaufs nach, die den Plan 42-13 betrafen.
+
+### Die fünf Antworten an die Melder
+
+Gepostet wurde erst nach dem Store-Release und erst nach einer eigenen Freigabe je Ziel. Dem
+Owner lag jeder der fünf Texte einzeln im Wortlaut vor, je mit Ziel, Zweck, englischem Text
+und deutscher Übersetzung; seine Antwort war "Go" auf die Frage "Soll ich die fuenf Antworten
+so posten, ohne ein Issue zu schliessen?". Es gab eine Antwort, die alle fünf vorgelegten
+Texte deckt; sie ist in raw/42-freigaben.txt nicht zu fünf getrennten Antworten geglättet
+worden, weil es fünf getrennte Antworten nicht gab.
+
+| Ziel | Melder | Kommentar-Id | Zeichen | sha256 (12) Freigabe = gepostet | Status danach |
+|------|--------|--------------|---------|----------------------------------|---------------|
+| PR 54 | Excauboi | 7810207279 | 333 | c227a298efab = c227a298efab | MERGED (seit 14.12., nicht durch diesen Plan) |
+| 84 | Excauboi | 7810211725 | 909 | fbd7f6b21933 = fbd7f6b21933 | OPEN |
+| 59 | Excauboi | 7810216449 | 317 | 1f52ccb658e5 = 1f52ccb658e5 | OPEN |
+| 88 | tylers-username | 7810220783 | 604 | 85c36fb40002 = 85c36fb40002 | OPEN |
+| 89 | jlipworth | 7810224492 | 713 | 232c75465eee = 232c75465eee | OPEN |
+
+Kein Ziel ist geschlossen worden. Der Owner hat das ausdrücklich entschieden, mit der
+Begründung, dass vier Melder noch nicht bestätigt haben, dass es bei ihnen läuft, und dass
+ein Issue vor dieser Bestätigung zuzumachen genau das wäre, was wir anderen vorwerfen
+würden.
+
+Gegenproben: jeder Kommentar wurde nach dem Posten aus der GitHub-API zurückgelesen und
+Zeichen für Zeichen gegen die übergebene Body-Datei verglichen, dazu die SHA-256 beider
+Seiten (`POSTINGS geprueft=5 fehler=0`, Positivkontrolle mit einem um ein Zeichen
+veränderten Body meldet UNGLEICH). Je Ziel steht genau ein neuer Kommentar seit
+2026-12-17T00:00:00Z, kein Posten wurde wiederholt. Vor dem Posten lief über jeden Body die
+Prüfung auf Em-Dash, En-Dash, Schließwort vor einer Nummer, Trailer-Zeile und Erwähnung
+mit @; der gepflanzte Kontrollsatz wird erkannt.
+
+Jede Tatsachenbehauptung der fünf Texte ist gegen den ausgelieferten Stand geprüft, nicht
+gegen eine SUMMARY: 14 BELEG-Zeilen mit Datei und Zeilennummer in raw/42-13-antworten.txt,
+je aus der Datei selbst gelesen statt per grep (`BELEGE geprueft=14 fehler=0`,
+Positivkontrolle mit falscher Zeilennummer meldet FEHLER). `git diff --name-only v0.10.1 HEAD
+-- src tests appinfo` ist leer, die Zeilennummern gelten daher für 0.10.1 (37d32e6d).
+
+Zur Bitte um eine Store-Bewertung: sie steht nur in 88 und 89. Grundlage ist eine eigene
+Messung über alle 143 Kommentare des Repos (GitHub-API, Volltexte, Fehltreffer einzeln
+gelesen und verworfen, Positivkontrolle greift): Excauboi wurde am 06.12. und am 11.12.2026
+in Issue 66 bereits zweimal gefragt und ist zusätzlich Beitragender mit gemergter PR,
+tylers-username und jlipworth wurden nie gefragt. Die Fundstellen stehen als
+BEWERTUNGS-FUND-Zeilen im Protokoll, damit die Prüfung beim nächsten Release nicht neu
+gemacht werden muss.
+
+### Das Aufräumen der Bildordner (Befund C-42-12-04)
+
+Der Auditor hatte recht: T-42-13-04 beschrieb keinen künftigen Schritt, sondern einen
+bestehenden Zustand, und die Minderung war die Löschung. Sie ist am 17.12.2026 nach
+`FREIGABE aufraeumen-shots antwort=loeschen` gelaufen (Owner-Wortlaut "Ok deine Empfehlung";
+der Unterschied zum Optionsnamen steht unverändert in raw/42-freigaben.txt). Gelöscht sind
+fünf Ordner, nicht drei: `p41-shots` (40 Dateien, 39 PNG), `p4105-shots` (37/36),
+`p42/shots` der Volltest-Sitzung (6/6), `p42/shots08` (56/54) und `p39sicht/shots` aus Phase
+39 (72/72), den erst dieser Plan gefunden hat. Zusammen 211 Dateien, 207 PNG, 25970186
+Bytes. Je Ordner Zählung vorher, `test ! -e` nachher mit Exit 0, Elternverzeichnisse
+unberührt, Suche nach shots-Ordnern findet jetzt 0.
+
+Das Löschprogramm trägt die fünf Pfade wörtlich, ohne Platzhalter und ohne Wildcard, und
+prüft je Pfad vor dem ersten Löschen, dass er unterhalb von `Temp` liegt, tief genug steht,
+ein Ordner ist und genau die Zahlen der Owner-Frage trägt; bei jeder Abweichung hätte es
+abgebrochen, bevor der erste Ordner fällt. Verloren geht nichts: das ausgelieferte Adminbild
+`docs/screenshots/admin-settings-0.10.1.png` ist byte-identisch zu `shots/admin-hell-1280.png`
+(sha256 je `59d5af8668099c8d`), die beiden Abnahme-Galerien sind durch die Freigaben und die
+SUMMARYs ersetzt. Die lokalen Rückweg-Images `0.10.0-vor4105` und `0.10.0-vor42` bleiben
+unberührt.
+
+Nicht gelöscht und bewusst liegen gelassen (BEFUND 42-13-01): sieben `abnahme-*.png` vom
+10.12.2026 in `Temp/.playwright-mcp`, die zu Findling gehören und nicht zu diesem Projekt,
+sowie die Bildordner anderer Projekte in den Scratchpads. Sie gehören nicht zu D-42-11; der
+Owner entscheidet darüber getrennt.
+
+### Erweiterter Umfang für 0.10.2 (Befund C-42-12-05 zu B-42-09-02)
+
+Der Auditor hat den Befund B-42-09-02 zu eng beschrieben gefunden, und das trifft zu. Der
+Pin friert nur `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`,
+tests/unit/test_store_texts_frozen.py:49-53). Außerhalb stehen nicht nur die
+`screenshot`-Einträge, sondern jede weitere Angabe, die der Store öffentlich zeigt
+(appinfo/info.xml:116-160). Der Vorschlag für 0.10.2 wird deshalb erweitert und deckt ab:
+
+| Feld in appinfo/info.xml | Heute vom Pin gedeckt | In 0.10.2 zu pinnen |
+|--------------------------|-----------------------|---------------------|
+| `summary`, `description` (je drei Sprachen) | ja | bleibt |
+| `name` | nein | ja |
+| `documentation` (user, admin, developer) | nein | ja, als exakte URL |
+| die drei `category` | nein | ja, Menge und Reihenfolge |
+| `website` | nein | ja, als exakte URL |
+| `bugs` | nein | ja, als exakte URL |
+| `repository` | nein | ja, als exakte URL |
+| `donation` | nein | ja, als exakte URL |
+| die `screenshot`-Einträge | nein | ja, Reihenfolge und Dateiname, dazu ein Kastentest je PNG (keine Metadaten) |
+
+Dazu gehört in 0.10.2 die Frage, ob `FROZEN_AT` von "release 0.10.0" auf den dann
+ausgelieferten Stand gehoben wird; solange die Texte gleich bleiben, ist der alte Wert
+richtig, beim nächsten Textwechsel muss er auffallen. Nichts davon wird in 0.10.1 umgebaut
+(Owner-Entscheid vom 17.12.2026 "Ok" auf raw/42-freigaben.txt).
+
+### Was dieser Abschluss nicht abdeckt
+
+Der erneute Lauf von `/gsd:secure-phase 42` (State A) nach diesem Abschluss gehört der
+Hauptsitzung, ebenso der Push der lokalen Commits, die Buchführung in STATE, ROADMAP und
+REQUIREMENTS und der Abschluss des Milestones. Der Ausführer hat nichts gepusht.

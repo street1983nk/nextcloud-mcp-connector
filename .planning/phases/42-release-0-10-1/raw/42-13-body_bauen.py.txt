@@ -1,0 +1,72 @@
+"""Den englischen Teil jedes Antwortentwurfs als Kommentar-Body herausloesen.
+
+Nimmt genau den Abschnitt zwischen "## Text (englisch, zum Posten)" und der naechsten
+Ueberschrift, ohne fuehrende und abschliessende Leerzeilen, mit LF-Zeilenenden.
+Prueft danach: kein Em-Dash, kein En-Dash, kein Schliesswort vor einer Nummer,
+keine Trailer-Zeile, kein "@" am Wortanfang.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+RAW = Path("C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/raw")
+ZIELE = {
+    "pr54": "42-06-antwort-pr54.md",
+    "84": "42-06-antwort-84.md",
+    "59": "42-06-antwort-59.md",
+    "88": "42-06-antwort-88.md",
+    "89": "42-06-antwort-89.md",
+}
+SCHLIESSWORT = re.compile(r"(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]", re.IGNORECASE)
+TRAILER = re.compile(r"^(Co-Authored-By|Claude-Session|Assisted-by|Signed-off-by)", re.IGNORECASE)
+
+
+def main() -> int:
+    ziel_ordner = Path(sys.argv[1])
+    fehler = 0
+    for name, datei in ZIELE.items():
+        text = (RAW / datei).read_text(encoding="utf-8")
+        zeilen = text.replace("\r\n", "\n").split("\n")
+        try:
+            start = zeilen.index("## Text (englisch, zum Posten)") + 1
+        except ValueError:
+            print(f"FEHLER {name}: Abschnitt nicht gefunden")
+            fehler += 1
+            continue
+        ende = start
+        while ende < len(zeilen) and not zeilen[ende].startswith("## "):
+            ende += 1
+        block = "\n".join(zeilen[start:ende]).strip("\n")
+        if not block:
+            print(f"FEHLER {name}: leerer Block")
+            fehler += 1
+            continue
+        for zeichen, bezeichnung in (("\u2014", "em-dash"), ("\u2013", "en-dash")):
+            if zeichen in block:
+                print(f"FEHLER {name}: {bezeichnung} im Text")
+                fehler += 1
+        if SCHLIESSWORT.search(block):
+            print(f"FEHLER {name}: Schliesswort vor einer Nummer")
+            fehler += 1
+        if any(TRAILER.match(z) for z in block.split("\n")):
+            print(f"FEHLER {name}: Trailer-Zeile")
+            fehler += 1
+        if re.search(r"(^|\s)@\w", block):
+            print(f"FEHLER {name}: Erwaehnung mit @")
+            fehler += 1
+        ziel = ziel_ordner / f"post-{name}.md"
+        ziel.write_bytes(block.encode("utf-8"))
+        print(f"BODY {name} datei={ziel.name} zeichen={len(block)} zeilen={block.count(chr(10)) + 1}")
+    # Der gepflanzte Satz wird aus Teilen gebaut, damit das Schliesswort nirgends
+    # als zusammenhaengender Text in einer Repo-Datei steht (Hausregel des Owners).
+    kontrolle = "Closes " + "#" + "84 and nothing else"
+    print(f"POSITIVKONTROLLE schliesswort_erkannt={'ja' if SCHLIESSWORT.search(kontrolle) else 'nein'}")
+    print(f"BODYS fehler={fehler}")
+    return 1 if fehler else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

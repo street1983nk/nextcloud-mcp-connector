@@ -1,0 +1,122 @@
+"""Entwuerfe 42-06 an den Owner-Entscheid vom 17.12.2026 anpassen (Bitte um Store-Bewertung).
+
+Arbeitet auf Bytes, damit die CRLF-Zeilenenden der .planning-Dateien erhalten bleiben.
+Jede Ersetzung muss genau einmal passen, sonst bricht das Programm ab und aendert nichts.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+RAW = Path("C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/raw")
+
+BITTE_EN = (
+    " If it works for you and the connector is useful, an honest rating in the app store"
+    " helps other people find it."
+)
+BITTE_DE = (
+    " Wenn es bei dir l\u00e4uft und dir der Connector n\u00fctzt, hilft eine ehrliche Bewertung"
+    " im App Store anderen, ihn zu finden."
+)
+
+JOBS: dict[str, list[tuple[str, str]]] = {
+    "42-06-antwort-pr54.md": [
+        (
+            " Thanks again for the careful work through every review round."
+            " If the connector is useful to you, a rating in the app store would help others"
+            " find it.",
+            " Thanks again for the careful work through every review round.",
+        ),
+        (
+            " Nochmals danke f\u00fcr die sorgf\u00e4ltige Arbeit in jeder Review-Runde."
+            " Wenn dir der Connector n\u00fctzt, hilft eine Bewertung im App Store anderen,"
+            " ihn zu finden.",
+            " Nochmals danke f\u00fcr die sorgf\u00e4ltige Arbeit in jeder Review-Runde.",
+        ),
+        (
+            "- PR #54 ist gemergt und damit erledigt, darum steht die Bitte um eine"
+            " Store-Bewertung im Text (Entscheid 27.11.).",
+            "- Keine Bitte um eine Store-Bewertung: Excauboi wurde am 06.12.2026 in Issue 66"
+            " schon einmal gefragt und ist zus\u00e4tzlich Beitragender mit gemergter PR"
+            " (Owner-Entscheid 17.12.2026, Pr\u00fcfung aller 98 Kommentare in"
+            " raw/42-13-antworten.txt). Im Text stehen nur Dank und die Sachinformation;"
+            " der Umstand wird im Kommentar nicht erw\u00e4hnt.",
+        ),
+    ],
+    "42-06-antwort-88.md": [
+        (
+            "Could you confirm that `files_upload` works now with an attachment from your"
+            " workspace?",
+            "Could you confirm that `files_upload` works now with an attachment from your"
+            " workspace?" + BITTE_EN,
+        ),
+        (
+            "Kannst du best\u00e4tigen, dass `files_upload` jetzt mit einem Anhang aus deinem"
+            " Workspace funktioniert?",
+            "Kannst du best\u00e4tigen, dass `files_upload` jetzt mit einem Anhang aus deinem"
+            " Workspace funktioniert?" + BITTE_DE,
+        ),
+        (
+            "- Keine Bitte um eine Store-Bewertung: erledigt erst mit der Best\u00e4tigung des"
+            " Melders (Entscheid 27.11., Abschlusskommentar).",
+            "- Bitte um eine ehrliche Store-Bewertung aufgenommen: tylers-username wurde nie"
+            " gefragt (Owner-Entscheid 17.12.2026, Pr\u00fcfung aller 98 Kommentare in"
+            " raw/42-13-antworten.txt). Die Bitte steht unter einer Bedingung, weil die"
+            " Best\u00e4tigung des Melders noch aussteht.",
+        ),
+    ],
+    "42-06-antwort-89.md": [
+        (
+            "Could you rerun your workbook case and tell me whether the upload reaches"
+            " Nextcloud now?",
+            "Could you rerun your workbook case and tell me whether the upload reaches"
+            " Nextcloud now?" + BITTE_EN,
+        ),
+        (
+            "Kannst du deinen Fall mit der Arbeitsmappe noch einmal laufen lassen und mir"
+            " sagen, ob der Upload jetzt in Nextcloud ankommt?",
+            "Kannst du deinen Fall mit der Arbeitsmappe noch einmal laufen lassen und mir"
+            " sagen, ob der Upload jetzt in Nextcloud ankommt?" + BITTE_DE,
+        ),
+        (
+            "- Keine Bitte um eine Store-Bewertung: erledigt erst mit der Best\u00e4tigung des"
+            " Melders (Entscheid 27.11., Abschlusskommentar).",
+            "- Bitte um eine ehrliche Store-Bewertung aufgenommen: jlipworth wurde nie"
+            " gefragt (Owner-Entscheid 17.12.2026, Pr\u00fcfung aller 98 Kommentare in"
+            " raw/42-13-antworten.txt). Die Bitte steht unter einer Bedingung, weil die"
+            " Best\u00e4tigung des Melders noch aussteht.",
+        ),
+    ],
+}
+
+
+def main() -> int:
+    geplant: list[tuple[Path, bytes]] = []
+    for name, paare in JOBS.items():
+        pfad = RAW / name
+        roh = pfad.read_bytes()
+        crlf_vorher = roh.count(b"\r\n")
+        for alt, neu in paare:
+            alt_b = alt.encode("utf-8")
+            neu_b = neu.encode("utf-8")
+            treffer = roh.count(alt_b)
+            if treffer != 1:
+                print(f"ABBRUCH {name}: {treffer} Treffer fuer {alt[:60]!r}")
+                return 1
+            roh = roh.replace(alt_b, neu_b)
+        if roh.count(b"\r\n") != crlf_vorher:
+            print(f"ABBRUCH {name}: CRLF-Zahl veraendert")
+            return 1
+        if b"\n" in roh.replace(b"\r\n", b""):
+            print(f"ABBRUCH {name}: nacktes LF gefunden")
+            return 1
+        geplant.append((pfad, roh))
+    for pfad, roh in geplant:
+        pfad.write_bytes(roh)
+        print(f"GESCHRIEBEN {pfad.name} bytes={len(roh)} crlf={roh.count(bytes([13, 10]))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

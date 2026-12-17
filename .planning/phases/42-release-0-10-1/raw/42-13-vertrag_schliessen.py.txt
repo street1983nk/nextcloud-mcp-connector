@@ -1,0 +1,182 @@
+"""42-SECURITY.md: die vier Eintraege von 42-13 schliessen und die Befunde nachziehen.
+
+Arbeitet auf Bytes (CRLF bleibt erhalten). Jede Ersetzung muss genau einmal passen,
+sonst wird nichts geschrieben.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+VERTRAG = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/42-SECURITY.md"
+)
+
+PAARE: list[tuple[str, str]] = [
+    # 1. Frontmatter
+    (
+        "\nthreats_offen_bis_42_13: 4\n",
+        "\nthreats_offen_bis_42_13: 0\nabschluss_42_13: 2026-12-17\n",
+    ),
+    (
+        "\nfindings_open: { crit: 0, high: 0, medium: 0, low: 4 }\n",
+        "\nfindings_open: { crit: 0, high: 0, medium: 0, low: 3 }\n",
+    ),
+    # 2. Abschnittskopf und Einleitung des Registers 42-13
+    (
+        "### 42-13: Antworten an die Melder und Aufr\u00e4umen (offen, schlie\u00dft mit 42-13)",
+        "### 42-13: Antworten an die Melder und Aufr\u00e4umen (geschlossen am 17.12.2026)",
+    ),
+    (
+        "Diese vier Eintr\u00e4ge sind offen und z\u00e4hlen nicht in `threats_open`"
+        " (Muster der vier Eintr\u00e4ge von 42-09). Sie schlie\u00dfen mit dem Plan 42-13,"
+        " der je Ziel eine eigene Owner-Antwort braucht.",
+        "Diese vier Eintr\u00e4ge waren bis zum Plan 42-13 offen und z\u00e4hlten nicht in"
+        " `threats_open` (Muster der vier Eintr\u00e4ge von 42-09). Sie sind am 17.12.2026"
+        " geschlossen: die f\u00fcnf Antworten sind nach je eigener Freigabe gepostet und"
+        " zeichengleich belegt, kein Ziel ist geschlossen worden, und die Bildordner sind"
+        " gel\u00f6scht. Der Abschnitt \"Abschluss von 42-13\" am Ende dieser Datei h\u00e4lt die"
+        " Belege zusammen; `threats_offen_bis_42_13` steht damit auf 0.",
+    ),
+    # 3. Die vier Zeilen des Registers
+    (
+        "| T-42-13-01 | Spoofing (Antwort ohne Owner-Wort im Namen des Owners) | gh comment"
+        " | mitigate | OPEN, closes with 42-13 | je Ziel eine eigene Zeile"
+        " `FREIGABE kommentar-<ziel>` in raw/42-freigaben.txt; der Text des Kommentars gleich"
+        " dem freigegebenen Entwurf (raw/42-06-antwort-*.md), dazu die Beleg-URL je Kommentar |",
+        "| T-42-13-01 | Spoofing (Antwort ohne Owner-Wort im Namen des Owners) | gh comment"
+        " | mitigate | CLOSED (17.12.2026) | f\u00fcnf eigene Zeilen"
+        " `FREIGABE kommentar-<ziel> antwort=claude-postet datum=2026-12-17` in"
+        " raw/42-freigaben.txt, darunter eine ANTWORT-Zeile mit dem Owner-Wortlaut \"Go\" und"
+        " dem Vermerk, dass diese eine Antwort alle f\u00fcnf einzeln im Wortlaut vorgelegten"
+        " Texte deckt (nicht zu f\u00fcnf Antworten gegl\u00e4ttet). Je Ziel Id und URL in"
+        " raw/42-13-antworten.txt (`GEPOSTET ...`); jeder Kommentar nach dem Posten aus der"
+        " GitHub-API zur\u00fcckgelesen und Zeichen f\u00fcr Zeichen gegen den \u00fcbergebenen Body"
+        " verglichen, SHA-256 beider Seiten gleich, `text_gleich_freigabe=ja` f\u00fcnfmal,"
+        " Positivkontrolle mit einem um ein Zeichen ver\u00e4nderten Body meldet UNGLEICH |",
+    ),
+    (
+        "| T-42-13-02 | Repudiation (Zusage vor dem Release) | Antworten | mitigate"
+        " | OPEN, closes with 42-13 | Voraussetzung ist erf\u00fcllt und belegt:"
+        " raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201"
+        " datum=2026-12-17` und raw/42-12-nachweise.txt:17 `NACHWEIS detailseite"
+        " nennt=0.10.1`; gepostet wird erst in 42-13 |",
+        "| T-42-13-02 | Repudiation (Zusage vor dem Release) | Antworten | mitigate"
+        " | CLOSED (17.12.2026) | Voraussetzung belegt vor dem ersten Posten:"
+        " raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201"
+        " datum=2026-12-17` und raw/42-12-nachweise.txt:17 `NACHWEIS detailseite"
+        " nennt=0.10.1`. Die f\u00fcnf Kommentare tragen `created_at` zwischen"
+        " 2026-12-17T15:03:54Z und 15:04:26Z, also nach der Einreichung um 12:29:34Z"
+        " desselben Tages; jede Aussage im Text ist zus\u00e4tzlich gegen den Stand des Tags"
+        " gepr\u00fcft (14 BELEG-Zeilen mit Datei und Zeilennummer, `BELEGE geprueft=14"
+        " fehler=0`, `git diff v0.10.1 HEAD -- src tests appinfo` leer) |",
+    ),
+    (
+        "| T-42-13-03 | Tampering (Issue durch Schlie\u00dfwort oder ohne Melder geschlossen)"
+        " | Issues/PR | mitigate | OPEN, closes with 42-13 | Schlie\u00dfwort-Grep \u00fcber jeden"
+        " Kommentartext vor dem Posten (Muster aus 42-RULES F), Schlie\u00dfen nur auf"
+        " ausdr\u00fcckliches Owner-Wort; die Entw\u00fcrfe sind in 42-06 bereits ohne Schlie\u00dfwort"
+        " geschrieben |",
+        "| T-42-13-03 | Tampering (Issue durch Schlie\u00dfwort oder ohne Melder geschlossen)"
+        " | Issues/PR | mitigate | CLOSED (17.12.2026) | Schlie\u00dfwort-Grep \u00fcber jeden Body"
+        " vor dem Posten (Muster aus 42-RULES F), dazu Pr\u00fcfung auf Trailer-Zeile und"
+        " Erw\u00e4hnung mit @; Positivkontrolle mit einem gepflanzten Schlie\u00dfwort schl\u00e4gt an."
+        " Kein Ziel ist geschlossen worden: der Owner hat ausdr\u00fccklich \"kein Ziel wird"
+        " geschlossen\" entschieden, weil vier Melder noch nicht best\u00e4tigt haben; nach dem"
+        " Posten stehen 84, 59, 88 und 89 auf OPEN und PR 54 auf MERGED seit dem 14.12.,"
+        " nicht durch diesen Plan. Je Ziel genau ein neuer Kommentar seit"
+        " 2026-12-17T00:00:00Z (54=1, 84=1, 59=1, 88=1, 89=1) |",
+    ),
+    (
+        "| T-42-13-04 | Information Disclosure (alte Screenshots bleiben liegen) | p41-shots,"
+        " p4105-shots, $S42/shots | mitigate | OPEN, closes with 42-13 | L\u00f6schung erst nach"
+        " `FREIGABE aufraeumen-shots`, danach `test ! -e` je Ordner; der Scratchpad-Stand von"
+        " 42-11 ist in raw/42-11-store.txt:34 festgehalten |",
+        "| T-42-13-04 | Information Disclosure (alte Screenshots bleiben liegen) | p41-shots,"
+        " p4105-shots, $S42/shots (dazu zwei weitere, siehe Beleg) | mitigate"
+        " | CLOSED (17.12.2026) | Nach `FREIGABE aufraeumen-shots antwort=loeschen"
+        " datum=2026-12-17` (Owner-Wortlaut \"Ok deine Empfehlung\") sind f\u00fcnf Ordner"
+        " gel\u00f6scht, nicht drei: p41-shots (40 Dateien, 39 PNG), p4105-shots (37/36),"
+        " p42/shots der Volltest-Sitzung (6/6), p42/shots08 (56/54) und der erst in 42-13"
+        " gefundene p39sicht/shots aus Phase 39 (72/72), zusammen 211 Dateien, 207 PNG und"
+        " 25970186 Bytes. Gegenprobe `test ! -e` je Ordner Exit 0, Elternverzeichnisse"
+        " unber\u00fchrt, Suche nach shots-Ordnern findet 0. Das Ergebnis der Bilder ist im Repo"
+        " gesichert: docs/screenshots/admin-settings-0.10.1.png ist byte-identisch zu"
+        " shots/admin-hell-1280.png (sha256 je 59d5af8668099c8d). Dieser Eintrag minderte"
+        " einen bestehenden Zustand, nicht eine k\u00fcnftige Handlung (Befund C-42-12-04); mit"
+        " der L\u00f6schung ist der Zustand beendet |",
+    ),
+    # 4. Befunde des zweiten Auditlaufs nachziehen
+    (
+        "| 42-SECURITY.md:167, eigene Z\u00e4hlung am 17.12.2026 | OFFEN bis 42-13"
+        " (`FREIGABE aufraeumen-shots`), in diesem Lauf benannt statt mitgez\u00e4hlt |",
+        "| 42-SECURITY.md:167, eigene Z\u00e4hlung am 17.12.2026 | CLOSED am 17.12.2026: die"
+        " Minderung ist die L\u00f6schung, und sie ist gelaufen. Nach"
+        " `FREIGABE aufraeumen-shots antwort=loeschen` sind f\u00fcnf Ordner mit 207 PNG"
+        " gel\u00f6scht, je mit Z\u00e4hlung vorher, `test ! -e` nachher und unber\u00fchrten"
+        " Elternverzeichnissen (raw/42-13-antworten.txt, Marker AUFRAEUMEN). Der Befund war"
+        " berechtigt: T-42-13-04 beschrieb einen bestehenden Zustand und ist deshalb nicht"
+        " mit derselben Begr\u00fcndung gef\u00fchrt worden wie die drei anderen Eintr\u00e4ge |",
+    ),
+    (
+        "| tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit"
+        " B-42-09-02 in 0.10.2; der Umfang des Vorschlags geh\u00f6rt dabei erweitert |",
+        "| tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit"
+        " B-42-09-02 in 0.10.2; der Befund ist angenommen, und der Umfang f\u00fcr 0.10.2 ist am"
+        " 17.12.2026 im Abschnitt \"Abschluss von 42-13\" entsprechend erweitert worden"
+        " (nicht nur `screenshot`, sondern auch `name`, `documentation`, die drei"
+        " `category`, `website`, `bugs`, `repository` und `donation`) |",
+    ),
+    (
+        "| tests/unit/test_store_texts_frozen.py:49-53 | OFFEN, Behebung in 0.10.2 nach"
+        " Owner-Entscheid vom 17.12.2026 |",
+        "| tests/unit/test_store_texts_frozen.py:49-53 | OFFEN, Behebung in 0.10.2 nach"
+        " Owner-Entscheid vom 17.12.2026; Umfang nach Befund C-42-12-05 erweitert, siehe"
+        " Abschnitt \"Abschluss von 42-13\" |",
+    ),
+    (
+        "Offen bleiben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der"
+        " Belegf\u00fchrung, C-42-12-04 bis zur L\u00f6schung in 42-13 und C-42-12-05 zusammen mit"
+        " B-42-09-02 in 0.10.2. Das Frontmatter tr\u00e4gt sie deshalb als"
+        " `findings_open: { crit: 0, high: 0, medium: 0, low: 4 }`;",
+        "Offen blieben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der"
+        " Belegf\u00fchrung, C-42-12-04 bis zur L\u00f6schung in 42-13 und C-42-12-05 zusammen mit"
+        " B-42-09-02 in 0.10.2. C-42-12-04 ist am 17.12.2026 mit der L\u00f6schung geschlossen,"
+        " das Frontmatter tr\u00e4gt die verbliebenen als"
+        " `findings_open: { crit: 0, high: 0, medium: 0, low: 3 }`;",
+    ),
+    (
+        "der Push ist am 17.12.2026 belegt gelaufen, der Wert steht jetzt auf 0, und wer die"
+        " Phase abhakt, `threats_offen_bis_42_13: 4`.",
+        "der Push ist am 17.12.2026 belegt gelaufen, der Wert steht jetzt auf 0, und wer die"
+        " Phase abhakt, musste `threats_offen_bis_42_13: 4` mitlesen; dieser Wert steht seit"
+        " dem Abschluss von 42-13 am 17.12.2026 ebenfalls auf 0, siehe den Abschnitt"
+        " \"Abschluss von 42-13\".",
+    ),
+]
+
+
+def main() -> int:
+    roh = VERTRAG.read_bytes()
+    crlf = roh.count(b"\r\n")
+    for alt, neu in PAARE:
+        alt_b = alt.encode("utf-8")
+        treffer = roh.count(alt_b)
+        if treffer != 1:
+            print(f"ABBRUCH: {treffer} Treffer fuer {alt[:70]!r}")
+            return 1
+        roh = roh.replace(alt_b, neu.encode("utf-8"))
+    if roh.count(b"\r\n"):
+        print("ABBRUCH: diese Datei hat LF-Enden, es ist CRLF aufgetaucht")
+        return 1
+    VERTRAG.write_bytes(roh)
+    print(
+        f"GESCHRIEBEN 42-SECURITY.md bytes={len(roh)} crlf_vorher={crlf}"
+        f" crlf={roh.count(bytes([13, 10]))}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

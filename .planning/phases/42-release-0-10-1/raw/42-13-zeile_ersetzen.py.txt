@@ -1,0 +1,29 @@
+"""Eine Zeile in einer CRLF-Datei auf Bytes ersetzen, Zeilenenden bleiben erhalten."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    pfad = Path(sys.argv[1])
+    alt = Path(sys.argv[2]).read_text(encoding="utf-8").rstrip("\n").encode("utf-8")
+    neu = Path(sys.argv[3]).read_text(encoding="utf-8").rstrip("\n").encode("utf-8")
+    roh = pfad.read_bytes()
+    treffer = roh.count(alt)
+    if treffer != 1:
+        print(f"ABBRUCH: {treffer} Treffer")
+        return 1
+    crlf = roh.count(b"\r\n")
+    roh = roh.replace(alt, neu)
+    if roh.count(b"\r\n") != crlf:
+        print("ABBRUCH: CRLF-Zahl veraendert")
+        return 1
+    pfad.write_bytes(roh)
+    print(f"ERSETZT {pfad.name} bytes={len(roh)} crlf={crlf}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
