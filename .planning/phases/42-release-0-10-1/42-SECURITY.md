@@ -4,16 +4,18 @@ slug: release-0-10-1
 status: verified
 threats_total: 46
 threats_open: 0
-threats_offen_bis_push: 1
+threats_offen_bis_push: 0
 ci_sha: cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
-findings_open: { crit: 0, high: 0, medium: 0, low: 1 }
+findings_open: { crit: 0, high: 0, medium: 0, low: 4 }
 asvs_level: 2
 block_on: high
 register_authored_at_plan_time: true
 threats_offen_bis_42_13: 4
 nachtrag_register: 2026-12-17
+secure_phase_run_2: 2026-12-17
+ci_sha_nachtrag: 32f1b3c0ee66dfd92f3509596e0f61d082ca52c4
 created: 2026-12-17
-audited_head: 0b160e9a
+audited_head: 02295ab4
 secure_phase_run: 2026-12-17
 unregistered_flags: 1
 ---
@@ -24,7 +26,7 @@ Phase 42 liefert 0.10.1 aus. Anders als Phase 39 ändert sie noch eigenen Produk
 
 Dieser Vertrag entsteht vor der ersten Außenwirkung der Phase (42-RULES J). Er schließt drei Dinge ab: das eigene Register der Phase 42 (32 Einträge aus den `threat_model`-Blöcken der Pläne 42-01 bis 42-09), den Stand der Verträge 40 und 41 gegen den heutigen Code, und die vier LOW-Befunde der Phase 41, die der Owner am 16.12.2026 zur Behebung in 0.10.1 freigegeben hat.
 
-Die vier Einträge von 42-09 waren bis zum Push offen (T-42-09-01 bis T-42-09-04) und zählten nicht in `threats_open` (Muster 39-09). Sie sind am 17.12.2026 mit Push, Draft-PR 90 und acht grünen CI-Jobs geschlossen; `threats_offen_bis_push` steht auf 0. Jeder Eintrag des Registers ist damit geschlossen.
+Die vier Einträge von 42-09 waren bis zum Push offen (T-42-09-01 bis T-42-09-04) und zählten nicht in `threats_open` (Muster 39-09). Sie sind am 17.12.2026 mit Push, Draft-PR 90 und acht grünen CI-Jobs geschlossen; `threats_offen_bis_push` steht auf 0. Jeder Eintrag des damaligen Registers ist damit geschlossen. Nach dem Nachtrag 42-12 trägt das Register 46 Einträge; die vier Einträge von 42-13 sind weiter offen (Abschnitt "Nachtrag 42-12" und der zweite Auditlauf am Ende).
 
 Der Punkt, der beim Verfassen offen blieb, ist ebenfalls erledigt: die CI auf `origin/main` war rot, die Ursache war im Vertrag gelesen und erst zu belegen. Der Lauf auf dem Release-Zweig hat sie belegt, der Job `integration` ist dort grün (Abschnitt "Offener Punkt: rote CI auf origin/main", Nachtrag am Ende).
 
@@ -153,7 +155,7 @@ Diese vier Einträge waren bis zum Push offen und zählten nicht in `threats_ope
 |-----------|----------|-----------|-------------|--------|-------|
 | T-42-12-01 | Repudiation (Runbook behauptet ungemessene Zahl) | docs/store-submission.md | mitigate | CLOSED | raw/42-12-nachweise.txt `ZAHLEN gesamt=86 gefunden=86`: jedes Zahl-Token der beiden neuen Runbook-Zeilen steht als Token in einem Rohprotokoll der Phase, auch in der strengen Lesart ohne die Textkopien der Programme (16 Protokolldateien); Positivkontrolle mit einer gepflanzten Zahl meldet sie als fehlend, und das Programm weist eine Kontrollzahl zurück, die schon im Bestand steht (`BEFUND 42-12-01`, selbst gefunden und behoben). Die fünf Nachweise selbst sind in dieser Sitzung neu gemessen (raw/42-12-nachweise.txt:12 bis :19), nicht aus einer Zusammenfassung übernommen |
 | T-42-12-02 | Information Disclosure (ghcr-Token im Protokoll) | Nachweis image | mitigate | CLOSED | das anonyme Pull-Token lag nur in einer Shell-Variablen und steht in keiner Datei (raw/42-12-nachweise.txt:14); Scan über den Phasenordner mit unverändert breitem Muster, Selbsttreffer als solche benannt und mit der Gegenmessung daneben (`SCAN 42-12` und `SCAN-NACHLAUF 42-12` in raw/42-12-nachweise.txt); enges Muster, privater Schlüssel und lange Base64-Blöcke je 0 Zeilen, drei Positivkontrollen in Scratch-Kopien melden je einen Treffer |
-| T-42-12-03 | Spoofing (fremder Autor im Nachtrag) | Push | mitigate | OPEN bis zum Push des Nachtrags | Vorschau gemessen: raw/42-12-nachweise.txt `PRUEFUNG vor=push-nachtrag-vorschau bereich=origin/main..main`; die verbindliche Zeile `PRUEFUNG vor=push-nachtrag` wird unmittelbar vor dem Push erneut gemessen und erst danach gepusht. Voraussetzung ist die eigene Owner-Antwort `FREIGABE push-nachtrag`, die beim Verfassen dieses Nachtrags noch aussteht |
+| T-42-12-03 | Spoofing (fremder Autor im Nachtrag) | Push | mitigate | CLOSED | Vorschau gemessen: raw/42-12-nachweise.txt `PRUEFUNG vor=push-nachtrag-vorschau bereich=origin/main..main`; die verbindliche Zeile `PRUEFUNG vor=push-nachtrag` wird unmittelbar vor dem Push erneut gemessen und erst danach gepusht. Voraussetzung ist die eigene Owner-Antwort `FREIGABE push-nachtrag`, die beim Verfassen dieses Nachtrags noch ausstand. Nachtrag des zweiten Auditlaufs: die Antwort steht in raw/42-freigaben.txt:35 (`FREIGABE push-nachtrag antwort=push datum=2026-12-17`) mit dem Wortlaut auf :36, die verbindliche Messung in raw/42-12-nachweise.txt:62 (`PRUEFUNG vor=push-nachtrag bereich=origin/main..main commits=9 autor_committer_fremd=0 trailer=0 claude_zeilen=0 closes_woerter=0`) und die Nachmessung auf :64, der Push auf :65 (`PUSH 42-12 plan/release-0101 37d32e6d..32f1b3c0 exit=0 und main 37d32e6d..32f1b3c0 exit=0`), die acht grünen Jobs auf :66 bis :74. Unabhängig nachgeprüft: `git rev-parse origin/main origin/plan/release-0101` je 32f1b3c0, Lauf 50065561026 conclusion success auf headSha 32f1b3c0, Autor und Committer im Bereich durchgehend street1983nk |
 
 ### 42-13: Antworten an die Melder und Aufräumen (offen, schließt mit 42-13)
 
@@ -253,6 +255,7 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-17 | Push von `main` als `plan/release-0101` (cdf7875e) nach `FREIGABE push-branch antwort=push`, Draft-PR 90, beide CI-Läufe beim ersten Versuch grün | acht von acht Jobs success auf demselben SHA (unit, image, exapp, canary-nc35, integration, codeql, reuse, pip-audit); T-42-09-01 bis T-42-09-04 mit Beleg geschlossen, `threats_offen_bis_push` 4 auf 0; der offene CI-Punkt ist belegt und geschlossen, `main` selbst unverändert |
 | 2026-12-17 | Nacharbeiten des Verfassers auf `0b160e9a`: A-42-01 bis A-42-03 berichtigt, B-42-09-01 selbst nachgemessen und mit Commit 0b160e9a geschlossen, Owner-Zeile zum Hauptbild nachgetragen, Lauf der secure-phase als `FREIGABE secure-phase antwort=threats_open=0` festgehalten | A-42-01 bis A-42-03 CLOSED, B-42-09-01 CLOSED; ein neuer LOW-Befund B-42-09-02 (der Store-Pin deckt die Bilder nicht ab), nach Owner-Entscheid vom 17.12. offen bis 0.10.2; threats_open bleibt 0, offen_bis_push bleibt 4 |
 | 2026-12-17 | Nachtrag 42-12 auf `05b2b1f0`: Register der Pläne 42-10 bis 42-13 ergänzt, nachdem Fast-Forward, Tag, Signatur und Store-Einreichung gelaufen sind; die fünf Nachweise aus Runbook-Schritt 8 in dieser Sitzung neu gemessen | `threats_total` 32 auf 46, `threats_open` bleibt 0; 42-10 (4) und 42-11 (3) je mit Beleg geschlossen, von 42-12 zwei geschlossen und T-42-12-03 offen bis zum Push des Nachtrags (`threats_offen_bis_push` 1), die vier Einträge von 42-13 offen bis zu den Antworten an die Melder (`threats_offen_bis_42_13` 4); erneuter Lauf von `/gsd:secure-phase 42` an die Hauptsitzung übergeben |
+| 2026-12-17 | `/gsd:secure-phase 42`, zweiter Lauf (State A) auf `02295ab4`, ASVS 2: die 14 Einträge der Register 42-10 bis 42-13 gegen Code, Protokoll und eigene Messungen geprüft, die 28 Zitate in einem anderen Muster als der Ausführer, Signatur, Asset, Tag und beide CI-Läufe selbst nachgerechnet | 13 der 14 Einträge belegt, T-42-12-03 von OPEN auf CLOSED berichtigt, die vier Einträge von 42-13 offen wie gekennzeichnet; sechs eigene Befunde C-42-12-01 bis C-42-12-06, davon vier in diesem Lauf geschlossen, C-42-12-03 als Lehre und C-42-12-05 mit B-42-09-02 offen |
 
 ## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
 
@@ -361,13 +364,13 @@ Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure
 
 **`threats_open: 0` allein ist keine Freigabe.** T-42-09-02 schließt ausgerechnet gegen diese Zahl; wer nur sie liest, liest im Kreis. Wer über den Push entscheidet, muss `threats_offen_bis_push: 4` mitlesen (Auflage des Audits vom 17.12.2026). Dieser Satz steht auch in der Push-Vorlage an den Owner.
 
-Die vier Einträge von 42-09 sind am 17.12.2026 geschlossen: `PRUEFUNG` sauber, Push von cdf7875e als `plan/release-0101`, Draft-PR 90, acht von acht CI-Jobs grün auf `CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a`, keine Wiederholung. Kein Eintrag des Registers ist mehr offen.
+Die vier Einträge von 42-09 sind am 17.12.2026 geschlossen: `PRUEFUNG` sauber, Push von cdf7875e als `plan/release-0101`, Draft-PR 90, acht von acht CI-Jobs grün auf `CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a`, keine Wiederholung. Kein Eintrag des damaligen Registers von 32 Einträgen ist mehr offen. (Nach dem Nachtrag 42-12 gilt das für 42 der 46 Einträge: T-42-12-03 ist mit dem Push vom 17.12.2026 belegt geschlossen, die vier Einträge von 42-13 sind offen.)
 
 Offen bleibt ein LOW-Befund, bewusst und mit Owner-Entscheid: B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) wird in 0.10.2 geschlossen, nicht in diesem Release.
 
 Was dieser Vertrag nicht freigibt: Fast-Forward von `main`, Tag `v0.10.1`, Signatur und Store-Einreichung brauchen je eine eigene Owner-Antwort (42-RULES F). `main` steht unverändert auf 2d3f5564, der geprüfte Stand liegt nur auf dem Release-Zweig.
 
-Offen bleibt die rote CI auf `origin/main`. Die Ursache ist gelesen, die Behebung ist nicht belegt. Deshalb ist dieser Vertrag kein Freibrief für den Push: gepusht wird erst nach dem Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung und nach der Owner-Antwort `FREIGABE push-branch`, und `main` zieht in 42-10 erst weiter, wenn alle acht CI-Jobs auf demselben SHA grün stehen.
+Offen bleibt die rote CI auf `origin/main`. (Überholt und hier nur als Zeitdokument des Vormittags stehengelassen: auf dem Fast-Forward-Stand 37d32e6d sind alle acht Jobs grün, Lauf 50043257724 conclusion success, beendet 11:40:09Z und damit vor dem Tag-Push um 11:53:46Z; auf dem Nachtragsstand 32f1b3c0 ebenso, Lauf 50065561026. Beide Läufe sind im zweiten Auditlauf selbst abgerufen.) Die Ursache ist gelesen, die Behebung ist nicht belegt. Deshalb ist dieser Vertrag kein Freibrief für den Push: gepusht wird erst nach dem Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung und nach der Owner-Antwort `FREIGABE push-branch`, und `main` zieht in 42-10 erst weiter, wenn alle acht CI-Jobs auf demselben SHA grün stehen.
 
 ## Nachtrag 42-12: die Register 42-10 bis 42-13 (17.12.2026)
 
@@ -381,4 +384,95 @@ Die fünf Nachweise aus Runbook-Schritt 8 sind am 17.12.2026 zwischen 12:50Z und
 
 Unverändert offen und bewusst so: der LOW-Befund B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) schließt nach Owner-Entscheid vom 17.12.2026 erst in 0.10.2.
 
-**`threats_open: 0` allein ist auch hier keine Freigabe.** Wer über den Push des Nachtrags entscheidet, muss `threats_offen_bis_push: 1` mitlesen, und wer die Phase abhakt, `threats_offen_bis_42_13: 4`.
+**`threats_open: 0` allein ist auch hier keine Freigabe.** Wer über den Push des Nachtrags entscheidet, musste `threats_offen_bis_push: 1` mitlesen; der Push ist am 17.12.2026 belegt gelaufen, der Wert steht jetzt auf 0, und wer die Phase abhakt, `threats_offen_bis_42_13: 4`.
+
+## Audit /gsd:secure-phase 42, zweiter Lauf (17.12.2026, Stand 02295ab4)
+
+Dieser Lauf prüft den Nachtrag: die 14 Einträge der Register 42-10 bis 42-13 (Zeilen 135 bis 169 dieses Standes), die Frage, ob `threats_open: 0` nach dem Nachtrag noch ehrlich ist, und die zwei Punkte, die der Ausführer selbst gemeldet hat. Die 32 Einträge von 42-01 bis 42-09 sind nicht erneut vollständig geprüft; geprüft ist, ob ihr Codebeleg heute noch steht: `git diff --name-only v0.10.1..main` nennt außerhalb von `.planning` genau `docs/store-submission.md`; `src/mcp_connector/config.py` und `tests/unit/test_store_texts_frozen.py` sind byte-gleich zum Tag, und die zitierten Zeilen config.py:779, :793, :812-813, :830, :836-838, :862-867 stehen wörtlich dort. Programme dieses Laufs liegen im Scratchpad (`pruefe.sh`, `zitate.tsv`, `edit.awk`); keine Implementierungsdatei wurde angefasst.
+
+### Zitatprüfung in einem anderen Muster
+
+Der Ausführer meldet `ZITATE geprueft=31 fehler=0` (raw/42-12-nachweise.txt:27), gemessen mit `grep -nF` über die ganze Datei und einem Vergleich der Zeilennummer. Dieser Lauf dreht das Muster um: er holt die Zeile mit `awk NR==n` genau an der genannten Nummer und prüft das Zitat als Teilzeichenkette dieser einen Zeile (Shell-Containment), zählt daneben die Vorkommen in der Datei und unterscheidet so zwischen "fehlt" und "steht, aber woanders".
+
+Ergebnis über 28 Zitate der 14 neuen Einträge: `ERGEBNIS ok=28 zeile_falsch=0 fehlt=0`. Drei Kontrollen zeigen, dass die Prüfung nicht stumm ist: eine erfundene Variante der CI-Zeile meldet `FEHLT`, die TAG-Zeile an der Nummer der MAIN-Zeile meldet `ZEILE-FALSCH 42-10-release.txt:64 steht_aber_auf=87`, ein echtes Zitat an seiner Zeile meldet `OK`. Die Behauptung des Ausführers trägt damit auch in einem fremden Muster.
+
+### Ergebnis je Eintrag
+
+| Eintrag | Ergebnis | Beleg dieses Laufs |
+|---------|----------|--------------------|
+| T-42-10-01 | bestätigt | Zitate :73, :64, :86, :87 je an der Zeile; unabhängig: `git cat-file -t v0.10.1` = commit, `git rev-parse v0.10.1` = 37d32e6d, `git tag --points-at 37d32e6d` nennt genau v0.10.1, `git ls-remote --tags origin v0.10.1` denselben SHA; Lauf 50043257724 conclusion success auf headSha 37d32e6d, beendet 11:40:09Z und damit vor dem Tag-Push 11:53:46Z (eigener Abruf) |
+| T-42-10-02 | bestätigt | Zitate :61, :57 je an der Zeile; unabhängig: 2d3f5564, cdf7875e, 37d32e6d und 32f1b3c0 sind je Vorfahr von `origin/main` (`git merge-base --is-ancestor`), also kein force und keine umgeschriebene History |
+| T-42-10-03 | bestätigt, selbst nachgemessen | Zitate :85, :94 und raw/42-12-nachweise.txt:13, :15 je an der Zeile; eigener Download des veröffentlichten Assets: 82774 Bytes, sha256 7711c7605e9f4df274b921313e947634b057c67a602c65bba71b429008bfde3b, gleich der Protokollzeile |
+| T-42-10-04 | bestätigt, selbst nachgemessen | Zitate :83, :97, :12 je an der Zeile; `git show v0.10.1:CHANGELOG.md`, `.de.md`, `.fr.md` tragen je `## [0.10.1] - 2026-12-17`; im heruntergeladenen Archiv selbst: 8 Einträge, `<version>0.10.1</version>` genau einmal, `## [0.10.1] - 2026-12-17` genau einmal |
+| T-42-11-01 | bestätigt, in einem eigenen Muster | Zitate :14, :15, :16 je an der Zeile; eigene Gegenprobe ohne den privaten Schlüssel: öffentlicher Schlüssel aus `~/.nextcloud/certificates/mcp_connector.crt`, frisch geladene `.sig` (512 Bytes) vom Release, `openssl dgst -sha512 -verify` meldet `Verified OK` exit=0; Negativkontrolle mit einem gepflanzten Byte an Stelle 40001 meldet `Verification failure` exit=1 |
+| T-42-11-02 | bestätigt, mit einem Zusatzbefund | Zitate :19, :32, :34 je an der Zeile; eigener breiter Scan über die 136 committeten Dateien der Phase, siehe "Eigener Geheimnis-Scan"; Zusatzbefund C-42-12-03 betrifft die Vollständigkeit der Zählung, nicht das Ergebnis |
+| T-42-11-03 | bestätigt | Zitat :26 an der Zeile, `FREIGABE submit antwort=workflow` in raw/42-freigaben.txt:33 mit dem Wortlaut auf :34; unabhängig: die Detailseite des Stores antwortet 200 und nennt 0.10.1, 0.10.0 kein einziges Mal |
+| T-42-12-01 | bestätigt, eigene Nachmessung statt übernommener Zahl | siehe "Nachmessung der Runbook-Zahlen" und "BEFUND 42-12-01" |
+| T-42-12-02 | bestätigt | Zitat :14 an der Zeile; eigener Scan siehe unten: kein Store-Token, kein Schlüsselmaterial, keine Base64-Signatur, keine echten Zugangsdaten in den committeten Dateien |
+| T-42-12-03 | von OPEN auf CLOSED berichtigt | Owner-Wort raw/42-freigaben.txt:35 und :36, verbindliche Messung raw/42-12-nachweise.txt:62, Nachmessung :64, Push :65, acht grüne Jobs :66 bis :74; unabhängig: `origin/main` und `origin/plan/release-0101` stehen beide auf 32f1b3c0, Lauf 50065561026 conclusion success auf demselben Kopf |
+| T-42-13-01 | offen wie gekennzeichnet, zulässig | mindert eine Handlung, die noch nicht stattgefunden hat; kein Kommentar ist gepostet |
+| T-42-13-02 | offen wie gekennzeichnet, Voraussetzung belegt | Zitate raw/42-11-store.txt:26 und raw/42-12-nachweise.txt:17 je an der Zeile; die Store-Detailseite nennt 0.10.1 (eigener Abruf) |
+| T-42-13-03 | offen wie gekennzeichnet, zulässig | dieselbe Lesart wie T-42-13-01 |
+| T-42-13-04 | offen, aber nicht erst künftig: der Zustand besteht heute | Befund C-42-12-04 |
+
+### Antwort auf die Frage, ob `threats_open: 0` hier ehrlich ist
+
+Die Zahl schönt nichts, sie ist aber ohne die beiden Nebenzahlen wertlos, und für genau einen Eintrag trägt das Muster von 42-09 nicht.
+
+Das Muster lautet: eine Minderung für eine Handlung, die noch nicht stattgefunden hat, kann weder vorhanden noch abwesend sein, deshalb zählt der Eintrag nicht in `threats_open`, sondern in eine eigene, maschinenlesbare Nebenzahl. Für T-42-13-01, T-42-13-02 und T-42-13-03 trägt das: es ist kein Kommentar gepostet, kein Issue geschlossen, und jede dieser Handlungen braucht nach dem Register eine eigene Owner-Antwort. Für T-42-12-03 trägt es ebenfalls, und mehr noch: die Handlung hat stattgefunden, der Beleg ist vollständig, der Eintrag ist in diesem Lauf geschlossen worden.
+
+Für T-42-13-04 trägt es nicht. Dort wird keine künftige Handlung gemindert, sondern ein Zustand beschrieben, der jetzt besteht: die Bilder der beiden Testinstanzen liegen noch im Scratchpad. Selbst nachgezählt am 17.12.2026: 6 PNG in `p42/shots` und 54 PNG in `p42/shots08` der Sitzung 691985736293, dazu ein PNG in einem p41-Ordner. Die Minderung dieses Eintrags ist die Löschung, und die ist nicht gelaufen. Richtig ist, dass kein Bild je im Repo lag (`git ls-files` des Phasenordners ohne .md und .txt = 0 Dateien, heute nachgezählt) und dass es sich um lokale Dateien auf dem Rechner des Owners handelt, also um ein LOW-Risiko. Falsch wäre, diesen Eintrag unter derselben Begründung wie die drei anderen zu führen.
+
+Urteil: `threats_open: 0` ist für die 42 Einträge, die eine Eigenschaft des ausgelieferten Standes beschreiben, belegt und ehrlich. Die Zahl allein ist keine Freigabe, und sie ist auch keine Aussage über T-42-13-04. Wer die Phase abhakt, muss `threats_offen_bis_42_13: 4` mitlesen und weiß dann, dass darin ein bestehender Zustand steckt und nicht nur vier Absichten.
+
+### BEFUND 42-12-01, unabhängig nachgeprüft
+
+Der Fix greift. Das Programm raw/42-12-zahlen.py.txt prüft in Zeile 48 `tauglich = pflanze not in haystack`, meldet die Zeile `KONTROLLE zahl=<n> tauglich=ja|nein` und bricht bei `nein` mit `SystemExit(3)` ab, und zwar bevor die Zahl in die geprüften Zeilen wandert. Selbst ausgeführt auf dem heutigen Stand: mit der verbrauchten Zahl 918273645546372819 meldet es `tauglich=nein` und exit 3, mit einer frischen Zahl `tauglich=ja` und nennt sie als fehlend. Die Kontrolle ist also nicht mehr stumm.
+
+Dieselbe Falle steckt an einer weiteren Stelle der Phase nicht: die zweite Zahlenprüfung raw/42-03-zahlen.py.txt pflanzt eine fest verdrahtete 99 gegen die FAKT-Zeilen von raw/42-03-doku.txt; die 99 kommt dort als Token nicht vor (eigene Zählung: 0 Treffer in den 15 FAKT-Zeilen), und die Protokollzeile `KONTROLLE zahlen gepflanzt=99` steht außerhalb des Suchbestands. Die Kontrolle von 42-03 war und bleibt laut. Alle übrigen Positivkontrollen der Phase pflanzen in Scratch-Kopien, nicht in den Suchbestand.
+
+### Nachmessung der Runbook-Zahlen
+
+Die Zeile `ZAHLEN gesamt=86 gefunden=86` ist am heutigen Stand nicht mehr nachspielbar, weil das Programm `git diff -U0 HEAD -- docs/store-submission.md` liest und die zwei Zeilen committet sind; ein Lauf heute sieht 0 hinzugefügte Zeilen (Befund C-42-12-06, LOW, Nachspielbarkeit). Deshalb in einem eigenen Muster nachgemessen: die zwei Zeilen aus `git show 39b372ee -- docs/store-submission.md` gezogen, jedes Zahl-Token mit einem breiteren Muster als dem des Ausführers geschnitten (auch Token, die an einem Buchstaben kleben, also `v0.10.1` als `0.10.1`), 59 verschiedene Token, und jedes als Zeichenkette in den Protokollen gesucht: `ZAHLEN-EIGEN tokens=59 fehlend_alle=0 fehlend_streng=0`. Positivkontrolle mit einer frischen Zahl meldet sie als fehlend. Die zwei Zeilen sind außerdem reines ASCII (eigene Prüfung mit `grep -P` auf Nicht-ASCII: 0 Zeilen).
+
+### Eigener Geheimnis-Scan über die committeten Dateien der Phase
+
+Eigenes, breites Muster, nicht das des Ausführers, über alle 136 Dateien, die `git ls-files` für den Phasenordner nennt (dieser Ordner liegt auf `origin/main` und ist damit öffentlich):
+
+| Suchmuster | Treffer | Bewertung |
+|------------|---------|-----------|
+| PEM-Köpfe jeder Form (PRIVATE KEY, RSA, EC PARAMETERS, CERTIFICATE, PuTTY-User-Key) | 2 | beide Selbsttreffer: raw/42-12-nachweise.txt:34 und :40 beschreiben das Suchmuster selbst |
+| JWT (`eyJ...`) | 0 | kein Treffer |
+| Token-Präfixe (ghp_, gho_, ghu_, ghs_, ghr_, github_pat_, AKIA, xox*, sk-) | 0 | kein Treffer, also kein Store- und kein GitHub-Token |
+| Basic-Auth in einer URL (`https://user:pass@`) | 0 | kein Treffer |
+| Nextcloud-App-Passwort-Form (fünf Gruppen zu fünf Zeichen) | 0 | kein Treffer |
+| Base64- oder Hex-Läufe ab 60 Zeichen | 15 verschiedene | 13 sind sha256-Digests (Werkzeug-SHA, Store-Text-Pin ec397832, Asset-Prüfsumme 7711c760, Image-Digest 253b0643, CA-Bündel), 2 sind Scratchpad-Pfade; keine Base64-Signatur |
+| Schlüssel-Wert-Paare mit pass/secret/token/api_key/credential | 14 | 8 davon sind Feldnamen in Programmtexten (`access_token`, `client_secret` als Schlüssel ohne Wert) und zwei Regex-Konstanten; die übrigen sind die Talk-Kennung unten |
+| HP_SHARED_KEY, NEXTCLOUD_ADMIN, `--password` | nur Variablennamen | kein Wert in einer Datei |
+
+Ergebnis: in den committeten Dateien der Phase steht kein Store-Token, kein Schlüsselmaterial, keine Base64-Signatur und kein echtes Zugangsdatum.
+
+Zur Bewertung der Talk-Kennungen der Wegwerf-Instanz NC34: es ist eine einzige Kennung, `6gqsdmfz`, die Gesprächskennung eines Testgesprächs auf der Instanz unter `http://127.0.0.1:8081`. Sie ist keine Anmeldeinformation und gilt nur zusammen mit einem erreichbaren Server; dieser Server ist ein Wegwerf-Container auf der Rückschleife, nicht erreichbar von außen. Sie steht außerdem nicht erst seit dieser Phase im öffentlichen Repo, sondern seit 35-04, 36-08 und 39-06. Bleibt ein Restpunkt, den dieser Lauf als Lehre notiert und nicht als Leck: eine Gesprächskennung ist für ein offenes Gespräch die Eintrittskarte eines Gastes, deshalb gehört sie in Protokollen maskiert, sobald eine Testinstanz je von außen erreichbar wäre. Für 0.10.1 ist daraus kein Schaden ableitbar.
+
+### Befunde dieses Laufs
+
+| ID | Schwere | Befund | Fundstelle | Status |
+|----|---------|--------|------------|--------|
+| C-42-12-01 | MEDIUM (Vertragstreue, kein Codemangel) | Der Nachtrag hat drei ältere Sätze nicht eingeholt, die seitdem etwas Falsches behaupten: die Einleitung sagte "Jeder Eintrag des Registers ist damit geschlossen", der Sign-Off "Kein Eintrag des Registers ist mehr offen", obwohl das Register seit dem Nachtrag fünf als offen gekennzeichnete Einträge trägt. Wer nur Einleitung oder Sign-Off liest, bekommt ein falsches Bild, und `threats_open: 0` wirkt dadurch stärker, als es ist | 42-SECURITY.md:27 und :364 (vor der Berichtigung) | CLOSED in diesem Lauf: beide Sätze auf den Stand von 46 Einträgen gebracht, der Nachtrag ist als die maßgebliche Stelle benannt |
+| C-42-12-02 | MEDIUM (veralteter Registereintrag) | T-42-12-03 stand als "OPEN bis zum Push des Nachtrags" mit dem Zusatz, die Owner-Antwort `FREIGABE push-nachtrag` stehe noch aus, und das Frontmatter trug `threats_offen_bis_push: 1`. Beides war beim Lesen schon falsch: die Antwort steht in raw/42-freigaben.txt:35, die verbindliche Messung in raw/42-12-nachweise.txt:62 und :64, der Push auf :65, die acht grünen Jobs auf :66 bis :74 | 42-SECURITY.md:7 und :156 (vor der Berichtigung) | CLOSED in diesem Lauf: Eintrag auf CLOSED mit Beleg, `threats_offen_bis_push` auf 0 |
+| C-42-12-03 | LOW (Vollständigkeit des Scans, kein Geheimnis) | Das breite Suchmuster des Ausführers hängt an `"token":` und zählt deshalb 6 der 8 Zeilen, die die Talk-Kennung `6gqsdmfz` tragen; raw/42-07-volltest-nc34.txt:154 und :195 führen dieselbe Kennung in der Form `message:6gqsdmfz:496` und sind in der Zeile `SCAN 42-12` nicht genannt. Gezählt werden Treffer eines Musters, nicht Vorkommen einer Kennung | raw/42-12-nachweise.txt:34 gegen raw/42-07-volltest-nc34.txt:137-139, :154, :181-183, :195 | OFFEN als Lehre: Geheimnis-Scans über die Kennung zählen, nicht über ihre Schreibweise; keine Wirkung auf 0.10.1 |
+| C-42-12-04 | LOW (Lesart der offenen Einträge) | T-42-13-04 wird mit derselben Begründung nicht gezählt wie die drei anderen Einträge von 42-13, mindert aber keine künftige Handlung, sondern einen Zustand, der heute besteht: 6 plus 54 PNG der Volltests liegen noch im Scratchpad | 42-SECURITY.md:167, eigene Zählung am 17.12.2026 | OFFEN bis 42-13 (`FREIGABE aufraeumen-shots`), in diesem Lauf benannt statt mitgezählt |
+| C-42-12-05 | LOW (Befund B-42-09-02 ist enger beschrieben als die Lücke) | Der Pin friert `summary` und `description` ein (`_STORE_TAGS`, `EXPECTED_COUNT = 6`). Nicht nur die `screenshot`-Einträge stehen außerhalb: ebenso `name`, `documentation`, die drei `category`, `website`, `bugs`, `repository` und `donation`, also jede weitere Angabe, die der Store öffentlich zeigt. Der Vorschlag für 0.10.2 (zweite Markenliste plus ein PNG-Kastentest) deckt die URL-Felder weiterhin nicht ab | tests/unit/test_store_texts_frozen.py:49-53, appinfo/info.xml:116-160 | OFFEN mit B-42-09-02 in 0.10.2; der Umfang des Vorschlags gehört dabei erweitert |
+| C-42-12-06 | LOW (Nachspielbarkeit eines Belegs) | `ZAHLEN gesamt=86 gefunden=86` lässt sich am committeten Stand nicht wiederholen, weil das Programm gegen `git diff HEAD` misst; ein Lauf heute sieht 0 hinzugefügte Zeilen und meldet `ZAHLEN gesamt=0`. Der Beleg ist dadurch an den Augenblick gebunden | raw/42-12-nachweise.txt:23 und :25, raw/42-12-zahlen.py.txt:36 | CLOSED in diesem Lauf durch eine eigene Nachmessung gegen den Commit 39b372ee (59 Token, 0 fehlend) |
+
+Offen bleiben aus diesem Lauf drei LOW-Punkte: C-42-12-03 als Lehre an der Belegführung, C-42-12-04 bis zur Löschung in 42-13 und C-42-12-05 zusammen mit B-42-09-02 in 0.10.2. Das Frontmatter trägt sie deshalb als `findings_open: { crit: 0, high: 0, medium: 0, low: 4 }`; keiner davon ist eine fehlende Minderung im ausgelieferten Stand, und keiner hebt `block_on: high`.
+
+### B-42-09-02, Stand der Verschiebung
+
+Die Verschiebung steht sauber: der Befund ist mit Schwere, Fundstelle und Owner-Entscheid im Abschnitt "Neuer Befund" geführt, im Sign-Off, in den Unregistered Flags und im Nachtrag 42-12 je wiederholt, und das Frontmatter trägt ihn als `findings_open: { ..., low: 1 }`. Das Owner-Wort steht wörtlich in raw/42-freigaben.txt:21 mit dem Wortlaut "Ok" auf :22.
+
+Größer geworden ist der Befund nicht, genauer beschrieben gehört er trotzdem: die Beschreibung nennt die `screenshot`-Einträge, die Lücke ist breiter (Befund C-42-12-05). Dazu zwei Beobachtungen ohne eigene Schwere: der Pin steht weiterhin auf `FROZEN_AT = "release 0.10.0"`, obwohl 0.10.1 ausgeliefert ist, was richtig ist, solange die Texte gleich bleiben, aber beim nächsten Textwechsel auffallen muss; und das Feld, das der Pin nicht deckt, ist seit der Einreichung öffentlich wirksam, denn die Store-Seite zeigt jetzt genau das neue Hauptbild (eigener Abruf: beide Rohadressen antworten 200).
+
+### Was dieser Lauf nicht abdeckt
+
+Die 32 Einträge von 42-01 bis 42-09 sind nicht erneut einzeln belegt, sondern nur gegen die Frage geprüft, ob sich der Code seit dem Tag bewegt hat. Die Gates sind nicht erneut gefahren; die Zahlen stammen aus raw/42-12-nachweise.txt:43 bis :49 auf einem Stand, der seit dem Tag keinen Produktcode mehr ändert. Kein Container wurde gestartet, keine Implementierungsdatei angefasst; geändert sind nur dieser Vertrag und nichts sonst.
