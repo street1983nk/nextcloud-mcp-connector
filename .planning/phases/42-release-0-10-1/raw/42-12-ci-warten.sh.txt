@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Plan 42-12: wait for one workflow run, polling sparingly (60 s), then print its jobs.
+cd /c/Users/Student/nextcloud-mcp-connector || exit 2
+lauf="$1"; grenze="${2:-3600}"
+ende=$(( $(date +%s) + grenze ))
+while [ "$(date +%s)" -lt "$ende" ]; do
+  zustand=$(gh run view "$lauf" --json status,conclusion --jq '"\(.status) \(.conclusion)"')
+  echo "$(date -u +%H:%M:%SZ) lauf=$lauf $zustand"
+  case "$zustand" in
+    completed*) break ;;
+  esac
+  sleep 60
+done
+gh run view "$lauf" --json name,headSha,status,conclusion,jobs --jq '"LAUF \(.databaseId // "") \(.name) sha=\(.headSha[0:8]) \(.status) \(.conclusion)", (.jobs[] | "JOB \(.name) \(.status) \(.conclusion)")'

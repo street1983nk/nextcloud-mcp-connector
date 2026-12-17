@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+ziel="$1"; muster="$2"; grenze="$3"
+ende=$(( $(date +%s) + grenze ))
+while [ "$(date +%s)" -lt "$ende" ]; do
+  if grep -q "$muster" "$ziel" 2>/dev/null; then echo "fertig"; exit 0; fi
+  sleep 15
+done
+echo "noch nicht fertig"
