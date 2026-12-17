@@ -203,7 +203,7 @@ Plans:
 - [x] 42-06-PLAN.md - Version 0.10.1, CHANGELOG-Block, Sprachdurchsicht, Release-Notiz, PR-Text, fünf Antwortentwürfe (REL-01, REL-03)
 - [x] 42-07-PLAN.md - Volltest NC34 mit Owner-Freigabe (REL-01)
 - [x] 42-08-PLAN.md - Volltest NC35 mit Neuregistrierung, gemeinsame Sichtprüfung, Owner-Abnahme (REL-01)
-- [ ] 42-09-PLAN.md - 42-SECURITY.md, secure-phase 42, Push-Frage, Release-Branch, Draft-PR, CI grün (REL-02)
+- [x] 42-09-PLAN.md - 42-SECURITY.md, secure-phase 42, Push-Frage, Release-Branch, Draft-PR, CI grün (REL-02)
 - [ ] 42-10-PLAN.md - Datum, Fast-Forward main, CI main, Tag v0.10.1, release-Workflow (REL-02)
 - [ ] 42-11-PLAN.md - Signatur über das heruntergeladene Asset, Store-Submit (REL-02)
 - [ ] 42-12-PLAN.md - Fünf Nachweise, Runbook-Zeilen, Sicherheitsnachtrag, Push des Nachtrags (REL-02)

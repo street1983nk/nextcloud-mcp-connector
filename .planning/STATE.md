@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.10
 milestone_name: Community-Nacharbeiten (Release 0.10.1)
 status: planning
-stopped_at: "PHASE 42 LAEUFT: 42-01..42-08 KOMPLETT (16./17.12.; BEIDE Volltests abgenommen, NC34 in 42-07 und NC35 in 42-08 mit gemeinsamer Sichtpruefung der Galerie, 54 Ansichten ohne Ueberlauf, befunde=0; stdio aus 40/40 exit 0, an 49 OK + 1 PREREQ wegen fehlender App Profile Fields auf NC35 wie 39-08, kein Produktbefund). NAECHSTES: 42-09 (42-SECURITY.md, secure-phase 42 durch die Hauptsitzung, danach erst FREIGABE push-branch, Push main->plan/release-0101, Draft-PR). 60 Commits lokal ungepusht. Docker: alle Container gestoppt (nur stop, nichts entfernt), NC35 behaelt die ExApp 0.10.1, NC34 ohne Registrierung (vor naechstem Einsatz Bootstrap ohne Flag). OFFEN Owner: 2 Em-Dashes Altbestand; 0.10.2-Notizen (Wortlaut causes...; B-42-09-02: der Pin-Test tests/unit/test_store_texts_frozen.py:49-53 friert nur summary und description ein, nicht die screenshot-Eintraege, der Bildwechsel lief deshalb an jedem Tor vorbei; Vorschlag screenshot in den Pin UND ein Test, der jede PNG unter docs/screenshots auf nur IHDR, IDAT und IEND prueft, Owner-Ok 17.12. fuer 0.10.2; ggf. weitere)"
-last_updated: "2026-12-17T00:30:00.000Z"
-last_activity: 2026-12-17, 42-08 komplett mit Owner-Abnahme beider Volltests (FREIGABE volltest-nc35 und FREIGABE volltest, je antwort=abgenommen), NC35 gestoppt
+stopped_at: "PHASE 42 LAEUFT: 42-01..42-09 KOMPLETT (16./17.12.). 42-09: 42-SECURITY.md threats_open 0 status verified, secure-phase 42 = SECURED (ASVS 2), die vier LOW-Befunde L-41-01..04 der Phase 41 je in drei Mustern als geschlossen belegt, vier Auditbefunde A-42-01..03 (Belegfuehrung) und B-42-09-01 (Metadaten im neuen Store-Hauptbild) nachgearbeitet und geschlossen. FREIGABE push-branch antwort=push: main liegt als plan/release-0101 auf origin, Draft-PR 90 gegen main, CI_SHA cdf7875e77abfca9a393eada641a1ea3aaf7ed1a, ACHT VON ACHT CI-JOBS SUCCESS im ersten Versuch (unit, image, exapp, canary-nc35, integration in Lauf 50016502659; codeql, reuse, pip-audit in Lauf 50016502594), keine Wiederholung. Der rote Integrationsjob auf origin/main ist erklaert: nicht die fehlende ETag-Minderung (die liegt laengst auf origin/main), sondern der ungepushte Testrueckstand a70ca9a3 (zwei asyncio.sleep(1.1) in tests/integration/test_files_roundtrip.py:305 und :421). main selbst steht unveraendert auf 2d3f5564, 63 Commits lokal ungepusht. NAECHSTES: 42-10 (Datum, Fast-Forward main, CI auf main, Tag v0.10.1, release-Workflow; dazu der 200-Beleg je <screenshot>-URL inkl. connections-0101.png VOR dem Tag, docs/store-submission.md:446) -- Fast-Forward und Tag je eigene Owner-Frage. Docker: alle Container gestoppt. OFFEN Owner: 2 Em-Dashes Altbestand (clients/forms.py:160, tools/forms.py:35); 0.10.2-Notizen (Wortlaut causes...; B-42-09-02: der Pin-Test tests/unit/test_store_texts_frozen.py:49-53 friert nur summary und description ein, nicht die screenshot-Eintraege, der Bildwechsel lief deshalb an jedem Tor vorbei; Vorschlag screenshot in den Pin UND ein Test, der jede PNG unter docs/screenshots auf nur IHDR, IDAT und IEND prueft, Owner-Ok 17.12. fuer 0.10.2; ggf. weitere)"
+last_updated: "2026-12-17T10:10:00.000Z"
+last_activity: 2026-12-17, 42-09 komplett: Sicherheitsvertrag threats_open 0, secure-phase 42 SECURED, Release-Zweig plan/release-0101 auf origin mit Draft-PR 90 und acht gruenen CI-Jobs auf cdf7875e
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 10
-  completed_plans: 18
+  completed_plans: 19
   percent: 33
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-08 komplett (NC35 abgenommen), 42-09 naechster (Sicherheitsvertrag, secure-phase, Push-Frage)
-Status: Phase 42 Plan 8 von 13 fertig; Erfolgskriterium 1 (beide Volltests abgenommen) erfuellt
-Last activity: 2026-12-17 -- 42-08 komplett (Gates 10238/35, Budget 28/35 und 19571/26394, TOOLS-SHAs unveraendert, 54 Sichtmessungen ohne Ueberlauf)
+Plan: 42-09 komplett (Vertrag, secure-phase, Push, Draft-PR 90, CI gruen), 42-10 naechster (Fast-Forward main, CI auf main, Tag v0.10.1)
+Status: Phase 42 Plan 9 von 13 fertig; Erfolgskriterium 1 (beide Volltests abgenommen) und 2 (Sicherheitsvertrag ohne offene Threats, CI gruen auf dem Release-Zweig) erfuellt
+Last activity: 2026-12-17 -- 42-09 komplett (threats_open 0, L-41-01..04 geschlossen, 8/8 CI-Jobs success auf CI_SHA cdf7875e, main unveraendert auf 2d3f5564)
 
 Progress: [███░░░░░░░] 33%
 
