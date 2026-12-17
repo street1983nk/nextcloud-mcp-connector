@@ -143,7 +143,7 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 	  - runbook in docs/store-submission.md at every release: the store stores the URL and
 	  - never a copy, so a moved file is a broken listing.
 	-->
-	<screenshot>https://raw.githubusercontent.com/street1983nk/nextcloud-mcp-connector/main/docs/screenshots/connections-v2.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/street1983nk/nextcloud-mcp-connector/main/docs/screenshots/connections-0101.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/street1983nk/nextcloud-mcp-connector/main/docs/screenshots/connections-page-v2.png</screenshot>
 	<!--
 	  - The donation buttons of the store, and they are the last elements before the
