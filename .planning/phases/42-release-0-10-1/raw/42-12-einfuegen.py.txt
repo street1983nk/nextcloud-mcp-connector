@@ -1,0 +1,26 @@
+"""Plan 42-12: insert new table rows after a marker line, on bytes, keeping CRLF.
+
+Usage: einfuegen.py <target> <rows-file> <marker-prefix>
+The marker must match exactly one line of the target.
+"""
+
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+rows = Path(sys.argv[2])
+marker = sys.argv[3].encode("utf-8")
+
+data = target.read_bytes()
+if b"\r\n" not in data:
+    raise SystemExit("target is not CRLF")
+lines = data.split(b"\r\n")
+hits = [i for i, ln in enumerate(lines) if ln.startswith(marker)]
+if len(hits) != 1:
+    raise SystemExit(f"marker matches {len(hits)} lines, expected 1")
+new = rows.read_bytes().replace(b"\r\n", b"\n").strip(b"\n").split(b"\n")
+at = hits[0]
+lines[at + 1 : at + 1] = new
+out = b"\r\n".join(lines)
+target.write_bytes(out)
+print(f"einfuegen {target.name} nach_zeile={at + 1} zeilen={len(new)} bytes_vorher={len(data)} bytes_nachher={len(out)}")

@@ -1,0 +1,17 @@
+"""Plan 42-12: delete lines by 1-based number, after showing them (bytes, CRLF).
+
+Usage: loeschen.py <target> <n> [<n> ...]
+"""
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+nummern = sorted((int(a) for a in sys.argv[2:]), reverse=True)
+data = target.read_bytes()
+lines = data.split(b"\r\n")
+for n in nummern:
+    print(f"entferne zeile={n}: {lines[n - 1][:70].decode('utf-8', 'replace')}")
+    del lines[n - 1]
+out = b"\r\n".join(lines)
+target.write_bytes(out)
+print(f"loeschen {target.name} bytes_vorher={len(data)} bytes_nachher={len(out)}")

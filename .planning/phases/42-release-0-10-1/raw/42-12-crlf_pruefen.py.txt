@@ -1,0 +1,6 @@
+"""Plan 42-12: count bare LF (not preceded by CR) in a file."""
+import sys
+from pathlib import Path
+d = Path(sys.argv[1]).read_bytes()
+bare = sum(1 for i, b in enumerate(d) if b == 0x0A and (i == 0 or d[i - 1] != 0x0D))
+print(f"CRLF {Path(sys.argv[1]).name} bytes={len(d)} crlf={d.count(b'crlf'.replace(b'crlf', b'\r\n'))} nur_lf={bare}")

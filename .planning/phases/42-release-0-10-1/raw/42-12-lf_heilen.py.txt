@@ -1,0 +1,10 @@
+"""Plan 42-12: turn every bare LF of a file into CRLF, leave existing CRLF untouched."""
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+d = p.read_bytes()
+out = d.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+p.write_bytes(out)
+bare = sum(1 for i, b in enumerate(out) if b == 0x0A and (i == 0 or out[i - 1] != 0x0D))
+print(f"geheilt {p.name} bytes_vorher={len(d)} bytes_nachher={len(out)} nur_lf={bare}")

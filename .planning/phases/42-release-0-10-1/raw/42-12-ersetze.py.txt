@@ -1,0 +1,18 @@
+"""Plan 42-12: replace the single line starting with a prefix by the lines of a file (bytes, CRLF).
+
+Usage: ersetze.py <target> <prefix> <lines-file>
+"""
+import sys
+from pathlib import Path
+
+target, prefix, src = Path(sys.argv[1]), sys.argv[2].encode("utf-8"), Path(sys.argv[3])
+data = target.read_bytes()
+lines = data.split(b"\r\n")
+hits = [i for i, ln in enumerate(lines) if ln.startswith(prefix)]
+if len(hits) != 1:
+    raise SystemExit(f"prefix matches {len(hits)} lines, expected 1")
+new = src.read_bytes().replace(b"\r\n", b"\n").strip(b"\n").split(b"\n")
+lines[hits[0] : hits[0] + 1] = new
+out = b"\r\n".join(lines)
+target.write_bytes(out)
+print(f"ersetze {target.name} zeile={hits[0] + 1} neu={len(new)} bytes_vorher={len(data)} bytes_nachher={len(out)}")

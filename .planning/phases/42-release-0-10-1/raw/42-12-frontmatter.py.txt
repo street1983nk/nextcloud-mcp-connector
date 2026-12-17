@@ -1,0 +1,20 @@
+"""Plan 42-12: replace exact frontmatter lines of a CRLF file, on bytes.
+
+Usage: frontmatter.py <file> <alt>=<neu> ...   (each <alt> must match exactly one line)
+"""
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+data = target.read_bytes()
+lines = data.split(b"\r\n")
+for arg in sys.argv[2:]:
+    alt, neu = arg.split("||")
+    hits = [i for i, ln in enumerate(lines) if ln == alt.encode("utf-8")]
+    if len(hits) != 1:
+        raise SystemExit(f"'{alt}' matches {len(hits)} lines, expected 1")
+    lines[hits[0]] = neu.encode("utf-8")
+    print(f"ersetzt zeile={hits[0] + 1}: {alt} -> {neu}")
+out = b"\r\n".join(lines)
+target.write_bytes(out)
+print(f"frontmatter {target.name} bytes_vorher={len(data)} bytes_nachher={len(out)}")

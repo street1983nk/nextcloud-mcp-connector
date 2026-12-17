@@ -2,14 +2,16 @@
 phase: 42
 slug: release-0-10-1
 status: verified
-threats_total: 32
+threats_total: 46
 threats_open: 0
-threats_offen_bis_push: 0
+threats_offen_bis_push: 1
 ci_sha: cdf7875e77abfca9a393eada641a1ea3aaf7ed1a
 findings_open: { crit: 0, high: 0, medium: 0, low: 1 }
 asvs_level: 2
 block_on: high
 register_authored_at_plan_time: true
+threats_offen_bis_42_13: 4
+nachtrag_register: 2026-12-17
 created: 2026-12-17
 audited_head: 0b160e9a
 secure_phase_run: 2026-12-17
@@ -128,6 +130,42 @@ Diese vier Einträge waren bis zum Push offen und zählten nicht in `threats_ope
 | T-42-09-03 | Tampering (Issue durch ein Schließwort geschlossen) | PR-Body, Commits | mitigate | CLOSED | raw/42-09-push.txt `PR-PRUEFUNG body vor der Anlage: claude_session_attribution=0 closes_woerter=0 dash=0`; im Commitbereich 0 Schließwörter; PR 90 nennt die Issues als `#54`, `#59`, `#84`, `#88`, `#89` ohne Schließwort, kein Issue wurde durch die PR-Anlage geschlossen |
 | T-42-09-04 | Denial of Service (ein roter Job wird still wiederholt) | CI | mitigate | CLOSED | Beide Läufe beim ersten Versuch grün, keine Wiederholung nötig und keine ausgelöst: raw/42-09-push.txt `CI`-Zeilen für unit, image, exapp, canary-nc35, integration (Lauf 50016502659) und codeql, reuse, pip-audit (Lauf 50016502594), je `conclusion=success final=ja` auf demselben SHA; keine Zeile `FREIGABE rerun-` im Register |
 
+### 42-10: Fast-Forward, Tag und release-Workflow (Nachtrag 42-12)
+
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-42-10-01 | Tampering (Tag auf ungeprüftem Stand) | git tag | mitigate | CLOSED | raw/42-10-release.txt:73 `jobs=8 success=8 failure=0 cancelled=0 wiederholungen=0`, :64 `MAIN sha=37d32e6d5b06754ac19fd098d397424285dd5a12`, :86 `PRUEFUNG vor=tag bereich=origin/main..v0.10.1 commits=0 tag_auf_main=ja`, :87 `TAG v0.10.1 sha=37d32e6d5b06754ac19fd098d397424285dd5a12`; Owner-Wort in raw/42-freigaben.txt `FREIGABE tag-v0.10.1 antwort=tag` mit der wörtlichen ANTWORT-Zeile darunter |
+| T-42-10-02 | Tampering (History umgeschrieben, ungeprüfter Code nach der CI) | main | mitigate | CLOSED | raw/42-10-release.txt:61 `PUSH main 2d3f5564..37d32e6d exit=0` (Fast-Forward, kein force), :57 `PRUEFUNG vor=push-main bereich=origin/main..main commits=75 autor_committer_fremd=0 trailer=0 closes_woerter=0`, :58 Diff gegen `CI_SHA` neben `.planning` genau `CHANGELOG.de.md, CHANGELOG.fr.md, CHANGELOG.md`; Owner-Wort `FREIGABE merge-main antwort=merge` |
+| T-42-10-03 | Denial of Service (Installationen brechen) | Asset, Image | mitigate | CLOSED | kein Asset gelöscht, kein Tag umgeschrieben: raw/42-10-release.txt:85 `TAG-ART git cat-file -t v0.10.1 ergibt commit`, :94 `ASSET mcp_connector-0.10.1.tar.gz groesse=82774`; heute unabhängig nachgemessen in raw/42-12-nachweise.txt:13 `NACHWEIS asset status=302,200 groesse=82774` und :15 `NACHWEIS tags enthaelt=0.10.1 anzahl=1 von=37` |
+| T-42-10-04 | Repudiation (falsches Datum im signierten Archiv) | CHANGELOG*.md | mitigate | CLOSED | raw/42-10-release.txt:83 `DATUM tag=2026-12-17 changelog_main=2026-12-17 gleich=ja`, :97 `ASSET-INHALT 8 Eintraege` mit der Zeile `## [0.10.1] - 2026-12-17` im Archiv selbst; die Datumsänderung lief vor dem Fast-Forward (:12 `DATUM-COMMIT 0da67871bd6c135683ec03e848972d88b53ba7d0`) |
+
+### 42-11: Signatur und Store-Einreichung (Nachtrag 42-12)
+
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-42-11-01 | Tampering (signiertes Artefakt ungleich dem ausgelieferten) | Asset | mitigate | CLOSED | signiert wurde das heruntergeladene Asset: raw/42-11-store.txt:14 `DOWNLOAD groesse=82774 sha256=7711c7605e9f4df274b921313e947634b057c67a602c65bba71b429008bfde3b`, :15 `SIGNATUR verify=Verified OK groesse=512`, Positivkontrolle :16 mit einem gepflanzten Byte meldet `Verification failure`, :18 die zurückgeladene `.sig` verifiziert erneut |
+| T-42-11-02 | Information Disclosure (Schlüssel oder Token geleakt) | key, APPSTORE_TOKEN | mitigate | CLOSED | raw/42-11-store.txt:19 `SCHLUESSEL kein Schluesselmaterial und keine Base64-Signatur in einer Datei des Repos`, :32 `SCAN 42-11 task4 bereich=phasenordner privatekey=0 base64sig=0 token=0`, :34 `SCRATCH geloescht=ja`; in diesem Plan erneut gescannt, siehe T-42-12-02 |
+| T-42-11-03 | Elevation of Privilege (Berechtigungssystem umgangen) | Workflow-Start | mitigate | CLOSED | raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201 datum=2026-12-17`, dort ausdrücklich: der Start wurde nicht verweigert, ein Umweg war nicht nötig und wurde nicht gesucht; Owner-Wort `FREIGABE submit antwort=workflow` |
+
+### 42-12: Nachweise, Runbook-Zeilen und Nachtrag (Nachtrag 42-12)
+
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-42-12-01 | Repudiation (Runbook behauptet ungemessene Zahl) | docs/store-submission.md | mitigate | CLOSED | raw/42-12-nachweise.txt `ZAHLEN gesamt=86 gefunden=86`: jedes Zahl-Token der beiden neuen Runbook-Zeilen steht als Token in einem Rohprotokoll der Phase, auch in der strengen Lesart ohne die Textkopien der Programme (16 Protokolldateien); Positivkontrolle mit einer gepflanzten Zahl meldet sie als fehlend, und das Programm weist eine Kontrollzahl zurück, die schon im Bestand steht (`BEFUND 42-12-01`, selbst gefunden und behoben). Die fünf Nachweise selbst sind in dieser Sitzung neu gemessen (raw/42-12-nachweise.txt:12 bis :19), nicht aus einer Zusammenfassung übernommen |
+| T-42-12-02 | Information Disclosure (ghcr-Token im Protokoll) | Nachweis image | mitigate | CLOSED | das anonyme Pull-Token lag nur in einer Shell-Variablen und steht in keiner Datei (raw/42-12-nachweise.txt:14); Scan über den Phasenordner mit unverändert breitem Muster, Selbsttreffer als solche benannt und mit der Gegenmessung daneben (`SCAN 42-12` und `SCAN-NACHLAUF 42-12` in raw/42-12-nachweise.txt); enges Muster, privater Schlüssel und lange Base64-Blöcke je 0 Zeilen, drei Positivkontrollen in Scratch-Kopien melden je einen Treffer |
+| T-42-12-03 | Spoofing (fremder Autor im Nachtrag) | Push | mitigate | OPEN bis zum Push des Nachtrags | Vorschau gemessen: raw/42-12-nachweise.txt `PRUEFUNG vor=push-nachtrag-vorschau bereich=origin/main..main`; die verbindliche Zeile `PRUEFUNG vor=push-nachtrag` wird unmittelbar vor dem Push erneut gemessen und erst danach gepusht. Voraussetzung ist die eigene Owner-Antwort `FREIGABE push-nachtrag`, die beim Verfassen dieses Nachtrags noch aussteht |
+
+### 42-13: Antworten an die Melder und Aufräumen (offen, schließt mit 42-13)
+
+Diese vier Einträge sind offen und zählen nicht in `threats_open` (Muster der vier Einträge von 42-09). Sie schließen mit dem Plan 42-13, der je Ziel eine eigene Owner-Antwort braucht.
+
+| Threat ID | Category | Component | Disposition | Status | Beleg |
+|-----------|----------|-----------|-------------|--------|-------|
+| T-42-13-01 | Spoofing (Antwort ohne Owner-Wort im Namen des Owners) | gh comment | mitigate | OPEN, closes with 42-13 | je Ziel eine eigene Zeile `FREIGABE kommentar-<ziel>` in raw/42-freigaben.txt; der Text des Kommentars gleich dem freigegebenen Entwurf (raw/42-06-antwort-*.md), dazu die Beleg-URL je Kommentar |
+| T-42-13-02 | Repudiation (Zusage vor dem Release) | Antworten | mitigate | OPEN, closes with 42-13 | Voraussetzung ist erfüllt und belegt: raw/42-11-store.txt:26 `SUBMIT weg=workflow run=50053072160 http=201 datum=2026-12-17` und raw/42-12-nachweise.txt:17 `NACHWEIS detailseite nennt=0.10.1`; gepostet wird erst in 42-13 |
+| T-42-13-03 | Tampering (Issue durch Schließwort oder ohne Melder geschlossen) | Issues/PR | mitigate | OPEN, closes with 42-13 | Schließwort-Grep über jeden Kommentartext vor dem Posten (Muster aus 42-RULES F), Schließen nur auf ausdrückliches Owner-Wort; die Entwürfe sind in 42-06 bereits ohne Schließwort geschrieben |
+| T-42-13-04 | Information Disclosure (alte Screenshots bleiben liegen) | p41-shots, p4105-shots, $S42/shots | mitigate | OPEN, closes with 42-13 | Löschung erst nach `FREIGABE aufraeumen-shots`, danach `test ! -e` je Ordner; der Scratchpad-Stand von 42-11 ist in raw/42-11-store.txt:34 festgehalten |
+
 ## LOW findings of phase 41
 
 Die vier LOW-Befunde aus 41-SECURITY.md waren dort offen und warteten auf einen Owner-Entscheid. Der Owner hat am 16.12.2026 entschieden, alle vier in 0.10.1 zu beheben (D-42-01 bis D-42-04). Jeder ist hier mit Fundstelle der Behebung, Beleg aus der Phase und einer eigenen Messung dieses Vertrags geführt. Keiner ist akzeptiert, keiner bleibt offen.
@@ -214,6 +252,7 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-17 | `/gsd:secure-phase 42` (State A) auf `8fc5a840`, ASVS 2: jeder der 32 Einträge gegen Code und Protokoll nachgeprüft, die vier LOW-Befunde je in einem dritten Muster gegengeprüft | 28/28 prüfbare Einträge belegt, 4 offen bis zum Push wie gekennzeichnet; drei LOW-Dokumentationsbefunde (A-42-01 bis A-42-03) und ein unregistrierter Flag (B-42-09-01, neues Store-Hauptbild) |
 | 2026-12-17 | Push von `main` als `plan/release-0101` (cdf7875e) nach `FREIGABE push-branch antwort=push`, Draft-PR 90, beide CI-Läufe beim ersten Versuch grün | acht von acht Jobs success auf demselben SHA (unit, image, exapp, canary-nc35, integration, codeql, reuse, pip-audit); T-42-09-01 bis T-42-09-04 mit Beleg geschlossen, `threats_offen_bis_push` 4 auf 0; der offene CI-Punkt ist belegt und geschlossen, `main` selbst unverändert |
 | 2026-12-17 | Nacharbeiten des Verfassers auf `0b160e9a`: A-42-01 bis A-42-03 berichtigt, B-42-09-01 selbst nachgemessen und mit Commit 0b160e9a geschlossen, Owner-Zeile zum Hauptbild nachgetragen, Lauf der secure-phase als `FREIGABE secure-phase antwort=threats_open=0` festgehalten | A-42-01 bis A-42-03 CLOSED, B-42-09-01 CLOSED; ein neuer LOW-Befund B-42-09-02 (der Store-Pin deckt die Bilder nicht ab), nach Owner-Entscheid vom 17.12. offen bis 0.10.2; threats_open bleibt 0, offen_bis_push bleibt 4 |
+| 2026-12-17 | Nachtrag 42-12 auf `05b2b1f0`: Register der Pläne 42-10 bis 42-13 ergänzt, nachdem Fast-Forward, Tag, Signatur und Store-Einreichung gelaufen sind; die fünf Nachweise aus Runbook-Schritt 8 in dieser Sitzung neu gemessen | `threats_total` 32 auf 46, `threats_open` bleibt 0; 42-10 (4) und 42-11 (3) je mit Beleg geschlossen, von 42-12 zwei geschlossen und T-42-12-03 offen bis zum Push des Nachtrags (`threats_offen_bis_push` 1), die vier Einträge von 42-13 offen bis zu den Antworten an die Melder (`threats_offen_bis_42_13` 4); erneuter Lauf von `/gsd:secure-phase 42` an die Hauptsitzung übergeben |
 
 ## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
 
@@ -329,3 +368,17 @@ Offen bleibt ein LOW-Befund, bewusst und mit Owner-Entscheid: B-42-09-02 (der St
 Was dieser Vertrag nicht freigibt: Fast-Forward von `main`, Tag `v0.10.1`, Signatur und Store-Einreichung brauchen je eine eigene Owner-Antwort (42-RULES F). `main` steht unverändert auf 2d3f5564, der geprüfte Stand liegt nur auf dem Release-Zweig.
 
 Offen bleibt die rote CI auf `origin/main`. Die Ursache ist gelesen, die Behebung ist nicht belegt. Deshalb ist dieser Vertrag kein Freibrief für den Push: gepusht wird erst nach dem Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung und nach der Owner-Antwort `FREIGABE push-branch`, und `main` zieht in 42-10 erst weiter, wenn alle acht CI-Jobs auf demselben SHA grün stehen.
+
+## Nachtrag 42-12: die Register 42-10 bis 42-13 (17.12.2026)
+
+Dieser Nachtrag ergänzt den Vertrag um die vier Register der Pläne, die beim Verfassen am Vormittag des 17.12.2026 noch nicht gelaufen waren. Gezählt wird jetzt: `threats_total` 46 (32 aus 42-01 bis 42-09, dazu 4 aus 42-10, 3 aus 42-11, 3 aus 42-12 und 4 aus 42-13), `threats_open` bleibt 0, `threats_offen_bis_push` steht auf 1 (T-42-12-03, der Push dieses Nachtrags) und `threats_offen_bis_42_13` auf 4 (die vier Einträge von 42-13, die mit den Antworten an die Melder schließen).
+
+Was den Satz "Was dieser Vertrag nicht freigibt" im Sign-Off oben einholt: Fast-Forward von `main`, Tag `v0.10.1`, Signatur und Store-Einreichung sind je nach eigener Owner-Antwort gelaufen (`FREIGABE merge-main`, `FREIGABE tag-v0.10.1`, `FREIGABE signatur`, `FREIGABE submit`, je mit wörtlicher ANTWORT-Zeile in raw/42-freigaben.txt). `main` steht nicht mehr auf 2d3f5564, sondern auf 37d32e6d5b06754ac19fd098d397424285dd5a12, und der Tag v0.10.1 zeigt auf denselben Commit. Der Satz oben bleibt als Zeitdokument des Vormittags stehen, er ist durch diesen Abschnitt überholt und nicht gelöscht.
+
+Die fünf Nachweise aus Runbook-Schritt 8 sind am 17.12.2026 zwischen 12:50Z und 12:52Z neu gemessen, nicht aus einer Zusammenfassung übernommen: Katalog (`appapi_apps.json`, 0.10.1 als jüngster von 35 Releases), Asset (302 dann 200, 82774 Bytes), Image (OCI-Index mit linux/amd64 und linux/arm64), Tagliste (37 Tags, 0.10.1 genau einmal) und Autor-Adresse (Katalog gleich `appinfo/info.xml` am Tag), dazu die Detailseite und beide Store-Bilder. Belege: raw/42-12-nachweise.txt:12 bis :19, je mit einer eigenen Positivkontrolle gegen eine erfundene Id, ein erfundenes Asset, einen erfundenen Tag, eine erfundene Adresse oder eine erfundene Fassung.
+
+**Übergabe an die Hauptsitzung:** Nach diesem Nachtrag läuft `/gsd:secure-phase 42` erneut (State A), wie es 42-RULES J verlangt, bevor ROADMAP und STATE die Phase abhaken. Der Ausführer startet diesen Lauf nicht selbst; er ist Teil der Übergabe an die Hauptsitzung, zusammen mit dem Push des Nachtrags nach `FREIGABE push-nachtrag`.
+
+Unverändert offen und bewusst so: der LOW-Befund B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) schließt nach Owner-Entscheid vom 17.12.2026 erst in 0.10.2.
+
+**`threats_open: 0` allein ist auch hier keine Freigabe.** Wer über den Push des Nachtrags entscheidet, muss `threats_offen_bis_push: 1` mitlesen, und wer die Phase abhakt, `threats_offen_bis_42_13: 4`.

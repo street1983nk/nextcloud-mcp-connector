@@ -1,0 +1,18 @@
+"""Plan 42-12: insert one empty line after the single line that starts with a marker (bytes, CRLF)."""
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+marker = sys.argv[2].encode("utf-8")
+data = target.read_bytes()
+lines = data.split(b"\r\n")
+hits = [i for i, ln in enumerate(lines) if ln.startswith(marker)]
+if len(hits) != 1:
+    raise SystemExit(f"marker matches {len(hits)} lines, expected 1")
+at = hits[0]
+if lines[at + 1] == b"":
+    raise SystemExit("already an empty line there")
+lines.insert(at + 1, b"")
+out = b"\r\n".join(lines)
+target.write_bytes(out)
+print(f"leerzeile {target.name} nach_zeile={at + 1} bytes_vorher={len(data)} bytes_nachher={len(out)}")

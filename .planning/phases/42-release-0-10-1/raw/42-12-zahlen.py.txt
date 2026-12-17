@@ -1,0 +1,65 @@
+"""Plan 42-12: every number in the new runbook rows must stand in a raw protocol of phase 42.
+
+Independent of how the rows were written: reads `git diff -U0 HEAD -- docs/store-submission.md`
+(added lines only), pulls every token that starts with a digit and is not glued to a letter,
+and looks it up as a token of the same kind in the raw protocols raw/42-*.txt.
+
+Usage: zahlen.py [--streng] [--pflanze <zahl>]
+  --streng          only the plain protocol files, no text copies of programs
+  --pflanze <zahl>  positive control: adds a planted number to the added lines. The program
+                    first checks that this number is not already in the haystack; a control
+                    value that the protocol itself mentions would be found and the control
+                    would be blind (measured in this plan: the value of the first run ended up
+                    in raw/42-12-nachweise.txt and was found on the second run).
+"""
+
+import re
+import sys
+from pathlib import Path
+import subprocess
+
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+RAW = REPO / ".planning/phases/42-release-0-10-1/raw"
+TOKEN = re.compile(r"(?<![A-Za-z0-9_])\d[0-9A-Za-z.\-]*")
+
+
+def tokens(text: str) -> list[str]:
+    return [t.rstrip(".-") for t in TOKEN.findall(text)]
+
+
+def main() -> None:
+    streng = "--streng" in sys.argv
+    pflanze = None
+    if "--pflanze" in sys.argv:
+        pflanze = sys.argv[sys.argv.index("--pflanze") + 1]
+    diff = subprocess.run(
+        ["git", "-C", str(REPO), "diff", "-U0", "HEAD", "--", "docs/store-submission.md"],
+        capture_output=True, text=True, encoding="utf-8", check=True,
+    ).stdout
+    added = [ln[1:] for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+    haystack: set[str] = set()
+    dateien = 0
+    for p in sorted(RAW.glob("42-*.txt")):
+        if streng and (p.name.endswith(".py.txt") or p.name.endswith(".sh.txt")):
+            continue
+        haystack.update(tokens(p.read_text(encoding="utf-8", errors="replace")))
+        dateien += 1
+    if pflanze is not None:
+        tauglich = pflanze not in haystack
+        print(f"KONTROLLE zahl={pflanze} tauglich={'ja' if tauglich else 'nein'}")
+        if not tauglich:
+            print("KONTROLLE untauglich: die Zahl steht schon im Bestand, bitte eine andere waehlen")
+            raise SystemExit(3)
+        added.append(f"planted {pflanze} bytes")
+    found, missing = [], []
+    for ln in added:
+        for t in tokens(ln):
+            (found if t in haystack else missing).append(t)
+    total = len(found) + len(missing)
+    print(f"ZAHLEN gesamt={total} gefunden={len(found)}")
+    print(f"ZAHLEN zeilen={len(added)} rohdateien={dateien} streng={'ja' if streng else 'nein'}")
+    print("ZAHLEN fehlend=" + (",".join(sorted(set(missing))) or "-"))
+
+
+if __name__ == "__main__":
+    main()

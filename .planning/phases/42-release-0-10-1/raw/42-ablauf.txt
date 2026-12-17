@@ -92,3 +92,10 @@ SCRATCH 42-11 geloescht=ja (Asset, .sig, pub.pem, sig.b64, Lauf-Protokoll, geles
 DIFFBEWEIS 42-11 fremd=0 (git diff --name-only cbbeaa88 HEAD ergibt raw/42-11-store.txt, raw/42-ablauf.txt und raw/42-freigaben.txt, alle drei aus files_modified; 42-11-SUMMARY.md kommt mit dem Abschluss-Commit dazu)
 SELBSTPRUEFUNG 42-11 dateien=4 gefunden=4 commits=2 gefunden=2 sig_am_release=ja lauf=success (je mit Positivkontrolle auf eine erfundene Datei und einen erfundenen Hash)
 PLAN 42-11 ende commits=ac84d3a8,05b10b89,abschluss=docs(42-11) summary of the signature and the store submission; alle drei liegen nur lokal ueber origin/main, ihr Push ist 42-12 datum=2026-12-17
+GATE-EINGANG 42-12 branch=0 ancestor=0 sauber=0 vertrag40=0 vertrag41=0 kontrolle=1
+PLAN 42-12 start main=05b2b1f0c2ed0b64b478121255c83f3a5a9d23cc origin_main=37d32e6d5b06754ac19fd098d397424285dd5a12 ungepusht=8 datum=2026-12-17
+ZAHLEN 42-12 gesamt=86 gefunden=86 (zwei neue Runbook-Zeilen gegen raw/42-*.txt; streng ohne Programmkopien ebenfalls 86 von 86; Positivkontrolle mit der frischen Zahl 918273645546372819 meldet sie als fehlend, nachdem die erste Kontrollzahl durch ihren Eintrag ins Protokoll stumm geworden war, BEFUND 42-12-01)
+GATE 42-12 alle sieben exit=0 (pytest unit+contract 10238 passed 35 skipped, Budget 28/19571 und 35/26394 bei Decke 30000, ruff check und format, pyright 0/0/0, vulture leer, Gesamtlauf 10238/35 mit Gegenprobe 10273); WARNUNGEN 42-12 neu=0
+DASH 42-12 task1 dateien=docs/store-submission.md,42-SECURITY.md,raw/42-12-nachweise.txt,raw/42-ablauf.txt,raw/42-12-*.py.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+SICHERHEITSNACHTRAG 42-12 register=42-10,42-11,42-12,42-13 eintraege=14 threats_total=46 threats_open=0 threats_offen_bis_push=1 threats_offen_bis_42_13=4; erneuter Lauf von /gsd:secure-phase 42 ausdrücklich an die Hauptsitzung übergeben
+PLAN 42-12 checkpoint offen=Task 2 (Owner-Frage push-nachtrag), danach Task 3 (Push nach Owner-Wort); Vorlage dem Owner vorgelegt, nichts gepusht, main unverändert bei acht plus einem lokalen Commit datum=2026-12-17
