@@ -61,3 +61,10 @@ PLAN 42-10 start main=96cd6f1bcb4ddcab7c5b673152919fe9f32553ca origin_main=2d3f5
 DATUM 42-10 changelog=2026-12-16 heute=2026-12-17 gleich=angepasst commit=0da67871 (nur die drei Kopfzeilen, CRLF und Dateigroesse erhalten; Gates gruen: pytest unit+contract 10238 passed 35 skipped, Budget 28/19571 und 35/26394 bei Decke 30000, ruff check und format, pyright 0/0/0, vulture leer, Gesamtlauf exit=0 mit 10238/35, Gegenprobe --collect-only 10273)
 DASH 42-10 task1 dateien=CHANGELOG.md,CHANGELOG.de.md,CHANGELOG.fr.md,raw/42-10-release.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
 PLAN 42-10 task1 voraussetzungen ci_sha=cdf7875e threats_open=0 status_sauber=ja hinter_origin_main=0 ueber_ci_nur_planung=ja-plus-datum; Vorlage merge-main an den Owner gestellt, Antwort offen datum=2026-12-17
+FREIGABE-EINTRAG 42-10 merge-main antwort=merge datum=2026-12-17 (Owner-Wortlaut "Ja", nicht "merge"; der Unterschied steht unveraendert in raw/42-freigaben.txt:28)
+PRUEFUNG 42-10 vor=push-main bereich=origin/main..main commits=75 autor_committer_fremd=0 trailer=0 closes_woerter=0 claude_zeilen=0
+PUSH 42-10 main 2d3f5564..37d32e6d und plan/release-0101 cdf7875e..37d32e6d exit=0 (Fast-Forward, kein force, kein Rebase, kein Merge-Commit); PR 90 state=MERGED mergedAt=2026-12-17T11:33:51Z mergeCommit=37d32e6d
+CI-MAIN 42-10 laeufe=50043257724(CI),50043257734(Security scans) jobs=8 success=8 failure=0 cancelled=0 wiederholungen=0 MAIN=37d32e6d5b06754ac19fd098d397424285dd5a12
+BILD-200 42-10 connections-0101.png=200/853509 Bytes connections-page-v2.png=200/41825 Bytes, beide byteweise gleich den Dateien unter docs/screenshots (cmp exit=0, Positivkontrolle meldet ein gepflanztes Byte); URLs aus appinfo/info.xml:146 und :147
+DASH 42-10 task2 dateien=raw/42-10-release.txt,raw/42-freigaben.txt,raw/42-ablauf.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
+PLAN 42-10 checkpoint main=37d32e6d offen=Task 3 (Owner-Frage tag-v0.10.1), danach Task 4 (Tag, release-Workflow, Release-Notiz) gepusht=main und plan/release-0101 bis 37d32e6d datum=2026-12-17

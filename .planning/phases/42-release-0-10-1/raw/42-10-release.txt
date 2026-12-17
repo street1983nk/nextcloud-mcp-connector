@@ -53,3 +53,27 @@ PROTOKOLL-COMMIT "docs(42-10): changelog date and the prerequisites of the fast-
 == Task 2: Owner-Antwort, Fast-Forward von main, CI auf main (2026-12-17)
 PROTOKOLL-COMMIT-NACHTRAG der oben genannte Commit "docs(42-10): changelog date and the prerequisites of the fast-forward" traegt den SHA e731bc8c1fc577056225d960fe0d33d7d5e12b96; er wird hier nachgetragen, wie angekuendigt
 FREIGABE merge-main antwort=merge datum=2026-12-17 (raw/42-freigaben.txt:27 "FREIGABE merge-main antwort=merge datum=2026-12-17" und :28 mit dem Wortlaut; der Owner antwortete woertlich "Ja" und nicht "merge", der Unterschied steht unveraendert im Freigabeprotokoll)
+GH-PR-READY 90 draft=nein state=OPEN vor dem Push (gh pr ready 90, Meldung: is marked as ready for review)
+PRUEFUNG vor=push-main bereich=origin/main..main commits=75 autor_committer_fremd=0 trailer=0 closes_woerter=0
+PRUEFUNG-DETAIL gemessen unmittelbar vor dem Push: einzige Paarung aus git log --format='%an <%ae>|%cn <%ce>' ist street1983nk <k.cherif@outlook.de>; zusaetzlich claude_zeilen=0 (claude|session_|anthropic); git merge-base --is-ancestor origin/main main exit=0; git diff --name-only cdf7875e main ohne .planning weiterhin genau CHANGELOG.de.md, CHANGELOG.fr.md, CHANGELOG.md; Positivkontrollen auf gepflanzte Zeilen "closes #42" und "Claude-Session: https://example" melden je 1 Treffer
+PUSH-HINWEIS der erste Aufruf wurde vom globalen Schutzhaken check-no-master-push.sh abgelehnt. Sein GitHub-Zweig (Owner-Ausnahme vom 2026-06-11) greift nur, wenn der Haken das Repo-Verzeichnis aus dem Befehl lesen kann; der Zusatz "|| exit 1" hinter dem cd hat diese Erkennung zerlegt, worauf der Haken ein leeres Remote sah und sperrte. Der Haken wurde nicht abgeschaltet, nicht umgangen und nicht veraendert: derselbe Push lief danach in der normalen Form (cd ohne Zusatz), der Haken hat seine eigene GitHub-Regel angewandt und durchgelassen
+PUSH plan/release-0101 cdf7875e..37d32e6d exit=0 (Fast-Forward, kein force, kein Rebase)
+PUSH main 2d3f5564..37d32e6d exit=0 (Fast-Forward, kein force, kein Rebase)
+PR nummer=90 state=MERGED mergedAt=2026-12-17T11:33:51Z mergeCommit=37d32e6d5b06754ac19fd098d397424285dd5a12
+MERGE-ART git log --merges --oneline 2d3f5564..37d32e6d ergibt 0 Zeilen, also kein Merge-Commit; origin/main, origin/plan/release-0101 und das lokale main zeigen auf denselben SHA, ungepusht=0
+MAIN sha=37d32e6d5b06754ac19fd098d397424285dd5a12
+CI-MAIN unit conclusion=success run=50043257724
+CI-MAIN image conclusion=success run=50043257724
+CI-MAIN exapp conclusion=success run=50043257724
+CI-MAIN canary-nc35 conclusion=success run=50043257724
+CI-MAIN integration conclusion=success run=50043257724
+CI-MAIN codeql conclusion=success run=50043257734 (Anzeigename "CodeQL (python)")
+CI-MAIN reuse conclusion=success run=50043257734 (Anzeigename "REUSE licensing lint")
+CI-MAIN pip-audit conclusion=success run=50043257734 (Anzeigename "pip-audit over the locked set")
+CI-MAIN-GESAMT laeufe=50043257724(CI),50043257734(Security scans) jobs=8 success=8 failure=0 cancelled=0 wiederholungen=0, beide Laeufe auf dem Kopf 37d32e6d5b06754ac19fd098d397424285dd5a12 und beim ersten Versuch gruen, keine Zeile FREIGABE rerun noetig
+CI-MAIN-FALLE die Abbruchfalle aus 39-10 (security.yml mit concurrency security-${{ github.ref }} und cancel-in-progress) ist diesmal nicht eingetreten: alle drei Security-Jobs sind success, keiner cancelled
+CI-MAIN-HINWEIS auf demselben Kopf lief zusaetzlich der Arbeitsablauf "OpenSSF Scorecard" (Lauf 50043257794, conclusion success); er gehoert nicht zu den acht Jobs des Plans und ist hier nur der Vollstaendigkeit halber genannt
+BILD-200 connections-0101.png http=200 bytes=853509 etag=31acd571 gemessen=2026-12-17T11:34Z
+BILD-200 connections-page-v2.png http=200 bytes=41825 etag=92a8f525 gemessen=2026-12-17T11:34Z
+BILD-IDENTITAET beide URLs liefern byteweise genau die Dateien aus dem Repo (cmp exit=0; sha256 gekuerzt e947f9a650053eb6 fuer connections-0101.png und 7066b74467509a7b fuer connections-page-v2.png, identisch zu docs/screenshots/); Positivkontrolle: eine Kopie mit einem gepflanzten Byte meldet cmp als ungleich
+BILD-QUELLE die beiden geprueften URLs stehen woertlich in appinfo/info.xml:146 und appinfo/info.xml:147
