@@ -89,3 +89,6 @@ FREIGABE-EINTRAG 42-11 submit antwort=workflow datum=2026-12-17 (Owner-Wortlaut 
 SUBMIT 42-11 weg=workflow run=50053072160 http=201 conclusion=success datum=2026-12-17 (direct mode, Start aus der Ausfuehrer-Sitzung nicht verweigert); Gegenprobe: Store-Seite 200 und nennt 0.10.1 zwoelfmal, das erste Store-Bild ist jetzt connections-0101.png (Proxy-Adresse decodiert, 200)
 DASH 42-11 task4 dateien=raw/42-11-store.txt,raw/42-freigaben.txt,raw/42-ablauf.txt treffer=0 (Positivkontrolle mit gepflanztem U+2014 erkannt)
 SCRATCH 42-11 geloescht=ja (Asset, .sig, pub.pem, sig.b64, Lauf-Protokoll, gelesene YAML, Kontrollkopien; p42 von 115 auf 87 Dateien, Suche im ganzen Scratchpad nach den Artefakten findet 0)
+DIFFBEWEIS 42-11 fremd=0 (git diff --name-only cbbeaa88 HEAD ergibt raw/42-11-store.txt, raw/42-ablauf.txt und raw/42-freigaben.txt, alle drei aus files_modified; 42-11-SUMMARY.md kommt mit dem Abschluss-Commit dazu)
+SELBSTPRUEFUNG 42-11 dateien=4 gefunden=4 commits=2 gefunden=2 sig_am_release=ja lauf=success (je mit Positivkontrolle auf eine erfundene Datei und einen erfundenen Hash)
+PLAN 42-11 ende commits=ac84d3a8,05b10b89,abschluss=docs(42-11) summary of the signature and the store submission; alle drei liegen nur lokal ueber origin/main, ihr Push ist 42-12 datum=2026-12-17
