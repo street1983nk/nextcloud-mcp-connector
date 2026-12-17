@@ -1,0 +1,73 @@
+"""Plan 42-09: check a PNG for metadata chunks, and compare the pixel stream of two states.
+
+Reads the file on disk and, if given, a second file (an earlier state exported from git).
+Prints one line per chunk type and the sha256 of the concatenated IDAT stream, so a claim
+"only the metadata was removed, the pixels are identical" can be verified instead of
+believed.
+
+Run: uv run --no-sync python png_check.py <png> [<png-before>]
+"""
+
+import hashlib
+import struct
+import sys
+from pathlib import Path
+
+SIG = b"\x89PNG\r\n\x1a\n"
+
+
+def chunks(data: bytes) -> list[tuple[str, int, bytes]]:
+    assert data[:8] == SIG, "not a PNG"
+    out: list[tuple[str, int, bytes]] = []
+    pos = 8
+    while pos < len(data):
+        (length,) = struct.unpack(">I", data[pos : pos + 4])
+        kind = data[pos + 4 : pos + 8].decode("ascii")
+        body = data[pos + 8 : pos + 8 + length]
+        out.append((kind, length, body))
+        pos += 12 + length
+        if kind == "IEND":
+            break
+    return out, pos
+
+
+def report(path: Path) -> tuple[str, dict[str, int]]:
+    data = path.read_bytes()
+    parsed, end = chunks(data)
+    sizes: dict[str, int] = {}
+    idat = b""
+    for kind, length, body in parsed:
+        sizes[kind] = sizes.get(kind, 0) + length
+        if kind == "IDAT":
+            idat += body
+        if kind == "IHDR":
+            width, height, depth, color = struct.unpack(">IIBB", body[:10])
+            print(f"PNG {path.name} ihdr={width}x{height} depth={depth} color={color}")
+    digest = hashlib.sha256(idat).hexdigest()
+    print(
+        f"PNG {path.name} bytes={len(data)} nach_iend={len(data) - end} "
+        f"kette={','.join(f'{k}:{v}' for k, v in sizes.items())} idat_sha256={digest[:16]}"
+    )
+    return digest, sizes
+
+
+def main() -> int:
+    digest, sizes = report(Path(sys.argv[1]))
+    fremd = {k: v for k, v in sizes.items() if k not in {"IHDR", "IDAT", "IEND"}}
+    print(f"PNG {Path(sys.argv[1]).name} fremde_kaesten={fremd if fremd else 'keine'}")
+    if len(sys.argv) > 2:
+        before, sizes_before = report(Path(sys.argv[2]))
+        fremd_before = {
+            k: v for k, v in sizes_before.items() if k not in {"IHDR", "IDAT", "IEND"}
+        }
+        entfernt = sum(fremd_before.values()) - sum(fremd.values())
+        print(
+            f"PNG vergleich idat_gleich={'ja' if digest == before else 'NEIN'} "
+            f"entfernte_metadaten_bytes={entfernt} vorher_fremd={fremd_before}"
+        )
+        return 0 if digest == before and not fremd else 1
+    return 0 if not fremd else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

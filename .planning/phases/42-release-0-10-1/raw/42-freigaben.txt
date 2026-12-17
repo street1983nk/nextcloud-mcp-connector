@@ -13,3 +13,10 @@ FREIGABE 42-07-altbild antwort=loeschen (git rm docs/screenshots/admin-settings.
 FREIGABE volltest-nc35 antwort=abgenommen datum=2026-12-16
 FREIGABE volltest antwort=abgenommen sichtpruefung=gemeinsam datum=2026-12-16
 ANTWORT wortlaut="abgenommen" datum=2026-12-16 (Fragen: Zustandsaenderungen auf NC35 und Abnahme beider Volltests nach der gemeinsamen Sichtpruefung der Galerie abnahme-42-08.html; uebermittelt durch die Hauptsitzung)
+FREIGABE secure-phase antwort=threats_open=0 lauf=2026-12-17 datum=2026-12-17
+ANTWORT wortlaut="SECURED, threats_open=0 belegt" datum=2026-12-17 (Frage: Ergebnis von /gsd:secure-phase 42, State A auf 8fc5a840; Lauf und Uebermittlung durch die Hauptsitzung)
+FREIGABE 42-09-hauptbild antwort=das vorhandene Hauptbild im Store ersetzen (connections-0101.png statt connections-v2.png; zweites Bild connections-page-v2.png bleibt stehen, das alte Bild bleibt im Repo wegen der Store-Historie) datum=2026-12-17
+ANTWORT wortlaut="Beim Release bitte das Hauptbild im Store aendern" datum=2026-12-17 (Frage: Store-Hauptbild fuer 0.10.1; uebermittelt durch die Hauptsitzung)
+ANTWORT wortlaut="Es soll das vorhandene ersetzen" datum=2026-12-17 (Rueckfrage: ersetzen oder als drittes Bild zusaetzlich)
+FREIGABE 42-09-pintest antwort=als Befund aufnehmen und erst in 0.10.2 schliessen, jetzt nichts umbauen datum=2026-12-17
+ANTWORT wortlaut="Ok" datum=2026-12-17 (Frage: der Store-Pin deckt die screenshot-Eintraege nicht ab, Befund B-42-09-02; Vorschlag der Hauptsitzung "als Befund aufnehmen und in 0.10.2 schliessen, damit der Release jetzt nicht groesser wird")

@@ -5,12 +5,14 @@ status: draft
 threats_total: 32
 threats_open: 0
 threats_offen_bis_push: 4
-findings_open: { crit: 0, high: 0, medium: 0, low: 0 }
-asvs_level: 1
+findings_open: { crit: 0, high: 0, medium: 0, low: 1 }
+asvs_level: 2
 block_on: high
 register_authored_at_plan_time: true
 created: 2026-12-17
-audited_head: cc5a7e16
+audited_head: 0b160e9a
+secure_phase_run: 2026-12-17
+unregistered_flags: 1
 ---
 
 # Phase 42: Security
@@ -26,6 +28,8 @@ Offen bleibt ein Punkt, der nicht in das Register gehört und trotzdem hier steh
 Geprüft wurde am Stand `cc5a7e16` (lokal `main`, 61 Commits vor `origin/main`, nichts gepusht). Belege sind Fundstellen im Code (Datei:Zeile) oder Zeilen in den Protokollen unter `raw/`; jede zitierte Zeile steht in der genannten Datei. Gegenproben dieses Vertrags laufen in einem anderen Muster als die Umsetzung und tragen je eine Positivkontrolle (Abschnitt "Gegenproben dieses Vertrags").
 
 Ergebnis: 28 von 32 Einträgen geschlossen (27 mitigate belegt, 1 accept mit AR-41-03), 4 offen bis zum Push, 0 sonst offen. Die vier LOW-Befunde L-41-01 bis L-41-04 sind in 0.10.1 behoben und hier je mit Fundstelle und eigener Messung als CLOSED geführt.
+
+Nach dem Verfassen ist `/gsd:secure-phase 42` gelaufen (17.12.2026, State A, Stand 8fc5a840, SECURED). Der Auditor hat jeden Eintrag nachgeprüft, die vier LOW-Befunde je in einem dritten Muster bestätigt und vier eigene Befunde erhoben: drei an der Belegführung (A-42-01 bis A-42-03) und einen an einer Änderung, die nach dem Vertrag kam (B-42-09-01, Metadaten im neuen Store-Hauptbild). Alle vier sind nachgearbeitet und geschlossen; dazu kommt ein neuer LOW-Befund B-42-09-02, den der Owner bewusst auf 0.10.2 gelegt hat. Die Abschnitte "Audit /gsd:secure-phase 42" und "Nacharbeiten nach dem Audit" halten das fest.
 
 ## Trust Boundaries
 
@@ -48,17 +52,17 @@ Ergebnis: 28 von 32 Einträgen geschlossen (27 mitigate belegt, 1 accept mit AR-
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-42-01-01 | Elevation of Privilege (SSRF über eine IPv4-Schreibweise) | config._host_entry_reason | mitigate | CLOSED | src/mcp_connector/config.py:812-813 `if labels[-1][0] not in _HOST_LETTER` mit `_HOST_LETTER` :779; raw/42-01-parser.txt:35-41 alle sieben Schreibweisen nachher mit IP-Grund abgelehnt gegen :9-18 vorher (127.0x1 und 1.2.3.0x4 angenommen); tests/unit/test_attachment_hosts.py `test_every_ipv4_spelling_is_refused_as_an_address`; live NC34 raw/42-07-volltest-nc34.txt:86 und NC35 raw/42-08-volltest-nc35.txt:96 (`ergebnis=abgelehnt-host mock_get_delta=0`); Gegenprobe dieses Vertrags raw/42-09-sicherheit.txt `AUDIT L-41-02 ip_schreibweisen=18 durchgelassen=0` |
+| T-42-01-01 | Elevation of Privilege (SSRF über eine IPv4-Schreibweise) | config._host_entry_reason | mitigate | CLOSED | src/mcp_connector/config.py:812-813 `if labels[-1][0] not in _HOST_LETTER` mit `_HOST_LETTER` :779; raw/42-01-parser.txt:35-41 alle sieben Schreibweisen nachher mit IP-Grund abgelehnt gegen :9-18 vorher (127.0x1 und 1.2.3.0x4 angenommen); tests/unit/test_attachment_hosts.py `test_every_ipv4_spelling_is_refused_as_an_address`; live NC34 raw/42-07-volltest-nc34.txt:86 und NC35 raw/42-08-volltest-nc35.txt:96 (`ergebnis=abgelehnt-host mock_get_delta=0`); Gegenprobe dieses Vertrags raw/42-09-sicherheit.txt:18 `AUDIT L-41-02 gesamt ip_schreibweisen=18 durchgelassen=0 kontrolle_echter_name_angenommen=ja`; drittes Muster im Audit vom 17.12. (kombinatorischer Korpus aus 69904 Schreibweisen an drei Stellen, 0 angenommen) |
 | T-42-01-02 | Tampering (Unicode-Faltung zu ASCII) | config.parse_attachment_hosts | mitigate | CLOSED | config.py:836-838 (`isascii` auf dem getrimmten Rohwert :836, Ablehnung :837, `.lower()` erst :838), zweite Linie :793; raw/42-01-parser.txt:45-46 nachher ASCII-Grund gegen :19-20 vorher (`kevil.example.com` angenommen); live NC34 raw/42-07-volltest-nc34.txt:88-90, NC35 raw/42-08-volltest-nc35.txt:98-100; Gegenprobe dieses Vertrags `AUDIT L-41-03` (Sweep über alle faltenden Zeichen) |
 | T-42-01-03 | Denial of Service (quadratische Deduplizierung) | config.parse_attachment_hosts | mitigate | CLOSED | config.py:830 (`seen: set[str]`), :839-842 (Dedup über das set), :843-844 (20er-Grenze in derselben Schleife), :845-848 (Label-Prüfung erst danach); raw/42-01-parser.txt:47-50 nachher 2000/8000/20000 Einträge 0,000053/0,000173/0,000425 s gegen :21-23 vorher 0,0167/0,2764/2,7391 s; tests `test_parser_stops_reading_at_the_twenty_first_unique_entry`, `test_entry_limit_check_is_linear`; Gegenprobe dieses Vertrags `AUDIT L-41-04` mit der alten Schleife als Positivkontrolle im selben Lauf |
 | T-42-01-04 | Information Disclosure (Wert im Log) | config.attachment_hosts | mitigate | CLOSED | config.py:862-867 (Warnung nennt Variable und Grund, nie den Wert); raw/42-01-parser.txt:55-57 `GEGENPROBE env-weg ... wert_im_log=nein`, :58 Kontrolle mit gültigem Wert, :59 `KONTROLLE log-pruefung gepflanzt_erkannt=ja`; live raw/42-07-volltest-nc34.txt:92 und raw/42-08-volltest-nc35.txt:102 (`Zeilen mit "0x4"=0, mit "elvin"=0`, Treffer der Suche belegt, dass sie greift) |
-| T-42-01-05 | Elevation of Privilege (Admin trägt bewusst einen internen DNS-Namen ein) | Zusatzliste | accept | CLOSED | AR-41-03 bleibt bestehen; in 42-03 dokumentiert: docs/hardening.md:122-126 ("What remains: the list checks the name, not the address it resolves to"), docs/threat-model.md:383, dazu die DE- und FR-Fassungen; raw/42-03-doku.txt:21 `FAKT restgrenze=AR-41-03` |
+| T-42-01-05 | Elevation of Privilege (Admin trägt bewusst einen internen DNS-Namen ein) | Zusatzliste | accept | CLOSED | AR-41-03 bleibt bestehen; in 42-03 dokumentiert: docs/hardening.md:121-125 ("What remains: the list checks the name, not the address it resolves to" beginnt auf :121), docs/threat-model.md:380-387 (Restrisiko 7), dazu die DE- und FR-Fassungen; raw/42-03-doku.txt:21 `FAKT restgrenze=AR-41-03` |
 
 ### 42-02: Fehlerhinweise an den Nutzer (L-41-01)
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-42-02-01 | Elevation of Privilege (Modell verlässt die Tool-Grenze und öffnet eine Datei in der Weboberfläche) | 18 Hinweise in 7 Dateien unter src/ | mitigate | CLOSED | tests/contract/test_hints_address_the_user.py:95-107 (`open_hints` über den Syntaxbaum), :125-131 Positivkontrolle mit drei gepflanzten Sätzen, :150-161 Prüfung auf veraltete Ausnahmen; raw/42-02-hinweise.txt:99-100 `ZAEHLUNG nachher ... oeffnen=0` gegen :20 und :70 vorher (15 plus 3 Grenzfälle); :102-103 `DRAHT ... beginnt_mit_ask_the_user=ja` am In-Memory-Client, :104 Kontrolle gegen den alten Stand a1b1ed3b meldet die alten Texte; live NC34 raw/42-07-volltest-nc34.txt:99; Gegenprobe dieses Vertrags `AUDIT L-41-01 treffer=0 positivkontrolle=4/4` in einem lexikalischen Muster statt über den Syntaxbaum |
+| T-42-02-01 | Elevation of Privilege (Modell verlässt die Tool-Grenze und öffnet eine Datei in der Weboberfläche) | 18 Hinweise in 7 Dateien unter src/ | mitigate | CLOSED | tests/contract/test_hints_address_the_user.py:95-107 (`open_hints` über den Syntaxbaum), :125-131 Positivkontrolle mit drei gepflanzten Sätzen, :150-161 Prüfung auf veraltete Ausnahmen; raw/42-02-hinweise.txt:99-100 `ZAEHLUNG nachher ... oeffnen=0` gegen :20 und :70 vorher (15 plus 3 Grenzfälle); :102-103 `DRAHT ... beginnt_mit_ask_the_user=ja` am In-Memory-Client, :104 Kontrolle gegen den alten Stand a1b1ed3b meldet die alten Texte; live NC34 raw/42-07-volltest-nc34.txt:99; Gegenprobe dieses Vertrags raw/42-09-sicherheit.txt:15 `AUDIT L-41-01 grep_muster treffer=0 positivkontrolle=4/4 docstrings_ausgenommen=ja` in einem lexikalischen Muster statt über den Syntaxbaum; drittes Muster im Audit vom 17.12. (kompilierte `co_consts` über 138 Dateien, 0 Öffnen-Imperative) |
 | T-42-02-02 | Tampering (Diagnose geht beim Umformulieren verloren) | Hinweistexte | mitigate | CLOSED | raw/42-02-hinweise.txt `AENDERUNG`-Zeilen mit Alt- und Neutext je Stelle; :96 `GREEN 42-02 vertrag=gruen familien_exit=0` (Vertrag plus test_forms_tools 78 passed, Familien 1148 passed) |
 | T-42-02-03 | Tampering (Werkzeugoberfläche ändert sich unbemerkt) | tools/list | mitigate | CLOSED | raw/42-02-hinweise.txt:106-108 `BUDGET` und `TOOLS` byte- und SHA-gleich zur Referenz aus 42-01 (raw/42-01-parser.txt:3-4), `REFERENZ ende gleich=ja`; keine der 18 Stellen steht in einer Werkzeugbeschreibung |
 | T-42-02-04 | Elevation of Privilege (Grenzfälle "Check the share permissions ... in Nextcloud") | dav.py drei Stellen | im Plan accept, durch Owner-Freigabe mitigate | CLOSED | raw/42-freigaben.txt:2 `FREIGABE 42-02-umfang antwort=alle 15 Oeffnen-Hinweise plus die 3 Grenzfaelle dav.py:994/1283/1339 mitnehmen`; raw/42-02-hinweise.txt:3 Verweiszeile; der Vertragstest hält die Grenzfälle (tests/contract/test_hints_address_the_user.py:128-129 meldet einen gepflanzten "Check ... in Nextcloud"-Satz); live NC34 raw/42-07-volltest-nc34.txt:99 `hint="Ask the user to check the share permissions of the target folder in Nextcloud." beginnt_mit_ask_the_user=ja` |
@@ -67,7 +71,7 @@ Ergebnis: 28 von 32 Einträgen geschlossen (27 mitigate belegt, 1 accept mit AR-
 
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
-| T-42-03-01 | Elevation of Privilege (Admin trägt aus Unkenntnis einen internen Host ein) | hardening, threat-model, client-setup | mitigate | CLOSED | docs/hardening.md:112-126 nennt alle Regeln der Liste und die Restgrenze, docs/threat-model.md:383; raw/42-03-doku.txt:17 `FAKT parser regeln=...` (vollständige Regelliste aus dem Code), :21 `FAKT restgrenze=AR-41-03` |
+| T-42-03-01 | Elevation of Privilege (Admin trägt aus Unkenntnis einen internen Host ein) | hardening, threat-model, client-setup | mitigate | CLOSED | docs/hardening.md:112-125 nennt alle Regeln der Liste und die Restgrenze, docs/threat-model.md:380-387; raw/42-03-doku.txt:17 `FAKT parser regeln=...` (vollständige Regelliste aus dem Code), :21 `FAKT restgrenze=AR-41-03` |
 | T-42-03-02 | Repudiation (Beleg nachträglich verändert) | docs/exchange-evidence.md | mitigate | CLOSED | raw/42-03-doku.txt:88 `MITSCHNITT unveraendert=ja` (5 hinzugefügte, 0 entfernte Zeilen; md5 aller Codeblöcke gleich HEAD, 63fb5471088a10511de77acb711e04fe) |
 | T-42-03-03 | Spoofing (falsche Zahl oder Hostliste in der Doku) | n8n-setup, client-setup | mitigate | CLOSED | raw/42-03-doku.txt:6 `FAKT werkzeuge` aus check_tool_budget und test_tool_surface, :9-10 `GEGENPROBE werkzeuge muster=draht ... gleich_fakt=ja` je Schalterzustand, :11 `KONTROLLE werkzeuge gepflanzte_erwartung=99 ... abweichung_erkannt=ja`, :89-90 `ZAHLEN gesamt=32 gefunden=32`, :91 Kontrolle mit gepflanzter Zahl erkannt |
 
@@ -92,7 +96,7 @@ Ergebnis: 28 von 32 Einträgen geschlossen (27 mitigate belegt, 1 accept mit AR-
 | Threat ID | Category | Component | Disposition | Status | Beleg |
 |-----------|----------|-----------|-------------|--------|-------|
 | T-42-06-01 | Tampering (Versionen laufen auseinander, falsches Image) | vier Versionsstellen plus uv.lock | mitigate | CLOSED | raw/42-06-abschluss.txt:9-13 je Stelle 0.10.1 (pyproject.toml:3, src/mcp_connector/__init__.py:7, appinfo/info.xml:116 und :196, uv.lock:613), :14 `VERSION import=0.10.1 infoxml=0.10.1 gleich=ja` mit Gegenprobe über Import, ElementTree und tomllib und Kontrolle mit gepflanztem image-tag; :31 `GATE 42-06 versionstests exit=0 passed=189` |
-| T-42-06-02 | Information Disclosure (Session-, Attributions- oder interne Angaben in öffentlichen Texten) | Release-Notiz, PR-Text, fünf Antworten | mitigate | CLOSED | Nachmessung dieses Vertrags über alle sieben Entwurfsdateien: raw/42-09-sicherheit.txt `ENTWUERFE dateien=7 claude=0 session=0 trailer=0 closes_woerter=0 dash=0 kontrolle=meldet`; 42-06-SUMMARY.md:72; spätere Nachträge je geprüft (raw/42-07-volltest-nc34.txt:311, raw/42-08-volltest-nc35.txt:248); der Owner sieht jeden Text vor dem Posten (42-RULES F) |
+| T-42-06-02 | Information Disclosure (Session-, Attributions- oder interne Angaben in öffentlichen Texten) | Release-Notiz, PR-Text, fünf Antworten | mitigate | CLOSED | Nachmessung dieses Vertrags über alle sieben Entwurfsdateien: raw/42-09-sicherheit.txt:36 `ENTWUERFE dateien=7 (42-06-antwort-59/84/88/89/pr54.md, 42-06-pr-text.md, 42-06-release-notes.md) claude=0 session=0 trailer=0 closes_woerter=0 dash=0 kontrolle=meldet`; 42-06-SUMMARY.md:72; spätere Nachträge je geprüft (raw/42-07-volltest-nc34.txt:311, raw/42-08-volltest-nc35.txt:248); der Owner sieht jeden Text vor dem Posten (42-RULES F) |
 | T-42-06-03 | Repudiation (Antwort verspricht, was nicht ausgeliefert ist) | Antwortentwürfe | mitigate | CLOSED | die fünf Antworten nennen nur Fakten aus dem CHANGELOG-Block 0.10.1 und dem Code (Instructions-Satz wörtlich aus server/__init__.py, stdio-Lesepfad aus config.py); 42-06-SUMMARY.md:96. Restprüfung: 42-13 gleicht jede Antwort vor dem Posten gegen den ausgelieferten Stand ab |
 
 ### 42-07: Volltest NC 34.0.3
@@ -129,7 +133,7 @@ Die vier LOW-Befunde aus 41-SECURITY.md waren dort offen und warteten auf einen 
 
 | ID | Befund der Phase 41 | Fundstelle der Behebung | Beleg | Status |
 |----|---------------------|-------------------------|-------|--------|
-| L-41-01 | Sieben Fehlerhinweise außerhalb von documents/ wiesen das Modell im Imperativ an, die Nextcloud-Weboberfläche oder eine App zu öffnen, gegen den Instructions-Satz aus Issue 84 | 18 Stellen in 7 Dateien, gehalten von tests/contract/test_hints_address_the_user.py:95-107 (Syntaxbaum, keine grep-Prüfung), Positivkontrollen :125-131, Prüfung auf veraltete Ausnahmen :150-161 | raw/42-02-hinweise.txt:99-100 (`oeffnen=0` in beiden Mustern, vorher 15 plus 3), :102-104 (Draht und Kontrolle gegen den alten Stand); live NC34 raw/42-07-volltest-nc34.txt:99; eigene Gegenprobe: raw/42-09-sicherheit.txt `AUDIT L-41-01 treffer=0 positivkontrolle=4/4`; Lauf von test_hints_address_the_user.py heute exit=0 | CLOSED |
+| L-41-01 | Sieben Fehlerhinweise außerhalb von documents/ wiesen das Modell im Imperativ an, die Nextcloud-Weboberfläche oder eine App zu öffnen, gegen den Instructions-Satz aus Issue 84 | 18 Stellen in 7 Dateien, gehalten von tests/contract/test_hints_address_the_user.py:95-107 (Syntaxbaum, keine grep-Prüfung), Positivkontrollen :125-131, Prüfung auf veraltete Ausnahmen :150-161 | raw/42-02-hinweise.txt:99-100 (`oeffnen=0` in beiden Mustern, vorher 15 plus 3), :102-104 (Draht und Kontrolle gegen den alten Stand); live NC34 raw/42-07-volltest-nc34.txt:99; eigene Gegenprobe: raw/42-09-sicherheit.txt:15 `AUDIT L-41-01 grep_muster treffer=0 positivkontrolle=4/4 docstrings_ausgenommen=ja`; Lauf von test_hints_address_the_user.py heute exit=0 | CLOSED |
 | L-41-02 | Der Parser verwarf nur IPv4-Literale mit rein dezimalem letzten Teil; `127.0x1` und `1.2.3.0x4` galten als Hostname | src/mcp_connector/config.py:812-813: das letzte Label muss mit einem Buchstaben beginnen (`_HOST_LETTER` :779) | raw/42-01-parser.txt:35-41 (nachher alle abgelehnt) gegen :9-10 (vorher angenommen); live im NC35-Volltest verworfen, raw/42-08-volltest-nc35.txt:96-97 und :103 (`1.2.3.0x4` im Admin-Feld, Werkzeugaufruf abgelehnt, `mock_get_delta=0`, Log nennt den Grund ohne den Wert); eigene Gegenprobe mit `socket.inet_aton` als Orakel: 18 von 18 Schreibweisen verworfen, echter Name weiter angenommen | CLOSED |
 | L-41-03 | Die ASCII-Prüfung lief nach `.lower()`, das Kelvinzeichen U+212A faltete zu `k` und wurde angenommen | src/mcp_connector/config.py:836-838: `isascii()` auf dem getrimmten Rohwert vor `.lower()` | raw/42-01-parser.txt:45-46 (ASCII-Grund) gegen :19-20; live raw/42-07-volltest-nc34.txt:88-90 und raw/42-08-volltest-nc35.txt:98-100; eigene Gegenprobe als Sweep über U+0080 bis U+10FFF: genau ein Zeichen faltet in ASCII (U+212A), es wird verworfen, `kevil.example.com` als reiner ASCII-Name bleibt angenommen | CLOSED |
 | L-41-04 | Die Deduplizierung `entry not in entries` über eine Liste lief vor der 20er-Grenze und wuchs quadratisch | src/mcp_connector/config.py:830 (`set`), :839-842 (Dedup über das set), :843-844 (Grenze innerhalb der Schleife), :845-848 (Label-Prüfung erst danach) | raw/42-01-parser.txt:47-50 (2000/8000/20000/200000 Einträge in 0,000053/0,000173/0,000425/0,008392 s) gegen :21-23 (0,0167/0,2764/2,7391 s); eigene Gegenprobe mit Wanduhr und Zähler: 200000 Einträge in 0,0100 s, 0 Label-Prüfungen, die nachgebaute alte Schleife braucht für 20000 Einträge 1,15 s (Faktor 2355) | CLOSED |
@@ -181,13 +185,15 @@ Alle am 2026-12-17 auf `cc5a7e16`, ohne Docker, statisch oder als sekundenschnel
 
 | ID | Risiko | Begründung | Owner-Zeile |
 |----|--------|------------|-------------|
-| AR-41-03 | Ein Administrator trägt bewusst einen internen DNS-Namen in `attachment_hosts` oder `NC_MCP_ATTACHMENT_HOSTS` ein; der Connector lädt dann von dort (T-41-24, T-42-01-05) | Jede IPv4-Schreibweise und jeder einteilige Name sind jetzt abgelehnt (config.py:812-813 und :798-799); wer den Wert setzt, hat Admin-Rechte in Nextcloud oder in der Deploy-Umgebung. Die Restgrenze ist mit 42-03 dokumentiert: docs/hardening.md:122-126 und die DE- und FR-Fassungen, docs/threat-model.md:383. Mit der Behebung von L-41-02 ist die erklärte Regel jetzt auch für Kurz- und Hexschreibweisen erfüllt | Disposition accept in den Plänen 41-05 und 42-01; in 42-03 dokumentiert |
+| AR-41-03 | Ein Administrator trägt bewusst einen internen DNS-Namen in `attachment_hosts` oder `NC_MCP_ATTACHMENT_HOSTS` ein; der Connector lädt dann von dort (T-41-24, T-42-01-05) | Jede IPv4-Schreibweise und jeder einteilige Name sind jetzt abgelehnt (config.py:812-813 und :798-799); wer den Wert setzt, hat Admin-Rechte in Nextcloud oder in der Deploy-Umgebung. Die Restgrenze ist mit 42-03 dokumentiert: docs/hardening.md:121-125 und die DE- und FR-Fassungen, docs/threat-model.md:380-387. Mit der Behebung von L-41-02 ist die erklärte Regel jetzt auch für Kurz- und Hexschreibweisen erfüllt | Disposition accept in den Plänen 41-05 und 42-01; in 42-03 dokumentiert |
 
 Keine weiteren akzeptierten Risiken. AR-41-01 und AR-41-02 bleiben als Einträge der Phase 41 bestehen und sind von Phase 42 nicht berührt.
 
 ## Unregistered Flags
 
 Keine der acht SUMMARYs 42-01 bis 42-08 meldet einen Threat Flag, und keine der Änderungen dieser Phase legt eine neue Netz-, Rechte- oder Schemafläche an: 42-01 verschärft nur einen Parser, 42-02 ändert nur Hinweistexte, 42-03 bis 42-06 ändern Doku, Texte und die Version, 42-07 und 42-08 messen.
+
+Zwei Flächen sind nach dem Verfassen dieses Vertrags dazugekommen und stehen unten im Abschnitt des Audits und in den Nacharbeiten: B-42-09-01 (das neue Store-Hauptbild, CLOSED mit 0b160e9a) und B-42-09-02 (der Store-Pin deckt die Bilder nicht ab, offen bis 0.10.2 nach Owner-Entscheid).
 
 Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 
@@ -202,13 +208,118 @@ Ein Vorfall gehört trotzdem benannt, weil er nicht in den Threat-Models steht:
 | 2026-12-16 | /gsd:secure-phase 41 auf aba21330 | threats_open 0; vier LOW-Befunde L-41-01 bis L-41-04 offen an den Owner |
 | 2026-12-16 | Owner-Entscheid D-42-01 bis D-42-04: alle vier LOW-Befunde in 0.10.1 beheben | 42-01 (Parser) und 42-02 (Hinweise) umgesetzt, je mit TDD und Positivkontrollen |
 | 2026-12-17 | Vertrag der Phase 42 verfasst (42-09 Task 1) auf cc5a7e16, dazu eine eigene Prüfung der vier LOW-Befunde in je einem anderen Muster als die Umsetzung | threats=32, closed=28, open=0, offen_bis_push=4; L-41-01 bis L-41-04 geschlossen (4/4); ein offener Punkt: die rote CI auf origin/main, Ursache gelesen, Behebung erst durch die CI des Release-Zweiges belegbar |
+| 2026-12-17 | `/gsd:secure-phase 42` (State A) auf `8fc5a840`, ASVS 2: jeder der 32 Einträge gegen Code und Protokoll nachgeprüft, die vier LOW-Befunde je in einem dritten Muster gegengeprüft | 28/28 prüfbare Einträge belegt, 4 offen bis zum Push wie gekennzeichnet; drei LOW-Dokumentationsbefunde (A-42-01 bis A-42-03) und ein unregistrierter Flag (B-42-09-01, neues Store-Hauptbild) |
+| 2026-12-17 | Nacharbeiten des Verfassers auf `0b160e9a`: A-42-01 bis A-42-03 berichtigt, B-42-09-01 selbst nachgemessen und mit Commit 0b160e9a geschlossen, Owner-Zeile zum Hauptbild nachgetragen, Lauf der secure-phase als `FREIGABE secure-phase antwort=threats_open=0` festgehalten | A-42-01 bis A-42-03 CLOSED, B-42-09-01 CLOSED; ein neuer LOW-Befund B-42-09-02 (der Store-Pin deckt die Bilder nicht ab), nach Owner-Entscheid vom 17.12. offen bis 0.10.2; threats_open bleibt 0, offen_bis_push bleibt 4 |
 
-Die Zeile zu `/gsd:secure-phase 42` trägt die Hauptsitzung nach ihrem Lauf nach (42-RULES J).
+## Audit /gsd:secure-phase 42 (17.12.2026, Stand 8fc5a840)
+
+Geprüft wurde nicht der Text dieses Vertrags, sondern jede Behauptung gegen Code, Protokoll und einen eigenen Lauf. Die Programme liegen im Scratchpad (`check_hints.py`, `check_parser.py`, `cites.py`, `png_chunks.py`, `png_meta.py`, `exif_thumb.py`), keine Implementierungsdatei wurde angefasst.
+
+### Ergebnis je Gruppe
+
+| Gruppe | Ergebnis | Beleg des Audits |
+|--------|----------|------------------|
+| T-42-01-01 bis -04 | bestätigt | config.py:779, :793, :798-799, :812-813, :830, :836-848, :862-867 je wörtlich an der genannten Zeile; eigener Lauf siehe unten |
+| T-42-01-05 (accept) | bestätigt | AR-41-03 im Log, docs/hardening.md:121-125 ("What remains: the list checks the name, not the address it resolves to"), docs/threat-model.md:380-387 (Restrisiko 7), DE- und FR-Fassung je mit Restgrenze |
+| T-42-02-01 bis -04 | bestätigt | eigener Scan über die kompilierten Konstanten (drittes Muster): 0 Öffnen-Imperative außerhalb der benannten Ausnahmen, Positivkontrolle 4/4; FREIGABE 42-02-umfang steht wörtlich in raw/42-freigaben.txt:2 |
+| T-42-03-01 bis -03 | bestätigt | raw/42-03-doku.txt:6, :9, :11, :17, :21, :88, :89 je an der zitierten Zeile |
+| T-42-04-01 bis -03 | bestätigt | raw/42-04-faktencheck.txt:27, :99, :136; eigene Zählung der Schließwörter über `origin/main..main` = 0 |
+| T-42-05-01 bis -03 | bestätigt | eigener Lauf von `scripts/check_tool_budget.py` auf 8fc5a840: 28 Werkzeuge, 19571 Bytes, größtes files_upload 1398, gleich der Zeile raw/42-05-budget.txt:3; Pin-Test grün (siehe Gate unten) |
+| T-42-06-01 bis -03 | bestätigt | alle fünf Versionsstellen auf 8fc5a840 gelesen: pyproject.toml:3, src/mcp_connector/__init__.py:7, appinfo/info.xml:116 und :196, uv.lock:613 je `0.10.1`; eigener Grep über die sieben Entwürfe: claude=0, session_=0, anthropic=0, Attributions-Trailer=0, Schließwörter=0, Dash=0 (Positivkontrolle auf einer gepflanzten Datei meldet 1); die fünf `@` stehen nur in den Merksätzen der Entwürfe, nie im Posttext |
+| T-42-07-01 bis -04 | bestätigt | raw/42-07-volltest-nc34.txt:8, :9, :84, :86, :92, :93, :99, :245, :249-250, :251, :252, :254, :294, :295, :351 je an der zitierten Zeile; `docker ps` heute 0 |
+| T-42-08-01 bis -03 | bestätigt | raw/42-08-volltest-nc35.txt:96, :102, :152, :156, :227, :254, :255, :270, :272; `git ls-files` des Phasenordners ohne .md und .txt = 0 Dateien |
+| T-42-09-01 bis -04 | offen wie gekennzeichnet, zulässig | siehe "Bewertung der vier Einträge bis zum Push" |
+
+Gate dieses Audits auf 8fc5a840: `pytest tests/unit/test_store_texts_frozen.py tests/unit/test_attachment_hosts.py tests/contract/test_hints_address_the_user.py tests/unit/test_exapp_env_setup.py` = 357 passed, exit 0.
+
+### Gegenproben der vier LOW-Befunde, je in einem dritten Muster
+
+| Befund | Muster dieses Audits | Ergebnis |
+|--------|----------------------|----------|
+| L-41-01 | Zeichenkettenkonstanten aus den kompilierten Code-Objekten (`compile` plus `co_consts`), nicht der Syntaxbaum des Vertragstests und nicht das lexikalische Muster des Vertrags; Suchmuster absichtlich weiter (open, go to, navigate, visit, browse, click, view sowie web interface, in a browser, in the browser, in Nextcloud) | 138 Dateien, kein Öffnen-Imperative an ein Modell; alle 71 weiten Treffer sind "Ask the user ..."-Sätze, Beschreibungen ("is locked in Nextcloud"), Einzelwörter aus Schlüsseln oder stehen in den benannten Ausnahmen. Positivkontrolle meldet 4 von 4 gepflanzten Sätzen |
+| L-41-02 | kombinatorischer Korpus (alle Punkt-Kombinationen aus 16 Zahlschreibweisen, Länge 1 bis 4) statt einer Liste von 18 Werten, geprüft an drei Stellen: Umgebungsweg `config.attachment_hosts`, Admin-Formular `exapp.config_values._attachment_hosts` und am Verbraucher `tools.files._openai_download_url` | 69904 Schreibweisen, env angenommen=0, Formular angenommen=0, am Verbraucher vertraut=0. Positivkontrolle `files.example.co` wird auf allen drei Wegen angenommen |
+| L-41-03 | `unicodedata` als Orakel (NFKC und `casefold`) statt `str.lower()` | 172 Zeichen fallen unter dieses weitere Orakel, 172 davon werden verworfen, 0 angenommen; der Grund nennt den Wert nicht. Positivkontrolle: `kevil.example.com` als reiner ASCII-Name bleibt angenommen |
+| L-41-04 | Syntaxbaum von `parse_attachment_hosts` plus Zähler auf `_host_entry_reason`, ganz ohne Uhr | zwei Schleifen, Dedup über ein `set`, die 20er-Grenze in Schleife 1, die Label-Prüfung ausschließlich in Schleife 2; 200000 Einträge (3888889 Bytes) kosten 0 Label-Prüfungen. Kontrolle: bei 5 Einträgen zählt der Zähler 5 |
+
+Alle vier Befunde sind damit in einem dritten Muster bestätigt geschlossen.
+
+### Bewertung der vier Einträge bis zum Push (T-42-09-01 bis -04)
+
+Zulässig, mit einer Auflage an die Lesart. Die vier Einträge mindern eine Handlung, die noch nicht stattgefunden hat; eine Minderung kann vor der Handlung weder vorhanden noch abwesend sein. Sie sind einzeln gekennzeichnet, stehen in `threats_offen_bis_push: 4` zusätzlich maschinenlesbar im Frontmatter, und die Verify-Zeile von 42-09 Task 4 erzwingt je Job eine `CI`-Zeile und `CI_SHA`.
+
+Die Auflage: `threats_open: 0` allein ist keine Freigabe. T-42-09-02 schließt ausgerechnet gegen diese Zahl, das ist zirkulär, wenn jemand nur sie liest. Wer die Push-Entscheidung trifft, muss `threats_offen_bis_push` mitlesen. Heute gemessener Stand der beiden Einträge, die ohne Push prüfbar sind: `origin/main..main` = 63 Commits, Autor und Committer durchgehend `street1983nk <k.cherif@outlook.de>`, 0 fremde, 0 Attributions- oder Session-Trailer, 0 Schließwörter vor einer Nummer. Die `PRUEFUNG`-Zeile wird also voraussichtlich sauber ausfallen, geschrieben ist sie noch nicht.
+
+### Bewertung des offenen CI-Punkts
+
+Die Begründung des Vertrags trägt, in jedem Schritt am Code nachgeprüft:
+
+* `git show origin/main:src/mcp_connector/tools/files.py` enthält `_changed_this_second` dreimal, `main` ebenfalls dreimal; der Unterschied der Datei zwischen beiden Ständen (43 Zeilen) betrifft die Azure-Hostliste, die Zusatzliste, den Hinweistext und die zwei neuen Fehlerzweige aus 42-07, nicht die Sekundensperre.
+* Auf `origin/main` hat `test_read_then_update_round_trip_uses_the_returned_etag` (dort ab Zeile 250) kein `asyncio.sleep`; der ConflictError ist die Sperre selbst.
+* Auf `origin/main` steht im zweiten Test zwischen dem erfolgreichen Schreiben (dort :352-359) und den beiden Ablehnungen (:370, :388) keine Wartezeit; die zweite prüft auf `match="not a Word"` und kann unter der Sperre nicht eintreten.
+* Auf `main` fügt genau ein ungepushter Commit (a70ca9a3) die zwei fehlenden Wartezeiten ein: tests/integration/test_files_roundtrip.py:305 (Kommentar :303-304) und :421 (Kommentar :419-420), vor der Prüfung `match="not a Word"` auf :441. Gezählt: 3 Wartezeiten auf `origin/main`, 5 auf `main`.
+
+Die rote CI belegt also einen Testrückstand des veröffentlichten Standes, keine fehlende Minderung. Den Punkt als offen zu führen statt den Release zu blockieren ist richtig; die Auflage aus 42-RULES I (bleibt `integration` auf dem Release-Zweig rot: anhalten, kein Fast-Forward, kein Tag) bleibt bestehen und wird nicht gelockert.
+
+### Unregistrierter Flag aus einer Änderung nach dem Vertrag
+
+| ID | Schwere | Befund | Fundstelle | Status |
+|----|---------|--------|------------|--------|
+| B-42-09-01 | LOW (Information Disclosure, öffentliches Store-Bild) | Commit `8fc5a840` setzt den ersten `<screenshot>` in appinfo/info.xml auf `docs/screenshots/connections-0101.png` und legt dieses PNG an. Die URL ist unbedenklich (gleiches Schema, gleicher Host `raw.githubusercontent.com`, gleiches Konto, gleiches Repo, gleicher Zweig `main`, gleiches Verzeichnis, nur der Dateiname wechselt, und zwar genau nach der Regel in docs/store-submission.md:206, weil der Store-Spiegel eine einmal geholte URL nie neu holt). Die Datei ist ein echtes PNG (1344x756, keine Bytes nach IEND) und zeigt eine Marketinggrafik ohne Konto- oder Instanzdaten; der eingebettete Vorschau-Daumen zeigt dasselbe Bild, also kein unbeschnittenes Original. Sie trägt aber als einzige Bilddatei des Repos rund 31 KB Metadaten: ein zTXt "Raw profile type APP1" (Exif mit `Software=Picasa`, `ImageUniqueID=da64bf45d669f6bb0000000000000000` und einem 3677-Byte-JPEG-Daumen) und ein caBX-Kasten von 26501 Bytes mit C2PA-Herkunftsdaten von "Google Media Processing Services" samt Google-Zertifikaten und Zeitstempeln 2026-12-16T17:35Z, 17:42Z, 2026-12-17T07:25Z und 08:19Z. connections-v2.png und admin-settings-0.10.1.png enthalten nur IHDR, IDAT und IEND | appinfo/info.xml:146, docs/screenshots/connections-0101.png, Vergleich mit docs/screenshots/connections-v2.png | CLOSED mit Commit 0b160e9a, eigene Nachmessung im Abschnitt "Nacharbeiten nach dem Audit" |
+
+Dazu drei Punkte, die mit diesem Bild zusammenhängen und vor dem Push zu entscheiden sind:
+
+1. Der Pin aus T-42-05-02 greift hier nicht: tests/unit/test_store_texts_frozen.py:53 friert nur `summary` und `description` ein, nicht `screenshot`. Der Pin-Test ist deshalb weiter grün (eigener Lauf), hat die Änderung aber auch nicht bemerkt.
+2. In raw/42-freigaben.txt steht keine Zeile zum neuen Store-Hauptbild. Für den Store-Text gibt es `FREIGABE store-text antwort=K` (:3-4), für das Adminbild `FREIGABE 42-07-adminbild` (:5) und `FREIGABE 42-07-altbild` (:12), für das Hauptbild nichts.
+3. docs/store-submission.md:446 verlangt für jeden `<screenshot>` einen Beleg, dass die URL 200 antwortet. Der ist für `connections-0101.png` erst nach dem Push möglich und gehört vor den Tag.
+
+### LOW-Befunde an der Belegführung dieses Vertrags
+
+Keiner davon ist eine Lücke im Code; alle drei betreffen Zitate, die der Verfasser nachziehen sollte, damit ein Leser sie wörtlich wiederfindet (Regel 11.12.).
+
+| ID | Befund | Wortlaut in der Datei |
+|----|--------|-----------------------|
+| A-42-01 | Der Vertrag zitiert `raw/42-09-sicherheit.txt` an drei Stellen sinngemäß statt wörtlich; ein `grep -F` auf das Zitat findet nichts | T-42-01-01 zitiert `AUDIT L-41-02 ip_schreibweisen=18 durchgelassen=0`, in der Datei steht :18 `AUDIT L-41-02 gesamt ip_schreibweisen=18 durchgelassen=0 kontrolle_echter_name_angenommen=ja`. T-42-02-01 und die LOW-Tabelle zitieren `AUDIT L-41-01 treffer=0 positivkontrolle=4/4`, in der Datei steht :15 `AUDIT L-41-01 grep_muster treffer=0 positivkontrolle=4/4 docstrings_ausgenommen=ja`. T-42-06-02 zitiert `ENTWUERFE dateien=7 claude=0 session=0 ...`, in der Datei steht :36 `ENTWUERFE dateien=7 (42-06-antwort-59/84/88/89/pr54.md, 42-06-pr-text.md, 42-06-release-notes.md) claude=0 session=0 ...` |
+| A-42-02 | Die Zählung je Datei in raw/42-09-sicherheit.txt:16 stimmt nicht mit der Umsetzung überein | Dort steht `dateien_mit_nutzersatz=5/5 (caldav 2, carddav 2, dav 8, forms 1, mail 1)`; gezählt im Code hat dav.py sechs "Ask the user"-Sätze, wie raw/42-02-hinweise.txt:95 (`SUMME aenderungen=18 caldav=2 carddav=2 dav=6 ...`). Die Gesamtsumme 18 über sieben Dateien stimmt (Commit 98dd58d5 ändert genau diese sieben Quelldateien) |
+| A-42-03 | Zwei Zeilenbereiche sind um eine Zeile versetzt | T-42-01-05 und AR-41-03 nennen docs/hardening.md:122-126 für den Satz "What remains: the list checks the name, not the address it resolves to"; der Satz beginnt auf :121. T-42-03-01 nennt docs/threat-model.md:383, der Restrisiko-Punkt 7 steht auf :380-387 |
+
+### Was dieses Audit nicht abdeckt
+
+Der volle Satz aus 10232 Unit- und Vertragstests wurde nicht erneut gefahren; die Belege dafür stammen aus raw/42-05-budget.txt:24 und raw/42-06-abschluss.txt:29 auf einem älteren Stand. Seit cc5a7e16 haben sich nur `.planning`, appinfo/info.xml (eine Zeile) und das neue PNG geändert, und die vier Tests, die info.xml lesen und die Version prüfen, laufen hier grün.
+
+## Nacharbeiten nach dem Audit (17.12.2026, Stand 0b160e9a)
+
+Jeder Befund des Audits ist nachgegangen worden, auch die drei LOW-Befunde an der Belegführung (Owner-Regel 17.12.: jedem Befund nachgehen, nichts aus Bequemlichkeit annehmen). Die Messungen unten sind eigene Messungen dieses Plans, nicht übernommene Zahlen.
+
+| Befund | Nacharbeit | Status |
+|--------|------------|--------|
+| A-42-01 (drei Zitate nicht wörtlich) | Alle drei Zitate wörtlich nachgezogen und mit Zeilennummer versehen: T-42-01-01 zitiert jetzt raw/42-09-sicherheit.txt:18, T-42-02-01 und die LOW-Tabelle :15, T-42-06-02 :36 samt Klammer mit den sieben Dateinamen. Gegenprobe: `grep -F` auf jedes der drei Zitate findet die Zeile in raw/42-09-sicherheit.txt | CLOSED |
+| A-42-02 (Zählung "dav 8") | Berichtigt. Die 8 war kein Zählfehler, sondern ein zu grobes Muster: das Auditprogramm zählte `"Ask the user"` plus `"The user "`, und die zwei zusätzlichen Treffer in dav.py (:382 und :386) sind Docstring-Prosa über das `user`-Segment der DAV-URL, also gar keine Hinweise. Gemessen je Datei: caldav 2+0, carddav 2+0, dav 6+2, forms 1+0, mail 1+0. Maßgeblich sind die sechs Stellen in dav.py aus raw/42-02-hinweise.txt:95 (`SUMME aenderungen=18 caldav=2 carddav=2 dav=6 clients_forms=1 mail=1 chatgpt=4 tools_forms=2`). Die Zeile raw/42-09-sicherheit.txt:16 trägt jetzt die aufgeschlüsselte Zahl, darunter eine `BERICHTIGUNG`-Zeile mit dem Grund | CLOSED |
+| A-42-03 (zwei Fundstellen um eine Zeile versetzt) | Berichtigt an vier Stellen: docs/hardening.md:121-125 statt :122-126 (T-42-01-05, AR-41-03), docs/hardening.md:112-125 statt :112-126 (T-42-03-01), docs/threat-model.md:380-387 statt :383 (T-42-01-05, T-42-03-01). Selbst gegengelesen: der Satz "What remains: the list checks the name, not the address it resolves to" beginnt auf hardening.md:121, der Restrisiko-Punkt 7 steht auf threat-model.md:380-387 | CLOSED |
+| B-42-09-01 (Metadaten im neuen Store-Hauptbild) | Behoben mit Commit `0b160e9a` "fix(42-09): the new store screenshot carries pixels only, no metadata". Eigene Nachmessung über die PNG-Kästen beider Stände (Programm raw/42-09-png_check.py.txt, der frühere Stand per `git show 8fc5a840:docs/screenshots/connections-0101.png`): vorher `IHDR:13, sBIT:3, zTXt:4332, caBX:26501, IDAT:852204, IEND:0`, 884381 Bytes; nachher `IHDR:13, IDAT:852204, IEND:0`, 853509 Bytes; entfernte Metadaten 30836 Bytes plus 36 Bytes Kastenköpfe. Der Pixelstrom ist byteweise identisch (sha256 des zusammengesetzten IDAT `6afd4da134287914...` vorher wie nachher), 1344x756 unverändert, nichts nach IEND. Gegenprobe über alle neun PNG unter docs/screenshots: keine Datei trägt noch einen fremden Kasten | CLOSED |
+
+### Neuer Befund: der Store-Pin deckt die Bilder nicht ab
+
+| ID | Schwere | Befund | Fundstelle | Status |
+|----|---------|--------|------------|--------|
+| B-42-09-02 | LOW (Repudiation, öffentliche Store-Angabe ohne Pin) | Der eingefrorene Store-Text schützt nur Text: `tests/unit/test_store_texts_frozen.py:53` setzt `_STORE_TAGS = ("summary", "description")`, der SHA-Pin `ec397832` deckt die `<screenshot>`-Einträge nicht ab. Der Bildwechsel in Commit 8fc5a840 lief deshalb an jedem Test vorbei, der Pin-Test blieb grün. Selbst nachgelesen: `_STORE_TAGS` nennt genau diese zwei Marken, `EXPECTED_COUNT = 6` zählt nur die Textkinder | tests/unit/test_store_texts_frozen.py:49-53 | OFFEN, Behebung in 0.10.2 nach Owner-Entscheid vom 17.12.2026 |
+
+Owner-Entscheid vom 17.12.2026 auf den Vorschlag "als Befund aufnehmen und in 0.10.2 schliessen, damit der Release jetzt nicht groesser wird": "Ok". Jetzt wird nichts umgebaut.
+
+Vorschlag für 0.10.2, zur Entscheidung des Owners: die `<screenshot>`-Einträge in den Pin aufnehmen (zweite Markenliste plus eigener SHA), und zusätzlich einen Test, der jede PNG unter `docs/screenshots` auf ausschließlich `IHDR`, `IDAT` und `IEND` prüft. Der zweite Teil ist der wirksamere von beiden: er hätte die 31 KB Exif- und C2PA-Daten dieses Bildes von selbst gemeldet, ohne dass jemand an einen Pin denken muss, und er kostet keinen Netzzugriff. Begründung für "nicht jetzt": die Änderung läge in `tests/`, also in genau dem Stand, auf dem beide Volltests und alle Gates bereits gelaufen sind; eine Teständerung nach der Abnahme und unmittelbar vor dem Push widerspricht "Sorgfalt vor Tempo", und der Befund selbst ist kein fehlender Schutz im Erzeugnis, sondern eine fehlende Fangleine.
+
+### Freigaben und Restschritte zum neuen Store-Hauptbild
+
+- Die fehlende Owner-Zeile ist nachgetragen: `FREIGABE 42-09-hauptbild` in raw/42-freigaben.txt, Wortlaut "Beim Release bitte das Hauptbild im Store aendern" und auf Rückfrage "Es soll das vorhandene ersetzen". Das zweite Bild `connections-page-v2.png` bleibt stehen, das alte `connections-v2.png` bleibt im Repo (Store-Historie, der Spiegel holt eine einmal geholte URL nie neu).
+- Der Beleg nach docs/store-submission.md:446, dass jede `<screenshot>`-URL mit 200 antwortet, ist für `connections-0101.png` erst nach dem Push möglich. Er gehört vor den Tag und ist für den Release-Schritt eingeplant (42-10); die Push-Vorlage an den Owner nennt ihn ausdrücklich.
 
 ## Sign-Off
 
-Der Vertrag trägt `threats_open: 0`. Keine offene CRIT-, HIGH- oder MEDIUM-Feststellung. Die vier LOW-Befunde der Phase 41 sind in 0.10.1 behoben und hier je mit Fundstelle und eigener Messung geschlossen; keiner ist akzeptiert worden.
+Der Vertrag trägt `threats_open: 0`, bestätigt durch den Lauf von `/gsd:secure-phase 42` am 17.12.2026 (State A, Stand 8fc5a840, SECURED; raw/42-freigaben.txt `FREIGABE secure-phase antwort=threats_open=0`). Keine offene CRIT-, HIGH- oder MEDIUM-Feststellung. Die vier LOW-Befunde der Phase 41 sind in 0.10.1 behoben und hier je mit Fundstelle und eigener Messung geschlossen; keiner ist akzeptiert worden. Die drei Belegbefunde des Audits (A-42-01 bis A-42-03) und der unregistrierte Flag B-42-09-01 sind nachgearbeitet und geschlossen.
+
+**`threats_open: 0` allein ist keine Freigabe.** T-42-09-02 schließt ausgerechnet gegen diese Zahl; wer nur sie liest, liest im Kreis. Wer über den Push entscheidet, muss `threats_offen_bis_push: 4` mitlesen (Auflage des Audits vom 17.12.2026). Dieser Satz steht auch in der Push-Vorlage an den Owner.
 
 Offen bis zum Push bleiben die vier Einträge von 42-09; sie schließen mit `PRUEFUNG`, Push, PR und grüner CI in Task 4 dieses Plans.
+
+Offen bleibt ein LOW-Befund, bewusst und mit Owner-Entscheid: B-42-09-02 (der Store-Pin deckt die `<screenshot>`-Einträge nicht ab) wird in 0.10.2 geschlossen, nicht in diesem Release.
 
 Offen bleibt die rote CI auf `origin/main`. Die Ursache ist gelesen, die Behebung ist nicht belegt. Deshalb ist dieser Vertrag kein Freibrief für den Push: gepusht wird erst nach dem Lauf von `/gsd:secure-phase 42` durch die Hauptsitzung und nach der Owner-Antwort `FREIGABE push-branch`, und `main` zieht in 42-10 erst weiter, wenn alle acht CI-Jobs auf demselben SHA grün stehen.

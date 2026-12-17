@@ -1,0 +1,36 @@
+"""Plan 42-09: correct one line of raw/42-09-sicherheit.txt and append the follow-up block.
+
+Works on bytes so the CRLF line endings of the .planning files stay untouched (42-RULES F).
+The replacement has to hit exactly once, otherwise the script fails and changes nothing.
+
+Run: uv run --no-sync python patch_sicherheit.py <path-to-42-09-sicherheit.txt> <block-file>
+"""
+
+import sys
+from pathlib import Path
+
+OLD = b"AUDIT L-41-01 dateien_mit_nutzersatz=5/5 (caldav 2, carddav 2, dav 8, forms 1, mail 1)"
+NEW = (
+    b"AUDIT L-41-01 dateien_mit_nutzersatz=5/5 (caldav 2+0, carddav 2+0, dav 6+2, forms 1+0,"
+    b' mail 1+0; je "Ask the user" plus "The user ")'
+)
+
+
+def main() -> int:
+    target, block = Path(sys.argv[1]), Path(sys.argv[2])
+    data = target.read_bytes()
+    hits = data.count(OLD)
+    if hits != 1:
+        print(f"FEHLER: Suchtext {hits} mal gefunden, erwartet genau einmal", file=sys.stderr)
+        return 1
+    data = data.replace(OLD, NEW)
+    if not data.endswith(b"\n"):
+        data += b"\r\n"
+    extra = block.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    target.write_bytes(data + extra)
+    print(f"patch {target.name} ersetzt=1 angehaengt={len(extra)} bytes={len(data) + len(extra)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

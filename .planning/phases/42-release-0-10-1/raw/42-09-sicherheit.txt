@@ -13,7 +13,7 @@ REGISTER offen_bis_push=4 (T-42-09-01 bis T-42-09-04, schließen mit Task 4 dies
 == Eigene Prüfung der vier LOW-Befunde aus 41-SECURITY.md (Owner-Regel 17.12.: jedem Befund nachgehen)
 # Programm raw/42-09-audit_low.py.txt, Lauf am 2026-12-17 auf cc5a7e16, je ein anderes Muster als die Umsetzung.
 AUDIT L-41-01 grep_muster treffer=0 positivkontrolle=4/4 docstrings_ausgenommen=ja
-AUDIT L-41-01 dateien_mit_nutzersatz=5/5 (caldav 2, carddav 2, dav 8, forms 1, mail 1)
+AUDIT L-41-01 dateien_mit_nutzersatz=5/5 (caldav 2+0, carddav 2+0, dav 6+2, forms 1+0, mail 1+0; je "Ask the user" plus "The user ")
 AUDIT L-41-01 nachlauf: das erste Muster meldete 4 Treffer und die Positivkontrolle STUMM, also war das Muster falsch, nicht das Erzeugnis. Nach der Reparatur (Satzanfang nach Anführungszeichen oder Satzzeichen, Docstring-Blöcke und Kommentare lexikalisch ausgenommen) meldet die Kontrolle 4 von 4 gepflanzten Sätzen und das Erzeugnis 0. Die vier Treffer des ersten Laufs waren Docstrings (oauth/connect.py, exchange_enroll.py, loginflow.py, provider.py), die drei des zweiten Laufs Kommentare (oauth/connections.py, oauth/store.py, tools/chatgpt.py); beide Textarten erreichen kein Modell.
 AUDIT L-41-02 gesamt ip_schreibweisen=18 durchgelassen=0 kontrolle_echter_name_angenommen=ja
 AUDIT L-41-02 orakel=socket.inet_aton und ipaddress.ip_address (nicht die TLD-Regel der Umsetzung); jede der 18 Schreibweisen, die der C-Parser als Adresse annimmt, verwirft parse_attachment_hosts: 127.0.0.1, 127.0x1, 1.2.3.0x4, 0x7f.1, 0177.0.0.1, 10.1, 1.2.3.04, 2130706433, 0x7f000001, 017700000001, 192.168.0.1, 0.0.0.0, 255.255.255.255, 1.1, 3.4.5.6, 127.1, 0177.1, 0xa.0xb.0xc.0xd
@@ -55,3 +55,22 @@ SICHERHEIT threats=32 closed=28 open=0 offen_bis_push=4
 SICHERHEIT low_befunde=4 geschlossen=4 offen=0 akzeptiert=0 (L-41-01 bis L-41-04, je Fundstelle und Beleg im Vertrag)
 SICHERHEIT akzeptierte_risiken=1 (AR-41-03, in 42-03 dokumentiert; T-42-01-05 ist derselbe Sachverhalt)
 SICHERHEIT offene_punkte=1 (CI-OFFEN, Beleg erst aus der CI des Release-Zweiges)
+
+== Ergebnis von /gsd:secure-phase 42 (Lauf der Hauptsitzung, 2026-12-17, Stand 8fc5a840)
+SECURE-PHASE ergebnis=SECURED threats_open=0 asvs_level=2 eintraege_geprueft=32 belegt=28 offen_bis_push=4 befunde=A-42-01,A-42-02,A-42-03,B-42-09-01
+SECURE-PHASE gegenproben_drittes_muster L-41-01=kompilierte co_consts (138 Dateien, 0 Treffer, Kontrolle 4/4), L-41-02=kombinatorischer Korpus 69904 Werte an drei Stellen inkl. _openai_download_url (0 angenommen), L-41-03=unicodedata NFKC+casefold (172 Zeichen, 172 verworfen), L-41-04=Syntaxbaum plus Zaehler ohne Uhr (0 Label-Pruefungen bei 200000 Eintraegen); alle vier CLOSED
+SECURE-PHASE auflage threats_open=0 allein ist keine Freigabe; wer ueber den Push entscheidet, muss threats_offen_bis_push mitlesen (steht im Sign-Off und in der Push-Vorlage)
+SECURE-PHASE ci-punkt bestaetigt: 3 Wartezeiten auf origin/main gegen 5 auf main, a70ca9a3 fuegt genau die zwei fehlenden ein; Testrueckstand des veroeffentlichten Standes, kein fehlender Schutz; 42-RULES I bleibt unveraendert
+
+== Nacharbeiten des Verfassers (eigene Messungen, 2026-12-17, Stand 0b160e9a)
+BERICHTIGUNG A-42-02 zeile=16 alt="dav 8" neu="dav 6+2" grund=das Auditprogramm zaehlte "Ask the user" UND "The user "; die zwei zusaetzlichen Treffer in src/mcp_connector/nextcloud/clients/dav.py:382 und :386 sind Docstring-Prosa ueber das user-Segment der DAV-URL, also keine Hinweise. Gemessen je Datei: caldav 2+0, carddav 2+0, dav 6+2, forms 1+0, mail 1+0. Massgeblich sind die sechs Hinweise in dav.py aus raw/42-02-hinweise.txt:95 (SUMME aenderungen=18 ... dav=6 ...). Die Gesamtsumme 18 ueber sieben Dateien bleibt richtig.
+BERICHTIGUNG A-42-01 drei Zitate woertlich nachgezogen und mit Zeilennummer versehen (:18, :15, :36); Gegenprobe grep -F auf jedes Zitat findet die Zeile
+BERICHTIGUNG A-42-03 vier Fundstellen berichtigt: docs/hardening.md:121-125 statt :122-126, docs/hardening.md:112-125 statt :112-126, docs/threat-model.md:380-387 statt :383 (zweimal); selbst gegengelesen (der Satz "What remains" beginnt auf hardening.md:121, Restrisiko 7 steht auf threat-model.md:380-387)
+PNG connections-0101.png vorher ihdr=1344x756 bytes=884381 kette=IHDR:13,sBIT:3,zTXt:4332,caBX:26501,IDAT:852204,IEND:0 idat_sha256=6afd4da134287914 (Stand 8fc5a840 per git show, nur lesend)
+PNG connections-0101.png nachher ihdr=1344x756 bytes=853509 kette=IHDR:13,IDAT:852204,IEND:0 idat_sha256=6afd4da134287914 nach_iend=0
+PNG vergleich idat_gleich=ja entfernte_metadaten_bytes=30836 (sBIT 3, zTXt 4332, caBX 26501) plus 36 Bytes Kastenkoepfe = 30872 Bytes Dateiunterschied; Commit 0b160e9a
+PNG gegenprobe alle neun Dateien unter docs/screenshots: fremde_kaesten=keine (admin-settings-0.10.1, app-store, connections-0101, connections-page-v2, connections-v2, exapp-remove-button, n8n-consent, n8n-tool-call, n8n-tool-list)
+BEFUND B-42-09-02 tests/unit/test_store_texts_frozen.py:53 _STORE_TAGS = ("summary", "description"); der SHA-Pin ec397832 deckt die <screenshot>-Eintraege nicht ab, der Bildwechsel 8fc5a840 lief am Pin-Test vorbei (Test blieb gruen). Schwere LOW, kein fehlender Schutz im Erzeugnis, sondern eine fehlende Fangleine. Owner-Entscheid 17.12.: als Befund aufnehmen, ERST in 0.10.2 schliessen, jetzt nichts umbauen.
+VORSCHLAG 0.10.2 screenshot-Eintraege in den Pin aufnehmen (zweite Markenliste plus eigener SHA) und zusaetzlich ein Test, der jede PNG unter docs/screenshots auf ausschliesslich IHDR, IDAT und IEND prueft; der zweite Teil haette die 31 KB Exif- und C2PA-Daten von selbst gemeldet und braucht keinen Netzzugriff
+RESTSCHRITT 200-Beleg je <screenshot> nach docs/store-submission.md:446 gilt auch fuer connections-0101.png und ist erst nach dem Push moeglich; eingeplant fuer den Release-Schritt 42-10, in der Push-Vorlage genannt
+SICHERHEIT nach_nacharbeiten threats=32 closed=28 open=0 offen_bis_push=4 befunde_geschlossen=A-42-01,A-42-02,A-42-03,B-42-09-01,B-42-08-01 befunde_offen=B-42-09-02 (bis 0.10.2, Owner-Entscheid)
