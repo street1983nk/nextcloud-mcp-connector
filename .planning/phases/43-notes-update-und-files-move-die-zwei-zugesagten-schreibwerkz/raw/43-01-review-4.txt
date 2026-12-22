@@ -1,0 +1,229 @@
+# Nachprüfung 4 des Messrahmens der Phase 43 (Positivliste, N10 bis N15)
+
+Stand: 22.12.2026. Unabhängige Stelle. Gelesen und gemessen, kein Code im Ordner p43 geändert. Das Messprogramm wurde nicht direkt gestartet, mit keinem Kommando und keinem Schalter, `mutationen.py` wurde nicht gestartet. Kein Docker-Befehl in irgendeiner Form, auch kein lesender. Keine Datei, deren Name mit `.env` beginnt, wurde gelesen oder in einem Shell-Befehl genannt. Kein Netzaufruf an eine Instanz, kein git-Schreibbefehl, kein uv sync, kein python -c.
+
+## 0. Gegenstand
+
+| Datei | Zeilen | sha256 | Ergebnis |
+|---|---|---|---|
+| `messrahmen.py` | 3111 | `9734b120c9b5a6975a18f051be8d5a3ccce192367def551053a10ea1439da617` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `test_messrahmen.py` | 4257 | `a6d8acf5401a29bb69fe1faaf970f14e5af8c1c91dddd2ce83b8d14ef2791882` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `mutationen.py` | 2589 | `c0c52f0fa7b65d35a26acc41acfa5d0a2e525e447fdf75e84d6d2f3787c57dd5` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `messrahmen.stand-review3.py` | (Vergleich) | `6752a617...` | nur mit diff gelesen, nie ausgeführt, nie importiert |
+
+Ordner: `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43`. Selbstauskunft: `raw/43-ablauf.txt` Zeilen 235 bis 292 (Block NACHHAERTUNG-2). Vorgänger: `raw/43-01-review-3.txt`.
+
+Gelesen: der ganze diff gegen den Stand der dritten Nachprüfung und alle geänderten Funktionen ganz, dazu alle 22 Aufrufstellen von `lauf`, `docker` und `occ`. Einen eigenen Regeltext zur Positivliste habe ich nicht gefunden (Zeile 292 sagt, er stehe noch nicht in `43-RULES.md`). Bewertet ist deshalb die Zeile POSITIVLISTE (235) als der vorgeschlagene Wortlaut.
+
+## 1. Gesamturteil
+
+**Ja: `m-n1 --instanz nc35` darf mit der echten Env-Datei mit genau dieser Fassung (`9734b120...`) laufen.**
+
+Die Positivliste trägt. N10, N11, N12, N13 und der zweite Teil von N15 sind geschlossen. Kein Fund der Stufen KRITISCH, HOCH oder MITTEL. Neu sind sieben Hinweise (N16 bis N22), für keinen gibt es im Ablauf von `m-n1` einen Weg bis zu einer Senke.
+
+Bedingungen:
+
+1. Der Owner weiß und nimmt an, was die Positivliste nicht ändert: ein Env-Wert ohne Geheimnisnamen, der einem Literal der Tabelle gleicht oder in ihm vorkommt, steht weiter in argv, als Programmtext. Das ist die App-Kennung im Containernamen in jedem Aufruf gegen die ExApp. Die Ausnahme `_FESTE_ARGUMENTE` ist weg, der Sachverhalt nicht. Was sich geändert hat: jedes Argument legt jetzt allein der Quelltext fest. Der Regeltext muss das sagen (Abschnitt 9).
+2. Gestartet wird genau diese Datei, Ausgabe in eine Datei unter `<scratch>/p43`, gelesen wird nur die geprüfte Fassung (Abschnitt G).
+3. Ein ABBRUCH im ersten Lauf wird nicht durch Lockerung behoben. Neue Stellen: N18.
+4. N16 und N17 werden geschlossen oder im Regeltext benannt, bevor ein zweites Messprogramm den Lader importiert.
+
+Unverändert: jede Ausgabeform von Docker ist nur gegen Attrappen belegt. Weicht die echte Ausgabe ab, bricht der Rahmen ab und sendet nichts.
+
+## 2. Frage 1: die Positivliste
+
+Beleg im Code:
+
+- Z. 1229 bis 1239: `if type(befehl) not in (list, tuple):` `return False`, dann `return bool(teile) and all(type(teil) is str for teil in teile) and teile[0] != ""`
+- Z. 1280 bis 1299 `platz_passt`: `image` nach `re.fullmatch(r"sha256:[0-9a-f]{64}", wert)`, `basis` nach `wert == str(ENV_BASIS)`, alle anderen erst nach `re.fullmatch(_CONTAINERNAME, wert)`, dann Mitgliedschaft in der Instanztabelle, `eigen` nach `wert.startswith(EIGENE_PRAEFIXE)`.
+- Z. 1309 bis 1317 `befehlsform`: `if len(gestalt.teile) != len(befehl):` `continue`, dann `ist == soll if isinstance(soll, str) else platz_passt(soll.art, ist)` über `zip(..., strict=True)`.
+- Z. 1385 bis 1404 `pruefe_unterprozess`: Freigabe nehmen, Typ, Eingabetyp, blind, Sperre nach Geheimnis im Literal, `gestalt = befehlsform(befehl)`, `if gestalt is None:` `raise Abbruch("unterprozess-befehl-in-keiner-form")`, Plätze prüfen, Anmeldung oder `raise Abbruch("unterprozess-eingabe-fuer-befehl-ohne-anmeldung")`.
+- Z. 1435 und Z. 1439: der eine Start steht in `lauf` hinter der Sperre. Kein anderer Start im Rahmen (eigene Suche nach `subprocess.`, `Popen`, `os.system`, `shell`).
+- Z. 1745 bis 1830: 30 Formen, 12 nur aus Literalen, 18 mit genau einem Platz.
+
+**Kann ein Befehl starten, der nicht als Ganzes einer Form entspricht?** Nein, nicht über `lauf`. Ausgeführt (Testlauf, PROBE-H): ein Teil mehr oder weniger, ein geändertes Literal, ein Literal oder Platz mit Umbruch am Ende, mit NUL, mit Leerzeichen, eine Unterklasse von `list` oder `str`, breite Ziffern in der Image-Kennung, ein freies occ-Argument, ein fremder Schaltername, `app_api:app:config:set`: alle abgelehnt. Liste und Tupel gelten gleich.
+
+**Stammt ein Teil einer Form aus einer Env-Datei?** Nein. Selbst nachgelesen: die Tabelle baut sich nur aus Konstanten der Datei (`EXAPP_CONTAINER`, `EXAPP_APP_ID`, `SCHALTER`, `EXAPP_PROGRAMM`, die Vorlagen). Die 22 Aufrufstellen stehen in Z. 1466, 1491, 1528, 1570, 1624, 1647, 1660, 1886, 1902, 1952, 2000, 2005, 2103, 2411, 2416, 2436, 2450, 2453, 2456, 2459, 2482, 2828. Was dort veränderlich ist, kommt aus der Instanztabelle (`instanz.nc`, `instanz.caddy`, `instanz.netz`, `reihenfolge()`), aus einer Docker-Antwort (Namen aus `docker ps` und aus den Mitgliedern des Netzes, die Image-Kennung) oder ist `str(ENV_BASIS)`. `klartext` wird nur in `aufruf` gelesen (Z. 2084, 2099, 2109, 2114, 2115, 2120), kein gelesener Wert wird Argument.
+
+**Ist jede Form so eng wie ihre Aufrufstelle?** In der Gestalt ja, mit zwei Einschränkungen:
+
+- Engste Form: die zwölf ohne Platz, etwa `docker-ps` und `exapp-anmeldung` (sieben Literale samt ganzem Programmtext).
+- Weiteste Formen: `docker-stop` und `docker-rufnamen` (Platz `eigen`: eines von drei Präfixen und dahinter bis zu 59 freie Zeichen aus Buchstaben, Ziffern, Punkt, Strich und Unterstrich) und `image-erstellt` (64 freie Hexziffern). Siehe N16.
+- Ein Platz der Arten `nc`, `caddy`, `reihe` und `netz` nimmt die Namen aller drei Instanzen, nicht nur die der Instanz des Laufs. Siehe N20.
+
+**Kann ein Env-Wert über einen offenen Platz in argv gelangen?** Unverändert und in den bekannten Formen nein, umgeformt ja. Ausgeführt (PROBE-G): Kennung und Passwort unverändert, die ersten 12 Zeichen des Passworts und seine base64url-Form am Platz `eigen` sind abgelehnt, ebenso die Hexform ganz und versetzt am Platz `image`. Durch gehen: die Kennung mit einem Punkt darin, in Großbuchstaben, rückwärts, das Passwort mit einem Punkt, als Hex mit Punkten, und am Platz `image` die Hexform rückwärts oder mit vertauschten Halbbytes. Kein Aufrufer im Rahmen baut so etwas, es braucht eigens geschriebenen Code.
+
+**Urteil zu `eigen`:** nötig, weil `docker stop` und die Rufnamen der Mitglieder Namen aus einer Docker-Antwort nehmen, und in der Gestalt so eng wie die Aufrufstelle. Die Herkunft "Docker-Antwort" prüft die Sperre aber nicht, sie prüft Muster und Präfix. Tragfähig für `m-n1`, weil dort nur Tabellennamen und Namen aus dem Netz der Instanz an diesen Platz kommen. Enger ginge es: nur Namen annehmen, die dieser Prozess in einer Docker-Antwort gesehen hat.
+
+**Urteil zu `basis`:** so eng wie möglich, Gleichheit mit der einen Konstante. Ausgeführt (PROBE-H): mit Schrägstrich am Ende, in anderer Schreibweise und mit dem echten Repo-Pfad abgelehnt. Kein Weg für einen Wert. Nur `scan` nutzt die Form.
+
+**occ:** jede Argumentfolge ist eine eigene Form (neun), kein offener Rest. Kein Weg.
+
+## 3. Frage 2: stdin und die Freigabe
+
+- Z. 1442: `stdin=None if eingabe is not None else subprocess.DEVNULL,`
+- Z. 1400 bis 1404: nur die Form mit `anmeldung` darf eine Eingabe tragen, und nur bei `freigabe is None or freigabe != exapp_instanz` nicht.
+- Z. 1997: `_EXAPP_FREIGABE = None` als erste Anweisung jeder Zielprüfung, Z. 2012 `_EXAPP_FREIGABE = instanz.name` als letzte.
+- Z. 1553: `_freigabe_verfaellt()` in `neuer_client`.
+- Z. 2076 bis 2081: fehlende Namen und ein nicht als JSON schreibbarer Auftrag werden vor der Zielprüfung gefragt.
+
+Meine Probe von damals, wiederholt (PROBE-B, ausgeführt): nc35 bestanden, Freigabe `nc35`; nc32 abgelehnt, Freigabe `None`; der Aufruf mit Anmeldung wird abgelehnt (`exapp-eingabe-ohne-zielpruefung`). Nach drei Anfragen über je einen neuen Client abgelehnt. Mit einer anderen genannten Instanz, ohne genannte Instanz und über die Hülle `docker` abgelehnt. Kein Aufruf mit Eingabe hat die Attrappe erreicht. Eine Ausnahme mitten in der Prüfung, auch eine Unterbrechung, lässt keine Freigabe stehen (Testlauf).
+
+Eine Eingabe für jede andere Form ist ein Abbruch, was immer sie trägt (Testlauf über alle 29 Formen). Die Anmeldeform ohne Eingabe läuft mit `DEVNULL` (PROBE-B3).
+
+Was bleibt, steht in N17: die Freigabe hat keine Zeitgrenze und verfällt nur am Bau eines Clients, nicht an einer Anfrage.
+
+## 4. Frage 3: die Funde der dritten Nachprüfung
+
+| Fund | Status | Fundstelle | Beleg |
+|---|---|---|---|
+| N10 Befehl als Zeichenkette | geschlossen | Z. 1229 bis 1239, Z. 1386 bis 1389 | PROBE-A wiederholt: Zeichenkette mit Geheimnis, mit Kennung und mit einem Befehl der Tabelle abgelehnt (`unterprozess-befehl-keine-liste-aus-text`), gestartet ist nur die Liste der Tabelle. Dazu der Testlauf von außen. |
+| N11 Freigabe | geschlossen in den gemessenen Wegen | Z. 1997, Z. 1401, Z. 1553, Z. 2076 bis 2081 | PROBE-B und B2 wiederholt, siehe Abschnitt 3. Rest: N17. |
+| N12 geteilter Wert | geschlossen für Befehle und Eingaben | Z. 1394 bis 1396, Z. 1403 bis 1404, Z. 1360 bis 1364 | PROBE-G wiederholt: an Stelle 6 auf zwei Argumente geteilt abgelehnt (`unterprozess-befehl-in-keiner-form`), mit Umbruch auf stdin eines fremden Befehls abgelehnt, auf stdin eines Befehls der Tabelle abgelehnt. Rest innerhalb eines Platzes: N16. |
+| N13 Verlust bei gleicher Anzahl | geschlossen | Z. 565 bis 593, Z. 651, Z. 662 bis 667 | PROBE-I, diesmal ausgeführt: ein Wert heraus, ein fremder hinein, Halt und Soll bleiben 24, die Prüfung ist blind, saubere Zeile zurückgehalten, Kindprozess abgelehnt, erneutes Laden bricht ab und heilt nichts. Rest: eine ersetzte Suchfunktion am Halt sieht das Siegel nicht (PROBE-I2), die Selbstauskunft nennt diese Grenze. |
+| N14 Kanarie | unverändert, wie dokumentiert | Sammlung des Laufs | kein Env-Wert, kein Weg im Ablauf von m-n1 gefunden |
+| N15 Teil 1 kurze Werte | unverändert offen, verschoben und verschärft | Z. 1332 bis 1346, Z. 1349 bis 1364 | siehe N18 |
+| N15 Teil 2 blind vor der ersten Zeile | geschlossen | Z. 1174 bis 1176, Z. 3105 bis 3107 | PROBE-C und PROBE-D wiederholt: Übernahme 4, kein Rohprotokoll, auch keine Kopfzeile; Unterbrechung im Festhalten endet mit Exit 4, die eine Ausgabezeile nennt den Grund. Rest: N19. |
+
+## 5. Frage 4: was der Umbau neu geöffnet hat
+
+### HINWEIS
+
+**N16. Die Plätze `eigen` und `image` prüfen die Gestalt, nicht die Herkunft, und die zweite Schicht sucht wörtlich.**
+- Z. 1297 bis 1298: `if art == "eigen":` `return wert.startswith(EIGENE_PRAEFIXE)`; Z. 1282 bis 1283 für `image`.
+- Z. 1355 bis 1364: gesucht wird der Wert ganz, nach seinen ersten 12 Zeichen, in den abgeleiteten Formen und zusammengefügt ohne Leerraum.
+- Weg (PROBE-G, ausgeführt): `docker stop nc35-<Wert mit einem Punkt darin>` erreicht die Attrappe, ebenso die Großschreibung, die Umkehrung, Hex mit Punkten und am Platz `image` die umgekehrte Hexform. Sieben solche Befehle gingen durch.
+- Die Selbstauskunft nennt den Trenner. Sie sagt aber auch "kein Platz der Tabelle nimmt freien Text" (Zeile 253) und nennt als Herkunft "eine Docker-Antwort in strenger Form" (Zeile 235). Beides verspricht mehr, als die Sperre prüfen kann.
+- Kein Weg im Ablauf von m-n1 gefunden: an diese Plätze kommen dort nur Namen der Tabelle, Namen der Mitglieder des Netzes und die Image-Kennung aus der Docker-Antwort.
+
+**N17. Die Freigabe hat keine Zeitgrenze und verfällt am Bau eines Clients, nicht an einer Anfrage.**
+- Weg (PROBE-B3, ausgeführt): ein Client, der vor der Zielprüfung gebaut wurde, sendet danach eine Anfrage, der Aufruf mit Anmeldung geht trotzdem durch. Nach einer Unterbrechung zwischen bestandener Prüfung und Aufruf steht die Freigabe weiter auf `nc35`, ein späterer Aufruf geht durch.
+- Kein Weg im Ablauf von m-n1 gefunden: der Rahmen baut für jede Anfrage einen neuen Client (Z. 1601, Z. 2132), und nach einer Ausnahme in `aufruf` verbraucht der nächste Docker-Aufruf des Aufräumens die Freigabe.
+
+**N18. Die Literalprüfung des Laders kann den ersten Lauf beenden, bevor etwas geschieht. Ein Leck ist sie nicht.**
+- Z. 1343 bis 1346: `if any(alle_treffer(teil, nur_geheim=True) for teil in feste_befehlsteile()):` setzt die Sperre, dann `raise Abbruch("geheimnis-steht-in-einem-festen-befehl")`.
+- Richtung Leck: nein. Ein Literal steht in argv, was immer die Env-Datei sagt. Der Abbruch trägt weder den Wert noch den Namen der Variablen noch das Literal. Er sagt nur, dass irgendein Wert unter einem Geheimnisnamen oder unter einem unbekannten Namen in irgendeinem der 58 Literale vorkommt. Das ist ein Ja oder Nein, schwächer als das längst vorhandene `blockiert_wegen`. Danach startet nichts mehr, und der Lader gibt keine Umgebung heraus (Testlauf, PROBE-L2).
+- Richtung Abbruch, gemessen ohne Env-Datei (PROBE-L, ausgeführt): 58 Literale, 2288 Zeichen. Von 87 Alltagswerten träfen unter einem geheimen oder unbekannten Namen 42, darunter die Ziffern 0, 2, 3, 4, 6, 8, die Zahlen 80, 400, 64, 60 und Wörter wie admin, user, http, docker, status, data, app, secret, token, key, json. Nicht träfen unter anderem 1, 5, 7, 9, true, false, 8082, caddy, test, root, password, localhost. Von 2000 zufälligen Werten mit 64 Hexziffern traf keiner, von 2000 mit 8 Hexziffern keiner. Unter einem bekannten Namen ohne Geheimniswort trifft nichts, dort wird nicht gesucht.
+- Wahrscheinlichkeit für den ersten echten Lauf: gering, wenn die Env-Datei so ist, wie `scripts/bootstrap_exapp.sh` sie schreibt. Das Skript schreibt 19 Namen (Z. 1449 bis 1486), alle stehen in `BEKANNTE_NAMEN`, also gibt es keinen unbekannten Namen. Die Werte unter Geheimnisnamen sind zwei App-Passwörter von Nextcloud, zwei Kontopasswörter (ohne Angabe die Vorgaben aus Z. 121 bis 122, je über zehn Zeichen mit Bindestrichen), der Name der privaten Datei (Z. 1382 bis 1383, ein festes Wort mit Bindestrich und Zufallsteil) und zwei Werte aus `openssl rand -hex 32`. Ausgeführt (PROBE-L3): mit diesen 19 Namen und erfundenen Werten derselben Form lädt der Rahmen, und der Trockenlauf von `m-n1` endet mit 0, 33 gehaltene Werte, vier Eingaben in den Container, kein Abbruch. Das belegt die Form, nicht die echte Datei: ist sie von Hand geändert, gilt es nicht.
+- Was gegenüber der Fassung der dritten Nachprüfung strenger ist: der Abbruch kommt beim Laden, auch wenn das Kommando die betroffene Form gar nicht benutzt (das Wort admin steht nur in einer Form von `endzustand`), und er gilt für den Rest des Prozesses.
+- Dazu zwei weitere Stellen ohne Anfrage: ein Mitglied im Netz der Instanz, das kein eigener Container ist (Z. 1968 bis 1969), und ein Env-Wert, der am Inhalt eines Platzes vorkommt (Z. 1355 bis 1359). Aus `compose.nc35.yml` gelesen, nicht von Docker: alle fünf Dienste tragen einen Containernamen mit dem Präfix der Instanz (Z. 42, 57, 78, 103, 127).
+- Keine dieser Stellen darf durch Lockerung behoben werden.
+
+**N19. Ein blinder Lauf, der mit SystemExit endet, behält dessen Code.**
+- Z. 3098 bis 3099: `except SystemExit:` `raise` geht an `_ausgang` vorbei.
+- Ausgeführt (PROBE-D2): blind, Ausgang `SystemExit(7)`, kein Rohprotokoll, keine Zeile. Geschrieben wird also auch hier nichts, nur der Code ist nicht 4.
+- Kein Weg im Ablauf von m-n1 gefunden: nach dem Laden wirft im Rahmen nichts ein SystemExit.
+
+**N20. Ein blinder Prozess liest die Env-Datei trotzdem, und eine abgelehnte Zeile lässt gelesene Werte ungehalten zurück.**
+- Z. 1040 liest, Z. 1046 legt ab, erst Z. 1050 fragt über `pruefe_feste_befehle` (Z. 1341 bis 1342), ob die Prüfung blind ist.
+- Ausgeführt (PROBE-M): im blinden Prozess bricht das Laden mit `geheimnispruefung-blind` ab, 24 Werte sind dabei im Halt abgelegt, das Geheimnis ist gehalten, eine Zeile mit dem Wert wird zurückgehalten, eine Umgebung gibt es nicht. Das ist kein halb geladener Zustand, aus dem etwas hinaus könnte.
+- Der andere Fall ist älter und unverändert: lehnt `_lies_zeilen` eine Zeile ab (hier Zeile 16), sind die Werte davor gelesen, aber nicht gehalten, die Prüfung ist nicht blind, und ein Text mit einem dieser Werte ginge durch `sicherer_text`. Niemand hält dann einen dieser Werte, eine `Umgebung` entsteht erst in Z. 1054. Die erste Selbstauskunft nannte das (EIGEN-OFFEN zehntens), die neue Liste nicht mehr.
+- Kein Weg im Ablauf von m-n1 gefunden. Änderung: die Frage nach der Blindheit als erste Anweisung des Laders, und bei einer abgelehnten Zeile das Gelesene erst halten oder die Prüfung blind stellen.
+
+**N21. Ein Platz nimmt die Namen aller Instanzen der Tabelle.**
+- Z. 1291 bis 1296. Ausgeführt (PROBE-H): `docker start nc-mcp-exapp-nc` und occ im Container einer anderen Instanz passieren die Sperre, obwohl `kommando_start` diese Instanz ablehnt.
+- Das berührt keinen Env-Wert. Es heißt nur: die Sperre ist nicht der Hüter von Abschnitt E, das bleiben die Kommandos.
+
+**N22. Der Quelltext-Test sieht Aufrufe mit bloßem Namen in Funktionen der obersten Ebene.**
+- Ausgeführt (PROBE-Q, am Syntaxbaum einer Kopie im Speicher): heute 22 Stellen, gleich meiner eigenen Suche. Eine neue Funktion wird gesehen, eine Methode einer Klasse, ein Aufruf über einen zweiten Namen für `lauf` und ein Aufruf auf Modulebene nicht.
+- Was eine Variable einer Aufrufstelle sein kann, steht als Liste in der Testdatei (Z. 3553 bis 3562), der Test folgt keinem Datenfluss. Dass kein Teil aus einer Env-Datei stammt, belegt er also nicht, das habe ich gelesen.
+- Zur Laufzeit ändert das nichts: jeder Aufruf geht durch die Sperre, ein Befehl ohne Form endet als Abbruch.
+
+## 6. Frage 5: Tests als Belege
+
+"Kind" heißt wie zuvor: der Interpreter des Testlaufs mit der Treiberdatei, von außen beobachtet, darin steht ein Zähler an der Stelle von `subprocess.run`.
+
+| Test (Zeile) | Was er wirklich zeigt |
+|---|---|
+| `test_positivliste_hat_fuer_jede_form_ein_beispiel_und_keine_form_doppelt` (3423) | 30 verschiedene Namen, je ein in der Testdatei ausgeschriebenes Beispiel, Lage und Art jedes Platzes, genau eine Anmeldeform, die Tabelle ist ein Tupel aus unveränderlichen Einträgen. |
+| `test_positivliste_jede_form_laesst_genau_ihren_befehl_durch` (3449) | Im Testprozess, echte Sperre, 30 Fälle. Das Beispiel trifft genau seine Form. Neun Nachbarn je Form und je Platz die falschen Füllungen treffen keine. Vier andere Typen sind kein Befehl. Dass der Platz `eigen` jeden Namen mit Präfix nimmt, zeigt er nicht, das ist gewollt. |
+| `test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein` (3550) | Für die heutige Datei: jede der 22 Aufrufstellen trifft eine Form, jede Form hat eine Aufrufstelle, und nur `lauf` und `sperre_sagt` rufen die Sperre. Grenzen: N22. |
+| `test_positivliste_grenze_der_alten_ausnahme_ist_abgelehnt` (3616) | Die von mir gemessene Grenze: ein Wert, der einer Konstante gleicht, als `-u <wert>` und an zwei weiteren Stellen, ist ohne Form. Belegt, was der Name sagt. |
+| `test_positivliste_geheimnis_in_einem_festen_befehl_beendet_das_laden_und_sperrt_alles` (3646) | Vier Wörter, erst unter einem Namen ohne Geheimniswort (lädt, Befehle laufen), dann unter einem Geheimnisnamen (Abbruch, vier Befehle gesperrt, `m-n1` endet mit 2 ohne Anfrage). |
+| `test_positivliste_was_an_einem_platz_steht_wird_gegen_jeden_env_wert_geprueft` (3689) | Wert im Namen eines Tabellencontainers, Geheimnis in der Gestalt einer Image-Kennung ganz und nach 12 Zeichen, die vier Abbruchwörter der zweiten Schicht. Die Grenze mit Trenner hält er ausdrücklich als durchgelassen fest. |
+| `test_positivliste_nur_die_anmeldung_bekommt_eine_eingabe` (3730) | 29 Formen mal drei Eingaben abgelehnt. Am Aufruf abgelesen: `stdin` ist `DEVNULL` ohne Eingabe und `None` mit Eingabe. |
+| `test_positivliste_befehl_ausserhalb_der_tabelle_startet_von_aussen_gesehen_nichts` (3757) | Kind. Vier Befehle außerhalb der Tabelle und eine Eingabe erreichen den Zähler nicht, der Befehl der Tabelle erreicht ihn einmal. Der Zähler zählt also. |
+| `test_n10_...` (3800, 3826, 3837, 3849, 3895) | 13 Nichtlisten abgelehnt, Liste und Tupel laufen, drei falsche Eingabetypen abgelehnt, am Quelltext ein Start ohne `shell` und ohne `**`. Der letzte als Kind: die Zeichenkette mit und ohne Wert erreicht den Zähler nicht. |
+| `test_n11_...` (3913, 3969, 3986, 4011) | Mein Weg nc35 dann nc32, vier Störungen mitten in der Prüfung, eine Unterbrechung, ein neuer Client, fünf falsch genannte Instanzen, vier Fehler vor der Zielprüfung. Den Client von vor der Prüfung und die fehlende Zeitgrenze zeigen sie nicht (N17). |
+| `test_n12_geteilter_wert_hat_keinen_weg_in_einen_kindprozess` (4045) | Vier Werte, drei Stellen, drei Befehle und drei Trenner auf stdin: ohne Form oder ohne Anmeldung. |
+| `test_n13_...` (4088, 4121) | Fünf Eingriffe bei gleicher Anzahl machen blind, erneutes Laden heilt nicht. Das Siegel ist mit einem Schlüssel je Prozess gebildet und wird nur in zwei Funktionen und im Modul angefasst. |
+| `test_n15_blinder_lauf_endet_einheitlich_mit_4_und_schreibt_nichts` (4176) | Sechs Fälle über echtes `main`. SystemExit ist nicht dabei (N19). |
+| `test_unterbrechung_mitten_im_festhalten_...` (4222) | Mein Fund von damals, über echtes `main` festgehalten. |
+
+Die Mutationen, die einen alten Zustand herstellen sollen (`mutationen.py`, Ergebnis nur gelesen, nicht wiederholt):
+
+- `n10-zustand-vor-n10` (Z. 1934): nimmt Typprüfung und Tabelle weg. Die Zeichenkette geht durch, von außen steht `ZEICHENKETTE durchgelassen` und `MIT-WERT durchgelassen`. Richtiger Grund. Drei der 13 Fälle im Testprozess sind aus einem Nebeneffekt rot (TypeError und IndexError bei Pfadobjekt, Generator und leerer Liste).
+- `n2-zustand-vor-n2` (Z. 1706): stellt das Kennzeichen des alten Zustands her, ein Befehl mit dem Containernamen vorn liest eine Eingabe ohne Zielprüfung, roter Grund in sechs Fällen `DID NOT RAISE`, in drei Fällen fehlt im Kind die Ablehnung des Befehls mit dem Wert als Argument (dass er dort durchgeht, ist aus dem Text der Mutation hergeleitet). Es ist aber nicht der alte Zustand im Ganzen: in argv wird dann gar nichts mehr geprüft (früher Geheimnisnamen), und eine Eingabe für andere Befehle bleibt ganz verboten (früher geprüft). Der zehnte rote Fall (`als-root`) ist nur ein anderes Abbruchwort, die Ergebniszeile sagt `rot=10 erwartet_rot=9`.
+- `n11-zielpruefung-nimmt-aeltere-freigabe-nicht-weg`, `n11-anfrage-laesst-die-freigabe-stehen`, `n11-freigabe-ohne-instanz` (Z. 1985, 2000, 2012): je genau die eine Zeile zurückgenommen. Treu.
+- `n13-blind-nur-an-der-anzahl` (Z. 2041): treu, roter Grund `pruefung_blind` falsch und Exit 51 im Kind.
+- `n15-zustand-vor-n15` (Z. 2067): treu, roter Grund `assert 3 == 4`, beim scan `2 == 4`. Der Fall nach gestuften Zeilen bleibt grün, das war schon vorher 4.
+- Zählung: Kopfzeile mit den zwei Prüfsummen dieses Stands, 204 Zeilen MUTATION, 621 Zeilen ROT, keine Abweichung, Schlusszeile `ABDECKUNG tests=340 rot_gesehen=340 ohne_rot=0 mutationen=204 abweichungen=0 rahmen_unveraendert=ja`.
+
+## 7. Sicherheit des Testlaufs und eigener Testlauf
+
+Vor dem Lauf am Code geprüft: die autouse-Fixture ist bis auf zwei Zeilen dieselbe wie in der dritten Nachprüfung (Z. 549 und Z. 551 setzen Siegel und Literalsperre zurück), der Treiber der Kindprozesse lädt weiter nur aus einem Ordner mit Markendatei (Z. 846 bis 848) und ersetzt `subprocess.run` durch einen Zähler (Z. 858). Kein Test fasst eine echte Env-Datei, das Netz oder Docker an.
+
+Befehl, im Ordner `C:/Users/Student/nextcloud-mcp-connector`, wörtlich wie zuletzt:
+
+`env -u MESSRAHMEN_PRUEFLING PYTHONDONTWRITEBYTECODE=1 timeout 900 uv run --no-sync pytest -p no:xdist -p no:cacheprovider -q "C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43/test_messrahmen.py"`
+
+Ergebnis: **340 passed, 1 warning in 20.15s, Exit-Code 0.** Die Warnung kommt aus dem anyio-Plugin. Ausgabe in `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review4/pytest-review4.txt`, Exit-Code getrennt in `pytest-review4.exit`, Zeiten in `pytest-review4.zeit` im selben Ordner.
+
+## 8. Eigene Proben
+
+Datei `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review4/test_review4_proben.py`, 16 Fälle, mit demselben Befehl gestartet, dieselbe Umlenkung über die autouse-Fixture der Testdatei, nur erfundene Werte. **16 passed, Exit-Code 0** (`proben-pytest.txt`, `proben-pytest.exit`). Die 18 Ergebniszeilen stehen ungekürzt in `proben-ergebnis.txt` im selben Ordner. "durchgelassen" heißt: an die Attrappe für `subprocess.run` übergeben, kein echter Prozess. Die tragenden Zeilen, gekürzt um Wiederholungen:
+
+- `PROBE-A zeichenkette_geheimnis=abgelehnt:unterprozess-befehl-keine-liste-aus-text zeichenkette_kennung=abgelehnt:... zeichenkette_mit_befehl_der_tabelle=abgelehnt:... liste_der_tabelle=durchgelassen gestartet=1`
+- `PROBE-B freigabe_nach_nc35=nc35 zweite_pruefung=abgelehnt:produktionsweg-fuer-nc32-ohne-belegtes-ziel freigabe_danach=None aufruf_mit_anmeldung=abgelehnt:exapp-eingabe-ohne-zielpruefung PROBE-B2 nach_drei_anfragen=abgelehnt:... andere_instanz_genannt=abgelehnt:... keine_instanz_genannt=abgelehnt:... ueber_docker_huelle=abgelehnt:... mit_eingabe_gestartet=0`
+- `PROBE-B3 anfrage_ueber_vorher_gebauten_client_dann_aufruf=durchgelassen freigabe_nach_unterbrechung_zwischen_pruefung_und_aufruf=nc35 aufruf_danach=durchgelassen anmeldeform_ohne_eingabe=durchgelassen stdin_dabei_devnull=True`
+- `PROBE-G geteilt_an_stelle_6=abgelehnt:unterprozess-befehl-in-keiner-form eingabe_mit_umbruch_fremder_befehl=abgelehnt:unterprozess-befehl-in-keiner-form eingabe_mit_umbruch_befehl_der_tabelle=abgelehnt:unterprozess-eingabe-fuer-befehl-ohne-anmeldung eigen_kennung_unveraendert=abgelehnt:unterprozess-argument-traegt-env-wert eigen_kennung_mit_punkt=durchgelassen eigen_kennung_gross=durchgelassen eigen_kennung_rueckwaerts=durchgelassen eigen_passwort_unveraendert=abgelehnt:unterprozess-argument-traegt-geheimnis eigen_passwort_anfang_zwoelf=abgelehnt:... eigen_passwort_mit_punkt=durchgelassen eigen_passwort_base64url=abgelehnt:... eigen_passwort_hex_mit_punkten=durchgelassen image_hex=abgelehnt:... image_hex_versetzt=abgelehnt:... image_hex_rueckwaerts=durchgelassen image_hex_halbbytes_getauscht=durchgelassen an_die_attrappe_uebergeben=7`
+- `PROBE-I vorher_halt_soll_blind=(24, 24, False) nach_tausch_halt_soll_blind=(24, 24, True) saubere_zeile=True kindprozess=abgelehnt:geheimnispruefung-blind erneutes_laden=abbruch:geheimnispruefung-blind blind_danach=True gestartet=0`
+- `PROBE-I2 treffer_vorher=True suchfunktion_am_halt_ersetzt_blind=False treffer_danach=False umgebung_lebt=True`
+- `PROBE-C blind=True gestuft=0 abschliessen=4 rohprotokoll_da=False`
+- `PROBE-D exit=4 halt_soll_blind=(4, 0, True) rohprotokoll_da=False zeilen=['AUSGABE zurueckgehalten grund=pruefung-blind'] kindprozesse=0 anfragen=0 werte_in_ausgaben=0 erneutes_laden=abbruch:geheimnispruefung-blind danach_halt_soll_blind=(24, 20, True)`
+- `PROBE-D2 blind=True ausgang=SystemExit(7) rohprotokoll_da=False zeilen=[]`
+- `PROBE-L literale=58 zeichen=2288 kandidaten=87 abbruch_unter_unbekanntem_oder_geheimem_namen=42 abbruch_unter_bekanntem_namen_ohne_geheimniswort=0 zufall_hex64_treffer=0/2000 zufall_hex8_treffer=0/2000`
+- `PROBE-L2`: ein Wort der Tabelle unter einem Namen ohne Geheimniswort lädt, der occ-Befehl mit diesem Wort als Literal läuft, derselbe Wert an einem Platz ist abgelehnt; dasselbe Wort unter einem Geheimnisnamen bricht das Laden ab und sperrt alles; ein Wort der Tabelle unter dem Namen der privaten Datei ebenso; unbekannte Namen mit den Werten 1, true und nc35 laden.
+- `PROBE-L3 bruchstuecke_in_literalen=[] trockenlauf_m_n1_exit=0 env_werte_im_lauf=33 abbruch_im_protokoll=False erwartung_erfuellt=True zurueckgehalten=False eingaben_in_den_container=4`
+- `PROBE-M abgelehnte_zeile:laden=abbruch:env-zeile-16-wert-nicht-woertlich-lesbar halt_soll_blind_treffer_zeile_geht_durch=(0, 0, False, False, True) blinder_prozess:laden=abbruch:geheimnispruefung-blind dabei_im_halt_abgelegt_und_secret_gehalten=(24, True) zeile_mit_wert=True`
+- `PROBE-Q aufrufstellen_heute=22 neue_funktion_gesehen=1 neue_methode_einer_klasse_gesehen=0 aufruf_ueber_alias_gesehen=0 aufruf_auf_modulebene_gesehen=0`
+- `PROBE-H`: 21 Fälle zu Typen und Plätzen, Ergebnis in Abschnitt 2 und N21.
+
+Im Ordner p43 ist durch beide Läufe keine Datei entstanden oder geändert: das Verzeichnislisting mit vollen Zeitstempeln vor und nach den Läufen ist gleich (`p43-listing-vorher.txt`, `p43-listing-nachher.txt`).
+
+## 9. Selbstauskunft und Regeltext
+
+Wo der Block NACHHAERTUNG-2 nicht stimmt oder mehr sagt, als der Code hält:
+
+1. Zeile 235, "Herkunft eines Platzes ist die Instanztabelle ... oder eine Docker-Antwort in strenger Form": für `eigen` und `image` prüft die Sperre Gestalt und Präfix, keine Herkunft (N16). Zeile 280, neuntens, nennt das nur für den Fall, dass jemand Docker beherrscht; es gilt für jeden Aufrufer im Prozess und auch für `image`.
+2. Zeile 253, "kein Platz der Tabelle nimmt freien Text": der Platz `eigen` nimmt bis zu 59 freie Zeichen, der Platz `image` 64 freie Hexziffern (N16, ausgeführt).
+3. Zeilen 256, 273 und 278, "einheitlich", "in jedem Fall", "immer" Exit 4: nicht bei SystemExit (N19, ausgeführt). Nichts geschrieben wird auch dort.
+4. Zeile 249 und Z. 1214 bis 1219 im Rahmen, Prüfung und Aufruf stünden nebeneinander: die Freigabe verfällt am Bau eines Clients, nicht an einer Anfrage, und sie hat keine Zeitgrenze (N17, ausgeführt). Der Satz "jeder HTTP-Client, den der Rahmen baut" ist wörtlich richtig.
+5. Zeile 280, die Liste EIGEN-OFFEN: der frühere zehnte Punkt (abgelehnte Env-Zeile, Werte davor ungehalten) ist ohne Schließung entfallen, der Code ist dort unverändert (N20, ausgeführt).
+6. `mutationen.py` Z. 1703, "The state before N2, really": das Kennzeichen ja, der Zustand im Ganzen nein, siehe Abschnitt 6.
+
+Alles andere, was die Zeilen 235 bis 280 zur Positivliste und zu N10 bis N15 behaupten, habe ich an den genannten Zeilen gefunden: 30 Formen, 22 Aufrufstellen, Z. 1223, 1229, 1243, 1280, 1302, 1332, 1349, 1367, 1401, 1442, 1745, 1969, 1981, 2076, 565, 643, 3105, dazu 340 Tests und 204 Mutationen. Die Zeile N15-TEIL-1 (271) beschreibt die Verschärfung durch die Literalprüfung ehrlich.
+
+Deckt der vorgeschlagene Regeltext (Zeile 235), was der Code tut? Im Kern ja, an drei Stellen verspricht er mehr oder lässt die Folge unausgesprochen:
+
+- "Docker-Antwort in strenger Form": richtig wäre "ein Text in der Gestalt eines eigenen Containernamens oder einer Image-Kennung; die Herkunft prüft die Sperre nicht".
+- "wird ohne Ausnahme gegen jeden gehaltenen Env-Wert geprüft": richtig mit dem Zusatz "wörtlich, nach den ersten 12 Zeichen und in den bekannten Formen; ein umgeformter Wert wird nicht erkannt".
+- "Literale sind Programmtext und werden beim Lauf nicht durchsucht": die Folge gehört ausgeschrieben, weil sie die Abweichung von D-43-07 (d) ist, um die es dem Owner ging: "Ein Wert ohne Geheimnisnamen, der in einem Literal vorkommt, steht deshalb in argv, etwa die App-Kennung im Containernamen. Jedes Argument legt allein der Quelltext fest."
+- Die Sätze zu stdin, zur Anmeldeform, zur Instanz und zu dem, was die Positivliste nicht leistet, decken den Code.
+
+## 10. Nicht geprüft, und eigene Zugriffe
+
+Nicht geprüft:
+
+- Inhalt der Env-Dateien. Die Aussage zur Wahrscheinlichkeit in N18 stützt sich auf das Bootstrap-Skript und auf erfundene Werte gleicher Form.
+- Verhalten gegen echtes Docker und eine echte Instanz, jede Ausgabeform von Docker, die wirklichen Mitglieder des Netzes.
+- Welches Programm der Wirt hinter den Namen `docker`, `git` und `powershell` startet. Die Formen binden den Namen, nicht die Datei.
+- Der Mutationslauf selbst, `erwartet_rot` ist die Vorgabe des Änderers.
+- N3 bis N9 und BEFUND 43-01-06.
+- Threads in einem importierenden Programm.
+
+Gelesen: `messrahmen.py` Z. 96 bis 136, 424 bis 452, 536 bis 748, 1016 bis 1066, 1160 bis 1560, 1600 bis 1676, 1716 bis 1834, 1865 bis 2148, 2201 bis 2240, 2278 bis 2362, 3034 bis 3111, der diff gegen `messrahmen.stand-review3.py` und die Gliederung; `test_messrahmen.py` Z. 3290 bis 4257, die geänderten Stellen von Fixture und Treiber, Z. 836 bis 862 und 966 bis 990; `mutationen.py` die Bausteine ab Z. 100 und Z. 934 bis 952, 1050 bis 1072, 1700 bis 1775, 1925 bis 2100; `mutationen-ergebnis.txt` Kopf, Ende, Zählung und die Zeilen der genannten Mutationen; `raw/43-ablauf.txt` Z. 235 bis 292; `scripts/bootstrap_exapp.sh` Z. 116 bis 124, 136 bis 198, 220 bis 232, 1374 bis 1402, 1436 bis 1492; aus `compose.nc35.yml` die Dienste und Containernamen. Keine git-Befehle.
+
+Geschrieben: diese Datei. Im Ordner `p43-review4` neben p43: `pytest-review4.txt`, `pytest-review4.exit`, `pytest-review4.zeit`, `test_review4_proben.py`, `proben-pytest.txt`, `proben-pytest.exit`, `proben-ergebnis.txt`, zwei Verzeichnislistings. Nichts im Ordner p43, nichts committet.
+
+Die Grenzen sind diesmal ohne Abweichung eingehalten.
