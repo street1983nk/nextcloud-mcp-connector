@@ -1,0 +1,6 @@
+# Freigaben Phase 43
+FREIGABE arbeitsbaum-main antwort=auf-main-arbeiten-use_worktrees-false datum=2026-12-22
+FREIGABE commits-auf-main antwort=ja-allow_default_branch_commits-setzen datum=2026-12-22
+FREIGABE nc35-neuaufbau antwort=neu-anlegen-compose-up-und-bootstrap datum=2026-12-22
+FREIGABE env-dateien antwort=messprogramm-liest-env-datei-selbst-ueber-parameter-D-43-07 datum=2026-12-22
+FREIGABE main-divergenz antwort=rebase-nachtraeglich-gebilligt-nicht-vorab-freigegeben datum=2026-12-22 beleg=range-diff-vier-commits-gleich-planungsdateien-ohne-unterschied-nichts-gepusht
