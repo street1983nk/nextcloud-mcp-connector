@@ -59,7 +59,14 @@ UNLESBAR = (
     "    except (KeyError, TypeError, ValueError, AttributeError):\n"
     '        raise Abbruch("produktionsweg-antwort-unlesbar") from None\n'
 )
-CLIENT = "    return httpx.Client(timeout=zeit, trust_env=False, follow_redirects=False)\n"
+CLIENT = (
+    "    return httpx.Client(\n"
+    "        timeout=zeit,\n"
+    "        trust_env=False,\n"
+    "        follow_redirects=False,\n"
+    '        event_hooks={"request": [_vor_dem_senden]},\n'
+    "    )\n"
+)
 ROT_REGEL = '        return bool(self.geheim) or self.kopfname > 0 or self.kodierung != "utf8"\n'
 PFAD_SPERRE = (
     '    if not pfad.startswith("/"):\n        raise Abbruch("aufruf-pfad-ohne-schraegstrich")\n'
@@ -133,9 +140,29 @@ TABELLE_BEFRAGT = (
     '        raise Abbruch("unterprozess-befehl-in-keiner-form")\n'
 )
 TABELLE_NICHT_BEFRAGT = '    gestalt = befehlsform(befehl) or Befehlsform("offen", tuple(befehl))\n'
+#: Everything the guard asks of a release: that it stands and is the one the call presents,
+#: that it is for the instance of the run, and that it is young enough.
 FREIGABE_VERLANGT = (
-    "        if freigabe is None or freigabe != exapp_instanz:\n"
+    "        if freigabe is None or exapp_freigabe is not freigabe:\n"
     '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n'
+    "        if freigabe.instanz != _LAUF_INSTANZ:\n"
+    '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n'
+    "        if not 0.0 <= time.monotonic() - freigabe.zeit <= FREIGABE_SEKUNDEN:\n"
+    '            raise Abbruch("exapp-freigabe-abgelaufen")\n'
+)
+#: The two controls of ``m-n1`` stand in ``m-n8`` as well; this is the line in front of
+#: them in ``m-n1`` alone, so a mutation can take the one of ``m-n1``.
+VOR_DEN_KONTROLLEN = (
+    '    if "produktion" in wege and (instanz.exapp_ziel is None or instanz.netz is None):\n'
+    '        raise Abbruch(f"produktionsweg-fuer-{instanz.name}-ohne-belegtes-ziel")\n'
+)
+KONTROLLE_GEHEIMNIS = (
+    "    if not kontrolle_geheimnis(protokoll, rahmen):\n"
+    '        raise Abbruch("geheimnispruefung-kontrolle-versagt")\n'
+)
+KONTROLLE_AUSGAENGE = (
+    "    if not kontrolle_ausgaenge(protokoll):\n"
+    '        raise Abbruch("ausgaenge-kontrolle-versagt")\n'
 )
 TYP_VERLANGT = (
     "    if not _ist_befehlsliste(befehl):\n"
@@ -160,11 +187,68 @@ FORMEN_MIT_PLATZ = [
     "[impersonation-log]",
     "[occ-",
     "[git-verfolgte-dateien]",
+    "[sabre-composer-lock]",
     "[exapp-gesundheit]",
     "[exapp-start]",
     "[exapp-stop]",
     "[exapp-rufnamen]",
 ]
+
+N13_HALT = "test_n13_halten_im_blinden_zustand_heilt_nichts"
+
+# The controls of the fourth independent reading (N16 to N22) and of the round after it.
+N19_EXIT = "test_n19_blinder_lauf_endet_auch_mit_systemexit_mit_4"
+N19_IMPORT = "test_n19_blind_gilt_auch_fuer_argparse_und_fuer_ein_importierendes_programm"
+N20_ZEILE = "test_n20_abgelehnte_zeile_haelt_alles_gelesene_und_sperrt_den_prozess"
+N20_LAUF = "test_n20_lauf_mit_abgelehnter_zeile_nennt_die_zeile_und_gibt_keinen_wert_heraus"
+N20_TEXT = "test_n20_datei_die_kein_text_ist_sperrt_den_prozess"
+N20_FEHLT = "test_n20_fehlende_datei_sperrt_nichts_und_blinder_prozess_liest_keine_datei"
+N20_VOR = "test_n20_wert_ist_gehalten_bevor_die_naechste_zeile_gelesen_wird"
+N17_CLIENT = "test_n17_vorher_gebauter_client_sendet_danach_und_die_freigabe_ist_weg"
+N17_ZEIT = "test_n17_freigabe_hat_eine_zeitgrenze_auf_der_monotonen_uhr"
+N17_UNTERBRECHUNG = (
+    "test_n17_unterbrechung_zwischen_pruefung_und_aufruf_laesst_keine_freigabe_stehen"
+)
+N17_EINMAL = (
+    "test_n17_freigabe_ist_fuer_genau_einen_aufruf_und_keine_pruefung_ohne_aufrufer_gilt_weiter"
+)
+SENDET_NICHT = "test_blinder_oder_gesperrter_prozess_sendet_keine_anfrage"
+N16_PROBE = "test_n16_umgeformter_env_wert_hat_keinen_weg_an_einen_offenen_platz"
+N16_REGISTER = "test_n16_platz_nimmt_nur_was_docker_in_diesem_lauf_genannt_hat"
+N16_BLEIBT = "test_n16_was_bleibt_wer_docker_beherrscht_bestimmt_das_register"
+N21_PLATZ = "test_n21_platz_nimmt_nur_namen_der_instanz_des_laufs"
+N21_BINDUNG = "test_n21_ein_prozess_ist_an_genau_eine_instanz_gebunden"
+N21_STOP = "test_n21_stop_haelt_nur_die_container_der_eigenen_instanz_an"
+N21_ZIEL = "test_n21_zielpruefung_freigabe_und_netz_gehoeren_zur_instanz_des_laufs"
+A7_AUFRUF = "test_a7_aufruf_nimmt_ausser_der_anmeldung_keinen_env_wert_an"
+A7_DARF = "test_a7_was_ein_aufruf_tragen_darf_geht_weiter_durch"
+A7_FELD = "test_a7_aufrufer_nennt_kein_anmeldefeld_und_nur_text"
+A7_DRAHT = "test_a7_jeder_client_des_rahmens_prueft_die_anfrage_vor_dem_senden"
+A7_LOGIN = "test_a7_login_und_kennung_im_pfad_gehen_auf_dem_draht_durch_und_ohne_bindung_nichts"
+B7_TEILT = "test_b7_strom_haelt_einen_wert_zurueck_den_ein_umbruch_teilt"
+B7_SAUBER = "test_b7_strom_laesst_saubere_zeilen_durch_und_bleibt_nicht_haengen"
+C7_SCHEMA = "test_c7_auftrag_hat_ein_festes_schema_und_ein_geheimnis_nur_im_feld_passwort"
+C7_SELBST = "test_c7_was_der_rahmen_selbst_schickt_passt_in_das_schema"
+S9_BENANNT = "test_s9_benannte_zeile_ist_nicht_rot_und_jede_andere_bleibt_es"
+S9_LISTE_ROT = "test_s9_eintrag_ohne_treffer_oder_ausserhalb_des_phasenordners_macht_den_scan_rot"
+S9_NENNUNG = "test_s9_ausnahme_gilt_nur_fuer_die_blosse_nennung"
+S9_GEHEIM = "test_s9_geheimnis_bleibt_ohne_jede_ausnahme_rot"
+S9_ABBRUCH = "test_s9_liste_mit_falscher_zeile_ist_ein_abbruch"
+S9_ORT = "test_s9_liste_steht_an_einem_festen_ort_und_die_summe_ist_festgelegt"
+MN8_TROCKEN = "test_m_n8_trockenlauf_auf_nc35_schreibt_die_zeilen_des_plans"
+MN8_FAELLE = "test_m_n8_meldet_abweichungen_und_liest_fremde_antworten_nur_in_ihrer_form"
+MN8_NC32 = "test_m_n8_auf_nc32_ohne_exapp_laeuft_mit_dem_app_passwort_allein"
+MN8_APPAPI = "test_m_n8_ohne_app_secret_gibt_es_keine_anmeldung_ueber_appapi"
+N4_NC32_TRAEGT = "test_n4_netzpruefung_traegt_fuer_nc32_nur_wenn_der_aufbau_die_tabelle_trifft"
+N22_ORT = "test_n22_startnamen_stehen_im_quelltext_nur_an_bekannten_stellen"
+N22_UMWEG = "test_n22_kontrolle_sieht_jeden_umweg_zu_einem_kindprozess"
+KONTROLLE_NEU = "test_kontrolle_im_lauf_versagt_wenn_eine_neue_sperre_fehlt"
+ENDE_DER_DATEI = 'if __name__ == "__main__":\n    sys.exit(main())\n'
+SPERRE_KOPF = (
+    "def pruefe_unterprozess(\n"
+    "    befehl: list[str], eingabe: str | None, exapp_freigabe: Freigabe | None = None\n"
+    ") -> Befehlsform:\n"
+)
 
 MUTATIONEN: list[Mutation] = [
     # --- H1 ------------------------------------------------------------------------------------
@@ -327,13 +411,12 @@ ENV_DATEIEN: dict[str, str] = {
         [
             (
                 s(r"""
-    except SystemExit:
         raise
     except BaseException as fehler:
         ausgabe(f"ABBRUCH grund=unerwartete-ausnahme {ausnahme_ort(fehler)}")
         return _ausgang(2)
 """),
-                "    except SystemExit:\n        raise\n",
+                "        raise\n",
             )
         ],
     ),
@@ -394,21 +477,21 @@ ENV_DATEIEN: dict[str, str] = {
         [NEBENWEG, "test_h2_beide_standardstroeme_pruefen_jede_zeile"],
         [
             (
-                "    sichere_prozess()\n    if not isinstance(instanz_name, str)",
-                "    if not isinstance(instanz_name, str)",
+                "    global _ENV_GESPERRT\n    sichere_prozess()\n",
+                "    global _ENV_GESPERRT\n",
             )
         ],
     ),
     M(
+        # The outer catcher takes an exit somebody asked for like any other exception.
         "h2-systemexit-main",
         "H2",
         ["test_h2_systemexit_von_argparse_behaelt_seinen_code"],
         [
             (
-                "    except SystemExit:\n        raise\n    except BaseException as fehler:\n"
-                '        ausgabe(f"ABBRUCH grund=unerwartete-ausnahme {ausnahme_ort(fehler)}")\n',
-                "    except BaseException as fehler:\n"
-                '        ausgabe(f"ABBRUCH grund=unerwartete-ausnahme {ausnahme_ort(fehler)}")\n',
+                "    except SystemExit:\n        if pruefung_blind():\n            return 4\n"
+                "        raise\n    except BaseException as fehler:\n",
+                "    except BaseException as fehler:\n",
             )
         ],
     ),
@@ -468,12 +551,12 @@ ENV_DATEIEN: dict[str, str] = {
             (
                 s(r"""
     try:
-        text = daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
+        return daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
     except UnicodeDecodeError:
         raise Abbruch(f"env-datei-nicht-utf8 instanz={instanz_name}") from None
 """),
                 s(r"""
-    text = daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
+    return daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
 """),
             )
         ],
@@ -512,8 +595,8 @@ ENV_DATEIEN: dict[str, str] = {
         [
             (
                 "    # Before the first Docker call and the first request: the target and the "
-                "check itself.\n    pruefe_ziel(instanz, env)\n",
-                "",
+                "check itself.\n    pruefe_ziel(instanz, env)\n" + VOR_DEN_KONTROLLEN,
+                VOR_DEN_KONTROLLEN,
             )
         ],
     ),
@@ -584,7 +667,7 @@ ENV_DATEIEN: dict[str, str] = {
             "test_h3_proxy_der_umgebung_wird_nicht_benutzt",
             "test_h3_jeder_http_client_entsteht_an_einer_stelle",
         ],
-        [(CLIENT, CLIENT.replace("trust_env=False, ", ""))],
+        [(CLIENT, CLIENT.replace("        trust_env=False,\n", ""))],
     ),
     M(
         "h3-weiterleitung",
@@ -677,8 +760,8 @@ if not str(job.get("pfad", "")).startswith("/"):
             (
                 "    if instanz.exapp_ziel is None or instanz.netz is None:\n"
                 '        raise Abbruch(f"produktionsweg-fuer-{instanz.name}-ohne-belegtes-ziel")\n'
-                '    code, aus, _ = docker("exec", EXAPP_CONTAINER, "printenv", "NEXTCLOUD_URL")\n',
-                '    code, aus, _ = docker("exec", EXAPP_CONTAINER, "printenv", "NEXTCLOUD_URL")\n',
+                "    if instanz.name != _LAUF_INSTANZ:\n",
+                "    if instanz.name != _LAUF_INSTANZ:\n",
             )
         ],
     ),
@@ -688,12 +771,15 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_h3_instanz_ohne_belegtes_ziel_hat_keinen_produktionsweg"],
         [
             (
-                '        "compose",\n        None,\n        None,\n    ),\n',
+                '        "compose",\n        "nc-mcp-nc32-net",\n        None,\n    ),\n',
                 '        "compose",\n        "nc-mcp-exapp-net",\n        "http://caddy",\n    ),\n',
             )
         ],
     ),
     M(
+        # The target check does not run before the call: the call presents whatever release
+        # stands, and none does. What stops it now is the guard, with its own word; the
+        # controls are red by that word and by the run that should have passed.
         "h3-pruefung-nicht-vor-jedem-exec",
         "H3",
         [
@@ -703,9 +789,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ],
         [
             (
-                "        pruefe_exapp_ziel(instanz)\n    else:\n"
-                "        pruefe_direktes_ziel(instanz)\n",
-                "    else:\n        pruefe_direktes_ziel(instanz)\n",
+                "            freigabe = pruefe_exapp_ziel(instanz)\n",
+                "            freigabe = _EXAPP_FREIGABE\n",
             )
         ],
     ),
@@ -761,10 +846,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ],
         [
             (
-                "    geheime = [(name, wert) for name, wert in eintraege if wert and "
-                "ist_geheimer_name(name)]\n",
-                "    geheime = [(name, wert) for name, wert in eintraege if wert and "
-                'name == "APP_SECRET"]\n',
+                "        if ist_geheimer_name(name):\n            self._geheime.append((name, wert))\n",
+                '        if name == "APP_SECRET":\n            self._geheime.append((name, wert))\n',
             )
         ],
         ["[basic1]", "[basic2]", "test_m2_token_beider_konten"],
@@ -815,8 +898,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_h4_scan_haelt_die_werte_je_instanz_getrennt"],
         [
             (
-                '        geheimnisse.merke(f"{instanz_name}:{anzeige[name]}", wert, geheim=geheim)\n',
-                "        geheimnisse.merke(anzeige[name], wert, geheim=geheim)\n",
+                '        self._geheimnisse.merke(f"{self._instanz}:{gezeigt}", wert, geheim=geheim)\n',
+                "        self._geheimnisse.merke(gezeigt, wert, geheim=geheim)\n",
             )
         ],
     ),
@@ -942,7 +1025,7 @@ if not str(job.get("pfad", "")).startswith("/"):
         [
             ("    re.IGNORECASE,\n)\n_NUTZERNAME", "    0,\n)\n_NUTZERNAME"),
             (
-                "        geheim = anzeige[name] != name or ist_geheimer_name(name)\n",
+                "        geheim = gezeigt != name or ist_geheimer_name(name)\n",
                 "        geheim = ist_geheimer_name(name)\n",
             ),
         ],
@@ -953,9 +1036,9 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_eigen_variablenname_aus_kaputter_env_zeile_wird_nicht_gezeigt"],
         [
             (
-                "            anzeige[name] = name if name in BEKANNTE_NAMEN else "
+                "            self._anzeige[name] = name if name in BEKANNTE_NAMEN else "
                 'f"UNBEKANNT-{fremd + 1}"\n',
-                "            anzeige[name] = name\n",
+                "            self._anzeige[name] = name\n",
             )
         ],
     ),
@@ -1002,10 +1085,16 @@ if not str(job.get("pfad", "")).startswith("/"):
     ),
     # --- M2 ------------------------------------------------------------------------------------
     M(
+        # No token is filed when the values come in.
         "m2-token-spaet",
         "M2",
         ["test_m2_token_beider_konten_sind_sofort_nach_dem_laden_registriert"],
-        [("    for nutzer_name, kennung in nutzer:\n", "    for nutzer_name, kennung in []:\n")],
+        [
+            (
+                '        self._geheimnisse.merke(f"{self._instanz}:{marke}", token)\n',
+                "        del token, marke\n",
+            )
+        ],
     ),
     *[
         M(f"m2-form-{marke}", "M2", [FORM], [(alt, f'        "{marke}": wert,\n')], rot)
@@ -1091,9 +1180,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_m3_m_n1_bricht_vor_der_ersten_anfrage_ab_wenn_die_kontrolle_versagt"],
         [
             (
-                "    if not kontrolle_geheimnis(protokoll, rahmen):\n"
-                '        raise Abbruch("geheimnispruefung-kontrolle-versagt")\n',
-                "    kontrolle_geheimnis(protokoll, rahmen)\n",
+                VOR_DEN_KONTROLLEN + KONTROLLE_GEHEIMNIS,
+                VOR_DEN_KONTROLLEN + "    kontrolle_geheimnis(protokoll, rahmen)\n",
             )
         ],
     ),
@@ -1138,8 +1226,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_m3_scan_kontrolle_liest_dateien_und_versagt_wenn_der_scan_blind_ist"],
         [
             (
-                "            befunde[art] = scan_datei(datei, geheimnisse, [])\n",
-                "            befunde[art] = scan_bytes(inhalte[art], geheimnisse, [])\n",
+                "            befunde[art] = scan_datei(datei, geheimnisse, verfolgt, benannt)\n",
+                "            befunde[art] = scan_bytes(inhalte[art], geheimnisse, verfolgt, benannt)\n",
             )
         ],
     ),
@@ -1172,8 +1260,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_m4_dateien_schreibt_nur_das_protokoll_und_die_scan_kontrolle"],
         [
             (
-                "    eintraege = _lies_zeilen(instanz_name, daten)\n",
-                "    eintraege = _lies_zeilen(instanz_name, daten)\n"
+                "    eintraege, abgelehnt = _halte_fest(instanz_name, text)\n",
+                "    eintraege, abgelehnt = _halte_fest(instanz_name, text)\n"
                 '    (ENV_BASIS / "kopie.txt").write_bytes(daten)\n',
             )
         ],
@@ -1330,7 +1418,7 @@ if not str(job.get("pfad", "")).startswith("/"):
         "hinweis-image-argument",
         "Hinweis",
         [DOCKERFORM],
-        [('    if re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):\n', "    if image_id:\n")],
+        [("    if re.fullmatch(_IMAGE_KENNUNG, image_id):\n", "    if image_id:\n")],
     ),
     M(
         "hinweis-nextcloud-url",
@@ -1378,8 +1466,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_hinweis_versionen_aus_occ_erreichen_eine_zeile_nur_in_ihrer_form"],
         [
             (
-                '        version = form(json.loads(aus.splitlines()[-1])["version"], _VERSION_FORM)\n',
-                '        version = str(json.loads(aus.splitlines()[-1])["version"])\n',
+                '        version = form(status["version"], _VERSION_FORM)\n',
+                '        version = str(status["version"])\n',
             )
         ],
     ),
@@ -1463,9 +1551,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         [SHELL],
         [
             (
-                "        if not trenner or not _VARIABLENNAME.fullmatch(name):\n"
-                '            raise Abbruch(f"env-zeile-{nummer}-ohne-gueltigen-variablennamen")\n',
-                "",
+                "    if not trenner or not _VARIABLENNAME.fullmatch(name):\n",
+                "    if False:\n",
             )
         ],
         ["[blank-vor-gleich]", "[ohne-gleich]", "[ziffer-vorn]"],
@@ -1604,7 +1691,10 @@ if not str(job.get("pfad", "")).startswith("/"):
         [TROCKEN],
         [
             (KANARIE_ZEILE, '                    f"kanarie_im_rumpf={inhalt} "\n'),
-            ('    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie)\n', ""),
+            (
+                '    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie, inhalt=True)\n',
+                "",
+            ),
         ],
     ),
     M(
@@ -1630,7 +1720,7 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["test_bestand_start_und_endzustand_laufen_ohne_env"],
         [
             (
-                '    if kommando == "m-n1":\n        env = lade_env',
+                '    if kommando in ("m-n1", "m-n8"):\n        env = lade_env',
                 "    if kommando:\n        env = lade_env",
             )
         ],
@@ -1658,10 +1748,16 @@ if not str(job.get("pfad", "")).startswith("/"):
         [("    return [_ENV_GEHEIMNISSE, *andere]\n", "    return andere\n")],
     ),
     M(
+        # The loader reads the file and the module holds nothing of it.
         "n1-lader-haelt-nicht-fest",
         "N1/T1",
         [N1_WEG, N1_TEIL, N1_MODUL, T1],
-        [("    _halte_fest(instanz_name, eintraege)\n", "")],
+        [
+            (
+                "        ablage.nimm(*gelesen)\n        eintraege.append(gelesen)\n",
+                "        eintraege.append(gelesen)\n",
+            )
+        ],
     ),
     M(
         "n1-blind-wird-nicht-bemerkt",
@@ -1693,35 +1789,42 @@ if not str(job.get("pfad", "")).startswith("/"):
         [T1, N1_KONTROLLE],
         [
             (
-                "    if not kontrolle_geheimnis(protokoll, rahmen):\n",
-                "    if not kontrolle_geheimnis(protokoll):\n",
+                VOR_DEN_KONTROLLEN + "    if not kontrolle_geheimnis(protokoll, rahmen):\n",
+                VOR_DEN_KONTROLLEN + "    if not kontrolle_geheimnis(protokoll):\n",
             )
         ],
     ),
     # --- second reading, N2, as it stands since the fixed table of commands ------------------
     M(
-        # The state before N2, really: a command that begins like a call into the ExApp
-        # container needs no form of the table, may read an input and needs no target check.
-        # The red reason in the controls is the command going through.
+        # The state before N2 as a whole: the guard of that time stands in the place of
+        # today's, word for word (messrahmen.py as the second reading saw it). An argument
+        # is searched for values under a secret name and for nothing else, an input is
+        # searched the same way unless the command begins like a call into the ExApp
+        # container, and then it is not looked at. There is no table, no release and no
+        # target check. Red for the command going through: six other commands in the ExApp
+        # container read an input, and a user id passes as an argument. Red by another
+        # word only: ``als-root`` and the two secret values as an argument, which the old
+        # guard stopped too, with its own words.
         "n2-zustand-vor-n2",
         "N2",
         [N2_FREMD, N1_WEG],
         [
             (
-                TABELLE_BEFRAGT,
-                '    gestalt = befehlsform(befehl) or Befehlsform("offen", tuple(befehl), '
-                "list(befehl[:4]) == list(EXAPP_BEFEHL[:4]))\n",
-            ),
-            (FREIGABE_VERLANGT, "        pass\n"),
-        ],
-        [
-            "[cat]",
-            "[anderes-programm]",
-            "[shell]",
-            "[anhang]",
-            "[kuerzer]",
-            "[anderer-interp",
-            "test_n1_sammlung_weg",
+                SPERRE_KOPF,
+                "def pruefe_unterprozess(befehl, eingabe, exapp_freigabe=None):\n"
+                "    for teil in befehl:\n"
+                "        if alle_treffer(teil, nur_geheim=True):\n"
+                '            raise Abbruch("unterprozess-argument-traegt-geheimnis")\n'
+                '    in_die_exapp = befehl[:4] == ["docker", "exec", "-i", EXAPP_CONTAINER]\n'
+                "    if eingabe is not None and not in_die_exapp and alle_treffer(eingabe, "
+                "nur_geheim=True):\n"
+                '        raise Abbruch("unterprozess-eingabe-traegt-geheimnis")\n'
+                '    return Befehlsform("zustand-vor-n2", tuple(befehl))\n'
+                "\n\n"
+                "def _sperre_seit_n2(\n"
+                "    befehl: list[str], eingabe: str | None, exapp_freigabe: Freigabe | None = None\n"
+                ") -> Befehlsform:\n",
+            )
         ],
     ),
     M(
@@ -1835,21 +1938,24 @@ if not str(job.get("pfad", "")).startswith("/"):
         [P_FORM],
         [
             (
-                '    if art == "image":\n'
-                '        return bool(re.fullmatch(r"sha256:[0-9a-f]{64}", wert))\n',
+                '    if art == "basis":\n        return wert == str(ENV_BASIS)\n',
                 "    if art:\n        return True\n",
             )
         ],
         FORMEN_MIT_PLATZ,
     ),
     M(
+        # A place for a name takes every text in the shape of a container name.
         "positivliste-platz-ohne-herkunft",
         "POSITIVLISTE",
         [P_FORM],
         [
             (
-                "    tabelle = list(INSTANZEN.values())\n",
-                "    if art:\n        return True\n    tabelle = list(INSTANZEN.values())\n",
+                "    instanz = lauf_instanz()\n"
+                "    if instanz is None or not re.fullmatch(_CONTAINERNAME, wert):\n",
+                "    if re.fullmatch(_CONTAINERNAME, wert):\n        return True\n"
+                "    instanz = lauf_instanz()\n"
+                "    if instanz is None or not re.fullmatch(_CONTAINERNAME, wert):\n",
             )
         ],
         [
@@ -1860,6 +1966,7 @@ if not str(job.get("pfad", "")).startswith("/"):
             "[docker-rufnamen]",
             "[docker-netz-mitglieder]",
             "[impersonation-log]",
+            "[sabre-composer-lock]",
             "[occ-",
             "[exapp-gesundheit]",
             "[exapp-start]",
@@ -2008,18 +2115,26 @@ if not str(job.get("pfad", "")).startswith("/"):
         ],
     ),
     M(
-        # The state before N11: the guard asks whether there is a release, not for whom.
+        # The state before N11 and N17: the guard asks whether a release stands, not which
+        # one the call presents and not for which instance.
         "n11-freigabe-ohne-instanz",
-        "N11",
-        [N11_INSTANZ],
+        "N11/N17",
+        [N11_INSTANZ, N17_EINMAL],
         [
             (
-                "        if freigabe is None or freigabe != exapp_instanz:\n",
-                "        if freigabe is None:\n",
+                "        if freigabe is None or exapp_freigabe is not freigabe:\n"
+                '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n'
+                "        if freigabe.instanz != _LAUF_INSTANZ:\n",
+                "        if freigabe is None:\n"
+                '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n'
+                "        if False:\n",
             )
         ],
     ),
     M(
+        # The names the job needs are asked only after the target check. What the caller
+        # hands in is asked before it on either way since the round after the fourth
+        # reading, so a body that is no JSON stays stopped in time.
         "n11-auftrag-erst-nach-der-zielpruefung-geprueft",
         "N11",
         [N11_NICHTS],
@@ -2031,9 +2146,10 @@ if not str(job.get("pfad", "")).startswith("/"):
                 "            json.dumps([methode, kopf, rumpf, falsches_secret])\n"
                 "        except (TypeError, ValueError):\n"
                 '            raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None\n',
-                "",
+                "        pass\n",
             )
         ],
+        ["[konto-fehlt]", "[passwort-fehlt]", "[kopf-kein-json]"],
     ),
     # --- third reading, N13, N15 and the interrupt ----------------------------------------------
     M(
@@ -2047,8 +2163,9 @@ if not str(job.get("pfad", "")).startswith("/"):
     M(
         "n13-siegel-nach-verlust-erneuert",
         "N13",
-        [N13],
+        [N13_HALT],
         [(SIEGEL_NUR_WENN_SEHEND, "    _ENV_SIEGEL = _ENV_GEHEIMNISSE.siegel()\n")],
+        ["[siegel]"],
     ),
     M(
         "n13-siegel-ohne-schluessel",
@@ -2088,10 +2205,12 @@ if not str(job.get("pfad", "")).startswith("/"):
         ["[scan]"],
     ),
     M(
-        # What must not become true: loading once more heals an interrupted hold.
+        # What must not become true: holding once more heals a hold that was broken. The
+        # loader itself no longer comes this far in a blind process, so the control asks
+        # the hold directly.
         "unterbrechung-heilt-beim-erneuten-laden",
         "UNTERBRECHUNG",
-        [UNTERBRECHUNG],
+        [N13_HALT],
         [
             (
                 "    _ENV_SOLL += _ENV_GEHEIMNISSE.anzahl() - vorher\n",
@@ -2102,11 +2221,11 @@ if not str(job.get("pfad", "")).startswith("/"):
     ),
     M(
         "n4-fremdes-mitglied-wird-befragt",
-        "N4/POSITIVLISTE",
-        [N4_FREMD],
+        "N4/POSITIVLISTE/N21",
+        [N4_FREMD, N21_ZIEL],
         [
             (
-                "    if not all(ist_eigen(name) for name in mitglieder):\n"
+                "    if not all(instanz.gehoert_dazu(name) for name in mitglieder):\n"
                 '        raise Abbruch(f"netz-mit-fremdem-mitglied instanz={instanz.name}")\n',
                 "",
             )
@@ -2410,9 +2529,8 @@ if not str(job.get("pfad", "")).startswith("/"):
         [N6_ABBRUCH, N6_SIEHT],
         [
             (
-                "    if not kontrolle_ausgaenge(protokoll):\n"
-                '        raise Abbruch("ausgaenge-kontrolle-versagt")\n',
-                "",
+                VOR_DEN_KONTROLLEN + KONTROLLE_GEHEIMNIS + KONTROLLE_AUSGAENGE,
+                VOR_DEN_KONTROLLEN + KONTROLLE_GEHEIMNIS,
             )
         ],
     ),
@@ -2452,7 +2570,1467 @@ if not str(job.get("pfad", "")).startswith("/"):
         "n7-kopftext-nennt-nur-ein-kommando",
         "N7",
         [N7],
-        [("Two commands load an env file:", "Only one command loads an env file:")],
+        [("Three commands load an env file:", "Only one command loads an env file:")],
+    ),
+    # --- fourth reading, N19: a blind run ends with 4 also when it ends with SystemExit --------
+    M(
+        # The state before N19: an exit somebody asked for keeps its code, blind or not.
+        "n19-zustand-vor-n19",
+        "N19",
+        [N19_EXIT, N19_IMPORT],
+        [
+            (
+                "    except SystemExit:\n        if pruefung_blind():\n            return 4\n        raise\n",
+                "    except SystemExit:\n        raise\n",
+            )
+        ],
+    ),
+    # --- fourth reading, N20: a refused env file leaves nothing unheld and locks the process ---
+    M(
+        # The state before N20: every line is read first, a refused one stops the loader with
+        # nothing held, and nothing is locked. Red for the value that passes the check.
+        "n20-zustand-vor-n20",
+        "N20",
+        [N20_ZEILE, N20_VOR],
+        [
+            (
+                "        if isinstance(gelesen, _Abgelehnt):\n"
+                "            grund = grund or gelesen.grund\n"
+                "            for stueck in gelesen.stuecke:\n"
+                "                ablage.nimm_roh(nummer, stueck)\n"
+                "            continue\n"
+                "        ablage.nimm(*gelesen)\n"
+                "        eintraege.append(gelesen)\n",
+                "        if isinstance(gelesen, _Abgelehnt):\n"
+                "            raise Abbruch(gelesen.grund)\n"
+                "        eintraege.append(gelesen)\n"
+                "    for name, wert in eintraege:\n"
+                "        ablage.nimm(name, wert)\n",
+            )
+        ],
+    ),
+    M(
+        "n20-stuecke-der-abgelehnten-zeile-nicht-gehalten",
+        "N20",
+        [N20_ZEILE],
+        [
+            (
+                "            for stueck in gelesen.stuecke:\n"
+                "                ablage.nimm_roh(nummer, stueck)\n"
+                "            continue\n",
+                "            continue\n",
+            )
+        ],
+    ),
+    M(
+        "n20-hinter-der-abgelehnten-zeile-wird-nicht-gelesen",
+        "N20",
+        [N20_ZEILE],
+        [
+            (
+                "                ablage.nimm_roh(nummer, stueck)\n            continue\n",
+                "                ablage.nimm_roh(nummer, stueck)\n            break\n",
+            )
+        ],
+    ),
+    M(
+        "n20-abgelehnte-zeile-sperrt-nicht",
+        "N20",
+        [N20_ZEILE],
+        [
+            (
+                "    if abgelehnt:\n        _ENV_GESPERRT = True\n        raise Abbruch(abgelehnt)\n",
+                "    if abgelehnt:\n        raise Abbruch(abgelehnt)\n",
+            )
+        ],
+    ),
+    M(
+        "n20-sperre-gilt-nicht-fuer-kindprozesse",
+        "N20",
+        [N20_ZEILE, N20_TEXT],
+        [
+            (
+                "    if _ENV_GESPERRT:\n"
+                '        raise Abbruch("unterprozess-gesperrt-env-datei-abgelehnt")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n20-sperre-gilt-nicht-fuer-das-laden",
+        "N20",
+        [N20_ZEILE],
+        [
+            (
+                "    if _ENV_GESPERRT:\n"
+                '        raise Abbruch("env-laden-gesperrt-nach-abgelehnter-datei")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n20-sperre-gilt-nicht-fuer-anfragen",
+        "N20",
+        [SENDET_NICHT],
+        [
+            (
+                "    if _ENV_GESPERRT:\n"
+                '        raise Abbruch("anfrage-gesperrt-env-datei-abgelehnt")\n',
+                "",
+            )
+        ],
+        ["[gesperrt]"],
+    ),
+    M(
+        "n20-datei-ohne-text-sperrt-nicht",
+        "N20",
+        [N20_TEXT],
+        [
+            (
+                "    except Abbruch:\n        _ENV_GESPERRT = True\n        raise\n",
+                "    except Abbruch:\n        raise\n",
+            )
+        ],
+    ),
+    M(
+        # The first case of N20: a blind process opens and reads the env file all the same.
+        "n20-blinder-prozess-liest-die-datei",
+        "N20/UNTERBRECHUNG",
+        [N20_FEHLT, UNTERBRECHUNG],
+        [
+            (
+                "    # A process whose check is blind, or one that refused an env file before, "
+                "reads none.\n"
+                "    if pruefung_blind():\n"
+                '        raise Abbruch("geheimnispruefung-blind")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        # A refused line makes the check blind instead of locking the process: then the
+        # one line that names the refused line no longer comes out.
+        "n20-abgelehnte-datei-laesst-die-pruefung-blind",
+        "N20",
+        [N20_ZEILE, N20_LAUF],
+        [
+            (
+                "    _ENV_SOLL += _ENV_GEHEIMNISSE.anzahl() - vorher\n    if not war_blind:\n",
+                "    if not grund:\n"
+                "        _ENV_SOLL += _ENV_GEHEIMNISSE.anzahl() - vorher\n"
+                "    if not war_blind and not grund:\n",
+            )
+        ],
+    ),
+    # --- fourth reading, N17: the release ends at a request, has a time limit, is for one call -
+    M(
+        # The state before N17: a release ends where a client is built and nowhere else, it
+        # has no time limit, the guard compares the name of an instance and not the release
+        # the call presents, and ``aufruf`` leaves it standing when it is interrupted. Red
+        # for the two ways the fourth reading measured and for the call that goes through.
+        "n17-zustand-vor-n17",
+        "N17",
+        [N17_CLIENT, N17_ZEIT, N17_UNTERBRECHUNG, N17_EINMAL],
+        [
+            (
+                FREIGABE_VERLANGT,
+                "        gezeigt = exapp_freigabe.instanz if isinstance(exapp_freigabe, Freigabe) "
+                "else exapp_freigabe\n"
+                "        if freigabe is None or gezeigt != freigabe.instanz:\n"
+                '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n',
+            ),
+            (
+                '    """\n    _freigabe_verfaellt()\n    if pruefung_blind():\n',
+                '    """\n    if pruefung_blind():\n',
+            ),
+            (
+                "            # standing for a later call.\n            _freigabe_verfaellt()\n",
+                "            # standing for a later call.\n            pass\n",
+            ),
+        ],
+        [
+            "test_n17_vorher_gebauter_client",
+            "[zu-spaet]",
+            "[uhr-zurueck]",
+            "test_n17_unterbrechung",
+            "test_n17_freigabe_ist_fuer_genau_einen",
+        ],
+    ),
+    M(
+        "n17-anfrage-laesst-die-freigabe-stehen",
+        "N17",
+        [N17_CLIENT],
+        [
+            (
+                '    """\n    _freigabe_verfaellt()\n    if pruefung_blind():\n',
+                '    """\n    if pruefung_blind():\n',
+            )
+        ],
+    ),
+    M(
+        "n17-freigabe-ohne-zeitgrenze",
+        "N17",
+        [N17_ZEIT],
+        [
+            (
+                "        if not 0.0 <= time.monotonic() - freigabe.zeit <= FREIGABE_SEKUNDEN:\n"
+                '            raise Abbruch("exapp-freigabe-abgelaufen")\n',
+                "",
+            )
+        ],
+        ["[zu-spaet]", "[uhr-zurueck]"],
+    ),
+    M(
+        "n17-uhr-die-zurueckgeht-gilt",
+        "N17",
+        [N17_ZEIT],
+        [
+            (
+                "        if not 0.0 <= time.monotonic() - freigabe.zeit <= FREIGABE_SEKUNDEN:\n",
+                "        if time.monotonic() - freigabe.zeit > FREIGABE_SEKUNDEN:\n",
+            )
+        ],
+        ["[uhr-zurueck]"],
+    ),
+    M(
+        "n17-zeitgrenze-zehnmal-so-lang",
+        "N17",
+        [N17_ZEIT],
+        [("FREIGABE_SEKUNDEN = 5.0\n", "FREIGABE_SEKUNDEN = 50.0\n")],
+    ),
+    M(
+        "n17-aufruf-laesst-die-freigabe-nach-unterbrechung-stehen",
+        "N17",
+        [N17_UNTERBRECHUNG],
+        [
+            (
+                "            # standing for a later call.\n            _freigabe_verfaellt()\n",
+                "            # standing for a later call.\n            pass\n",
+            )
+        ],
+    ),
+    M(
+        "n17-client-ohne-haken",
+        "N17/7a",
+        [N17_CLIENT, N17_EINMAL, A7_DRAHT, SENDET_NICHT],
+        [('        event_hooks={"request": [_vor_dem_senden]},\n', "")],
+    ),
+    M(
+        # A blind process sends: the question for blindness is not asked before a request.
+        # The check of the request itself then stops with its own word, so the control is
+        # red by the word and not by a request on the wire.
+        "n17-blinder-prozess-wird-vor-dem-senden-nicht-gefragt",
+        "N17/N15",
+        [SENDET_NICHT],
+        [
+            (
+                "    _freigabe_verfaellt()\n    if pruefung_blind():\n"
+                '        raise Abbruch("geheimnispruefung-blind")\n    if _ENV_GESPERRT:\n'
+                '        raise Abbruch("anfrage-gesperrt',
+                "    _freigabe_verfaellt()\n    if _ENV_GESPERRT:\n"
+                '        raise Abbruch("anfrage-gesperrt',
+            )
+        ],
+        ["[blind]"],
+    ),
+    # --- fourth reading, N16 and N21: origin instead of shape, one instance per process --------
+    M(
+        # The state before N16 and N21: a place looks at the shape of what stands there and
+        # takes the names of every instance. Red for the seven commands of the fourth
+        # reading going through, and for the commands of another instance.
+        "n16-n21-zustand-vor-der-herkunft",
+        "N16/N21",
+        [N16_PROBE, N16_REGISTER, N21_PLATZ, P_FORM],
+        [
+            (
+                s("""
+    if art == "basis":
+        return wert == str(ENV_BASIS)
+    if art == "image":
+        return bool(re.fullmatch(_IMAGE_KENNUNG, wert)) and ("image", wert) in _DOCKER_GENANNT
+    instanz = lauf_instanz()
+    if instanz is None or not re.fullmatch(_CONTAINERNAME, wert):
+        return False
+    if art == "netz":
+        return instanz.netz is not None and wert == instanz.netz
+    if art == "nc":
+        return wert == instanz.nc
+    if art == "caddy":
+        return wert == instanz.caddy
+    tabelle = (instanz.nc, instanz.harp, instanz.caddy)
+    if art == "reihe":
+        return wert in tabelle
+    if art == "eigen":
+        genannt = ("container", wert) in _DOCKER_GENANNT
+        return wert in tabelle or (genannt and wert.startswith(instanz.praefix()))
+    return False
+"""),
+                s("""
+    if art == "image":
+        return bool(re.fullmatch(_IMAGE_KENNUNG, wert))
+    if art == "basis":
+        return wert == str(ENV_BASIS)
+    if not re.fullmatch(_CONTAINERNAME, wert):
+        return False
+    tabelle = list(INSTANZEN.values())
+    if art == "netz":
+        return wert in {instanz.netz for instanz in tabelle if instanz.netz is not None}
+    if art == "nc":
+        return wert in {instanz.nc for instanz in tabelle}
+    if art == "caddy":
+        return wert in {instanz.caddy for instanz in tabelle}
+    if art == "reihe":
+        return wert in {name for i in tabelle for name in (i.nc, i.harp, i.caddy)}
+    if art == "eigen":
+        return wert.startswith(EIGENE_PRAEFIXE)
+    return False
+"""),
+            )
+        ],
+        ["test_n16_umgeformter", "test_n16_platz_nimmt_nur", "test_n21_platz_nimmt_nur"],
+    ),
+    M(
+        "n16-image-nur-nach-gestalt",
+        "N16",
+        [N16_PROBE, N16_REGISTER, KIND, P_PLATZ],
+        [
+            (
+                '        return bool(re.fullmatch(_IMAGE_KENNUNG, wert)) and ("image", wert) in '
+                "_DOCKER_GENANNT\n",
+                "        return bool(re.fullmatch(_IMAGE_KENNUNG, wert))\n",
+            )
+        ],
+        [
+            "[image-hex-rueckwaerts]",
+            "[image-hex-halbbytes-getauscht]",
+            "test_n16_platz_nimmt_nur",
+            "test_eigen_geheimnis_im_argument",
+            "test_positivliste_was_an_einem_platz",
+        ],
+    ),
+    M(
+        "n16-eigen-nur-nach-praefix",
+        "N16",
+        [N16_PROBE, N16_REGISTER, N16_BLEIBT],
+        [
+            (
+                "        return wert in tabelle or (genannt and wert.startswith(instanz.praefix()))\n",
+                "        return wert in tabelle or wert.startswith(instanz.praefix())\n",
+            )
+        ],
+        ["[eigen-", "test_n16_platz_nimmt_nur", "test_n16_was_bleibt"],
+    ),
+    M(
+        "n16-eigen-ohne-praefix-der-instanz",
+        "N16/N21",
+        [P_FORM],
+        [
+            (
+                "        return wert in tabelle or (genannt and wert.startswith(instanz.praefix()))\n",
+                "        return wert in tabelle or genannt\n",
+            )
+        ],
+        ["[docker-stop]", "[docker-rufnamen]"],
+    ),
+    M(
+        "n16-gescheiterte-antwort-wird-eingetragen",
+        "N16",
+        [N16_REGISTER],
+        [
+            (
+                "    if fertig.returncode == 0 and isinstance(fertig.stdout, str):\n",
+                "    if isinstance(fertig.stdout, str):\n",
+            )
+        ],
+    ),
+    M(
+        "n16-antwort-jeder-form-wird-eingetragen",
+        "N16",
+        [N16_REGISTER],
+        [('    if gestalt.name == "docker-ps":\n', "    if gestalt.name:\n")],
+    ),
+    M(
+        "n16-register-nimmt-jede-zeile",
+        "N16",
+        [N16_REGISTER],
+        [
+            (
+                "            if re.fullmatch(_CONTAINERNAME, zeile.strip()):\n"
+                '                _DOCKER_GENANNT.add(("container", zeile.strip()))\n',
+                "            if zeile.strip():\n"
+                '                _DOCKER_GENANNT.add(("container", zeile.strip()))\n',
+            )
+        ],
+    ),
+    M(
+        "n21-platz-nimmt-die-namen-aller-instanzen",
+        "N21",
+        [N21_PLATZ],
+        [
+            (
+                s("""
+    if art == "netz":
+        return instanz.netz is not None and wert == instanz.netz
+    if art == "nc":
+        return wert == instanz.nc
+    if art == "caddy":
+        return wert == instanz.caddy
+    tabelle = (instanz.nc, instanz.harp, instanz.caddy)
+"""),
+                s("""
+    alle = list(INSTANZEN.values())
+    if art == "netz":
+        return wert in {i.netz for i in alle if i.netz is not None}
+    if art == "nc":
+        return wert in {i.nc for i in alle}
+    if art == "caddy":
+        return wert in {i.caddy for i in alle}
+    tabelle = tuple(name for i in alle for name in (i.nc, i.harp, i.caddy))
+"""),
+            )
+        ],
+        ["[nc35]", "[nc34]"],
+    ),
+    M(
+        "n21-ohne-bindung-gilt-nc35",
+        "N21",
+        [N21_PLATZ, N21_BINDUNG, A7_LOGIN, KONTROLLE_NEU],
+        [
+            (
+                "    return INSTANZEN.get(_LAUF_INSTANZ) if _LAUF_INSTANZ is not None else None\n",
+                '    return INSTANZEN.get(_LAUF_INSTANZ or "nc35")\n',
+            )
+        ],
+        ["[keine]", "test_n21_ein_prozess", "test_a7_login", "[bindung]"],
+    ),
+    M(
+        "n21-zweite-bindung-ersetzt-die-erste",
+        "N21",
+        [N21_BINDUNG],
+        [
+            (
+                "    if _LAUF_INSTANZ is not None and instanz_name != _LAUF_INSTANZ:\n"
+                '        raise Abbruch("lauf-ist-an-eine-andere-instanz-gebunden")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n21-bindung-an-einen-unbekannten-namen",
+        "N21",
+        [N21_BINDUNG],
+        [
+            (
+                "    if type(instanz_name) is not str or instanz_name not in INSTANZEN:\n"
+                '        raise Abbruch("lauf-instanz-unbekannt")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n21-haupt-bindet-den-lauf-nicht",
+        "N21",
+        [N21_BINDUNG, N21_STOP],
+        [("        binde_lauf(args.instanz)\n", "        pass\n")],
+    ),
+    M(
+        "n21-stop-haelt-alle-eigenen-container-an",
+        "N21",
+        [N21_STOP],
+        [
+            (
+                "    dieser = [name for name in eigene if instanz.gehoert_dazu(name)]\n",
+                "    dieser = list(eigene)\n",
+            )
+        ],
+    ),
+    M(
+        "n21-zielpruefung-fuer-jede-instanz",
+        "N21",
+        [N21_ZIEL],
+        [
+            (
+                "    if instanz.name != _LAUF_INSTANZ:\n"
+                '        raise Abbruch("zielpruefung-fuer-eine-andere-instanz-als-die-des-laufs")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n21-freigabe-einer-anderen-instanz-gilt",
+        "N21",
+        [N21_ZIEL],
+        [
+            (
+                "        if freigabe.instanz != _LAUF_INSTANZ:\n"
+                '            raise Abbruch("exapp-eingabe-ohne-zielpruefung")\n',
+                "",
+            )
+        ],
+    ),
+    M(
+        "n21-eigener-container-einer-anderen-instanz-gilt-im-netz",
+        "N21/N4",
+        [N21_ZIEL],
+        [
+            (
+                "    if not all(instanz.gehoert_dazu(name) for name in mitglieder):\n",
+                "    if not all(ist_eigen(name) for name in mitglieder):\n",
+            )
+        ],
+    ),
+    M(
+        "kontrolle-im-lauf-uebergeht-die-herkunft",
+        "N16",
+        [KONTROLLE_NEU],
+        [("        and ohne_herkunft\n", "")],
+        ["[herkunft]"],
+    ),
+    M(
+        "kontrolle-im-lauf-uebergeht-die-anfrage",
+        "7a",
+        [KONTROLLE_NEU],
+        [("        and anfragen\n        and auftraege\n", "")],
+        ["[anfrage]", "[auftrag]"],
+    ),
+    M(
+        "kontrolle-im-lauf-uebergeht-den-strom",
+        "7b",
+        [KONTROLLE_NEU],
+        [("        and ueber_grenze\n", "")],
+        ["[strom]"],
+    ),
+    # --- fourth round, 7a and 7c: a request and a job carry a value in the login only ----------
+    M(
+        # The state before 7a and 7c: nothing of a request and nothing of a job is searched.
+        # Red for the request and the job that go out with the value in them.
+        "a7-c7-zustand-vor-der-pruefung-der-anfragen",
+        "7a/7c",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA],
+        [
+            ("    pruefe_eigene_teile(methode, pfad, kopf, rumpf)\n", ""),
+            ("\n    pruefe_anfrage(anfrage)\n", "\n"),
+            (
+                "        if eingabe is not None and instanz is not None:\n"
+                "            pruefe_auftrag(eingabe, instanz)\n",
+                "",
+            ),
+        ],
+    ),
+    M(
+        # ``aufruf`` does not ask before the target check. The checks behind it still stop
+        # the request, with the same word, but a target was checked and a value read first.
+        "a7-aufruf-prueft-nicht-selbst",
+        "7a",
+        [A7_AUFRUF, A7_FELD],
+        [("    pruefe_eigene_teile(methode, pfad, kopf, rumpf)\n", "")],
+    ),
+    M(
+        "a7-client-prueft-die-anfrage-nicht",
+        "7a",
+        [A7_DRAHT, A7_LOGIN],
+        [("\n    pruefe_anfrage(anfrage)\n", "\n")],
+    ),
+    M(
+        "a7-nur-geheimnisse-zaehlen",
+        "7a",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA],
+        [
+            (
+                '        if treffer:\n            raise Abbruch("anfrage-pfad-traegt-env-wert")\n',
+                "",
+            ),
+            (
+                '        if treffer:\n            raise Abbruch("anfrage-kopf-traegt-env-wert")\n',
+                "",
+            ),
+            (
+                '        if treffer:\n            raise Abbruch("anfrage-rumpf-traegt-env-wert")\n',
+                "",
+            ),
+        ],
+        [
+            "[pfad-app-kennung",
+            "[pfad-kennung-ohne",
+            "[kopf-name-kennung",
+            "[rumpf-kennung",
+            "[rumpf-umlaut",
+            "[pfad-kodiert",
+            "[kopf-kennung",
+        ],
+    ),
+    M(
+        "a7-pfad-ungeprueft",
+        "7a",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA],
+        [("    for text in pfade:\n", "    for text in ():\n")],
+        [
+            "[pfad-passwort",
+            "[pfad-secret",
+            "[pfad-token",
+            "[pfad-app-kennung",
+            "[pfad-kennung-ohne",
+            "[abfrage-",
+            "[pfad-kodiert",
+            "[pfad-ueberkodiert",
+        ],
+    ),
+    M(
+        "a7-kopf-ungeprueft",
+        "7a",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA],
+        [
+            (
+                '        treffer, geheim = _anfrage_treffer(f"{name}: {wert}", inhalt=False, '
+                "konto=False)\n",
+                "        treffer, geheim = False, False\n",
+            )
+        ],
+        [
+            "[kopf-wert-passwort",
+            "[kopf-wert-geteilt",
+            "[kopf-name-kennung",
+            "[kopf-passwort",
+            "[kopf-kennung",
+            "[cookie",
+        ],
+    ),
+    M(
+        "a7-rumpf-ungeprueft",
+        "7a",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA, A7_DARF],
+        [
+            (
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=False)\n",
+                "        treffer, geheim = False, False\n",
+            )
+        ],
+        [
+            "[rumpf-passwort",
+            "[rumpf-secret",
+            "[rumpf-schluessel",
+            "[rumpf-kennung",
+            "[rumpf-umlaut",
+            "[rumpf-json",
+            "[rumpf-bytes",
+            "[rumpf-formular",
+            "test_a7_was_ein_aufruf",
+        ],
+    ),
+    M(
+        "a7-ohne-suche-ueber-leerraum-hinweg",
+        "7a",
+        [A7_AUFRUF],
+        [
+            ("        *alle_treffer_dicht(text, ohne_inhalt=inhalt),\n", ""),
+            ("        *alle_treffer_dicht(text, nur_geheim=True, ohne_inhalt=inhalt),\n", ""),
+        ],
+        ["[kopf-wert-geteilt"],
+    ),
+    M(
+        "a7-kennung-darf-in-kopf-und-rumpf-stehen",
+        "7a",
+        [A7_AUFRUF, A7_DRAHT, C7_SCHEMA],
+        [
+            (
+                '        treffer, geheim = _anfrage_treffer(f"{name}: {wert}", inhalt=False, '
+                "konto=False)\n",
+                '        treffer, geheim = _anfrage_treffer(f"{name}: {wert}", inhalt=False, '
+                "konto=True)\n",
+            ),
+            (
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=False)\n",
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=True)\n",
+            ),
+        ],
+        ["[kopf-name-kennung", "[rumpf-kennung", "[kopf-kennung"],
+    ),
+    M(
+        "a7-kennung-im-pfad-auch-ohne-platzhalter",
+        "7a",
+        [A7_AUFRUF],
+        [
+            (
+                "    pruefe_anfrageteile((pfad,), eigene, _rumpf_texte(rumpf), konto_im_pfad=False)\n",
+                "    pruefe_anfrageteile((pfad,), eigene, _rumpf_texte(rumpf), konto_im_pfad=True)\n",
+            )
+        ],
+        ["[pfad-kennung-ohne"],
+    ),
+    M(
+        "a7-messinhalt-darf-im-pfad-stehen",
+        "7a",
+        [A7_DARF],
+        [
+            (
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=False, konto=konto_im_pfad)\n",
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=konto_im_pfad)\n",
+            )
+        ],
+    ),
+    M(
+        "a7-messinhalt-gilt-auch-im-rumpf-als-wert",
+        "7a",
+        [A7_DARF, TROCKEN],
+        [
+            (
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=False)\n",
+                "        treffer, geheim = _anfrage_treffer(text, inhalt=False, konto=False)\n",
+            )
+        ],
+    ),
+    M(
+        "a7-kanarie-ohne-marke-als-messinhalt",
+        "7a",
+        [TROCKEN],
+        [
+            (
+                '    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie, inhalt=True)\n',
+                '    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie)\n',
+            )
+        ],
+    ),
+    M(
+        "a7-ohne-bindung-wird-gesendet",
+        "7a/N21",
+        [A7_LOGIN],
+        [
+            (
+                '    if instanz is None:\n        raise Abbruch("anfrage-ohne-gebundene-instanz")\n',
+                '    if instanz is None:\n        instanz = INSTANZEN["nc35"]\n',
+            )
+        ],
+    ),
+    M(
+        "a7-anfrage-an-jedes-ziel",
+        "7a/N21",
+        [A7_DRAHT],
+        [('        raise Abbruch("anfrage-ziel-nicht-die-instanz-des-laufs")\n', "        pass\n")],
+        ["[fremder-wirt]", "[fremder-port]", "[https]", "[mit-konto-in-der-adresse]"],
+    ),
+    M(
+        "a7-nur-der-pfad-wie-er-auf-den-draht-geht",
+        "7a",
+        [A7_DRAHT],
+        [("        tuple(dict.fromkeys((roh, unquote(roh)))),\n", "        (roh,),\n")],
+        ["[pfad-ueberkodiert]"],
+    ),
+    M(
+        "a7-aufrufer-darf-ein-anmeldefeld-nennen",
+        "7a",
+        [A7_FELD],
+        [
+            (
+                '            raise Abbruch("aufruf-kopf-nennt-ein-anmeldefeld")\n',
+                "            continue\n",
+            )
+        ],
+        ["aufruf-kopf-nennt-ein-anmeldefeld"],
+    ),
+    M(
+        "a7-kopf-in-jedem-typ",
+        "7a",
+        [A7_FELD],
+        [
+            (
+                "    if kopf is not None and felder is None:\n"
+                '        raise Abbruch("aufruf-kopf-kein-text")\n',
+                "",
+            ),
+            (
+                "        if not isinstance(name, str) or not isinstance(wert, str):\n"
+                '            raise Abbruch("aufruf-kopf-kein-text")\n',
+                "",
+            ),
+        ],
+        ["kopf-kein-text"],
+    ),
+    M(
+        "a7-methode-in-jeder-form",
+        "7a",
+        [A7_FELD],
+        [
+            (
+                "    if not isinstance(methode, str) or not re.fullmatch(_METHODE, methode):\n"
+                '        raise Abbruch("aufruf-methode-ungueltig")\n',
+                "",
+            )
+        ],
+        ["methode-ungueltig"],
+    ),
+    M(
+        # The state before 7c: the job goes into the container as the caller wrote it.
+        "c7-zustand-vor-c7",
+        "7c",
+        [C7_SCHEMA],
+        [
+            (
+                "        if eingabe is not None and instanz is not None:\n"
+                "            pruefe_auftrag(eingabe, instanz)\n",
+                "",
+            )
+        ],
+    ),
+    M(
+        "c7-auftrag-in-jeder-gestalt",
+        "7c",
+        [C7_SCHEMA],
+        [
+            ('        raise Abbruch("auftrag-kein-json") from None\n', "        job = {}\n"),
+            (
+                '    if not isinstance(job, dict):\n        raise Abbruch("auftrag-kein-objekt")\n',
+                "",
+            ),
+            (
+                '    if auth not in ("appapi", "basic"):\n'
+                '        raise Abbruch("auftrag-anmeldung-unbekannt")\n',
+                "",
+            ),
+        ],
+        ["[kein-json]", "[liste]", "[leer]", "[anmeldung-fremd]"],
+    ),
+    M(
+        "c7-felder-des-auftrags-frei",
+        "7c",
+        [C7_SCHEMA],
+        [('        raise Abbruch("auftrag-felder-weichen-ab")\n', "        pass\n")],
+        ["[feld-fehlt]", "[feld-zuviel]", "[passwort-bei-appapi]", "[basic-ohne-passwort]"],
+    ),
+    M(
+        "c7-typen-des-auftrags-frei",
+        "7c",
+        [C7_SCHEMA],
+        [
+            ('        raise Abbruch("auftrag-konto-ungueltig")\n', "        pass\n"),
+            ('        raise Abbruch("auftrag-methode-ungueltig")\n', "        pass\n"),
+            ('        raise Abbruch("auftrag-pfad-ungueltig")\n', "        pass\n"),
+            ('        raise Abbruch("auftrag-schalter-ungueltig")\n', "        pass\n"),
+            ('        raise Abbruch("auftrag-passwort-ungueltig")\n', "        pass\n"),
+        ],
+        [
+            "[konto-leer]",
+            "[konto-liste]",
+            "[methode]",
+            "[pfad-ohne-strich]",
+            "[schalter]",
+            "[passwort-kein-text]",
+        ],
+    ),
+    M(
+        "c7-ziel-des-auftrags-frei",
+        "7c",
+        [C7_SCHEMA],
+        [('        raise Abbruch("auftrag-ziel-weicht-ab")\n', "        pass\n")],
+        ["[ziel]"],
+    ),
+    M(
+        "c7-kopf-des-auftrags-frei",
+        "7c",
+        [C7_SCHEMA],
+        [
+            ('            raise Abbruch("auftrag-kopf-ungueltig")\n', "            continue\n"),
+            (
+                '            raise Abbruch("auftrag-kopf-nennt-ein-anmeldefeld")\n',
+                "            continue\n",
+            ),
+        ],
+        ["[kopf-kein-objekt]", "[kopf-wert-zahl]", "[kopf-anmeldefeld]"],
+    ),
+    M(
+        "c7-konto-traegt-jeden-wert",
+        "7c",
+        [C7_SCHEMA],
+        [
+            (
+                '        raise Abbruch("auftrag-konto-traegt-anderes-als-eine-kennung")\n',
+                "        pass\n",
+            )
+        ],
+        ["[konto-passwort]", "[konto-app-kennung]"],
+    ),
+    M(
+        "c7-auftrag-des-rahmens-traegt-ein-fremdes-feld",
+        "7c",
+        [C7_SELBST],
+        [
+            (
+                '                "falsches_secret": falsches_secret,\n'
+                '                "erwartet": instanz.exapp_ziel,\n',
+                '                "falsches_secret": falsches_secret,\n'
+                '                "erwartet": instanz.exapp_ziel,\n'
+                '                "herkunft": "rahmen",\n',
+            )
+        ],
+    ),
+    # --- fourth round, 7b: a value a line break runs through ----------------------------------
+    M(
+        # The state before 7b: every line of a stream is looked at alone.
+        "b7-zustand-vor-b7",
+        "7b",
+        [B7_TEILT, B7_SAUBER],
+        [
+            (
+                "        if text == zeile and self._schwanz and kopf:\n",
+                "        if text != text and self._schwanz and kopf:\n",
+            )
+        ],
+    ),
+    M(
+        "b7-fenster-von-fuenf-zeichen",
+        "7b",
+        [B7_TEILT],
+        [("_GRENZFENSTER = 11\n", "_GRENZFENSTER = 5\n")],
+    ),
+    M(
+        "b7-letzte-teilzeile-ohne-blick-ueber-das-zeilenende",
+        "7b",
+        [B7_SAUBER],
+        [
+            (
+                '                self._ziel.write(self._gepruefte_zeile(rest.rstrip("\\r")) + "\\n")\n',
+                '                self._ziel.write(sicherer_text(rest.rstrip("\\r")) + "\\n")\n',
+            )
+        ],
+    ),
+    M(
+        "b7-protokollzeile-mit-umbruch-ungeprueft",
+        "7b",
+        [B7_SAUBER],
+        [('        if "\\n" in text or "\\r" in text:\n', "        if text != text:\n")],
+    ),
+    M(
+        "b7-treffer-auf-einer-seite-haelt-die-naechste-zeile-zurueck",
+        "7b",
+        [B7_SAUBER],
+        [
+            (
+                "            allein = {*alle_treffer_dicht(self._schwanz), *alle_treffer_dicht(kopf)}\n",
+                "            allein: set[str] = set()\n",
+            )
+        ],
+    ),
+    # --- fourth round, item 9: the named exceptions of the scan --------------------------------
+    M(
+        # The state before the list: every line that names the header is red.
+        "s9-zustand-vor-der-ausnahmeliste",
+        "9",
+        [S9_BENANNT, S9_NENNUNG],
+        [('    if benannt and kodierung == "utf8":\n', "    if benannt and not benannt:\n")],
+        [
+            "test_s9_benannte_zeile",
+            "[prosa]",
+            "[konstante]",
+            "[feld-mit-namen",
+            "[kurzer-rest]",
+            "[name-am-ende]",
+            "[zweimal-genannt]",
+        ],
+    ),
+    M(
+        "s9-jede-nennung-einer-gelisteten-datei-ist-benannt",
+        "9",
+        [S9_BENANNT],
+        [("            and zeilen_summe(zeile) in benannt\n", "")],
+    ),
+    M(
+        "s9-ausnahme-trotz-wertform",
+        "9",
+        [S9_NENNUNG, SCAN_KONTROLLE],
+        [("    return not _WERTFOERMIG.search(zeile)\n", "    return True\n")],
+        [
+            "[kopfzeile-mit-token]",
+            "[json-feld-mit-wert]",
+            "[zuweisung]",
+            "[backticks]",
+            "[wert-nach-zweiter-nennung]",
+            "test_m3_scan_kontrolle",
+        ],
+    ),
+    M(
+        "s9-ausnahme-trotz-env-wert",
+        "9",
+        [S9_NENNUNG, SCAN_KONTROLLE],
+        [
+            (
+                '    if [name for name in geheimnisse.treffer(rest) if name != "KOPFNAME-APPAPI"]:\n'
+                "        return False\n",
+                "",
+            )
+        ],
+        ["[oeffentlicher-wert-dahinter]", "[kennung-dahinter]", "test_m3_scan_kontrolle"],
+    ),
+    M(
+        "s9-wertform-erst-ab-zwanzig-zeichen",
+        "9",
+        [S9_NENNUNG],
+        [("[A-Za-z0-9+/_=-]{8,}", "[A-Za-z0-9+/_=-]{20,}")],
+        ["[json-feld-mit-wert]", "[zuweisung]", "[backticks]", "[wert-nach-zweiter-nennung]"],
+    ),
+    M(
+        "s9-verwaister-eintrag-zaehlt-nicht",
+        "9",
+        [S9_LISTE_ROT, S9_BENANNT],
+        [
+            (
+                "        return bool(self.ausserhalb or self.verwaist)\n",
+                "        return bool(self.ausserhalb)\n",
+            )
+        ],
+        [
+            "[ohne-zeile]",
+            "[zeile-ohne-namen]",
+            "[datei-fehlt]",
+            "[ordner-statt-datei]",
+            "test_s9_benannte_zeile",
+        ],
+    ),
+    M(
+        "s9-eintrag-ausserhalb-zaehlt-nicht",
+        "9",
+        [S9_LISTE_ROT],
+        [
+            (
+                "        return bool(self.ausserhalb or self.verwaist)\n",
+                "        return bool(self.verwaist)\n",
+            )
+        ],
+        ["[eltern]", "[eltern-mitten]", "[wurzel]", "[punkt]", "[env-name]"],
+    ),
+    M(
+        "s9-liste-zeigt-aus-dem-phasenordner-hinaus",
+        "9",
+        [S9_LISTE_ROT],
+        [
+            (
+                '    if "" in teile or ".." in teile or "." in teile:\n        return "ausserhalb"\n',
+                "",
+            ),
+            (
+                "    if not innen or traegt_env_namen(ziel):\n",
+                "    if traegt_env_namen(ziel):\n",
+            ),
+        ],
+        ["[eltern]", "[eltern-mitten]", "[wurzel]", "[punkt]"],
+    ),
+    M(
+        "s9-eintrag-mit-env-namen-wird-gelesen",
+        "9",
+        [S9_LISTE_ROT],
+        [("    if not innen or traegt_env_namen(ziel):\n", "    if not innen:\n")],
+        ["[env-name]"],
+    ),
+    M(
+        "s9-rote-liste-laesst-den-scan-gruen",
+        "9",
+        [S9_LISTE_ROT],
+        [
+            (
+                "    gruen = rot == 0 and kontrolle_gut and not ausnahmen.rot()\n",
+                "    gruen = rot == 0 and kontrolle_gut\n",
+            )
+        ],
+    ),
+    M(
+        "s9-pruefsumme-ohne-faltung",
+        "9",
+        [S9_ORT, S9_BENANNT],
+        [
+            (
+                '    return hashlib.sha256(" ".join(zeile.split()).encode("utf-8")).hexdigest()\n',
+                '    return hashlib.sha256(zeile.encode("utf-8")).hexdigest()\n',
+            )
+        ],
+    ),
+    M(
+        "s9-liste-wird-nicht-gegen-werte-geprueft",
+        "9",
+        [S9_ABBRUCH],
+        [
+            (
+                "        if pruefe_text(zeile):\n"
+                '            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-traegt-wert")\n',
+                "",
+            )
+        ],
+        ["traegt-wert"],
+    ),
+    M(
+        "s9-doppelter-eintrag-gilt",
+        "9",
+        [S9_ABBRUCH],
+        [
+            (
+                "        if (fund.group(1), fund.group(2)) in gesehen:\n"
+                '            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-doppelt")\n',
+                "",
+            )
+        ],
+        ["doppelt"],
+    ),
+    M(
+        "s9-zeile-anderer-form-wird-uebergangen",
+        "9",
+        [S9_ABBRUCH],
+        [
+            (
+                '            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-ungueltig")\n',
+                "            continue\n",
+            )
+        ],
+        ["ungueltig"],
+    ),
+    M(
+        "s9-geheimnis-auf-benannter-zeile-zaehlt-nicht",
+        "9",
+        [S9_GEHEIM],
+        [
+            (
+                ROT_REGEL,
+                "        return (bool(self.geheim) and not self.kopfname_benannt) or "
+                'self.kopfname > 0 or self.kodierung != "utf8"\n',
+            )
+        ],
+    ),
+    M(
+        "s9-ausnahme-gilt-fuer-jede-datei-dieses-namens",
+        "9",
+        [S9_BENANNT],
+        [
+            (
+                "            relativ = datei.resolve().relative_to(phasenordner().resolve()).as_posix()\n",
+                '            relativ = "raw/" + datei.name\n',
+            )
+        ],
+    ),
+    # --- fourth round, item 10: M-N8 and nc32 --------------------------------------------------
+    M(
+        "mn8-generation-wird-nicht-bewertet",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                '        if antwort.status != 200 or not lesbar or generation == "nein" or '
+                '"unlesbar" in versionen:\n',
+                "        if antwort.status != 200 or not lesbar:\n",
+            )
+        ],
+        ["[nur-generation-2]", "[api-version-kein-text]", "[api-version-keine-liste]"],
+    ),
+    M(
+        "mn8-jede-api-version-gilt-als-generation-1",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                '            generation = ja_nein(any(wert.split(".", 1)[0] == "1" for wert in '
+                "versionen))\n",
+                '            generation = "ja"\n',
+            )
+        ],
+        ["[nur-generation-2]"],
+    ),
+    M(
+        "mn8-keine-api-version-ist-eine-abweichung",
+        "10",
+        [MN8_FAELLE],
+        [('        generation = "leer"\n', '        generation = "nein"\n')],
+        ["[keine-api-version]", "[notes-fehlt-in-capabilities]"],
+    ),
+    M(
+        "mn8-unlesbare-capabilities-gelten",
+        "10",
+        [MN8_FAELLE],
+        [("        lesbar = isinstance(faehigkeiten, dict)\n", "        lesbar = True\n")],
+        ["[capabilities-keine-tabelle]", "[capabilities-kein-json]"],
+    ),
+    M(
+        "mn8-kopf-von-sabre-wird-nicht-behalten",
+        "10",
+        [MN8_TROCKEN, MN8_FAELLE],
+        [
+            (
+                "            for name in (*_BEHALTEN, _SABRE_KOPF)\n",
+                "            for name in _BEHALTEN\n",
+            )
+        ],
+        ["test_m_n8_trockenlauf", "[capabilities-kein-json]"],
+    ),
+    M(
+        "mn8-sabre-version-in-jeder-form",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                "    if code == 0 and re.fullmatch(_SABRE_FORM, version):\n",
+                "    if code == 0 and version:\n",
+            )
+        ],
+        ["[sabre-unlesbar]"],
+    ),
+    M(
+        "mn8-sabre-trotz-gescheitertem-php",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                "    if code == 0 and re.fullmatch(_SABRE_FORM, version):\n",
+                "    if re.fullmatch(_SABRE_FORM, version):\n",
+            )
+        ],
+        ["[sabre-php-scheitert]"],
+    ),
+    M(
+        "mn8-kopf-von-sabre-in-jeder-form",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                "    if len(koepfe) == 1 and re.fullmatch(_SABRE_FORM, koepfe[0]):\n",
+                "    if len(koepfe) == 1:\n",
+            )
+        ],
+        ["[sabre-kopf-unlesbar]"],
+    ),
+    M(
+        "mn8-sabre-version-mit-vorangestelltem-v",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                '    version = aus.strip().removeprefix("v")\n',
+                "    version = aus.strip()\n",
+            )
+        ],
+        ["[sabre-mit-v]"],
+    ),
+    M(
+        "mn8-versionskontrolle-immer-gleich",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                "        gleich = gemessene == {erwartet_version}\n",
+                "        gleich = bool(gemessene)\n",
+            )
+        ],
+        ["[version-weicht-ab]", "[capabilities-andere-version]"],
+    ),
+    M(
+        "mn8-erwartete-version-in-jeder-form",
+        "10",
+        [MN8_FAELLE],
+        [
+            (
+                "    if erwartet_version and not re.fullmatch(_SABRE_FORM, erwartet_version):\n"
+                '        raise Abbruch("erwartete-version-ungueltig")\n',
+                "",
+            )
+        ],
+        ["[erwartung-unlesbar]"],
+    ),
+    M(
+        "mn8-abgeschaltete-notes-app-gilt",
+        "10",
+        [MN8_FAELLE],
+        [('    if not notes:\n        raise Abbruch("notes-app-nicht-aktiv")\n', "")],
+        ["[notes-abgeschaltet]"],
+    ),
+    M(
+        "mn8-gleichheit-beider-anmeldungen-zaehlt-nicht",
+        "10",
+        ["test_m_n8_ungleiche_antworten_beider_anmeldungen_sind_eine_abweichung"],
+        [
+            (
+                "        erwartung = erwartung and gleich\n    sabre, quelle = sabre_version(rahmen)\n",
+                "    sabre, quelle = sabre_version(rahmen)\n",
+            )
+        ],
+    ),
+    M(
+        "mn8-laedt-keine-env-datei",
+        "10",
+        [MN8_TROCKEN, N7],
+        [('    if kommando in ("m-n1", "m-n8"):\n', '    if kommando in ("m-n1",):\n')],
+    ),
+    M(
+        "mn8-nc32-verlangt-die-namen-der-exapp",
+        "10",
+        [MN8_NC32],
+        [
+            (
+                '        "nc32": ("NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD"),\n',
+                '        "nc32": _PFLICHT_EXAPP,\n',
+            )
+        ],
+    ),
+    M(
+        "mn8-kontrolle-verlangt-immer-das-token-der-exapp",
+        "10",
+        [MN8_NC32],
+        [
+            (
+                '        if rahmen.env.hat("APP_SECRET") or "APP_SECRET" in '
+                "PFLICHTNAMEN[instanz_name]:\n",
+                "        if rahmen:\n",
+            )
+        ],
+    ),
+    M(
+        "mn8-appapi-ohne-die-namen-der-exapp",
+        "10",
+        [MN8_APPAPI],
+        [
+            (
+                '    if "appapi" in auths:\n'
+                '        brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")\n'
+                "    if erwartet_version",
+                "    if erwartet_version",
+            )
+        ],
+        ["[argumente0-", "[argumente1-"],
+    ),
+    M(
+        "mn8-m-n1-ohne-die-namen-der-exapp",
+        "10",
+        [MN8_APPAPI],
+        [('    brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")\n    # Before', "    # Before")],
+        ["[argumente2-", "[argumente3-"],
+    ),
+    M(
+        "n4-nc32-ohne-netz-in-der-tabelle",
+        "10/N4",
+        [N4_NC32_TRAEGT],
+        [
+            (
+                '        "nc-mcp-nc32-net",\n        None,\n    ),\n',
+                "        None,\n        None,\n    ),\n",
+            )
+        ],
+        ["[soll]", "[compose-vorgabe]", "[netz-von-nc34]", "[zwei-netze]", "[namen-von-nc34]"],
+    ),
+    M(
+        "n4-nc32-traegt-das-netz-von-nc34",
+        "10/N4",
+        [N4_NC32_TRAEGT],
+        [
+            (
+                '        "nc-mcp-nc32-net",\n        None,\n',
+                '        "nc-mcp-exapp-net",\n        None,\n',
+            )
+        ],
+        ["[soll]", "[netz-von-nc34]"],
+    ),
+    M(
+        "n4-nc32-traegt-den-port-von-nc34",
+        "10/N4",
+        [N4_NC32_TRAEGT],
+        [
+            (
+                '        "nc32-mcp-caddy",\n        8083,\n',
+                '        "nc32-mcp-caddy",\n        8081,\n',
+            )
+        ],
+    ),
+    # --- fourth reading, N22: a start of a child process at a place the source test knows ------
+    M(
+        "n22-methode-einer-klasse-startet",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [
+            (
+                ENDE_DER_DATEI,
+                "class Neu:\n    def los(self) -> Any:\n"
+                '        return lauf(["docker", "ps", "--format", "{{.Names}}"])\n\n\n'
+                + ENDE_DER_DATEI,
+            )
+        ],
+    ),
+    M(
+        "n22-zweiter-name-fuer-lauf",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [(ENDE_DER_DATEI, "anders = lauf\n\n\n" + ENDE_DER_DATEI)],
+    ),
+    M(
+        "n22-uebergabe-als-wert",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [
+            (
+                ENDE_DER_DATEI,
+                'def neu() -> Any:\n    return list(map(docker, ["ps"]))\n\n\n' + ENDE_DER_DATEI,
+            )
+        ],
+    ),
+    M(
+        "n22-getattr-auf-das-modul",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [
+            (
+                ENDE_DER_DATEI,
+                "def neu() -> Any:\n"
+                '    return getattr(sys.modules[__name__], "la" + "uf")\n\n\n' + ENDE_DER_DATEI,
+            )
+        ],
+    ),
+    M(
+        # Never executed: the threshold is no negative number.
+        "n22-aufruf-auf-modulebene",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [
+            (
+                ENDE_DER_DATEI,
+                'if RAM_SCHWELLE_KIB < 0:\n    docker("ps", "--format", "{{.Names}}")\n\n\n'
+                + ENDE_DER_DATEI,
+            )
+        ],
+    ),
+    M(
+        "n22-subprocess-unter-anderem-namen",
+        "N22",
+        [N22_ORT, N22_UMWEG],
+        [
+            (
+                "import subprocess\nimport sys\n",
+                "import subprocess\nimport subprocess as sp\nimport sys\n",
+            )
+        ],
+    ),
+    M(
+        "n22-neue-aufrufstelle-in-neuer-funktion",
+        "N22/POSITIVLISTE",
+        [N22_ORT, N22_UMWEG, P_QUELLE],
+        [
+            (
+                ENDE_DER_DATEI,
+                'def neu() -> Any:\n    return docker("ps", "--format", "{{.Names}}")\n\n\n'
+                + ENDE_DER_DATEI,
+            )
+        ],
+    ),
+    M(
+        # Whether a body can be written as JSON is asked nowhere before the target check:
+        # neither for the job of the production way nor for what a caller hands in.
+        "n11-rumpf-wird-vor-dem-ziel-nicht-auf-json-geprueft",
+        "N11/7a",
+        [N11_NICHTS, A7_FELD],
+        [
+            (
+                "        try:\n"
+                "            json.dumps([methode, kopf, rumpf, falsches_secret])\n"
+                "        except (TypeError, ValueError):\n"
+                '            raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None\n',
+                "",
+            ),
+            (
+                "    except (TypeError, ValueError):\n"
+                '        raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None\n',
+                "    except (TypeError, ValueError):\n        return ()\n",
+            ),
+        ],
+        ["[rumpf-kein-json]", "aufruf-auftrag-nicht-als-json-schreibbar"],
     ),
 ]
 

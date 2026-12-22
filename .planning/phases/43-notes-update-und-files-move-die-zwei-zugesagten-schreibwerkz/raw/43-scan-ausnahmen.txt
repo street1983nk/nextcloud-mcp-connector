@@ -1,0 +1,21 @@
+# Benannte Ausnahmen des scans der Phase 43 (43-RULES Abschnitt G, BEFUND 43-01-11).
+# Je Eintrag eine Zeile einer Datei dieses Phasenordners, die den Namen des AppAPI-Kopfes
+# nur nennt. zeile_sha256 ist SHA-256 über die Zeile in UTF-8, nachdem jede Folge von
+# Leerraum zu einem Leerzeichen gefaltet und Leerraum am Anfang und Ende entfernt ist.
+# Die Liste trägt die Prüfsumme und nie die Zeile, also auch den Kopfnamen nicht.
+# Rot bleibt: ein Treffer auf einer nicht gelisteten Zeile, ein Eintrag ohne Treffer,
+# ein Eintrag für eine Datei außerhalb dieses Ordners, eine gelistete Zeile mit einem
+# Env-Wert oder einem wertförmigen Text hinter dem Kopfnamen. Für Geheimnisse und Werte
+# unter unbekanntem Namen gibt es keine Ausnahme.
+
+AUSNAHME kopfname datei=43-RULES.md zeile_sha256=c5418eb0576f6a3101a5ed59ab669576795217fe977613f8fec54dee034e642a grund=Regeltext-nennt-den-Kopfnamen-als-Prüfgegenstand
+AUSNAHME kopfname datei=43-RULES.md zeile_sha256=0845374d057c780068568e0c79cab8d5cda9558517a24a53b34b42f3ad152002 grund=Regeltext-nennt-den-Kopfnamen-als-Prüfgegenstand
+AUSNAHME kopfname datei=raw/43-01-messrahmen.py.txt zeile_sha256=db9f4b61d0294dd72bb248104c83434c0a5e5d90ce1cb059a761c491a20c08a2 grund=Textkopie-des-Messrahmens-Konstante-und-Programmtext
+AUSNAHME kopfname datei=raw/43-01-messrahmen.py.txt zeile_sha256=9e210dbc872a76233088ab3a57ab736baa5583aac8fd0b1fb402bad9692fdd22 grund=Textkopie-des-Messrahmens-Konstante-und-Programmtext
+AUSNAHME kopfname datei=raw/43-01-review-1.txt zeile_sha256=704b8a78dba9eda39e3ebced1c43abcdeffa1f6c924a1a38415e6067b9ffa447 grund=Nachprüfung-1-nennt-den-Kopfnamen-in-einem-Hinweis
+AUSNAHME kopfname datei=raw/43-01-test-messrahmen.py.txt zeile_sha256=27c47933b3e98b24182e80d73488ed00a20b92f8053d9ea994f89bbbb05ae1b3 grund=Textkopie-der-Testdatei-Kontrollen-des-Kopfnamens
+AUSNAHME kopfname datei=raw/43-01-test-messrahmen.py.txt zeile_sha256=d472050ce15f57c69f8bacef8d2faa45e20ba4c9683e9fba779ed564dd5316d2 grund=Textkopie-der-Testdatei-Kontrollen-des-Kopfnamens
+AUSNAHME kopfname datei=raw/43-01-test-messrahmen.py.txt zeile_sha256=f2238ffc6cd91e9c682805690fdfe35514fb535cd551d69d8782871b1de262b3 grund=Textkopie-der-Testdatei-Kontrollen-des-Kopfnamens
+AUSNAHME kopfname datei=raw/43-01-test-messrahmen.py.txt zeile_sha256=d9424e1f14fbfcc06a48eb77f2f21be9b33fda67f81a86579c035d9c91b4ca34 grund=Textkopie-der-Testdatei-Kontrollen-des-Kopfnamens
+AUSNAHME kopfname datei=raw/43-01-test-messrahmen.py.txt zeile_sha256=21507c19ca6008ccd38fe48351cede3926461172df2f991f1e7951746dcccfe1 grund=Textkopie-der-Testdatei-Kontrollen-des-Kopfnamens
+AUSNAHME kopfname datei=raw/43-ablauf.txt zeile_sha256=29a9263e711869590190a9bdcc9be44a0ccfbc65ef5920b8fe12204adb19bddd grund=Ablauf-zitiert-den-Regeltext

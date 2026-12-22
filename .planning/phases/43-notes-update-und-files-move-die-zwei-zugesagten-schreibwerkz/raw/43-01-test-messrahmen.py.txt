@@ -194,6 +194,11 @@ class Notizserver:
 
     def __init__(self) -> None:
         self.notizen: dict[int, dict[str, Any]] = {}
+        #: What the capabilities say about Notes and the server, and the header sabre/dav
+        #: sends if the server exposes its version. Invented like everything in this class.
+        self.faehigkeiten: Any = {"notes": {"api_version": ["0.2", "1.4"], "version": "6.1.2"}}
+        self.serverversion: Any = {"major": 35, "minor": 0, "micro": 0, "string": "35.0.0"}
+        self.sabre_kopf: str | None = None
         self.naechste = 41
         self.log: list[str] = []
         self.anfragen: list[tuple[str, str]] = []
@@ -261,6 +266,16 @@ class Notizserver:
             if methode == "DELETE":
                 del self.notizen[nummer]
                 return 200, typ, b"[]"
+        if (methode, pfad) == ("PROPFIND", f"/remote.php/dav/files/{nutzer}/"):
+            return 207, ([("X-Sabre-Version", self.sabre_kopf)] if self.sabre_kopf else []), b""
+        if (methode, pfad) == ("GET", "/ocs/v2.php/cloud/capabilities"):
+            daten = {
+                "ocs": {
+                    "meta": {"statuscode": 200},
+                    "data": {"version": self.serverversion, "capabilities": self.faehigkeiten},
+                }
+            }
+            return 200, typ, json.dumps(daten).encode()
         if methode == "PROPFIND" and pfad.startswith(f"/remote.php/dav/files/{nutzer}/"):
             kategorien = {notiz["category"] for notiz in self.notizen.values()}
             return (207 if pfad.rsplit("/", 1)[-1] in kategorien else 404), [], b""
@@ -371,6 +386,8 @@ class Prozesse:
         self.occ_status = '{"installed":true,"version":"35.0.0.14","versionstring":"35.0.0"}'
         self.occ_apps = '{"enabled":{"notes":"6.1.2","files":"2.3.0"},"disabled":{}}'
         self.verfolgt: list[str] = []
+        #: What ``php -r`` over the lock file of the third party libraries prints.
+        self.sabre_lock: tuple[int, str] = (0, "4.7.0")
         self.port_zeile = "127.0.0.1:8082"
         self.container_httpx = "9.9.9"
         self.container: list[FalschesHttpx] = []
@@ -456,6 +473,8 @@ class Prozesse:
                 "APP_VERSION": "0.10.1",
             }
             return fuehre_containerprogramm(b[6], eingabe or "", umgebung, falsch)
+        if b[:4] == ["docker", "exec", "-u", "www-data"] and b[5:7] == ["php", "-r"]:
+            return self.sabre_lock
         if b[:4] == ["docker", "exec", "-u", "www-data"]:
             occ = b[7:]
             if occ[:1] == ["status"]:
@@ -518,6 +537,7 @@ class Welt:
         return m.main([*argv, "--out", str(self.roh), "--scratch", str(self.scratch)])
 
     def rahmen(self, instanz: str = "nc35", env_instanz: str | None = None) -> Any:
+        m.binde_lauf(instanz)
         geheimnisse = m.Geheimnisse()
         env = m.lade_env(env_instanz or instanz, geheimnisse)
         protokoll = m.Protokoll(self.roh, self.scratch, geheimnisse, "test")
@@ -549,6 +569,10 @@ def welt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(m, "_ENV_SIEGEL", m._ENV_GEHEIMNISSE.siegel())
     monkeypatch.setattr(m, "_EXAPP_FREIGABE", None)
     monkeypatch.setattr(m, "_GEHEIMNIS_IN_BEFEHL", False)
+    monkeypatch.setattr(m, "_ENV_GESPERRT", False)
+    # Bound to no instance, and Docker has named nothing yet.
+    monkeypatch.setattr(m, "_LAUF_INSTANZ", None)
+    monkeypatch.setattr(m, "_DOCKER_GENANNT", set())
     monkeypatch.setattr(httpx._client, "HTTPTransport", draht.fabrik)
     monkeypatch.setattr(subprocess, "run", prozesse.run)
     vorher = (
@@ -628,6 +652,7 @@ def test_h1_kein_parameter_nimmt_einen_env_pfad(
         "marke",
         "ram_warten",
         "vermerk",
+        "erwartet_version",
     }
     assert list(inspect.signature(m.lade_env).parameters) == ["instanz_name", "geheimnisse"]
     assert GEHEIMTEXT not in gesamt(welt, capsys)
@@ -852,7 +877,12 @@ gestartet = []
 
 def zaehle(befehl, **mehr):
     gestartet.append(list(befehl))
-    return subprocess.CompletedProcess(befehl, 0, "", "")
+    aus = ""
+    if list(befehl[:2]) == ["docker", "inspect"] and ".Config.Image" in befehl[3]:
+        # What Docker would say about the image of the ExApp container: here the text of
+        # the test stands where the image id belongs.
+        aus = "sha256:" + text + "|a|2026-12-22T09:00:00Z|true" + chr(10)
+    return subprocess.CompletedProcess(befehl, 0, aus, "")
 
 
 subprocess.run = zaehle
@@ -915,6 +945,11 @@ elif art == "n1-sammlung-weg":
     bild = ["docker", "image", "inspect", "--format", "{{.Created}}", "sha256:" + text]
     print("PLATZ " + versuche(bild, None))
     print("GESTARTET " + str(len(gestartet)))
+    # The same command once Docker has named this text as the image of the ExApp container.
+    form = "{{.Image}}|{{.Config.Image}}|{{.Created}}|{{.State.Running}}"
+    modul.docker("inspect", "--format", form, modul.EXAPP_CONTAINER)
+    print("PLATZ-GENANNT " + versuche(bild, None))
+    print("GESTARTET-DANACH " + str(len(gestartet)))
     print("UMGEBUNG lebt=" + str(env.hat("APP_SECRET")))
 elif art == "n1-teilzeile":
     # Like a run of the frame: the collection lives inside one function, a partial line is
@@ -1241,9 +1276,14 @@ def test_h3_jeder_http_client_entsteht_an_einer_stelle() -> None:
             and isinstance(knoten.func, ast.Attribute)
             and isinstance(knoten.func.value, ast.Name)
             and knoten.func.value.id == "httpx"
-            and knoten.func.attr != "URL"
+            and knoten.func.attr not in ("URL", "Request")
         )
 
+    # A request object is built in one more place, the control of the run, which looks at
+    # it and never hands it to a client.
+    assert funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Call) and ast.unparse(knoten.func) == "httpx.Request"
+    ) == {"kontrolle_geheimnis"}
     assert funktionen_mit(ist_httpx_aufruf) == {"neuer_client"}
     aufrufe = [knoten for knoten in ast.walk(BAUM) if ist_httpx_aufruf(knoten)]
     assert len(aufrufe) == 1
@@ -1273,6 +1313,7 @@ def container_job() -> dict[str, Any]:
         "pfad": f"{NOTES}/settings",
         "kopf": {},
         "json": None,
+        "falsches_secret": False,
         "erwartet": "http://caddy",
     }
 
@@ -1376,7 +1417,7 @@ def test_h3_instanz_ohne_belegtes_ziel_hat_keinen_produktionsweg(welt: Welt) -> 
     assert belegt == {
         "nc35": (8082, "nc-mcp-nc35-net", "http://caddy"),
         "nc34": (8081, "nc-mcp-exapp-net", "http://caddy"),
-        "nc32": (8083, None, None),
+        "nc32": (8083, "nc-mcp-nc32-net", None),
     }
     schreibe_env(welt.basis, "nc32")
     rahmen = welt.rahmen("nc32")
@@ -1808,10 +1849,11 @@ def kontrollzeile(quelle: Path) -> str:
 def test_m3_kontrolle_versagt_wenn_die_pruefung_nichts_findet(
     welt: Welt, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    m.binde_lauf("nc35")
     protokoll = m.Protokoll(welt.roh, welt.scratch, m.Geheimnisse(), "test")
     assert m.kontrolle_geheimnis(protokoll) is True
     assert "kontrolle=erkannt" in kontrollzeile(protokoll.stufe)
-    monkeypatch.setattr(m.Geheimnisse, "treffer", lambda self, text, nur_geheim=False: [])
+    monkeypatch.setattr(m.Geheimnisse, "treffer", lambda self, text, **mehr: [])
     monkeypatch.setattr(m.Geheimnisse, "treffer_dicht", lambda self, text, **mehr: [])
     assert m.kontrolle_geheimnis(protokoll) is False
     zeile = kontrollzeile(protokoll.stufe)
@@ -1819,9 +1861,11 @@ def test_m3_kontrolle_versagt_wenn_die_pruefung_nichts_findet(
     assert "formen_blockiert=0/9" in zeile
     assert "zweiter_durchgang=versagt shell_zeile=versagt" in zeile
     # The search finds nothing: the place with the planted value is the one probe of the
-    # guard that fails. The table, the missing login and the type of a command do not ask it.
+    # guard that fails. The table, the origin of a place, the missing login and the type of
+    # a command do not ask it.
     assert (
         "unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=versagt "
+        "unterprozess_platz_ohne_herkunft=abgelehnt "
         "unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt "
     ) in zeile
     assert zeile.split(" (")[0].endswith("kontrolle=versagt")
@@ -1848,11 +1892,16 @@ def test_m3_kontrolle_versagt_wenn_eine_abgeleitete_form_fehlt(
         monkeypatch.setattr(m, "registriere", ohne_token)
     else:
         monkeypatch.setattr(m, "abgeleitete_formen", ohne_form)
+    # Bound to an instance like a run of the frame: without that the control fails for
+    # another reason, and this test would pass whatever the search does.
+    m.binde_lauf("nc35")
     protokoll = m.Protokoll(welt.roh, welt.scratch, m.Geheimnisse(), "test")
     assert m.kontrolle_geheimnis(protokoll) is False
     zeile = kontrollzeile(protokoll.stufe)
     assert f"formen_blockiert={7 if fehlt == 'token' else 8}/9" in zeile
     assert "gepflanzt_voll=erkannt" in zeile
+    # Every other probe of the control held: the missing shape is the one reason it fails.
+    assert "versagt" not in zeile.split(" (")[0].removesuffix("kontrolle=versagt")
     assert zeile.split(" (")[0].endswith("kontrolle=versagt")
 
 
@@ -1894,11 +1943,12 @@ def test_m3_kontrolle_ohne_env_meldet_nur_was_sie_geprueft_hat(
     assert "formen_blockiert=9/9" in zeile
     roh = welt.roh.read_bytes()
     assert roh.count(b"\n") == roh.count(b"\r\n") == 7
-    assert b"KONTROLLE scan gepflanzte_dateien=7" in roh
+    assert b"KONTROLLE scan gepflanzte_dateien=10" in roh
     assert "ERGEBNIS kommando=kontrolle exit=0" in capsys.readouterr().out
 
 
 def test_m3_kontrolle_hinterlaesst_keinen_gepflanzten_wert(welt: Welt) -> None:
+    m.binde_lauf("nc35")
     geheimnisse = m.Geheimnisse()
     protokoll = m.Protokoll(welt.roh, welt.scratch, geheimnisse, "test")
     assert m.kontrolle_geheimnis(protokoll) is True
@@ -1917,27 +1967,34 @@ def test_m3_scan_kontrolle_liest_dateien_und_versagt_wenn_der_scan_blind_ist(
     gelesen: list[Path] = []
     echt = m.scan_datei
 
-    def merke(datei: Path, geheimnisse: Any, verfolgt: Any) -> Any:
+    def merke(datei: Path, geheimnisse: Any, verfolgt: Any, benannt: Any) -> Any:
         gelesen.append(datei)
         assert datei.is_file()
-        return echt(datei, geheimnisse, verfolgt)
+        return echt(datei, geheimnisse, verfolgt, benannt)
 
     monkeypatch.setattr(m, "scan_datei", merke)
     gut, text = m.kontrolle_scan(welt.scratch)
     assert gut is True
     assert "umbruch=erkannt zwoelf=erkannt basic=erkannt kopfname=erkannt" in text
     assert "kopfname=erkannt utf16=erkannt nul=erkannt" in text
-    assert len(gelesen) == 7
+    assert (
+        "nul=erkannt benannt=erkannt benannt_mit_wertform=erkannt benannt_mit_env_wert=erkannt "
+        "saubere_datei_gruen=ja kontrolle=erkannt"
+    ) in text
+    assert len(gelesen) == 10
     assert {datei.parent for datei in gelesen} == {welt.scratch}
     assert list(welt.scratch.iterdir()) == []
 
-    def blind(daten: bytes, geheimnisse: Any, verfolgt: Any) -> Any:
+    def blind(daten: bytes, geheimnisse: Any, verfolgt: Any, benannt: Any) -> Any:
         return m.ScanBefund(zeilen=1, kodierung="utf8", geheim={}, offen={}, kopfname=0)
 
     monkeypatch.setattr(m, "scan_bytes", blind)
     gut, text = m.kontrolle_scan(welt.scratch)
     assert gut is False
-    assert "utf16=versagt nul=versagt saubere_datei_gruen=ja kontrolle=versagt" in text
+    assert (
+        "utf16=versagt nul=versagt benannt=versagt benannt_mit_wertform=versagt "
+        "benannt_mit_env_wert=versagt saubere_datei_gruen=ja kontrolle=versagt"
+    ) in text
 
 
 # --- M4: every line passes the one checked function ---------------------------------------------
@@ -2303,17 +2360,26 @@ def test_eigen_geheimnis_im_argument_eines_kindprozesses_wird_abgelehnt(welt: We
         with pytest.raises(m.Abbruch) as halt:
             m.docker("ps", "--format", "{{.Names}}", eingabe=eingabe)
         assert str(halt.value) == "unterprozess-eingabe-fuer-befehl-ohne-anmeldung"
-    # Where a place is open, what stands there is searched: an image id that is a secret.
+    # A place is open for what Docker named in this run and for nothing else: a secret in
+    # the shape of an image id that nobody read from Docker is a command of no form.
     assert re.fullmatch(r"[0-9a-f]{64}", APP_SECRET)
+    bild = ["image", "inspect", "--format", "{{.Created}}", f"sha256:{APP_SECRET}"]
     with pytest.raises(m.Abbruch) as halt:
-        m.docker("image", "inspect", "--format", "{{.Created}}", f"sha256:{APP_SECRET}")
-    assert str(halt.value) == "unterprozess-argument-traegt-geheimnis"
+        m.docker(*bild)
+    assert str(halt.value) == "unterprozess-befehl-in-keiner-form"
     assert welt.prozesse.aufrufe == []
+    # And where Docker itself answers with it, what stands at the place is searched.
+    welt.prozesse.image_zeile = f"sha256:{APP_SECRET}|a|2026-12-22T09:00:00Z|true"
+    assert m.docker("inspect", "--format", EXAPP_BILD, m.EXAPP_CONTAINER)[0] == 0
+    with pytest.raises(m.Abbruch) as halt:
+        m.docker(*bild)
+    assert str(halt.value) == "unterprozess-argument-traegt-geheimnis"
+    assert len(welt.prozesse.aufrufe) == 1
     # The app id is a value of the env file too. In the form of this command it is a literal
     # of the frame, written in its table, so occ may be called with it.
     code, _ = m.occ(rahmen.instanz, "app_api:app:config:get", "mcp_connector", "forms")
     assert code == 0
-    assert len(welt.prozesse.aufrufe) == 1
+    assert len(welt.prozesse.aufrufe) == 2
     assert "stdin" in welt.prozesse.aufrufe[0][2]
     assert welt.prozesse.aufrufe[0][2]["stdin"] is subprocess.DEVNULL
 
@@ -2510,7 +2576,9 @@ def test_bestand_start_und_endzustand_laufen_ohne_env(
     assert "ENDPUNKT instanz=nc35 ziel=exapp-mcp ohne_anmeldung status=401 erwartet=401" in roh
     assert "SCHALTER ende alle=aus" in roh
     assert "ADMIN-SPRACHE ende=en" in roh
-    assert "DOCKER stop container=exapp:0,nc35-harp:0,nc35-nc:0 " in roh
+    assert (
+        "DOCKER stop instanz=nc35 container=exapp:0,nc35-harp:0,nc35-nc:0 andere_instanz=0 " in roh
+    )
     assert roh.count("env_instanz=keine env_werte=0 env_formen=0") == 3
     assert [str(a.url) for a in welt.draht.anfragen] == [
         "http://127.0.0.1:8082/exapps/mcp_connector/mcp"
@@ -2552,10 +2620,14 @@ def test_n1_sammlung_weg_umgebung_lebt_und_kein_wert_verlaesst_den_prozess(
     assert f"EINGABE {keine_form}" in zeilen
     assert f"FREMD {keine_form}" in zeilen
     assert "EXAPP exapp-eingabe-ohne-zielpruefung" in zeilen
-    # Only the app secret has the shape of an image id: there the second layer speaks.
-    platz = "unterprozess-argument-traegt-geheimnis" if art == "geheimnis" else keine_form
-    assert f"PLATZ {platz}" in zeilen
+    # A text nobody read from Docker stands at no place, whatever its shape.
+    assert f"PLATZ {keine_form}" in zeilen
     assert "GESTARTET 0" in zeilen
+    # Once Docker has named it: only the app secret has the shape of an image id, so only
+    # that one is entered and reaches the second layer, and there it is refused.
+    platz = "unterprozess-argument-traegt-geheimnis" if art == "geheimnis" else keine_form
+    assert f"PLATZ-GENANNT {platz}" in zeilen
+    assert "GESTARTET-DANACH 1" in zeilen
     assert "TREIBER-ENDE" in zeilen
 
 
@@ -2662,7 +2734,12 @@ def test_n1_kontrolle_im_lauf_verlangt_die_werte_im_halt_des_moduls(
     welt: Welt, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     schreibe_env(welt.basis)
-    monkeypatch.setattr(m, "_halte_fest", lambda instanz_name, eintraege: None)
+
+    def liest_ohne_zu_halten(instanz_name: str, text: str) -> tuple[list[tuple[str, str]], str]:
+        gelesen = [m._lies_zeile(nummer, roh) for nummer, roh in enumerate(text.split("\n"), 1)]
+        return [eintrag for eintrag in gelesen if isinstance(eintrag, tuple)], ""
+
+    monkeypatch.setattr(m, "_halte_fest", liest_ohne_zu_halten)
     assert welt.lauf("m-n1") == 2
     assert "ABBRUCH grund=geheimnispruefung-kontrolle-versagt kommando=m-n1" in welt.geschrieben()
     zeile = kontrollzeile(welt.roh)
@@ -2684,6 +2761,7 @@ def test_t1_m_n1_verlangt_im_lauf_pflichtnamen_und_token(welt: Welt) -> None:
     # The guard of the child processes, tried in the run itself with planted values.
     assert (
         " unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt "
+        "unterprozess_platz_ohne_herkunft=abgelehnt "
         "unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt "
         "festgehalten=ja "
     ) in zeile
@@ -2729,9 +2807,9 @@ def test_n2_anderer_befehl_im_exapp_container_bekommt_keinen_wert_auf_stdin(
     for eingabe in (exapp_job(), json.dumps({"konto": NUTZER}), "ohne wert", None):
         # Right after a target check that held: its release is for the one fixed list alone.
         # Since the fixed table none of these commands has a form, with any input or none.
-        m.pruefe_exapp_ziel(rahmen.instanz)
+        frei = m.pruefe_exapp_ziel(rahmen.instanz)
         with pytest.raises(m.Abbruch) as halt:
-            m.lauf(befehl, eingabe=eingabe, exapp_instanz="nc35")
+            m.lauf(befehl, eingabe=eingabe, exapp_freigabe=frei)
         assert str(halt.value) == "unterprozess-befehl-in-keiner-form"
     assert welt.prozesse.mit_eingabe() == []
     assert welt.prozesse.in_den_container() == []
@@ -2776,38 +2854,40 @@ def test_n2_erlaubte_liste_ohne_zielpruefung_unmittelbar_davor_wird_abgelehnt(we
     fest = list(m.EXAPP_BEFEHL)
     grund = "exapp-eingabe-ohne-zielpruefung"
 
-    def abgelehnt(eingabe: str | None = None) -> str:
+    def abgelehnt(frei: Any = None, eingabe: str | None = None) -> str:
         with pytest.raises(m.Abbruch) as halt:
             m.lauf(
                 fest,
                 eingabe=exapp_job() if eingabe is None else eingabe,
-                exapp_instanz=instanz.name,
+                exapp_freigabe=frei,
             )
         return str(halt.value)
 
-    # Never checked: refused, also with an input that carries no value at all.
+    # Never checked: refused, also with an input that carries no value at all, and also
+    # with a release somebody made up.
     assert abgelehnt() == grund
-    assert abgelehnt("{}") == grund
+    assert abgelehnt(eingabe="{}") == grund
+    assert abgelehnt(m.Freigabe("nc35", m.time.monotonic())) == grund
     # Checked, but another child process ran in between.
-    m.pruefe_exapp_ziel(instanz)
+    alt = m.pruefe_exapp_ziel(instanz)
     assert m.laufende_container() == []
-    assert abgelehnt() == grund
+    assert abgelehnt(alt) == grund
     # A target check that failed releases nothing: at its last comparison, at its first.
     welt.prozesse.netzmodell["nc35-harp"] = {"nc-mcp-nc35-net": ["harp", "caddy"]}
     with pytest.raises(m.Abbruch):
         m.pruefe_exapp_ziel(instanz)
-    assert abgelehnt() == grund
+    assert abgelehnt(alt) == grund
     welt.prozesse.netzmodell["nc35-harp"] = {"nc-mcp-nc35-net": ["harp"]}
     with pytest.raises(m.Abbruch):
         m.pruefe_exapp_ziel(m.INSTANZEN["nc32"])
-    assert abgelehnt() == grund
+    assert abgelehnt(alt) == grund
     assert welt.prozesse.mit_eingabe() == []
     # Checked and called at once: it runs, and exactly once.
-    m.pruefe_exapp_ziel(instanz)
-    code, aus, _ = m.lauf(fest, eingabe=exapp_job(), exapp_instanz=instanz.name)
+    frei = m.pruefe_exapp_ziel(instanz)
+    code, aus, _ = m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
     assert code == 0
     assert json.loads(aus)["status"] == 200
-    assert abgelehnt() == grund
+    assert abgelehnt(frei) == grund
     assert welt.prozesse.mit_eingabe() == [fest]
     # In the source: three functions touch the release. The guard takes it away, so does the
     # helper every HTTP client calls, and the target check takes an older one away with its
@@ -2828,14 +2908,20 @@ def test_n2_erlaubte_liste_ohne_zielpruefung_unmittelbar_davor_wird_abgelehnt(we
         if not isinstance(knoten, ast.Global | ast.Expr)
     ]
     assert ast.unparse(rumpf[0]) == "_EXAPP_FREIGABE = None"
-    assert ast.unparse(rumpf[-1]) == "_EXAPP_FREIGABE = instanz.name"
+    assert ast.unparse(rumpf[-2]) == "_EXAPP_FREIGABE = Freigabe(instanz.name, time.monotonic())"
+    assert ast.unparse(rumpf[-1]) == "return _EXAPP_FREIGABE"
     zuweisungen = [
         ast.unparse(knoten.value)
         for funktion in schreiber.values()
         for knoten in ast.walk(funktion)
         if isinstance(knoten, ast.Assign) and "_EXAPP_FREIGABE" in ast.unparse(knoten.targets[0])
     ]
-    assert sorted(zuweisungen) == ["(_EXAPP_FREIGABE, None)", "None", "None", "instanz.name"]
+    assert sorted(zuweisungen) == [
+        "(_EXAPP_FREIGABE, None)",
+        "Freigabe(instanz.name, time.monotonic())",
+        "None",
+        "None",
+    ]
 
 
 # --- second reading, N3: no path with the name of an env file is read or written ----------------
@@ -2982,9 +3068,16 @@ def test_n4_proxy_ausserhalb_des_einen_netzes_bekommt_keine_anmeldung(welt: Welt
     assert welt.prozesse.mit_eingabe() == []
 
 
-def test_n4_instanz_ohne_belegtes_netz_hat_keinen_weg_fuer_eine_anmeldung(welt: Welt) -> None:
+def test_n4_instanz_ohne_belegtes_netz_hat_keinen_weg_fuer_eine_anmeldung(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every instance of the table names a network today. The rule for one that names none
+    # stays: a topology whose network is not established gets no login on either way.
+    ohne_netz = dataclasses.replace(m.INSTANZEN["nc32"], netz=None)
+    monkeypatch.setitem(m.INSTANZEN, "nc32", ohne_netz)
     schreibe_env(welt.basis, "nc32")
     rahmen = welt.rahmen("nc32")
+    assert rahmen.instanz is ohne_netz
     rahmen.aa_version = "2.0.0"
     welt.prozesse.port_zeile = "127.0.0.1:8083"
     welt.prozesse.netzmodell["nc32-mcp-caddy"] = {"nc32-mcp_default": ["caddy"]}
@@ -2994,6 +3087,76 @@ def test_n4_instanz_ohne_belegtes_netz_hat_keinen_weg_fuer_eine_anmeldung(welt: 
         assert str(halt.value) == "instanz-nc32-ohne-belegtes-netz"
     assert welt.draht.anfragen == []
     assert welt.draht.bau == []
+
+
+N4_NC32 = {
+    "soll": ("127.0.0.1:8083", "nc32-mcp-caddy", {"nc-mcp-nc32-net": ["caddy"]}, ""),
+    "compose-vorgabe": (
+        "127.0.0.1:8083",
+        "nc32-mcp-caddy",
+        {"nc32-mcp_default": ["caddy"]},
+        "instanz-nc32-proxy-netz-weicht-ab",
+    ),
+    "netz-von-nc34": (
+        "127.0.0.1:8083",
+        "nc32-mcp-caddy",
+        {"nc-mcp-exapp-net": ["caddy"]},
+        "instanz-nc32-proxy-netz-weicht-ab",
+    ),
+    "zwei-netze": (
+        "127.0.0.1:8083",
+        "nc32-mcp-caddy",
+        {"nc-mcp-nc32-net": ["caddy"], "nc-mcp-exapp-net": ["caddy"]},
+        "instanz-nc32-proxy-netz-weicht-ab",
+    ),
+    "port-von-nc34": (
+        "127.0.0.1:8081",
+        "nc32-mcp-caddy",
+        {"nc-mcp-nc32-net": ["caddy"]},
+        "instanz-nc32-port-weicht-ab",
+    ),
+    "alle-schnittstellen": (
+        "0.0.0.0:8083",
+        "nc32-mcp-caddy",
+        {"nc-mcp-nc32-net": ["caddy"]},
+        "instanz-nc32-port-weicht-ab",
+    ),
+    "namen-von-nc34": (
+        "127.0.0.1:8083",
+        "nc-mcp-exapp-caddy",
+        {"nc-mcp-exapp-net": ["caddy"]},
+        "container-netze-nicht-lesbar exit=1",
+    ),
+}
+
+
+@pytest.mark.parametrize("art", sorted(N4_NC32))
+def test_n4_netzpruefung_traegt_fuer_nc32_nur_wenn_der_aufbau_die_tabelle_trifft(
+    welt: Welt, art: str
+) -> None:
+    """nc32 is not built yet: the table names what the build has to meet, the check holds it.
+
+    What comes out of ``compose.exapp.yml`` under another project name alone (the default
+    network of the project, or the fixed names and the fixed network of nc34) does not pass.
+    """
+    port, proxy, netze, grund = N4_NC32[art]
+    schreibe_env(welt.basis, "nc32")
+    rahmen = welt.rahmen("nc32")
+    welt.prozesse.port_zeile = port
+    welt.prozesse.netzmodell = {proxy: netze}
+    if not grund:
+        assert m.aufruf(rahmen, "direkt", "basic", "GET", f"{NOTES}/settings").status == 200
+        assert [anfrage.url.port for anfrage in welt.draht.anfragen] == [8083]
+        return
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", "GET", f"{NOTES}/settings")
+    assert str(halt.value) == grund
+    assert welt.draht.anfragen == []
+    # No production way on nc32 in any case: plan 43-02 builds no ExApp there.
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings")
+    assert str(halt.value) == "produktionsweg-fuer-nc32-ohne-belegtes-ziel"
+    assert welt.prozesse.mit_eingabe() == []
 
 
 @pytest.mark.parametrize("feld", ["Aliases", "DNSNames"])
@@ -3252,8 +3415,9 @@ def test_n7_kopftext_nennt_beide_kommandos_die_eine_env_datei_laden() -> None:
     assert funktionen_mit(ruft_lader) == {"fuehre_aus", "kommando_scan"}
     kopf = " ".join((ast.get_docstring(BAUM) or "").split())
     assert (
-        "Two commands load an env file: ``m-n1`` the one of this instance, ``scan`` the one "
-        "of every instance it is given (see ``--scan-instanz``). No other command loads one."
+        "Three commands load an env file: ``m-n1`` and ``m-n8`` the one of this instance, "
+        "``scan`` the one of every instance it is given (see ``--scan-instanz``). No other "
+        "command loads one."
     ) in kopf
     assert "a ``scan`` without this argument loads the env file of nc35" in kopf
     assert "no other command loads one" not in kopf
@@ -3263,6 +3427,12 @@ def test_n7_kopftext_nennt_beide_kommandos_die_eine_env_datei_laden() -> None:
         if isinstance(knoten, ast.FunctionDef) and knoten.name == "fuehre_aus"
     )
     assert "Only ``m-n1`` loads an env file" not in (ast.get_docstring(fuehre) or "")
+    lader = [
+        ast.unparse(knoten.test)
+        for knoten in ast.walk(fuehre)
+        if isinstance(knoten, ast.If) and any(ruft_lader(kind) for kind in ast.walk(knoten))
+    ]
+    assert lader == ["kommando in ('m-n1', 'm-n8')"]
 
 
 def test_n9_ohne_umlenkung_kennt_der_pruefling_nur_einen_ordner_den_es_nicht_gibt(
@@ -3304,6 +3474,11 @@ NETZVORLAGE = "{{range $name, $netz := .NetworkSettings.Networks}}{{$name}} {{en
 RUFNAMEN = "{{json .NetworkSettings.Networks}}"
 OCC = ["docker", "exec", "-u", "www-data", "nc35-nc", "php", "occ"]
 EXAPP = "nc_app_mcp_connector"
+EXAPP_BILD = "{{.Image}}|{{.Config.Image}}|{{.Created}}|{{.State.Running}}"
+#: What the stand-in for Docker names as running when the examples below are read: two
+#: containers of nc35 that the table of the frame does not hold, an own one of another
+#: topology and a foreign one.
+GENANNT = ["nc35-greenmail", "nc35-test-issuer", "nc-mcp-exapp-greenmail", "avs-db"]
 SCHALTERNAMEN = (
     "files_update",
     "files_update_attachment",
@@ -3311,6 +3486,13 @@ SCHALTERNAMEN = (
     "tasks_update",
     "profile_fields_read",
     "forms",
+)
+
+#: The one line of PHP the frame hands to the Nextcloud container, written out here.
+SABRE_PHP = (
+    '$l = json_decode(file_get_contents("/var/www/html/3rdparty/composer.lock"), true); '
+    'foreach (($l["packages"] ?? []) as $p) { '
+    'if (($p["name"] ?? "") === "sabre/dav") { echo $p["version"] ?? ""; } }'
 )
 
 #: One command per form, written out here and not taken from the table of the frame. The two
@@ -3368,6 +3550,7 @@ FORMBEISPIELE: dict[str, list[str]] = {
         "400",
         "/var/www/html/data/exapp_impersonation.log",
     ],
+    "sabre-composer-lock": [*OCC[:5], "php", "-r", SABRE_PHP],
     "occ-status": [*OCC, "status", "--output=json"],
     "occ-app-list": [*OCC, "app:list", "--output=json"],
     "occ-admin-sprache": [*OCC, "user:setting", "admin", "core", "lang"],
@@ -3389,6 +3572,7 @@ FORMPLATZ: dict[str, tuple[int, str]] = {
     "docker-netz-mitglieder": (5, "netz"),
     "image-erstellt": (5, "image"),
     "impersonation-log": (2, "nc"),
+    "sabre-composer-lock": (4, "nc"),
     "occ-status": (4, "nc"),
     "occ-app-list": (4, "nc"),
     "occ-admin-sprache": (4, "nc"),
@@ -3399,17 +3583,41 @@ FORMPLATZ: dict[str, tuple[int, str]] = {
 #: What must not stand at a place of each kind: the right shape from the wrong origin, the
 #: wrong shape, and a name of another kind.
 FALSCHE_PLAETZE: dict[str, tuple[str, ...]] = {
-    "reihe": ("nc35-greenmail", "nc99-nc", "boese; rm -rf", "", "nc35-nc "),
-    "eigen": ("avs-db", "caddy", "boese; rm -rf", "-nc35-x", "nc35-" + "x" * 70, ""),
-    "caddy": ("nc35-nc", "nc35-harp", "fremd-caddy", "nc35-caddy;id"),
-    "nc": ("nc35-caddy", "nc36-nc", "nc35-nc;id", "www-data"),
-    "netz": ("bridge", "host", "nc-mcp-nc35-net2", "nc35-nc"),
+    "reihe": (
+        "nc35-greenmail",
+        "nc99-nc",
+        "boese; rm -rf",
+        "",
+        "nc35-nc ",
+        # The table of another instance than the one of the run.
+        "nc-mcp-exapp-nc",
+        "nc32-mcp-harp",
+    ),
+    "eigen": (
+        "avs-db",
+        "caddy",
+        "boese; rm -rf",
+        "-nc35-x",
+        "nc35-" + "x" * 70,
+        "",
+        # The right shape and prefix, but Docker never named it in this run.
+        "nc35-nie-genannt",
+        "nc35-greenmail2",
+        # Named by Docker, but a container of another topology, and the table of another.
+        "nc-mcp-exapp-greenmail",
+        "nc-mcp-exapp-nc",
+    ),
+    "caddy": ("nc35-nc", "nc35-harp", "fremd-caddy", "nc35-caddy;id", "nc-mcp-exapp-caddy"),
+    "nc": ("nc35-caddy", "nc36-nc", "nc35-nc;id", "www-data", "nc-mcp-exapp-nc", "nc32-mcp-nc"),
+    "netz": ("bridge", "host", "nc-mcp-nc35-net2", "nc35-nc", "nc-mcp-exapp-net"),
     "image": (
         f"sha256:{'ab' * 31}",
         f"sha256:{'AB' * 32}",
         f"sha256:{'zz' * 32}",
         "ab" * 32,
         "mcp_connector:latest",
+        # The right shape, but no Docker answer of this run carried it.
+        f"sha256:{'cd' * 32}",
     ),
     "basis": ("<BASIS>/unter", "<ELTERN>", "."),
 }
@@ -3420,9 +3628,24 @@ def beispiel(welt: Welt, name: str) -> list[str]:
     return [ersatz.get(teil, teil) for teil in FORMBEISPIELE[name]]
 
 
+def lasse_docker_nennen(welt: Welt) -> None:
+    """Bind the process to nc35 and let the stand-in for Docker name what the examples use.
+
+    The frame takes a container name or an image id at an open place only if it read it
+    from a Docker answer of this run. So the examples are read the way a run reads them:
+    the running containers, and the image of the ExApp container.
+    """
+    m.binde_lauf("nc35")
+    welt.prozesse.laufend = list(GENANNT)
+    assert m.laufende_container() == GENANNT
+    assert m.docker("inspect", "--format", EXAPP_BILD, EXAPP)[0] == 0
+    welt.prozesse.laufend = []
+    welt.prozesse.aufrufe.clear()
+
+
 def test_positivliste_hat_fuer_jede_form_ein_beispiel_und_keine_form_doppelt() -> None:
     namen = [gestalt.name for gestalt in m.BEFEHLSFORMEN]
-    assert len(namen) == len(set(namen)) == 30
+    assert len(namen) == len(set(namen)) == 31
     assert sorted(namen) == sorted(FORMBEISPIELE)
     # The places of the table, by position and kind, as this file lists them.
     plaetze = {
@@ -3450,13 +3673,16 @@ def test_positivliste_jede_form_laesst_genau_ihren_befehl_durch(
     welt: Welt, tmp_path: Path, name: str
 ) -> None:
     befehl = beispiel(welt, name)
+    if name in FORMPLATZ and FORMPLATZ[name][1] != "basis":
+        # Bound to no instance, and with nothing named by Docker, no place is filled.
+        assert m.befehlsform(befehl) is None
+    lasse_docker_nennen(welt)
     gestalt = m.befehlsform(befehl)
     assert gestalt is not None
     assert gestalt.name == name
     assert m.befehlsform(tuple(befehl)) is gestalt
     if name == "exapp-anmeldung":
-        m.pruefe_exapp_ziel(m.INSTANZEN["nc35"])
-        m.pruefe_unterprozess(befehl, "{}", "nc35")
+        m.pruefe_unterprozess(befehl, exapp_job(), m.pruefe_exapp_ziel(m.INSTANZEN["nc35"]))
     else:
         m.pruefe_unterprozess(befehl, None)
     vorher = len(welt.prozesse.aufrufe)
@@ -3551,10 +3777,10 @@ def test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein(we
     """Nobody brings in a command without writing its form, and no form stands there unused."""
     # What a variable of a call site can be, written out per expression of the source.
     platzhalter = {
-        "instanz.nc": ["nc35-nc", "nc-mcp-exapp-nc", "nc32-mcp-nc"],
+        "instanz.nc": ["nc35-nc"],
         "rahmen.instanz.nc": ["nc35-nc"],
-        "instanz.caddy": ["nc35-caddy", "nc-mcp-exapp-caddy", "nc32-mcp-caddy"],
-        "instanz.netz": ["nc-mcp-nc35-net", "nc-mcp-exapp-net"],
+        "instanz.caddy": ["nc35-caddy"],
+        "instanz.netz": ["nc-mcp-nc35-net"],
         "container": ["nc35-harp", EXAPP],
         "image_id": [f"sha256:{'ab' * 32}"],
         "str(ENV_BASIS)": [str(welt.basis)],
@@ -3562,7 +3788,8 @@ def test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein(we
     }
     gefunden: set[tuple[str, str]] = set()
     stellen = aufrufstellen()
-    assert len(stellen) == 22
+    assert len(stellen) == 23
+    lasse_docker_nennen(welt)
     for funktion, teile in stellen:
         # Every combination of what the variables of this call site can be.
         befehle: list[list[str]] = [[]]
@@ -3593,6 +3820,7 @@ def test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein(we
         ("aufruf", "exapp-anmeldung"),
         ("nc_version", "occ-status"),
         ("nc_version", "occ-app-list"),
+        ("sabre_version", "sabre-composer-lock"),
         ("exapp_image", "exapp-image"),
         ("exapp_image", "image-erstellt"),
         ("exapp_image", "exapp-printenv-AA_VERSION"),
@@ -3698,12 +3926,19 @@ def test_positivliste_was_an_einem_platz_steht_wird_gegen_jeden_env_wert_gepruef
     with pytest.raises(m.Abbruch) as halt:
         m.gesundheit("nc35-harp")
     assert str(halt.value) == "unterprozess-argument-traegt-env-wert"
-    # A secret in the shape of an image id, whole and by its first 12 characters.
+    # A secret in the shape of an image id, whole and by its first 12 characters, once
+    # Docker has answered with it; before that it is a command of no form.
     for bild in (f"sha256:{APP_SECRET}", f"sha256:{APP_SECRET[:12]}{'0' * 52}"):
         with pytest.raises(m.Abbruch) as halt:
             m.docker("image", "inspect", "--format", "{{.Created}}", bild)
+        assert str(halt.value) == KEINE_FORM
+        welt.prozesse.image_zeile = f"{bild}|a|2026-12-22T09:00:00Z|true"
+        assert m.docker("inspect", "--format", EXAPP_BILD, EXAPP)[0] == 0
+        with pytest.raises(m.Abbruch) as halt:
+            m.docker("image", "inspect", "--format", "{{.Created}}", bild)
         assert str(halt.value) == "unterprozess-argument-traegt-geheimnis"
-    assert welt.prozesse.aufrufe == []
+    assert len(welt.prozesse.aufrufe) == 2
+    welt.prozesse.aufrufe.clear()
     # The place next to it carries no value and passes.
     assert m.docker("start", "nc35-nc")[0] == 0
     assert len(welt.prozesse.aufrufe) == 1
@@ -3722,7 +3957,8 @@ def test_positivliste_was_an_einem_platz_steht_wird_gegen_jeden_env_wert_gepruef
     m.pruefe_plaetze(["nc35-nc", "nc-mcp-nc35-net"])
     m.pruefe_plaetze([])
     # The limit that stays: another separator than white space inside one place is not
-    # seen. No place of the table takes free text, so this needs a Docker answer of that kind.
+    # seen by this second layer. The first layer takes a text at a place only from the
+    # table or from a Docker answer of this run, so this needs a Docker answer of that kind.
     m.pruefe_plaetze([f"{APP_SECRET[:6]}-{APP_SECRET[6:]}"])
     assert rahmen.env.hat("APP_SECRET")
 
@@ -3730,6 +3966,7 @@ def test_positivliste_was_an_einem_platz_steht_wird_gegen_jeden_env_wert_gepruef
 def test_positivliste_nur_die_anmeldung_bekommt_eine_eingabe(welt: Welt) -> None:
     schreibe_env(welt.basis)
     rahmen = welt.rahmen()
+    lasse_docker_nennen(welt)
     for name in sorted(FORMBEISPIELE):
         if name == "exapp-anmeldung":
             continue
@@ -3839,9 +4076,9 @@ def test_n10_eingabe_ist_text_oder_nichts(welt: Welt, art: str) -> None:
     rahmen = welt.rahmen()
     eingabe: Any = {"bytes": exapp_job().encode(), "liste": [exapp_job()], "zahl": 7}[art]
     # Also for the one form that may read: after a target check that held.
-    m.pruefe_exapp_ziel(rahmen.instanz)
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
     with pytest.raises(m.Abbruch) as halt:
-        m.lauf(list(m.EXAPP_BEFEHL), eingabe=eingabe, exapp_instanz="nc35")
+        m.lauf(list(m.EXAPP_BEFEHL), eingabe=eingabe, exapp_freigabe=frei)
     assert str(halt.value) == "unterprozess-eingabe-kein-text"
     assert welt.prozesse.mit_eingabe() == []
 
@@ -3873,7 +4110,7 @@ def test_n10_kein_kindprozess_laeuft_ueber_eine_shell(welt: Welt) -> None:
         knoten.name: knoten.args for knoten in BAUM.body if isinstance(knoten, ast.FunctionDef)
     }
     assert [a.arg for a in funktionen["lauf"].args] == ["befehl"]
-    assert [a.arg for a in funktionen["lauf"].kwonlyargs] == ["eingabe", "zeit", "exapp_instanz"]
+    assert [a.arg for a in funktionen["lauf"].kwonlyargs] == ["eingabe", "zeit", "exapp_freigabe"]
     assert funktionen["lauf"].vararg is None
     assert funktionen["lauf"].kwarg is None
     assert [a.arg for a in funktionen["docker"].kwonlyargs] == ["eingabe", "zeit"]
@@ -3918,20 +4155,21 @@ def test_n11_gescheiterte_zielpruefung_nimmt_eine_aeltere_freigabe_weg(
     instanz = rahmen.instanz
     fest = list(m.EXAPP_BEFEHL)
 
-    def abgelehnt() -> str:
+    def abgelehnt(frei: Any) -> str:
         with pytest.raises(m.Abbruch) as halt:
-            m.lauf(fest, eingabe=exapp_job(), exapp_instanz="nc35")
+            m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
         return str(halt.value)
 
     # The way the third reading measured: nc35 passes, then nc32 is refused before any child
     # process of the check. The release of nc35 must not stand after that.
-    m.pruefe_exapp_ziel(instanz)
-    assert m._EXAPP_FREIGABE == "nc35"
+    frei = m.pruefe_exapp_ziel(instanz)
+    assert m._EXAPP_FREIGABE is frei
+    assert frei.instanz == "nc35"
     with pytest.raises(m.Abbruch) as halt:
         m.pruefe_exapp_ziel(m.INSTANZEN["nc32"])
     assert str(halt.value) == "produktionsweg-fuer-nc32-ohne-belegtes-ziel"
     assert m._EXAPP_FREIGABE is None
-    assert abgelehnt() == "exapp-eingabe-ohne-zielpruefung"
+    assert abgelehnt(frei) == "exapp-eingabe-ohne-zielpruefung"
     # An exception in the middle of a check, at each of its stages, leaves none behind either.
     stoerungen: dict[str, tuple[str, Any, Any]] = {
         "ziel": ("nextcloud_url", "http://fremd.example", "http://caddy"),
@@ -3940,14 +4178,14 @@ def test_n11_gescheiterte_zielpruefung_nimmt_eine_aeltere_freigabe_weg(
         "mitglieder": ("mitglieder_roh", "kein json", None),
     }
     for feld, gestoert, heil in stoerungen.values():
-        m.pruefe_exapp_ziel(instanz)
-        assert m._EXAPP_FREIGABE == "nc35"
+        frei = m.pruefe_exapp_ziel(instanz)
+        assert m._EXAPP_FREIGABE is frei
         setattr(welt.prozesse, feld, gestoert)
         with pytest.raises(m.Abbruch):
             m.pruefe_exapp_ziel(instanz)
         assert m._EXAPP_FREIGABE is None
         setattr(welt.prozesse, feld, heil)
-        assert abgelehnt() == "exapp-eingabe-ohne-zielpruefung"
+        assert abgelehnt(frei) == "exapp-eingabe-ohne-zielpruefung"
     # Also one that is no stop of the frame: an interrupt while Docker is asked.
     echt = welt.prozesse.antwort
 
@@ -3956,13 +4194,13 @@ def test_n11_gescheiterte_zielpruefung_nimmt_eine_aeltere_freigabe_weg(
             raise KeyboardInterrupt
         return echt(befehl, eingabe)
 
-    m.pruefe_exapp_ziel(instanz)
+    frei = m.pruefe_exapp_ziel(instanz)
     with monkeypatch.context() as stelle:
         stelle.setattr(welt.prozesse, "antwort", unterbrochen)
         with pytest.raises(KeyboardInterrupt):
             m.pruefe_exapp_ziel(instanz)
     assert m._EXAPP_FREIGABE is None
-    assert abgelehnt() == "exapp-eingabe-ohne-zielpruefung"
+    assert abgelehnt(frei) == "exapp-eingabe-ohne-zielpruefung"
     assert welt.prozesse.mit_eingabe() == []
 
 
@@ -3971,14 +4209,14 @@ def test_n11_anfrage_zwischen_zielpruefung_und_aufruf_laesst_die_freigabe_verfal
 ) -> None:
     schreibe_env(welt.basis)
     rahmen = welt.rahmen()
-    m.pruefe_exapp_ziel(rahmen.instanz)
-    assert m._EXAPP_FREIGABE == "nc35"
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
+    assert m._EXAPP_FREIGABE is frei
     with m.neuer_client() as client:
         assert m._EXAPP_FREIGABE is None
-        assert client.get("http://127.0.0.1:8082/exapps/mcp_connector/mcp").status_code == 401
+        assert client.get("http://127.0.0.1:8082/index.php/login").status_code == 401
     assert len(welt.draht.anfragen) == 1
     with pytest.raises(m.Abbruch) as halt:
-        m.lauf(list(m.EXAPP_BEFEHL), eingabe=exapp_job(), exapp_instanz="nc35")
+        m.lauf(list(m.EXAPP_BEFEHL), eingabe=exapp_job(), exapp_freigabe=frei)
     assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
     assert welt.prozesse.mit_eingabe() == []
 
@@ -3988,21 +4226,32 @@ def test_n11_freigabe_gilt_nur_fuer_die_instanz_der_zielpruefung(welt: Welt) -> 
     rahmen = welt.rahmen()
     instanz = rahmen.instanz
     fest = list(m.EXAPP_BEFEHL)
-    for genannt in ("nc34", "nc32", "NC35", "", None):
-        m.pruefe_exapp_ziel(instanz)
+    # What a call may present instead of the release the check handed out: nothing, the
+    # name of the instance, a release for another instance, one of its own making that
+    # looks the same, a copy.
+    for art in ("nichts", "name", "andere-instanz", "nachgebaut", "kopie"):
+        frei = m.pruefe_exapp_ziel(instanz)
+        gezeigt: Any = {
+            "nichts": None,
+            "name": "nc35",
+            "andere-instanz": m.Freigabe("nc34", frei.zeit),
+            "nachgebaut": m.Freigabe("nc35", frei.zeit),
+            "kopie": dataclasses.replace(frei),
+        }[art]
         with pytest.raises(m.Abbruch) as halt:
-            m.lauf(fest, eingabe=exapp_job(), exapp_instanz=genannt)
-        assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+            m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=gezeigt)
+        assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung", art
         # A refused call uses the release up like every other child process.
         assert m._EXAPP_FREIGABE is None
     assert welt.prozesse.mit_eingabe() == []
-    m.pruefe_exapp_ziel(instanz)
-    code, aus, _ = m.lauf(fest, eingabe=exapp_job(), exapp_instanz="nc35")
+    frei = m.pruefe_exapp_ziel(instanz)
+    code, aus, _ = m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
     assert code == 0
     assert json.loads(aus)["status"] == 200
-    # ``aufruf`` names the instance it checked, so the production way runs as before.
+    # ``aufruf`` presents the release of its own check, so the production way runs as before.
     assert m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings").status == 200
     assert len(welt.prozesse.mit_eingabe()) == 2
+    assert m._EXAPP_FREIGABE is None
 
 
 @pytest.mark.parametrize(
@@ -4180,9 +4429,10 @@ def test_n15_blinder_lauf_endet_einheitlich_mit_4_und_schreibt_nichts(
     bestand = b"# Rohprotokoll Phase 43, geschrieben von messrahmen.py\r\nALT zeile\r\n"
     echt_halte, echt_ram = m._halte_fest, m.ram_gate
 
-    def halte_und_verliere(instanz_name: str, eintraege: Any) -> None:
-        echt_halte(instanz_name, eintraege)
+    def halte_und_verliere(instanz_name: str, text: str) -> Any:
+        ergebnis = echt_halte(instanz_name, text)
         mache_blind()
+        return ergebnis
 
     def ram_und_verliere(protokoll: Any, warten_s: int = 0) -> bool:
         mache_blind()
@@ -4243,15 +4493,1830 @@ def test_unterbrechung_mitten_im_festhalten_macht_blind_und_erneutes_laden_heilt
     assert m.pruefung_blind() is True
     assert not welt.roh.exists()
     assert set((aus.out + aus.err).splitlines()) == {m.ZURUECKGEHALTEN_BLIND}
-    # Loading the same file once more files the rest, and the check stays blind all the same;
-    # the loader says so and hands no environment out.
-    with pytest.raises(m.Abbruch) as halt:
-        m.lade_env("nc35", m.Geheimnisse())
+    # Loading the same file once more heals nothing: the loader asks first whether the check
+    # is blind, says so, reads no file and hands no environment out.
+    gelesen: list[str] = []
+    echt_lesen = Path.read_bytes
+
+    def merke_lesen(pfad: Path) -> bytes:
+        gelesen.append(pfad.name)
+        return echt_lesen(pfad)
+
+    with monkeypatch.context() as stelle:
+        stelle.setattr(Path, "read_bytes", merke_lesen)
+        with pytest.raises(m.Abbruch) as halt:
+            m.lade_env("nc35", m.Geheimnisse())
     assert str(halt.value) == "geheimnispruefung-blind"
-    assert (m._ENV_GEHEIMNISSE.anzahl(), m._ENV_SOLL) == (24, 20)
+    assert gelesen == []
+    assert (m._ENV_GEHEIMNISSE.anzahl(), m._ENV_SOLL) == (4, 0)
     assert m.pruefung_blind() is True
     assert welt.lauf("m-n1") == 4
     assert not welt.roh.exists()
     assert welt.draht.anfragen == []
     assert welt.prozesse.aufrufe == []
     assert not [wert for wert in VERBOTEN if wert in gesamt(welt, capsys)]
+
+
+# --- fourth reading, N19: a blind run ends with 4 also when it ends with SystemExit --------------
+
+
+@pytest.mark.parametrize("code", [0, 1, 7, "ein-text", None])
+def test_n19_blinder_lauf_endet_auch_mit_systemexit_mit_4(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], code: Any
+) -> None:
+    def geht(protokoll: Any) -> int:
+        protokoll.zeile("VERMERK vor dem ende")
+        mache_blind()
+        raise SystemExit(code)
+
+    monkeypatch.setattr(m, "kommando_kontrolle", geht)
+    capsys.readouterr()
+    assert welt.lauf("--kontrolle") == 4
+    aus = capsys.readouterr()
+    assert m.pruefung_blind() is True
+    assert not welt.roh.exists()
+    assert [stufe.read_bytes() for stufe in welt.stufen()] in ([], [b""])
+    assert set((aus.out + aus.err).splitlines()) <= {m.ZURUECKGEHALTEN_BLIND}
+
+
+def test_n19_blind_gilt_auch_fuer_argparse_und_fuer_ein_importierendes_programm(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def geht_mit(code: int) -> int:
+        raise SystemExit(code)
+
+    # Seeing, an exit somebody asked for keeps its code, as before.
+    with pytest.raises(SystemExit) as halt:
+        m.gesichert(lambda: geht_mit(9))
+    assert halt.value.code == 9
+    assert m.gesichert(lambda: 0) == 0
+    mache_blind()
+    capsys.readouterr()
+    assert m.main(["--gibt-es-nicht"]) == 4
+    assert m.main(["--help"]) == 4
+    assert m.gesichert(lambda: geht_mit(9)) == 4
+    assert m.gesichert(lambda: geht_mit(0)) == 4
+    assert m.gesichert(lambda: 0) == 4
+    aus = capsys.readouterr()
+    assert set((aus.out + aus.err).splitlines()) <= {m.ZURUECKGEHALTEN_BLIND}
+
+
+# --- fourth reading, N20: a refused env file leaves nothing unheld and locks the process ---------
+
+N20_VOR = "Vorher-gelesen-Wert-6620"
+N20_NACH = "Danach-stehend-Wert-7731"
+N20_ZEILEN = {
+    "ausdehnung": ("NC_MCP_TEST_SHARED_FILE=$(echo boese-4410)", ["$(echo boese-4410)"]),
+    "zwei-worte": ("KAPUTT=erstes-stueck-5512 zweites-stueck-9917", ["erstes-stueck-5512"]),
+    "ohne-namen": ("nur-ein-stueck-eines-werts-4471", ["nur-ein-stueck-eines-werts-4471"]),
+    "offenes-zitat": ('OFFEN="beginn-eines-werts-2231', ["beginn-eines-werts-2231"]),
+    "zitat-im-zitat": ("EINFACH='halb'er-wert-8843'", ["halb'er-wert-8843"]),
+}
+
+
+@pytest.mark.parametrize("art", sorted(N20_ZEILEN))
+def test_n20_abgelehnte_zeile_haelt_alles_gelesene_und_sperrt_den_prozess(
+    welt: Welt, capsys: pytest.CaptureFixture[str], art: str
+) -> None:
+    zeile, stuecke = N20_ZEILEN[art]
+    schreibe_env(
+        welt.basis, roh=[f"VORHER_GELESEN={N20_VOR}", zeile, f"NC_MCP_TEST_PRIVATE_FILE={N20_NACH}"]
+    )
+    geheimnisse = m.Geheimnisse()
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc35", geheimnisse)
+    assert str(halt.value).startswith("env-zeile-17-")
+    # No environment, nothing in the collection of the caller, and the check is not blind:
+    # it knows every value of the file, the ones before the refused line, what the refused
+    # line carries and the ones behind it.
+    assert geheimnisse.anzahl() == 0
+    assert m.pruefung_blind() is False
+    for wert in (APP_PASSWORT, APP_SECRET, N20_VOR, N20_NACH, TOKEN["basic1"], *stuecke):
+        assert m.alle_treffer(f"zeile mit {wert} darin"), wert
+        assert m.sicherer_text(f"zeile mit {wert} darin") == m.ZURUECKGEHALTEN
+    assert m.sicherer_text("ABBRUCH grund=" + str(halt.value)) != m.ZURUECKGEHALTEN
+    assert m._ENV_GESPERRT is True
+    # Locked for the rest of the process: no env file, no child process.
+    schreibe_env(welt.basis)
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc35", m.Geheimnisse())
+    assert str(halt.value) == "env-laden-gesperrt-nach-abgelehnter-datei"
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc34", m.Geheimnisse())
+    assert str(halt.value) == "env-laden-gesperrt-nach-abgelehnter-datei"
+    with pytest.raises(m.Abbruch) as halt:
+        m.laufende_container()
+    assert str(halt.value) == "unterprozess-gesperrt-env-datei-abgelehnt"
+    assert welt.prozesse.aufrufe == []
+    assert welt.draht.anfragen == []
+
+
+def test_n20_lauf_mit_abgelehnter_zeile_nennt_die_zeile_und_gibt_keinen_wert_heraus(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    schreibe_env(welt.basis, roh=[f"KAPUTT={N20_VOR} zweites-stueck-9917"])
+    assert welt.lauf("m-n1") == 2
+    alles = gesamt(welt, capsys)
+    assert "ABBRUCH grund=env-zeile-16-wert-nicht-woertlich-lesbar kommando=m-n1" in alles
+    assert not [wert for wert in (*VERBOTEN, N20_VOR, "zweites-stueck-9917") if wert in alles]
+    assert welt.prozesse.aufrufe == []
+    assert welt.draht.anfragen == []
+    # The same holds for a scan: red by a stop, and nothing of the file in any output.
+    datei = datei_mit(welt, b"zeile ohne wert\r\n")
+    assert m.main(["scan", "--scratch", str(welt.scratch), str(datei)]) == 2
+    assert not [wert for wert in (*VERBOTEN, N20_VOR) if wert in gesamt(welt, capsys)]
+
+
+@pytest.mark.parametrize("art", ["utf16", "nul", "nicht-utf8"])
+def test_n20_datei_die_kein_text_ist_sperrt_den_prozess(welt: Welt, art: str) -> None:
+    inhalt = {
+        "utf16": b"\xff\xfe" + "APP_SECRET=abc".encode("utf-16-le"),
+        "nul": b"APP_SECRET=ab\0c\n",
+        "nicht-utf8": b"APP_SECRET=abc\xff\xfedef\n",
+    }[art]
+    (welt.basis / ".env.nc35").write_bytes(inhalt)
+    with pytest.raises(m.Abbruch):
+        m.lade_env("nc35", m.Geheimnisse())
+    assert m._ENV_GESPERRT is True
+    assert m.pruefung_blind() is False
+    with pytest.raises(m.Abbruch) as halt:
+        m.ram_frei_kib()
+    assert str(halt.value) == "unterprozess-gesperrt-env-datei-abgelehnt"
+    assert welt.prozesse.aufrufe == []
+
+
+def test_n20_fehlende_datei_sperrt_nichts_und_blinder_prozess_liest_keine_datei(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nothing was read: a missing file is a stop and no lock.
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc35", m.Geheimnisse())
+    assert str(halt.value) == "env-datei-nicht-vorhanden instanz=nc35"
+    assert m._ENV_GESPERRT is False
+    assert m.ram_frei_kib() == 8000000
+    # A blind process asks first and opens no env file at all.
+    schreibe_env(welt.basis)
+    mache_blind()
+    gelesen: list[str] = []
+    echt_lesen = Path.read_bytes
+
+    def merke_lesen(pfad: Path) -> bytes:
+        gelesen.append(pfad.name)
+        return echt_lesen(pfad)
+
+    monkeypatch.setattr(Path, "read_bytes", merke_lesen)
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc35", m.Geheimnisse())
+    assert str(halt.value) == "geheimnispruefung-blind"
+    assert gelesen == []
+    assert m._ENV_GEHEIMNISSE.anzahl() == 1
+
+
+def test_n20_wert_ist_gehalten_bevor_die_naechste_zeile_gelesen_wird(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    schreibe_env(welt.basis)
+    echt = m._lies_zeile
+    stand: list[tuple[int, int]] = []
+
+    def lies_und_zaehle(nummer: int, roh: str) -> Any:
+        stand.append((nummer, m._ENV_GEHEIMNISSE.anzahl()))
+        return echt(nummer, roh)
+
+    monkeypatch.setattr(m, "_lies_zeile", lies_und_zaehle)
+    m.lade_env("nc35", m.Geheimnisse())
+    # Line 1 is the comment, lines 2 to 15 the fourteen assignments, line 16 is empty. When
+    # line n is read, the values of all lines before it are in the hold of the module: the
+    # count grows with every line and never waits for the end of the file.
+    zahlen = [zahl for _, zahl in stand]
+    assert [nummer for nummer, _ in stand] == list(range(1, 17))
+    assert zahlen[:3] == [0, 0, 1]
+    assert zahlen == sorted(zahlen)
+    assert len(set(zahlen[1:16])) == 15
+    assert m._ENV_GEHEIMNISSE.hat("nc35:APP_SECRET")
+    assert m.pruefung_blind() is False
+
+
+# --- fourth reading, N17: the release ends at every request, has a time limit, is for one call --
+
+
+def test_n17_vorher_gebauter_client_sendet_danach_und_die_freigabe_ist_weg(welt: Welt) -> None:
+    """The first way the fourth reading measured: the client is older than the check."""
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    with m.neuer_client() as client:
+        frei = m.pruefe_exapp_ziel(rahmen.instanz)
+        assert m._EXAPP_FREIGABE is frei
+        assert client.get("http://127.0.0.1:8082/index.php/login").status_code == 401
+        assert m._EXAPP_FREIGABE is None
+        with pytest.raises(m.Abbruch) as halt:
+            m.lauf(list(m.EXAPP_BEFEHL), eingabe=exapp_job(), exapp_freigabe=frei)
+        assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+        # Every further request of the same client ends a release again.
+        frei = m.pruefe_exapp_ziel(rahmen.instanz)
+        client.get("http://127.0.0.1:8082/index.php/login")
+        assert m._EXAPP_FREIGABE is None
+    assert len(welt.draht.anfragen) == 2
+    assert welt.prozesse.mit_eingabe() == []
+
+
+@pytest.mark.parametrize("art", ["kurz-danach", "an-der-grenze", "zu-spaet", "uhr-zurueck"])
+def test_n17_freigabe_hat_eine_zeitgrenze_auf_der_monotonen_uhr(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    uhr = [1000.0]
+    monkeypatch.setattr(
+        m, "time", types.SimpleNamespace(monotonic=lambda: uhr[0], sleep=lambda dauer: None)
+    )
+    assert m.FREIGABE_SEKUNDEN == 5.0
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
+    assert frei.zeit == 1000.0
+    uhr[0] += {"kurz-danach": 0.2, "an-der-grenze": 5.0, "zu-spaet": 5.001, "uhr-zurueck": -0.5}[
+        art
+    ]
+    fest = list(m.EXAPP_BEFEHL)
+    if art in ("kurz-danach", "an-der-grenze"):
+        code, aus, _ = m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
+        assert (code, json.loads(aus)["status"]) == (0, 200)
+        assert welt.prozesse.mit_eingabe() == [fest]
+    else:
+        with pytest.raises(m.Abbruch) as halt:
+            m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
+        assert str(halt.value) == "exapp-freigabe-abgelaufen"
+        assert welt.prozesse.mit_eingabe() == []
+    assert m._EXAPP_FREIGABE is None
+
+
+@pytest.mark.parametrize("stelle", ["konto-lesen", "passwort-lesen", "auftrag-schreiben"])
+def test_n17_unterbrechung_zwischen_pruefung_und_aufruf_laesst_keine_freigabe_stehen(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, stelle: str
+) -> None:
+    """The second way the fourth reading measured: the check held, the call never came."""
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    echt_ziel, echt_klartext, echt_dumps = m.pruefe_exapp_ziel, m.Umgebung.klartext, json.dumps
+    ausgegeben: list[Any] = []
+
+    def ziel_und_merke(instanz: Any) -> Any:
+        ausgegeben.append(echt_ziel(instanz))
+        return ausgegeben[-1]
+
+    def klartext(env: Any, name: str) -> str:
+        if ausgegeben and name == {
+            "konto-lesen": "NC_MCP_TEST_USER",
+            "passwort-lesen": "NC_MCP_TEST_APP_PASSWORD",
+        }.get(stelle):
+            raise KeyboardInterrupt
+        return echt_klartext(env, name)
+
+    def dumps(wert: Any, **mehr: Any) -> str:
+        if ausgegeben and stelle == "auftrag-schreiben" and isinstance(wert, dict):
+            raise KeyboardInterrupt
+        return echt_dumps(wert, **mehr)
+
+    with monkeypatch.context() as ort:
+        ort.setattr(m, "pruefe_exapp_ziel", ziel_und_merke)
+        ort.setattr(m.Umgebung, "klartext", klartext)
+        ort.setattr(m.json, "dumps", dumps)
+        with pytest.raises(KeyboardInterrupt):
+            m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings")
+    assert len(ausgegeben) == 1
+    assert m._EXAPP_FREIGABE is None
+    # A later call that shows the release of the interrupted one is refused, at once and
+    # after any time.
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(list(m.EXAPP_BEFEHL), eingabe=exapp_job(), exapp_freigabe=ausgegeben[0])
+    assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+    assert welt.prozesse.mit_eingabe() == []
+    # The next call of the production way makes its own check and runs.
+    assert m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings").status == 200
+    assert len(welt.prozesse.mit_eingabe()) == 1
+
+
+def test_n17_freigabe_ist_fuer_genau_einen_aufruf_und_keine_pruefung_ohne_aufrufer_gilt_weiter(
+    welt: Welt,
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    fest = list(m.EXAPP_BEFEHL)
+    # Two checks in a row: only the release of the second one stands.
+    erste = m.pruefe_exapp_ziel(rahmen.instanz)
+    zweite = m.pruefe_exapp_ziel(rahmen.instanz)
+    assert erste is not zweite
+    assert erste != zweite
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=erste)
+    assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+    # The refused call used the second one up as well.
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=zweite)
+    assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+    # One check, one call: the second call with the same release is refused.
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
+    assert m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)[0] == 0
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=frei)
+    assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+    assert welt.prozesse.mit_eingabe() == [fest]
+    # In the source: every client of the frame carries the hook that ends a release, and
+    # ``aufruf`` ends it in a ``finally``.
+    assert funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Name) and knoten.id == "_vor_dem_senden"
+    ) == {"neuer_client"}
+    aufruf = next(
+        knoten
+        for knoten in BAUM.body
+        if isinstance(knoten, ast.FunctionDef) and knoten.name == "aufruf"
+    )
+    versuche = [knoten for knoten in ast.walk(aufruf) if isinstance(knoten, ast.Try)]
+    assert ["_freigabe_verfaellt()"] in [
+        [ast.unparse(anweisung) for anweisung in versuch.finalbody] for versuch in versuche
+    ]
+
+
+@pytest.mark.parametrize("art", ["blind", "gesperrt"])
+def test_blinder_oder_gesperrter_prozess_sendet_keine_anfrage(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    assert m.aufruf(rahmen, "direkt", "basic", "GET", f"{NOTES}/settings").status == 200
+    gesendet = len(welt.draht.anfragen)
+    if art == "blind":
+        mache_blind()
+    else:
+        monkeypatch.setattr(m, "_ENV_GESPERRT", True)
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.get("http://127.0.0.1:8082/index.php/login")
+    assert (
+        str(halt.value)
+        == {
+            "blind": "geheimnispruefung-blind",
+            "gesperrt": "anfrage-gesperrt-env-datei-abgelehnt",
+        }[art]
+    )
+    assert len(welt.draht.anfragen) == gesendet
+
+
+# --- fourth reading, N16: an open place takes what Docker named in this run, nothing else --------
+
+
+def halbbytes_getauscht(hexziffern: str) -> str:
+    return "".join(hexziffern[i + 1] + hexziffern[i] for i in range(0, len(hexziffern), 2))
+
+
+#: The seven commands the fourth reading got past the guard: an env value in another shape
+#: at a place that only looked at the shape of what stood there.
+N16_PROBEN: dict[str, list[str]] = {
+    "eigen-kennung-mit-punkt": ["docker", "stop", f"nc35-{NUTZER[:3]}.{NUTZER[3:]}"],
+    "eigen-kennung-gross": ["docker", "stop", f"nc35-{NUTZER.upper()}"],
+    "eigen-kennung-rueckwaerts": ["docker", "stop", f"nc35-{NUTZER[::-1]}"],
+    "eigen-passwort-mit-punkt": ["docker", "stop", f"nc35-{APP_PASSWORT[:9]}.{APP_PASSWORT[9:]}"],
+    "eigen-passwort-hex-mit-punkten": [
+        "docker",
+        "inspect",
+        "--format",
+        RUFNAMEN,
+        "nc35-" + ".".join(f"{byte:02x}" for byte in APP_PASSWORT.encode()[:14]),
+    ],
+    "image-hex-rueckwaerts": [
+        "docker",
+        "image",
+        "inspect",
+        "--format",
+        "{{.Created}}",
+        f"sha256:{APP_SECRET[::-1]}",
+    ],
+    "image-hex-halbbytes-getauscht": [
+        "docker",
+        "image",
+        "inspect",
+        "--format",
+        "{{.Created}}",
+        f"sha256:{halbbytes_getauscht(APP_SECRET)}",
+    ],
+}
+
+
+@pytest.mark.parametrize("art", sorted(N16_PROBEN))
+def test_n16_umgeformter_env_wert_hat_keinen_weg_an_einen_offenen_platz(
+    welt: Welt, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    lasse_docker_nennen(welt)
+    befehl = N16_PROBEN[art]
+    # The shape is right and the second layer does not know the reshaped value: what stops
+    # the command is that nobody read this text from Docker.
+    platz = befehl[-1]
+    assert re.fullmatch(m._IMAGE_KENNUNG if "image" in art else m._CONTAINERNAME, platz)
+    assert m.alle_treffer(platz) == []
+    assert m.alle_treffer_dicht(platz) == []
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(befehl)
+    assert str(halt.value) == KEINE_FORM
+    assert welt.prozesse.aufrufe == []
+
+
+def test_n16_platz_nimmt_nur_was_docker_in_diesem_lauf_genannt_hat(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    stop = ["docker", "stop", "nc35-greenmail"]
+    rufnamen = ["docker", "inspect", "--format", RUFNAMEN, "nc35-test-issuer"]
+    bild = ["docker", "image", "inspect", "--format", "{{.Created}}", f"sha256:{'ab' * 32}"]
+    for befehl in (stop, rufnamen, bild):
+        with pytest.raises(m.Abbruch) as halt:
+            m.lauf(befehl)
+        assert str(halt.value) == KEINE_FORM
+    assert welt.prozesse.aufrufe == []
+    assert set() == m._DOCKER_GENANNT
+    # An answer that fails, an answer of another form and a name of another shape enter
+    # nothing: only the three forms whose answers name what becomes an argument later do.
+    welt.prozesse.laufend = ["nc35-greenmail", "boese; rm -rf", "nc35-" + "x" * 70, ""]
+    echt = welt.prozesse.antwort
+    welt.prozesse.antwort = lambda b, eingabe: (1, echt(b, eingabe)[1])  # type: ignore[method-assign]
+    with pytest.raises(m.Abbruch):
+        m.laufende_container()
+    assert set() == m._DOCKER_GENANNT
+    welt.prozesse.antwort = echt  # type: ignore[method-assign]
+    assert m.gesundheit(EXAPP) == "true healthy"
+    assert m.docker("exec", EXAPP, "printenv", "NEXTCLOUD_URL")[0] == 0
+    assert m.ram_frei_kib() == 8000000
+    assert set() == m._DOCKER_GENANNT
+    # The running containers: the one name of the right shape is entered, and it may be stopped.
+    m.laufende_container()
+    assert {("container", "nc35-greenmail")} == m._DOCKER_GENANNT
+    assert m.lauf(stop)[0] == 0
+    with pytest.raises(m.Abbruch):
+        m.lauf(rufnamen)
+    # The members of the network of the instance.
+    m.docker("network", "inspect", "--format", "{{json .Containers}}", "nc-mcp-nc35-net")
+    assert ("container", "nc35-test-issuer") in m._DOCKER_GENANNT
+    assert m.lauf(rufnamen)[0] == 0
+    # The image of the ExApp container.
+    with pytest.raises(m.Abbruch):
+        m.lauf(bild)
+    m.docker("inspect", "--format", EXAPP_BILD, EXAPP)
+    assert ("image", f"sha256:{'ab' * 32}") in m._DOCKER_GENANNT
+    assert m.lauf(bild)[0] == 0
+    # In the source: one function writes to the register, and only ``lauf`` calls it, behind
+    # the one start of a child process.
+    assert funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Name) and knoten.id == "_DOCKER_GENANNT"
+    ) == {"<modul>", "platz_passt", "_merke_antwort"}
+    assert funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Name) and knoten.id == "_merke_antwort"
+    ) == {"lauf"}
+    lauf = next(k for k in BAUM.body if isinstance(k, ast.FunctionDef) and k.name == "lauf")
+    zeilen = {
+        ast.unparse(knoten.func): knoten.lineno
+        for knoten in ast.walk(lauf)
+        if isinstance(knoten, ast.Call)
+    }
+    assert zeilen["pruefe_unterprozess"] < zeilen["subprocess.run"] < zeilen["_merke_antwort"]
+
+
+def test_n16_was_bleibt_wer_docker_beherrscht_bestimmt_das_register(welt: Welt) -> None:
+    """The limit that stays, held fast: the register holds what Docker answered."""
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    umgeformt = f"nc35-{NUTZER[:3]}.{NUTZER[3:]}"
+    with pytest.raises(m.Abbruch):
+        m.lauf(["docker", "stop", umgeformt])
+    # A container of this name runs on the host, so Docker names it, and the frame stops it
+    # like every container of its instance. The second layer does not know the reshaped value.
+    welt.prozesse.laufend = [umgeformt]
+    m.laufende_container()
+    assert m.lauf(["docker", "stop", umgeformt])[0] == 0
+    # The value itself, named by Docker or not, stays refused by the second layer.
+    welt.prozesse.laufend = [f"nc35-{NUTZER}"]
+    m.laufende_container()
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(["docker", "stop", f"nc35-{NUTZER}"])
+    assert str(halt.value) == "unterprozess-argument-traegt-env-wert"
+
+
+# --- fourth reading, N21: a place takes the names of the one instance of the run ----------------
+
+N21_BEFEHLE: dict[str, dict[str, list[str]]] = {
+    name: {
+        "start": ["docker", "start", nc],
+        "gesundheit": ["docker", "inspect", "--format", GESUNDHEIT, harp],
+        "port": ["docker", "port", caddy, "80/tcp"],
+        "occ": ["docker", "exec", "-u", "www-data", nc, "php", "occ", "status", "--output=json"],
+        "log": [
+            "docker",
+            "exec",
+            nc,
+            "tail",
+            "-n",
+            "400",
+            "/var/www/html/data/exapp_impersonation.log",
+        ],
+        "netz": ["docker", "network", "inspect", "--format", "{{json .Containers}}", netz],
+        "stop": ["docker", "stop", caddy],
+    }
+    for name, nc, harp, caddy, netz in (
+        ("nc35", "nc35-nc", "nc35-harp", "nc35-caddy", "nc-mcp-nc35-net"),
+        (
+            "nc34",
+            "nc-mcp-exapp-nc",
+            "nc-mcp-exapp-harp",
+            "nc-mcp-exapp-caddy",
+            "nc-mcp-exapp-net",
+        ),
+    )
+}
+
+
+@pytest.mark.parametrize("gebunden", ["nc35", "nc34", "keine"])
+def test_n21_platz_nimmt_nur_namen_der_instanz_des_laufs(welt: Welt, gebunden: str) -> None:
+    if gebunden != "keine":
+        m.binde_lauf(gebunden)
+    for instanz, befehle in N21_BEFEHLE.items():
+        for art, befehl in befehle.items():
+            if instanz == gebunden:
+                assert m.lauf(befehl)[0] in (0, 1), (instanz, art)
+            else:
+                with pytest.raises(m.Abbruch) as halt:
+                    m.lauf(befehl)
+                assert str(halt.value) == KEINE_FORM, (instanz, art)
+    gestartet = [befehl for befehl, _, _ in welt.prozesse.aufrufe]
+    assert gestartet == (list(N21_BEFEHLE[gebunden].values()) if gebunden != "keine" else [])
+    # The way the fourth reading measured: occ in the container of another instance.
+    fremd = m.INSTANZEN["nc34" if gebunden != "nc34" else "nc35"]
+    with pytest.raises(m.Abbruch) as halt:
+        m.occ(fremd, "status", "--output=json")
+    assert str(halt.value) == KEINE_FORM
+    # What needs no name of an instance runs in every process.
+    assert m.laufende_container() == []
+    assert m.gesundheit(EXAPP) == "true healthy"
+
+
+def test_n21_ein_prozess_ist_an_genau_eine_instanz_gebunden(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert m.lauf_instanz() is None
+    for unbekannt in ("nc36", "", "NC35", None, 35, ["nc35"]):
+        with pytest.raises(m.Abbruch) as halt:
+            m.binde_lauf(cast_any(unbekannt))
+        assert str(halt.value) == "lauf-instanz-unbekannt"
+    assert m.lauf_instanz() is None
+    m.binde_lauf("nc35")
+    m.binde_lauf("nc35")
+    assert m.lauf_instanz() is m.INSTANZEN["nc35"]
+    for andere in ("nc34", "nc32"):
+        with pytest.raises(m.Abbruch) as halt:
+            m.binde_lauf(andere)
+        assert str(halt.value) == "lauf-ist-an-eine-andere-instanz-gebunden"
+    assert m.lauf_instanz() is m.INSTANZEN["nc35"]
+    # A command of the frame for another instance in the same process ends before anything.
+    capsys.readouterr()
+    assert welt.lauf("endzustand", "--instanz", "nc34") == 2
+    assert welt.lauf("lage", "--instanz", "nc32") == 2
+    aus = capsys.readouterr().out
+    assert aus.count("ABBRUCH grund=lauf-ist-an-eine-andere-instanz-gebunden") == 2
+    assert welt.prozesse.aufrufe == []
+    assert not welt.roh.exists()
+    # In the source: one function writes the binding, and ``haupt`` calls it for every command.
+    assert funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Global) and "_LAUF_INSTANZ" in knoten.names
+    ) == {"binde_lauf"}
+    assert "haupt" in funktionen_mit(
+        lambda knoten: isinstance(knoten, ast.Call) and ast.unparse(knoten.func) == "binde_lauf"
+    )
+
+
+def test_n21_stop_haelt_nur_die_container_der_eigenen_instanz_an(welt: Welt) -> None:
+    welt.prozesse.laufend = [
+        "nc35-nc",
+        "nc-mcp-exapp-nc",
+        "nc35-greenmail",
+        EXAPP,
+        "nc32-mcp-caddy",
+        "avs-db",
+    ]
+    assert welt.lauf("stop", "--instanz", "nc35", "--marke", "ende") == 1
+    gestoppt = [b[2] for b, _, _ in welt.prozesse.aufrufe if b[:2] == ["docker", "stop"]]
+    assert gestoppt == [EXAPP, "nc35-greenmail", "nc35-nc"]
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert (
+        "DOCKER stop instanz=nc35 container=exapp:0,nc35-greenmail:0,nc35-nc:0 andere_instanz=2 "
+    ) in roh
+    assert "DOCKER ende eigene=5 laufend=6 " in roh
+
+
+def test_n21_zielpruefung_freigabe_und_netz_gehoeren_zur_instanz_des_laufs(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    fest = list(m.EXAPP_BEFEHL)
+    with pytest.raises(m.Abbruch) as halt:
+        m.pruefe_exapp_ziel(m.INSTANZEN["nc34"])
+    assert str(halt.value) == "zielpruefung-fuer-eine-andere-instanz-als-die-des-laufs"
+    assert welt.prozesse.aufrufe == []
+    # A release that stands for another instance than the one of the run opens nothing.
+    fremd = m.Freigabe("nc34", m.time.monotonic())
+    m._EXAPP_FREIGABE = fremd
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(fest, eingabe=exapp_job(), exapp_freigabe=fremd)
+    assert str(halt.value) == "exapp-eingabe-ohne-zielpruefung"
+    assert welt.prozesse.mit_eingabe() == []
+    # An own container of another topology in the network of the instance is a foreign member.
+    welt.prozesse.netzmodell["nc-mcp-exapp-greenmail"] = {"nc-mcp-nc35-net": ["greenmail"]}
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings")
+    assert str(halt.value) == "netz-mit-fremdem-mitglied instanz=nc35"
+    assert welt.prozesse.mit_eingabe() == []
+    del welt.prozesse.netzmodell["nc-mcp-exapp-greenmail"]
+    assert m.aufruf(rahmen, "produktion", "basic", "GET", f"{NOTES}/settings").status == 200
+    # The prefix of an instance is one of the three of 43-RULES E, and it is its own.
+    assert {name: instanz.praefix() for name, instanz in m.INSTANZEN.items()} == {
+        "nc35": "nc35-",
+        "nc34": "nc-mcp-exapp-",
+        "nc32": "nc32-mcp-",
+    }
+
+
+# --- fourth round, 7a: a request carries a value of an env file in its login and nowhere else ----
+
+A7_GEHEIM = "geheimnis"
+A7_WERT = "env-wert"
+#: What a caller of ``aufruf`` can hand in, and the word the frame stops with.
+A7_FAELLE: dict[str, tuple[dict[str, Any], str, str]] = {
+    "pfad-passwort": ({"pfad": f"{NOTES}/notes/{APP_PASSWORT}"}, "pfad", A7_GEHEIM),
+    "pfad-secret-zwoelf": ({"pfad": f"{NOTES}/x{APP_SECRET[:12]}y"}, "pfad", A7_GEHEIM),
+    "pfad-token": ({"pfad": f"{NOTES}/{TOKEN['basic1']}"}, "pfad", A7_GEHEIM),
+    "pfad-passwort-kodiert": (
+        {"pfad": f"{NOTES}/{quote(KONTO_PASSWORT + '/ä', safe='')}"},
+        "pfad",
+        A7_GEHEIM,
+    ),
+    "abfrage-passwort": ({"pfad": f"{NOTES}/notes?x={APP_PASSWORT}"}, "pfad", A7_GEHEIM),
+    "pfad-app-kennung": ({"pfad": "/ocs/v2.php/apps/mcp_connector/x"}, "pfad", A7_WERT),
+    "pfad-kennung-ohne-platzhalter": (
+        {"pfad": f"/remote.php/dav/files/{NUTZER}/Notes"},
+        "pfad",
+        A7_WERT,
+    ),
+    "kopf-wert-passwort": ({"kopf": {"X-Probe": f"a{APP_PASSWORT}b"}}, "kopf", A7_GEHEIM),
+    "kopf-name-kennung": ({"kopf": {f"X-{NUTZER}": "1"}}, "kopf", A7_WERT),
+    "kopf-wert-geteilt": (
+        {"kopf": {"X-Probe": f"{HARP_KEY[:4]} {HARP_KEY[4:]}"}},
+        "kopf",
+        A7_GEHEIM,
+    ),
+    "rumpf-passwort": ({"rumpf": {"content": f"x {APP_PASSWORT} y"}}, "rumpf", A7_GEHEIM),
+    "rumpf-secret-tief": ({"rumpf": {"a": [1, {"b": APP_SECRET}]}}, "rumpf", A7_GEHEIM),
+    "rumpf-schluessel": ({"rumpf": {HARP_KEY: 1}}, "rumpf", A7_GEHEIM),
+    "rumpf-kennung": ({"rumpf": {"title": f"p43-{NUTZER}"}}, "rumpf", A7_WERT),
+    "rumpf-umlaut-wert": ({"rumpf": {"content": TALK}}, "rumpf", A7_WERT),
+}
+
+
+@pytest.mark.parametrize("weg", ["direkt", "produktion"])
+@pytest.mark.parametrize("art", sorted(A7_FAELLE))
+def test_a7_aufruf_nimmt_ausser_der_anmeldung_keinen_env_wert_an(
+    welt: Welt, weg: str, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    mehr, teil, was = A7_FAELLE[art]
+    argumente = {"pfad": f"{NOTES}/settings", **mehr}
+    pfad = argumente.pop("pfad")
+    for auth in ("basic", "appapi"):
+        with pytest.raises(m.Abbruch) as halt:
+            m.aufruf(rahmen, weg, auth, "POST", pfad, **argumente)
+        assert str(halt.value) == f"anfrage-{teil}-traegt-{was}"
+    # Stopped before a target was checked and before a value was read: nothing went out.
+    assert welt.draht.anfragen == []
+    assert welt.prozesse.aufrufe == []
+
+
+def test_a7_was_ein_aufruf_tragen_darf_geht_weiter_durch(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    # The user id reaches a path through the placeholder, filled in by the frame alone.
+    dav = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}/Notes"
+    assert m.aufruf(rahmen, "direkt", "basic", "PROPFIND", dav, kopf={"Depth": "0"}).status == 404
+    assert welt.draht.anfragen[-1].url.path == f"/remote.php/dav/files/{NUTZER}/Notes"
+    # Content a measurement filed as its own may stand in a body, and only there.
+    kanarie = "p43-kanarie-0123456789abcdef"
+    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie, inhalt=True)
+    rumpf = {"title": "p43-titel", "content": f"{kanarie}\nzweite zeile\n", "category": "p43-k"}
+    for weg in ("direkt", "produktion"):
+        assert m.aufruf(rahmen, weg, "basic", "POST", f"{NOTES}/notes", rumpf=rumpf).status == 200
+    assert m.sicherer_text(f"zeile mit {kanarie}") == m.ZURUECKGEHALTEN
+    gesendet = len(welt.draht.anfragen)
+    for mehr, wort in (
+        ({"pfad": f"{NOTES}/notes/{kanarie}"}, "anfrage-pfad-traegt-geheimnis"),
+        ({"kopf": {"X-Probe": kanarie}}, "anfrage-kopf-traegt-geheimnis"),
+    ):
+        argumente: dict[str, Any] = {"pfad": f"{NOTES}/notes", **mehr}
+        with pytest.raises(m.Abbruch) as halt:
+            m.aufruf(rahmen, "direkt", "basic", "GET", argumente.pop("pfad"), **argumente)
+        assert str(halt.value) == wort
+    # The same text filed as an ordinary value is refused in a body like every value.
+    rahmen.geheimnisse.merke("NICHT-ALS-INHALT", "p43-kein-inhalt-0011223344")
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(
+            rahmen,
+            "direkt",
+            "basic",
+            "POST",
+            f"{NOTES}/notes",
+            rumpf={"content": "p43-kein-inhalt-0011223344"},
+        )
+    assert str(halt.value) == "anfrage-rumpf-traegt-geheimnis"
+    assert len(welt.draht.anfragen) == gesendet
+
+
+@pytest.mark.parametrize(
+    ("mehr", "wort"),
+    [
+        ({"kopf": {"Authorization": "Basic eA=="}}, "aufruf-kopf-nennt-ein-anmeldefeld"),
+        ({"kopf": {m.APPAPI_KOPF.lower(): "eA=="}}, "aufruf-kopf-nennt-ein-anmeldefeld"),
+        ({"kopf": {"EX-APP-ID": "fremd"}}, "aufruf-kopf-nennt-ein-anmeldefeld"),
+        ({"kopf": {"Host": "fremd.example"}}, "aufruf-kopf-nennt-ein-anmeldefeld"),
+        ({"kopf": {"X-Probe": 7}}, "aufruf-kopf-kein-text"),
+        ({"kopf": [("X-Probe", "1")]}, "aufruf-kopf-kein-text"),
+        ({"methode": "get"}, "aufruf-methode-ungueltig"),
+        ({"methode": "GET /x HTTP/1.1"}, "aufruf-methode-ungueltig"),
+        ({"methode": None}, "aufruf-methode-ungueltig"),
+        ({"rumpf": {"inhalt": object()}}, "aufruf-auftrag-nicht-als-json-schreibbar"),
+    ],
+)
+def test_a7_aufrufer_nennt_kein_anmeldefeld_und_nur_text(
+    welt: Welt, mehr: dict[str, Any], wort: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    argumente = {"methode": "GET", **mehr}
+    methode = argumente.pop("methode")
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", methode, f"{NOTES}/settings", **argumente)
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+    assert welt.prozesse.aufrufe == []
+
+
+A7_DRAHT: dict[str, tuple[dict[str, Any], str]] = {
+    "pfad-passwort": ({"url": f"/x/{APP_PASSWORT}"}, "anfrage-pfad-traegt-geheimnis"),
+    "abfrage-secret": ({"url": "/x", "params": {"k": APP_SECRET}}, "anfrage-pfad-traegt-geheimnis"),
+    "pfad-kodiert": ({"url": "/x/" + quote(TALK, safe="")}, "anfrage-pfad-traegt-env-wert"),
+    "pfad-app-kennung": ({"url": "/exapps/mcp_connector/mcp"}, "anfrage-pfad-traegt-env-wert"),
+    "kopf-passwort": (
+        {"url": "/x", "headers": {"X-Probe": APP_PASSWORT}},
+        "anfrage-kopf-traegt-geheimnis",
+    ),
+    "kopf-kennung": ({"url": "/x", "headers": {"X-Probe": NUTZER}}, "anfrage-kopf-traegt-env-wert"),
+    "cookie-token": (
+        {"url": "/x", "headers": {"Cookie": f"a={TOKEN['appapi1']}"}},
+        "anfrage-kopf-traegt-geheimnis",
+    ),
+    "rumpf-json": ({"url": "/x", "json": {"a": APP_PASSWORT}}, "anfrage-rumpf-traegt-geheimnis"),
+    "rumpf-bytes": ({"url": "/x", "content": HARP_KEY.encode()}, "anfrage-rumpf-traegt-geheimnis"),
+    "rumpf-formular": (
+        {"url": "/x", "data": {"feld": KONTO_PASSWORT}},
+        "anfrage-rumpf-traegt-geheimnis",
+    ),
+    "rumpf-kennung": (
+        {"url": "/x", "content": f"nutzer={NUTZER}"},
+        "anfrage-rumpf-traegt-env-wert",
+    ),
+    # Every character percent-encoded: no shape the check knows, until the path is decoded.
+    "pfad-ueberkodiert": (
+        {"url": "/x/" + "".join(f"%{ord(zeichen):02X}" for zeichen in APP_PASSWORT)},
+        "anfrage-pfad-traegt-geheimnis",
+    ),
+    "fremder-wirt": (
+        {"url": "http://127.0.0.2:8082/x"},
+        "anfrage-ziel-nicht-die-instanz-des-laufs",
+    ),
+    "fremder-port": (
+        {"url": "http://127.0.0.1:8081/x"},
+        "anfrage-ziel-nicht-die-instanz-des-laufs",
+    ),
+    "https": ({"url": "https://127.0.0.1:8082/x"}, "anfrage-ziel-nicht-die-instanz-des-laufs"),
+    "mit-konto-in-der-adresse": (
+        {"url": "http://a:b@127.0.0.1:8082/x"},
+        "anfrage-ziel-nicht-die-instanz-des-laufs",
+    ),
+}
+
+
+@pytest.mark.parametrize("art", sorted(A7_DRAHT))
+def test_a7_jeder_client_des_rahmens_prueft_die_anfrage_vor_dem_senden(
+    welt: Welt, art: str
+) -> None:
+    """Also for a caller that builds its own request with a client of the frame."""
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    mehr, wort = A7_DRAHT[art]
+    argumente = dict(mehr)
+    adresse = argumente.pop("url")
+    if adresse.startswith("/"):
+        adresse = "http://127.0.0.1:8082" + adresse
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.request("POST", adresse, **argumente)
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+
+
+def test_a7_login_und_kennung_im_pfad_gehen_auf_dem_draht_durch_und_ohne_bindung_nichts(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    basis = "http://127.0.0.1:8082"
+    with m.neuer_client() as client:
+        # The login fields carry what a login carries, and a path the user id of an account.
+        client.get(f"{basis}/remote.php/dav/files/{NUTZER}/x", auth=(NUTZER, APP_PASSWORT))
+        client.get(
+            f"{basis}/index.php/login",
+            headers={m.APPAPI_KOPF: TOKEN["appapi1"], "EX-APP-ID": "mcp_connector"},
+        )
+        assert len(welt.draht.anfragen) == 2
+        assert welt.draht.anfragen[0].headers["authorization"] == f"Basic {TOKEN['basic1']}"
+        # A process bound to no instance sends nothing, whatever the request carries.
+        monkeypatch.setattr(m, "_LAUF_INSTANZ", None)
+        with pytest.raises(m.Abbruch) as halt:
+            client.get(f"{basis}/index.php/login")
+        assert str(halt.value) == "anfrage-ohne-gebundene-instanz"
+    assert len(welt.draht.anfragen) == 2
+
+
+# --- fourth round, 7b: a value a line break runs through does not pass in two lines -------------
+
+
+@pytest.mark.parametrize("wert", [APP_SECRET, APP_PASSWORT, NUTZER, TOKEN["basic1"]])
+def test_b7_strom_haelt_einen_wert_zurueck_den_ein_umbruch_teilt(welt: Welt, wert: str) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    for schnitt in range(1, min(len(wert), 12)):
+        for trenner in ("\n", "\r\n", " \n  ", "\n\n"):
+            puffer = io.StringIO()
+            strom = m._GepruefterStrom(puffer)
+            strom.write(f"druck {wert[:schnitt]}{trenner}{wert[schnitt:]} ende\nsaubere zeile\n")
+            zeilen = puffer.getvalue().splitlines()
+            # The piece behind the break never leaves, and the clean line behind it does.
+            assert wert[schnitt:] not in puffer.getvalue(), (schnitt, trenner)
+            assert zeilen[-2:] == [m.ZURUECKGEHALTEN, "saubere zeile"], (schnitt, trenner)
+            assert zeilen[0].rstrip() == f"druck {wert[:schnitt]}"
+    # Cut twice, so that no line carries more than four characters of the value.
+    puffer = io.StringIO()
+    strom = m._GepruefterStrom(puffer)
+    strom.write(f"a {wert[:3]}\n{wert[3:6]}\n{wert[6:]}\nsaubere zeile\n")
+    assert wert[6:] not in puffer.getvalue()
+    assert puffer.getvalue().splitlines()[-2:] == [m.ZURUECKGEHALTEN, "saubere zeile"]
+
+
+def test_b7_strom_laesst_saubere_zeilen_durch_und_bleibt_nicht_haengen(welt: Welt) -> None:
+    puffer = io.StringIO()
+    strom = m._GepruefterStrom(puffer)
+    strom.write("vor dem laden pu4\n")
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    # What left before the values were known ends like the user id begins. The next line
+    # completes it and is held back; the lines after that pass again.
+    strom.write(f"{NUTZER[3:]} danach\nzeile zwei\nzeile drei\n")
+    assert puffer.getvalue().splitlines() == [
+        "vor dem laden pu4",
+        m.ZURUECKGEHALTEN,
+        "zeile zwei",
+        "zeile drei",
+    ]
+    # Words that only stand at the two sides of a line end and make no value pass.
+    puffer = io.StringIO()
+    strom = m._GepruefterStrom(puffer)
+    text = "NOTES-ETAG auth=basic weg=direkt status=200\nNOTES-ETAG auth=appapi weg=direkt\n"
+    strom.write(text)
+    strom.write("zeile ohne ende")
+    strom.schliesse_zeile()
+    assert puffer.getvalue() == text + "zeile ohne ende\n"
+    # A line with a blank inside the user id is a limit of the search within one line, and
+    # it does not cost the next line: what one side of the line end carries alone is not
+    # counted as running across it.
+    puffer = io.StringIO()
+    strom = m._GepruefterStrom(puffer)
+    strom.write(f"x {NUTZER[:3]} {NUTZER[3:]}\nsaubere zeile\n")
+    strom.write(f"{NUTZER[:2]} {NUTZER[2:]} y\nnoch eine\n")
+    assert puffer.getvalue().splitlines()[1::2] == ["saubere zeile", "noch eine"]
+    # The same holds for the last partial line when the process ends.
+    puffer = io.StringIO()
+    strom = m._GepruefterStrom(puffer)
+    strom.write(f"teil {APP_SECRET[:7]}\n{APP_SECRET[7:]}")
+    strom.schliesse_zeile()
+    assert puffer.getvalue().splitlines() == [f"teil {APP_SECRET[:7]}", m.ZURUECKGEHALTEN]
+    # A line of the protocol that carries a line break inside a value is not staged.
+    assert rahmen.protokoll.zeile(f"VERMERK {APP_SECRET[:5]}\n{APP_SECRET[5:]}") is False
+    assert rahmen.protokoll.zeile(f"VERMERK {NUTZER[:2]}\r\n  {NUTZER[2:]}") is False
+    assert rahmen.protokoll.zeile("VERMERK zwei\nzeilen ohne wert") is True
+    assert rahmen.protokoll.stufe.read_bytes() == b"VERMERK zwei zeilen ohne wert\n"
+
+
+# --- fourth round, 7c: the job for the container has one shape, a secret one field ---------------
+
+C7_FAELLE: dict[str, tuple[Any, str]] = {
+    "kein-json": ("kein json", "auftrag-kein-json"),
+    "liste": ([1, 2], "auftrag-kein-objekt"),
+    "leer": ({}, "auftrag-anmeldung-unbekannt"),
+    "feld-fehlt": ({"-": "json"}, "auftrag-felder-weichen-ab"),
+    "feld-zuviel": ({"+": {"befehl": "id"}}, "auftrag-felder-weichen-ab"),
+    "passwort-bei-appapi": ({"+": {"auth": "appapi"}}, "auftrag-felder-weichen-ab"),
+    "basic-ohne-passwort": ({"-": "passwort"}, "auftrag-felder-weichen-ab"),
+    "anmeldung-fremd": ({"+": {"auth": "bearer"}}, "auftrag-anmeldung-unbekannt"),
+    "konto-leer": ({"+": {"konto": ""}}, "auftrag-konto-ungueltig"),
+    "konto-liste": ({"+": {"konto": [NUTZER]}}, "auftrag-konto-ungueltig"),
+    "methode": ({"+": {"methode": "get x"}}, "auftrag-methode-ungueltig"),
+    "pfad-ohne-strich": ({"+": {"pfad": "index.php"}}, "auftrag-pfad-ungueltig"),
+    "schalter": ({"+": {"falsches_secret": "ja"}}, "auftrag-schalter-ungueltig"),
+    "passwort-kein-text": ({"+": {"passwort": 7}}, "auftrag-passwort-ungueltig"),
+    "ziel": ({"+": {"erwartet": "http://fremd.example"}}, "auftrag-ziel-weicht-ab"),
+    "kopf-kein-objekt": ({"+": {"kopf": "X: 1"}}, "auftrag-kopf-ungueltig"),
+    "kopf-wert-zahl": ({"+": {"kopf": {"X": 1}}}, "auftrag-kopf-ungueltig"),
+    "kopf-anmeldefeld": (
+        {"+": {"kopf": {"Authorization": "Basic eA=="}}},
+        "auftrag-kopf-nennt-ein-anmeldefeld",
+    ),
+    "konto-passwort": (
+        {"+": {"konto": APP_PASSWORT}},
+        "auftrag-konto-traegt-anderes-als-eine-kennung",
+    ),
+    "konto-app-kennung": (
+        {"+": {"konto": "mcp_connector"}},
+        "auftrag-konto-traegt-anderes-als-eine-kennung",
+    ),
+    "pfad-secret": ({"+": {"pfad": f"/x/{APP_SECRET}"}}, "anfrage-pfad-traegt-geheimnis"),
+    "pfad-app-kennung": ({"+": {"pfad": "/apps/mcp_connector"}}, "anfrage-pfad-traegt-env-wert"),
+    "kopf-passwort": ({"+": {"kopf": {"X": KONTO_PASSWORT}}}, "anfrage-kopf-traegt-geheimnis"),
+    "rumpf-passwort": ({"+": {"json": {"a": APP_PASSWORT2}}}, "anfrage-rumpf-traegt-geheimnis"),
+    "rumpf-kennung": ({"+": {"json": {"a": NUTZER}}}, "anfrage-rumpf-traegt-env-wert"),
+}
+
+
+@pytest.mark.parametrize("art", sorted(C7_FAELLE))
+def test_c7_auftrag_hat_ein_festes_schema_und_ein_geheimnis_nur_im_feld_passwort(
+    welt: Welt, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    aenderung, wort = C7_FAELLE[art]
+    if art not in ("kein-json", "liste", "leer"):
+        job: Any = container_job()
+        job.update(aenderung.get("+", {}))
+        job.pop(aenderung.get("-", ""), None)
+        if job.get("auth") == "appapi" and art != "passwort-bei-appapi":
+            job.pop("passwort", None)
+    else:
+        job = aenderung
+    eingabe = job if isinstance(job, str) else json.dumps(job)
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
+    with pytest.raises(m.Abbruch) as halt:
+        m.lauf(list(m.EXAPP_BEFEHL), eingabe=eingabe, exapp_freigabe=frei)
+    assert str(halt.value) == wort
+    assert welt.prozesse.mit_eingabe() == []
+
+
+def test_c7_was_der_rahmen_selbst_schickt_passt_in_das_schema(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    dav = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}/Notes"
+    assert (
+        m.aufruf(rahmen, "produktion", "basic", "PROPFIND", dav, kopf={"Depth": "0"}).status == 404
+    )
+    assert m.aufruf(rahmen, "produktion", "appapi", "GET", f"{NOTES}/settings").status == 200
+    assert (
+        m.aufruf(
+            rahmen, "produktion", "appapi", "GET", f"{NOTES}/settings", falsches_secret=True
+        ).status
+        == 401
+    )
+    auftraege = [json.loads(eingabe or "") for _, eingabe, _ in welt.prozesse.aufrufe if eingabe]
+    assert len(auftraege) == 3
+    felder = {"auth", "konto", "methode", "pfad", "kopf", "json", "falsches_secret", "erwartet"}
+    assert [set(auftrag) for auftrag in auftraege] == [felder | {"passwort"}, felder, felder]
+    assert auftraege[0]["passwort"] == APP_PASSWORT
+    assert auftraege[0]["pfad"] == f"/remote.php/dav/files/{NUTZER}/Notes"
+    # The fields of the job are the ones the program in the container reads, no more.
+    gelesen = set(re.findall(r'job(?:\.get\(|\[)"([a-z_]+)"', m.EXAPP_PROGRAMM))
+    assert gelesen == felder | {"passwort"}
+    assert felder == m._AUFTRAG_FELDER
+    # The form without an input still runs, with no standard input at all.
+    frei = m.pruefe_exapp_ziel(rahmen.instanz)
+    m.lauf(list(m.EXAPP_BEFEHL), exapp_freigabe=frei)
+    assert welt.prozesse.aufrufe[-1][2]["stdin"] is subprocess.DEVNULL
+
+
+# --- fourth round, item 9: the scan knows named exceptions for the bare header name --------------
+
+KOPF = m.APPAPI_KOPF
+S9_NENNUNG = f"Regeltext: gegen jeden Wert und gegen `{KOPF}` prüfen, erst dann ins Protokoll."
+S9_KONSTANTE = f'APPAPI_KOPF = "{KOPF}"'
+
+
+def summe(zeile: str) -> str:
+    """The checksum of a line as the rule of the phase defines it, computed here on its own."""
+    return hashlib.sha256(" ".join(zeile.split()).encode("utf-8")).hexdigest()
+
+
+def phasendatei(welt: Welt, name: str, zeilen: list[str], ende: str = "\r\n") -> Path:
+    ziel = welt.basis / m.PHASENORDNER / name
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    ziel.write_bytes("".join(zeile + ende for zeile in zeilen).encode("utf-8"))
+    return ziel
+
+
+def schreibe_liste(
+    welt: Welt, eintraege: list[tuple[str, str]], roh: list[str] | None = None
+) -> None:
+    zeilen = ["# benannte Ausnahmen des scans", ""]
+    zeilen += [
+        f"AUSNAHME kopfname datei={datei} zeile_sha256={summe(zeile)} grund=nennt-nur-den-namen"
+        for datei, zeile in eintraege
+    ]
+    phasendatei(welt, m.SCAN_AUSNAHMEN, zeilen + (roh or []))
+
+
+def scanne(welt: Welt, capsys: pytest.CaptureFixture[str], *dateien: Path) -> tuple[int, str]:
+    capsys.readouterr()
+    code = m.main(["scan", "--scratch", str(welt.scratch), *map(str, dateien)])
+    return code, capsys.readouterr().out
+
+
+def test_s9_benannte_zeile_ist_nicht_rot_und_jede_andere_bleibt_es(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    schreibe_env(welt.basis)
+    beleg = phasendatei(welt, "raw/beleg.txt", ["erste zeile", S9_NENNUNG, "dritte", S9_KONSTANTE])
+    # No list: both lines are red, as before.
+    code, aus = scanne(welt, capsys, beleg)
+    assert code == 1
+    assert " kopfname=2 kopfname_benannt=0 " in aus
+    # One of the two is listed: the other one keeps the file red.
+    schreibe_liste(welt, [("raw/beleg.txt", S9_NENNUNG)])
+    code, aus = scanne(welt, capsys, beleg)
+    assert code == 1
+    assert " kopfname=1 kopfname_benannt=1 " in aus
+    assert "SCAN ausnahmen eintraege=1 ausserhalb=keine verwaist=keine ergebnis=gruen" in aus
+    # Both are listed: green, and the count says what was let through.
+    schreibe_liste(welt, [("raw/beleg.txt", S9_NENNUNG), ("raw/beleg.txt", S9_KONSTANTE)])
+    code, aus = scanne(welt, capsys, beleg)
+    assert code == 0
+    assert " kopfname=0 kopfname_benannt=2 " in aus
+    assert " ausnahmen=2 ergebnis=gruen" in aus
+    # The list is for this file of the phase folder. The same lines in another file of the
+    # folder, and in a file outside it, are as red as ever.
+    anderswo = phasendatei(welt, "raw/anderer-beleg.txt", [S9_NENNUNG])
+    draussen = datei_mit(welt, (S9_NENNUNG + "\r\n").encode(), "beleg.txt")
+    code, aus = scanne(welt, capsys, beleg, anderswo, draussen)
+    assert code == 1
+    assert aus.count(" kopfname=1 kopfname_benannt=0 ") == 2
+    assert " dateien=3 rot=2 " in aus
+    # The same line with LF, and indented anew, is the same line; one more word is another.
+    phasendatei(
+        welt, "raw/beleg.txt", [f"\t  {S9_NENNUNG}  ", S9_KONSTANTE.replace(" = ", "  =  ")], "\n"
+    )
+    assert scanne(welt, capsys, beleg)[0] == 0
+    phasendatei(welt, "raw/beleg.txt", [S9_NENNUNG + " Zusatz", S9_KONSTANTE])
+    code, aus = scanne(welt, capsys, beleg)
+    assert code == 1
+    assert " kopfname=1 kopfname_benannt=1 " in aus
+    assert "verwaist=3 ergebnis=rot" in aus
+
+
+S9_ROT_LISTE = {
+    "ohne-zeile": ("raw/beleg.txt", "eine Zeile, die es in der Datei nicht gibt", "verwaist"),
+    "zeile-ohne-namen": ("raw/beleg.txt", "erste zeile", "verwaist"),
+    "datei-fehlt": ("raw/gibt-es-nicht.txt", S9_NENNUNG, "verwaist"),
+    "ordner-statt-datei": ("raw", S9_NENNUNG, "verwaist"),
+    "eltern": ("../draussen.txt", S9_NENNUNG, "ausserhalb"),
+    "eltern-mitten": ("raw/../../draussen.txt", S9_NENNUNG, "ausserhalb"),
+    "wurzel": ("/draussen.txt", S9_NENNUNG, "ausserhalb"),
+    "punkt": ("./raw/beleg.txt", S9_NENNUNG, "ausserhalb"),
+    "env-name": (".env.nc35", S9_NENNUNG, "ausserhalb"),
+}
+
+
+@pytest.mark.parametrize("art", sorted(S9_ROT_LISTE))
+def test_s9_eintrag_ohne_treffer_oder_ausserhalb_des_phasenordners_macht_den_scan_rot(
+    welt: Welt, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    beleg = phasendatei(welt, "raw/beleg.txt", ["erste zeile", S9_NENNUNG])
+    (welt.basis / m.PHASENORDNER).parent.joinpath("draussen.txt").write_bytes(
+        (S9_NENNUNG + "\n").encode()
+    )
+    phasendatei(welt, ".env.nc35", [S9_NENNUNG])
+    datei, zeile, urteil = S9_ROT_LISTE[art]
+    schreibe_liste(welt, [("raw/beleg.txt", S9_NENNUNG), (datei, zeile)])
+    gelesen: list[Path] = []
+    echt_lesen = Path.read_bytes
+
+    def merke_lesen(pfad: Path) -> bytes:
+        gelesen.append(pfad)
+        return echt_lesen(pfad)
+
+    monkeypatch.setattr(Path, "read_bytes", merke_lesen)
+    code, aus = scanne(welt, capsys, beleg)
+    # The one good entry still holds for its line, and the scan is red by the other one.
+    assert code == 1
+    assert " kopfname=0 kopfname_benannt=1 " in aus
+    assert " dateien=1 rot=0 " in aus
+    feld = {"verwaist": "ausserhalb=keine verwaist=4", "ausserhalb": "ausserhalb=4 verwaist=keine"}
+    assert f"SCAN ausnahmen eintraege=2 {feld[urteil]} ergebnis=rot" in aus
+    assert aus.rstrip().endswith("ergebnis=rot")
+    # Nothing outside the phase folder was read for the list, and no file with an env name
+    # but the one of the loader.
+    env_namen = [pfad for pfad in gelesen if pfad.name.startswith(".env")]
+    assert env_namen == [welt.basis / ".env.nc35"]
+    assert not [pfad for pfad in gelesen if pfad.name == "draussen.txt"]
+
+
+S9_ZEILEN: dict[str, tuple[str, bool]] = {
+    "prosa": (f"Der Kopf {KOPF}, in Zeile 123 gegen jeden Wert geprüft.", True),
+    "konstante": (S9_KONSTANTE, True),
+    "feld-mit-namen-einer-variablen": (f'    "{KOPF}": token,', True),
+    "kurzer-rest": (f"{KOPF.lower()}: x", True),
+    "name-am-ende": (f"geprüft gegen {KOPF}", True),
+    "zweimal-genannt": (f"{KOPF} und noch einmal {KOPF.lower()}", True),
+    "kopfzeile-mit-token": (f"{KOPF}: dGVzdDp3ZXJ0MTIzNDU2Nzg5MA==", False),
+    "json-feld-mit-wert": (f'{{"{KOPF.lower()}": "abcd1234"}}', False),
+    "zuweisung": (f"{KOPF}=0123456789abcdef", False),
+    "backticks": (f"`{KOPF}` = `Zm9vOmJhcg==`", False),
+    "wert-nach-zweiter-nennung": (f"{KOPF} steht da, und {KOPF}: p43-wertfoermig", False),
+    "oeffentlicher-wert-dahinter": (f"{KOPF} und die App mcp_connector", False),
+    "kennung-dahinter": (f"{KOPF} für das Konto {NUTZER}", False),
+}
+
+
+@pytest.mark.parametrize("art", sorted(S9_ZEILEN))
+def test_s9_ausnahme_gilt_nur_fuer_die_blosse_nennung(
+    welt: Welt, capsys: pytest.CaptureFixture[str], art: str
+) -> None:
+    schreibe_env(welt.basis)
+    zeile, bloss = S9_ZEILEN[art]
+    (welt.basis / "LIESMICH.md").write_bytes(f"{NUTZER} mcp_connector\n".encode())
+    welt.prozesse.verfolgt = ["LIESMICH.md"]
+    beleg = phasendatei(welt, "raw/beleg.txt", ["erste zeile", zeile])
+    schreibe_liste(welt, [("raw/beleg.txt", zeile)])
+    code, aus = scanne(welt, capsys, beleg)
+    # No secret anywhere: what decides is the header name alone.
+    assert " geheim=0 " in aus
+    if bloss:
+        assert code == 0
+        assert " kopfname=0 kopfname_benannt=1 " in aus
+    else:
+        assert code == 1
+        assert " kopfname=1 kopfname_benannt=0 " in aus
+        assert "ausserhalb=keine verwaist=keine ergebnis=gruen" in aus
+    assert m.nur_nennung(zeile, m._ENV_GEHEIMNISSE) is bloss
+    assert bool(m._WERTFOERMIG.search(zeile)) is (
+        art in S9_ZEILEN and not bloss and "dahinter" not in art
+    )
+
+
+def test_s9_geheimnis_bleibt_ohne_jede_ausnahme_rot(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    schreibe_env(welt.basis, roh=["FREMDER_NAME=unbekannter-wert-4471"])
+    zeilen = {
+        "geheimnis-davor": f"{APP_PASSWORT} und dann {KOPF}",
+        "geheimnis-dahinter": f"{KOPF} und dann {APP_SECRET[:12]}",
+        "token-dahinter": f"{KOPF}: {TOKEN['appapi1']}",
+        "unbekannter-name": f"unbekannter-wert-4471 und {KOPF}",
+    }
+    for zeile in zeilen.values():
+        beleg = phasendatei(welt, "raw/beleg.txt", [zeile])
+        schreibe_liste(welt, [("raw/beleg.txt", zeile)])
+        code, aus = scanne(welt, capsys, beleg)
+        assert code == 1
+        assert " geheim=0 " not in aus
+        assert "ergebnis=rot" in aus
+        assert not [wert for wert in VERBOTEN if wert in aus]
+
+
+@pytest.mark.parametrize(
+    ("roh", "grund"),
+    [
+        ("AUSNAHME kopfname datei=raw/beleg.txt", "scan-ausnahmen-zeile-4-ungueltig"),
+        ("AUSNAHME geheim datei=raw/beleg.txt zeile_sha256=" + "a" * 64 + " grund=x", "ungueltig"),
+        ("AUSNAHME kopfname datei=raw/b.txt zeile_sha256=" + "A" * 64 + " grund=x", "ungueltig"),
+        (
+            "AUSNAHME kopfname datei=raw/b.txt zeile_sha256=" + "a" * 64 + " grund=zwei worte",
+            "ungueltig",
+        ),
+        ("AUSNAHME kopfname datei=raw/b.txt zeile_sha256=" + "a" * 64, "ungueltig"),
+        ("irgendeine zeile", "ungueltig"),
+        (
+            "AUSNAHME kopfname datei=raw/b.txt zeile_sha256=" + "a" * 64 + f" grund={NUTZER}",
+            "traegt-wert",
+        ),
+        (
+            "AUSNAHME kopfname datei=raw/b.txt zeile_sha256=" + "a" * 64 + f" grund={KOPF}",
+            "traegt-wert",
+        ),
+        (
+            f"AUSNAHME kopfname datei=raw/{APP_SECRET[:12]}.txt zeile_sha256="
+            + "a" * 64
+            + " grund=x",
+            "traegt-wert",
+        ),
+        ("DOPPELT", "doppelt"),
+    ],
+)
+def test_s9_liste_mit_falscher_zeile_ist_ein_abbruch(
+    welt: Welt, capsys: pytest.CaptureFixture[str], roh: str, grund: str
+) -> None:
+    schreibe_env(welt.basis)
+    beleg = phasendatei(welt, "raw/beleg.txt", [S9_NENNUNG])
+    if roh == "DOPPELT":
+        roh = (
+            f"AUSNAHME kopfname datei=raw/beleg.txt zeile_sha256={summe(S9_NENNUNG)} grund=zweimal"
+        )
+    schreibe_liste(welt, [("raw/beleg.txt", S9_NENNUNG)], roh=[roh])
+    code, aus = scanne(welt, capsys, beleg)
+    assert code == 2
+    assert f"ABBRUCH grund=scan-ausnahmen-zeile-4-{grund.rsplit('-zeile-4-', 1)[-1]}" in aus
+    assert "SCAN gesamt" not in aus
+    assert not [wert for wert in VERBOTEN if wert in aus]
+
+
+def test_s9_liste_steht_an_einem_festen_ort_und_die_summe_ist_festgelegt(welt: Welt) -> None:
+    assert m.PHASENORDNER.startswith(".planning/phases/43-")
+    assert m.SCAN_AUSNAHMEN == "raw/43-scan-ausnahmen.txt"
+    assert m.phasenordner() == welt.basis / m.PHASENORDNER
+    # No list at all is no exception, and no stop.
+    leer = m.lies_scan_ausnahmen()
+    assert (leer.eintraege, leer.ausserhalb, leer.verwaist, leer.rot()) == ([], [], [], False)
+    # The checksum: SHA-256 over the line with its white space folded, as this file computes it.
+    for zeile in (S9_NENNUNG, S9_KONSTANTE, "  a \t b\r", ""):
+        assert m.zeilen_summe(zeile) == summe(zeile)
+    assert m.zeilen_summe("a  b\r\n") == m.zeilen_summe(" a b")
+    assert m.zeilen_summe("a b") != m.zeilen_summe("ab")
+    assert m.zeilen_summe("A b") != m.zeilen_summe("a b")
+    # The list holds checksums, so it does not name the header itself.
+    phasendatei(welt, "raw/beleg.txt", [S9_NENNUNG])
+    schreibe_liste(welt, [("raw/beleg.txt", S9_NENNUNG)])
+    liste = (welt.basis / m.PHASENORDNER / m.SCAN_AUSNAHMEN).read_bytes().decode("utf-8")
+    assert KOPF.lower() not in liste.lower()
+    gelesen = m.lies_scan_ausnahmen()
+    assert [(e.nummer, e.datei, e.grund) for e in gelesen.eintraege] == [
+        (3, "raw/beleg.txt", "nennt-nur-den-namen")
+    ]
+    assert gelesen.benannt(welt.basis / m.PHASENORDNER / "raw" / "beleg.txt") == {summe(S9_NENNUNG)}
+    assert gelesen.benannt(welt.scratch / "beleg.txt") == frozenset()
+    # In the source: no argument of the frame names the list or the folder.
+    parser = m.baue_parser()
+    assert not [a.dest for a in parser._actions if "ausnahm" in a.dest or "phase" in a.dest]
+
+
+# --- fourth round, item 10: M-N8 and the sabre version, for plan 43-02 ---------------------------
+
+#: The clauses the automatic verify of plan 43-02, task 2, runs over the raw file, copied
+#: from the plan: the lines of the frame have to match them as they stand.
+PLAN_43_02 = {
+    "notes-35": r"^NOTES-VERSION nc=35 notes=6\.[0-9.]+ api_versions=[^ ]+ generation_1=(ja|leer)",
+    "sabre-35": r"^SABRE nc=35 version=4\.7\.[01] quelle=(kopf|composer\.lock)",
+    "kontrolle-35": r"^VERSION-KONTROLLE nc35 erwartet=[^ ]+ gemessen=[^ ]+ gleich=ja",
+    "notes-32": r"^NOTES-VERSION nc=32 notes=(5\.0|4\.13)[0-9.]* ",
+    "ende": r"^DOCKER ende eigene=0",
+}
+
+
+def rohzeilen(welt: Welt) -> list[str]:
+    return welt.roh.read_bytes().decode("utf-8").split("\r\n")
+
+
+def passt(welt: Welt, klausel: str) -> bool:
+    return any(re.search(PLAN_43_02[klausel], zeile) for zeile in rohzeilen(welt))
+
+
+def test_m_n8_trockenlauf_auf_nc35_schreibt_die_zeilen_des_plans(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    schreibe_env(welt.basis)
+    assert welt.lauf("m-n8", "--instanz", "nc35", "--erwartet-version", "35.0.0") == 0
+    roh = "\n".join(rohzeilen(welt))
+    for auth in ("appapi", "basic"):
+        assert (
+            f"NOTES-VERSION nc=35 notes=6.1.2 api_versions=0.2,1.4 generation_1=ja auth={auth} "
+            "weg=direkt status=200 capabilities=gelesen notes_capability=6.1.2 "
+            "notes_gleich_occ=ja server=35.0.0 "
+        ) in roh
+    assert "NOTES-VERSION GLEICH appapi_basic=ja " in roh
+    assert "SABRE nc=35 version=4.7.0 quelle=composer.lock " in roh
+    assert "VERSION-KONTROLLE nc35 erwartet=35.0.0 gemessen=35.0.0 gleich=ja " in roh
+    assert "MESSUNG M-N8 instanz=nc35 auth=appapi,basic erwartung=erfuellt " in roh
+    assert "env_instanz=nc35 env_werte=" in roh
+    assert all(passt(welt, klausel) for klausel in ("notes-35", "sabre-35", "kontrolle-35"))
+    # What ran: the controls of the run, the three requests, and one ``php -r`` in the
+    # Nextcloud container of the instance, with no standard input.
+    assert roh.count("KONTROLLE geheimnispruefung ") == 1
+    assert [(a.method, a.url.path) for a in welt.draht.anfragen] == [
+        ("GET", "/ocs/v2.php/cloud/capabilities"),
+        ("GET", "/ocs/v2.php/cloud/capabilities"),
+        ("PROPFIND", f"/remote.php/dav/files/{NUTZER}/"),
+    ]
+    php = [b for b, _, _ in welt.prozesse.aufrufe if b[5:7] == ["php", "-r"]]
+    assert php == [["docker", "exec", "-u", "www-data", "nc35-nc", "php", "-r", SABRE_PHP]]
+    assert welt.prozesse.mit_eingabe() == []
+    assert not [wert for wert in VERBOTEN if wert in gesamt(welt, capsys)]
+    # With the header of sabre/dav the lock file is not asked at all.
+    welt.server.sabre_kopf = "4.7.1"
+    welt.prozesse.aufrufe.clear()
+    assert welt.lauf("m-n8", "--auth", "basic") == 0
+    assert "SABRE nc=35 version=4.7.1 quelle=kopf " in "\n".join(rohzeilen(welt))
+    assert not [b for b, _, _ in welt.prozesse.aufrufe if b[5:7] == ["php", "-r"]]
+    # The line of the end of a plan is the one ``lage`` writes.
+    assert welt.lauf("lage", "--marke", "ende") == 0
+    assert passt(welt, "ende")
+
+
+M_N8_FAELLE: dict[str, tuple[int, list[str]]] = {
+    "keine-api-version": (0, ["api_versions=keine generation_1=leer ", "erwartung=erfuellt"]),
+    "nur-generation-2": (1, ["api_versions=2.0 generation_1=nein ", "erwartung=abweichend"]),
+    "api-version-kein-text": (1, ["api_versions=unlesbar,1.4 ", "erwartung=abweichend"]),
+    "api-version-keine-liste": (1, ["api_versions=unlesbar ", "erwartung=abweichend"]),
+    "notes-fehlt-in-capabilities": (
+        0,
+        ["api_versions=keine generation_1=leer ", "capabilities=gelesen notes_capability=fehlt "],
+    ),
+    "capabilities-keine-tabelle": (1, ["capabilities=unlesbar ", "erwartung=abweichend"]),
+    "capabilities-kein-json": (1, ["capabilities=unlesbar ", "server=unlesbar "]),
+    "notes-abgeschaltet": (2, ["ABBRUCH grund=notes-app-nicht-aktiv kommando=m-n8"]),
+    "sabre-unlesbar": (1, ["SABRE nc=35 version=unbekannt quelle=keine ", "erwartung=abweichend"]),
+    "sabre-php-scheitert": (1, ["SABRE nc=35 version=unbekannt quelle=keine "]),
+    "sabre-kopf-unlesbar": (0, ["SABRE nc=35 version=4.7.0 quelle=composer.lock "]),
+    "sabre-mit-v": (0, ["SABRE nc=35 version=4.7.0 quelle=composer.lock "]),
+    "version-weicht-ab": (
+        1,
+        ["erwartet=35.0.1 gemessen=35.0.0 gleich=nein ", "erwartung=abweichend"],
+    ),
+    "capabilities-andere-version": (1, ["gemessen=35.0.0,35.0.9 gleich=nein "]),
+    "erwartung-unlesbar": (2, ["ABBRUCH grund=erwartete-version-ungueltig kommando=m-n8"]),
+}
+
+
+@pytest.mark.parametrize("art", sorted(M_N8_FAELLE))
+def test_m_n8_meldet_abweichungen_und_liest_fremde_antworten_nur_in_ihrer_form(
+    welt: Welt, capsys: pytest.CaptureFixture[str], art: str
+) -> None:
+    schreibe_env(welt.basis)
+    code, zeilen = M_N8_FAELLE[art]
+    boese = f"x {GEHEIMTEXT} y"
+    erwartet = "35.0.0"
+    if art == "keine-api-version":
+        welt.server.faehigkeiten = {"notes": {"version": "6.1.2"}}
+    elif art == "nur-generation-2":
+        welt.server.faehigkeiten = {"notes": {"api_version": ["2.0"], "version": "6.1.2"}}
+    elif art == "api-version-kein-text":
+        welt.server.faehigkeiten = {"notes": {"api_version": [boese, "1.4"], "version": "6.1.2"}}
+    elif art == "api-version-keine-liste":
+        welt.server.faehigkeiten = {"notes": {"api_version": boese, "version": boese}}
+    elif art == "notes-fehlt-in-capabilities":
+        welt.server.faehigkeiten = {"files": {"bigfilechunking": True}}
+    elif art == "capabilities-keine-tabelle":
+        welt.server.faehigkeiten = [boese]
+    elif art == "capabilities-kein-json":
+        welt.draht.antworter = lambda anfrage: (
+            httpx.Response(200, content=boese.encode())
+            if anfrage.url.path.endswith("/capabilities")
+            else httpx.Response(207, headers={"X-Sabre-Version": "4.7.0"})
+        )
+        zeilen = [*zeilen, "quelle=kopf "]
+    elif art == "notes-abgeschaltet":
+        welt.prozesse.occ_apps = '{"enabled":{"files":"2.3.0"},"disabled":{"notes":"6.1.2"}}'
+    elif art == "sabre-unlesbar":
+        welt.prozesse.sabre_lock = (0, boese)
+    elif art == "sabre-php-scheitert":
+        welt.prozesse.sabre_lock = (1, "4.7.0")
+    elif art == "sabre-kopf-unlesbar":
+        welt.server.sabre_kopf = boese
+    elif art == "sabre-mit-v":
+        welt.prozesse.sabre_lock = (0, "v4.7.0\n")
+    elif art == "version-weicht-ab":
+        erwartet = "35.0.1"
+    elif art == "capabilities-andere-version":
+        welt.server.serverversion = {"string": "35.0.9"}
+    elif art == "erwartung-unlesbar":
+        erwartet = "35.0.0;id"
+    assert welt.lauf("m-n8", "--auth", "basic", "--erwartet-version", erwartet) == code
+    roh = "\n".join(rohzeilen(welt))
+    for zeile in zeilen:
+        assert zeile in roh, zeile
+    alles = gesamt(welt, capsys)
+    assert GEHEIMTEXT not in alles
+    assert not [wert for wert in VERBOTEN if wert in alles]
+    if art == "erwartung-unlesbar":
+        assert welt.draht.anfragen == []
+        assert welt.prozesse.aufrufe == []
+
+
+def test_m_n8_auf_nc32_ohne_exapp_laeuft_mit_dem_app_passwort_allein(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """What plan 43-02 builds: a Nextcloud 32 alone, with an env file of three names."""
+    ohne_exapp = dict.fromkeys(
+        ("APP_ID", "APP_SECRET", "APP_VERSION", "HP_SHARED_KEY", "NC_MCP_EXAPP_BASE")
+    )
+    schreibe_env(welt.basis, "nc32", **ohne_exapp)
+    welt.prozesse.port_zeile = "127.0.0.1:8083"
+    welt.prozesse.netzmodell = {"nc32-mcp-caddy": {"nc-mcp-nc32-net": ["caddy"]}}
+    welt.prozesse.occ_status = '{"installed":true,"version":"32.0.6.1","versionstring":"32.0.6"}'
+    welt.prozesse.occ_apps = '{"enabled":{"notes":"5.0.2","files":"2.4.0"},"disabled":{}}'
+    welt.server.faehigkeiten = {"notes": {"api_version": ["0.2", "1.3"], "version": "5.0.2"}}
+    welt.server.serverversion = {"string": "32.0.6"}
+    assert m.PFLICHTNAMEN["nc32"] == ("NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    assert welt.lauf("m-n8", "--instanz", "nc32", "--auth", "basic") == 0
+    roh = "\n".join(rohzeilen(welt))
+    assert "NOTES-VERSION nc=32 notes=5.0.2 api_versions=0.2,1.3 generation_1=ja auth=basic " in roh
+    assert "SABRE nc=32 version=4.7.0 quelle=composer.lock " in roh
+    assert "VERSION-KONTROLLE" not in roh
+    assert passt(welt, "notes-32")
+    # The control of the run asks for the token of the one login this env file can build.
+    assert " festgehalten=ja " in roh
+    assert "pflicht_und_tokens=registriert kontrolle=erkannt" in roh
+    assert [a.url.port for a in welt.draht.anfragen] == [8083, 8083]
+    php = [b for b, _, _ in welt.prozesse.aufrufe if b[5:7] == ["php", "-r"]]
+    assert [b[4] for b in php] == ["nc32-mcp-nc"]
+    assert not [wert for wert in VERBOTEN if wert in gesamt(welt, capsys)]
+
+
+@pytest.mark.parametrize(
+    ("argumente", "grund"),
+    [
+        (
+            ["m-n8", "--instanz", "nc32"],
+            "env-variable-fehlt-oder-leer namen=APP_ID,APP_SECRET,APP_VERSION",
+        ),
+        (
+            ["m-n8", "--instanz", "nc32", "--auth", "appapi"],
+            "env-variable-fehlt-oder-leer namen=APP_ID,APP_SECRET,APP_VERSION",
+        ),
+        (
+            ["m-n1", "--instanz", "nc32"],
+            "env-variable-fehlt-oder-leer namen=APP_ID,APP_SECRET,APP_VERSION",
+        ),
+        (
+            ["m-n1", "--instanz", "nc32", "--auth", "basic", "--weg", "direkt"],
+            "env-variable-fehlt-oder-leer namen=APP_ID,APP_SECRET,APP_VERSION",
+        ),
+    ],
+)
+def test_m_n8_ohne_app_secret_gibt_es_keine_anmeldung_ueber_appapi(
+    welt: Welt, capsys: pytest.CaptureFixture[str], argumente: list[str], grund: str
+) -> None:
+    schreibe_env(welt.basis, "nc32", APP_ID=None, APP_SECRET=None, APP_VERSION=None)
+    assert welt.lauf(*argumente) == 2
+    assert f"ABBRUCH grund={grund} kommando={argumente[0]}" in "\n".join(rohzeilen(welt))
+    assert welt.draht.anfragen == []
+    assert welt.prozesse.aufrufe == []
+    # Where an instance must have an ExApp, the loader itself asks for its three names.
+    schreibe_env(welt.basis, "nc35", APP_SECRET=None)
+    with pytest.raises(m.Abbruch) as halt:
+        m.lade_env("nc35", m.Geheimnisse())
+    assert str(halt.value) == "env-variable-fehlt-oder-leer namen=APP_SECRET"
+
+
+# --- fourth reading, N22: what starts a child process is named at known places only -------------
+
+STARTNAMEN = ("lauf", "docker", "occ", "subprocess")
+#: Every call of the three functions, by the function of the frame it stands in. A new call
+#: site is written in here by hand, like a new form in the table above; nothing else passes.
+STARTSTELLEN: dict[str, dict[str, int]] = {
+    "lauf": {"docker": 1, "ram_frei_kib": 1, "aufruf": 1, "verfolgte_inhalte": 1},
+    "docker": {
+        "laufende_container": 1,
+        "gesundheit": 1,
+        "occ": 1,
+        "kommando_start": 1,
+        "kommando_stop": 1,
+        "pruefe_direktes_ziel": 1,
+        "rufnamen_je_netz": 1,
+        "pruefe_name_im_netz": 1,
+        "pruefe_exapp_ziel": 2,
+        "sabre_version": 1,
+        "exapp_image": 5,
+        "impersonation_zeilen": 1,
+    },
+    "occ": {"kommando_endzustand": 2, "nc_version": 2},
+}
+#: The modules the frame imports, and what it takes from ``os`` and reads with ``getattr``.
+IMPORTE = {
+    "__future__",
+    "argparse",
+    "atexit",
+    "base64",
+    "collections.abc",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "hashlib",
+    "httpx",
+    "io",
+    "json",
+    "logging",
+    "os",
+    "pathlib",
+    "re",
+    "secrets",
+    "subprocess",
+    "sys",
+    "threading",
+    "time",
+    "types",
+    "typing",
+    "urllib.parse",
+    "warnings",
+    "weakref",
+}
+OS_ERLAUBT = {"environ", "getpid", "fsync"}
+GETATTR_ERLAUBT = {"encoding", "errors", "__name__"}
+#: Names and attributes that reach a function by another way than its name in the source.
+UMWEGE = {
+    "globals",
+    "locals",
+    "vars",
+    "eval",
+    "exec",
+    "compile",
+    "__import__",
+    "setattr",
+    "delattr",
+    "importlib",
+    "__builtins__",
+}
+UMWEGE_FELDER = {
+    "__dict__",
+    "__globals__",
+    "__getattribute__",
+    "__builtins__",
+    "modules",
+    "Popen",
+    "system",
+    "popen",
+    "startfile",
+}
+
+
+def startnamen_befund(quelle: str) -> list[str]:
+    """What stands against the rule in a source text of the frame; empty if nothing does.
+
+    The rule: the names ``lauf``, ``docker``, ``occ`` and ``subprocess`` occur in the syntax
+    tree where :data:`STARTSTELLEN` says and in their own definitions, and nowhere else, in
+    no role. A call stands directly in a function of the top level, by its bare name.
+    """
+    baum = ast.parse(quelle)
+    befund: list[str] = []
+    aufrufe: dict[str, dict[str, int]] = {name: {} for name in ("lauf", "docker", "occ")}
+    importiert: set[str] = set()
+
+    def geh(knoten: ast.AST, ort: tuple[str, ...], eltern: ast.AST | None) -> None:
+        zeile = getattr(knoten, "lineno", 0)
+        if isinstance(knoten, ast.Import | ast.ImportFrom):
+            modul = knoten.module if isinstance(knoten, ast.ImportFrom) else None
+            for alias in knoten.names:
+                importiert.add(modul or alias.name)
+                genannt = {modul or "", alias.name, alias.asname or ""}
+                if isinstance(knoten, ast.ImportFrom) and modul == "subprocess":
+                    befund.append(f"import-aus-subprocess zeile={zeile}")
+                elif genannt & set(STARTNAMEN) and (alias.name, alias.asname) != (
+                    "subprocess",
+                    None,
+                ):
+                    befund.append(f"import-unter-anderem-namen zeile={zeile}")
+            if ort:
+                befund.append(f"import-nicht-auf-modulebene zeile={zeile}")
+        elif isinstance(knoten, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            if knoten.name in STARTNAMEN and (ort or knoten.name == "subprocess"):
+                befund.append(f"definition-an-fremdem-ort name={knoten.name} zeile={zeile}")
+        elif isinstance(knoten, ast.arg) and knoten.arg in STARTNAMEN:
+            befund.append(f"parameter name={knoten.arg} zeile={zeile}")
+        elif isinstance(knoten, ast.keyword) and knoten.arg in STARTNAMEN:
+            befund.append(f"schluesselwort name={knoten.arg} zeile={zeile}")
+        elif isinstance(knoten, ast.Global | ast.Nonlocal) and set(knoten.names) & set(STARTNAMEN):
+            befund.append(f"global zeile={zeile}")
+        elif isinstance(knoten, ast.Attribute):
+            if knoten.attr in STARTNAMEN:
+                befund.append(f"attribut name={knoten.attr} zeile={zeile}")
+            if knoten.attr in UMWEGE_FELDER:
+                befund.append(f"umweg name={knoten.attr} zeile={zeile}")
+            if (
+                isinstance(knoten.value, ast.Name)
+                and knoten.value.id == "os"
+                and knoten.attr not in OS_ERLAUBT
+            ):
+                befund.append(f"os name={knoten.attr} zeile={zeile}")
+        elif isinstance(knoten, ast.Name):
+            if knoten.id in UMWEGE:
+                befund.append(f"umweg name={knoten.id} zeile={zeile}")
+            if knoten.id == "getattr":
+                argumente = (
+                    eltern.args if isinstance(eltern, ast.Call) and eltern.func is knoten else []
+                )
+                feld = argumente[1] if len(argumente) >= 2 else None
+                if not (isinstance(feld, ast.Constant) and feld.value in GETATTR_ERLAUBT):
+                    befund.append(f"getattr zeile={zeile}")
+            if knoten.id == "subprocess":
+                feld = eltern.attr if isinstance(eltern, ast.Attribute) else ""
+                if ort != ("lauf",) or feld not in ("run", "DEVNULL", "TimeoutExpired"):
+                    befund.append(f"subprocess-an-fremdem-ort zeile={zeile}")
+            elif knoten.id in STARTNAMEN:
+                ist_aufruf = isinstance(eltern, ast.Call) and eltern.func is knoten
+                if not ist_aufruf or not isinstance(knoten.ctx, ast.Load):
+                    befund.append(f"kein-aufruf name={knoten.id} zeile={zeile}")
+                elif len(ort) != 1 or ort[0].startswith(("<", "klasse:")):
+                    befund.append(f"aufruf-an-fremdem-ort name={knoten.id} zeile={zeile}")
+                else:
+                    aufrufe[knoten.id][ort[0]] = aufrufe[knoten.id].get(ort[0], 0) + 1
+        innen = ort
+        if isinstance(knoten, ast.ClassDef):
+            innen = (*ort, f"klasse:{knoten.name}")
+        elif isinstance(knoten, ast.FunctionDef | ast.AsyncFunctionDef):
+            innen = (*ort, knoten.name)
+        elif isinstance(knoten, ast.Lambda):
+            innen = (*ort, "<lambda>")
+        for kind in ast.iter_child_nodes(knoten):
+            geh(kind, innen, knoten)
+
+    geh(baum, (), None)
+    if not ort_modul_leer(baum):
+        befund.append("aufruf-auf-modulebene")
+    if aufrufe != STARTSTELLEN:
+        befund.append(f"aufrufstellen-weichen-ab {aufrufe}")
+    if importiert != IMPORTE:
+        befund.append(f"importe-weichen-ab {sorted(importiert ^ IMPORTE)}")
+    definitionen = [
+        knoten.name
+        for knoten in baum.body
+        if isinstance(knoten, ast.FunctionDef) and knoten.name in STARTNAMEN
+    ]
+    if sorted(definitionen) != ["docker", "lauf", "occ"]:
+        befund.append(f"definitionen-weichen-ab {definitionen}")
+    return befund
+
+
+def ort_modul_leer(baum: ast.Module) -> bool:
+    """Whether no statement of the top level, outside every function and class, calls a start."""
+    for anweisung in baum.body:
+        if isinstance(anweisung, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+            continue
+        for knoten in ast.walk(anweisung):
+            if isinstance(knoten, ast.Name) and knoten.id in ("lauf", "docker", "occ"):
+                return False
+    return True
+
+
+#: Ways to bring in a start of a child process that the table test of the third reading did
+#: not see (the first four are the ones the fourth reading measured), each as a piece of
+#: source appended to the frame. None of them is ever executed: the text is only parsed.
+N22_UMWEGE = {
+    "methode-einer-klasse": "class Neu:\n    def los(self):\n        return lauf(['docker'])\n",
+    "zweiter-name": "anders = lauf\n\n\ndef neu():\n    return anders(['docker', 'ps'])\n",
+    "uebergabe-als-wert": "def neu():\n    return list(map(docker, ['ps']))\n",
+    "getattr": "def neu():\n    return getattr(sys, 'x')\n",
+    "getattr-zusammengesetzt": "def neu(modul):\n    return getattr(modul, 'la' + 'uf')(['x'])\n",
+    "aufruf-auf-modulebene": "if RAM_SCHWELLE_KIB < 0:\n    docker('ps')\n",
+    "neue-funktion": "def neu():\n    return lauf(['docker', 'ps', '--format', '{{.Names}}'])\n",
+    "zweiter-aufruf-in-bekannter-funktion": "def ram_frei_kib():\n    return lauf(['x'])\n",
+    "verschachtelte-funktion": (
+        "def neu():\n    def innen():\n        return occ(None)\n    return innen\n"
+    ),
+    "lambda": "neu = lambda: docker('ps')\n",
+    "attribut": "def neu(modul):\n    return modul.lauf(['x'])\n",
+    "import-anderer-name": "import subprocess as sp\n",
+    "import-aus": "from subprocess import run\n",
+    "import-im-rumpf": "def neu():\n    import os\n    return os\n",
+    "neues-modul": "import multiprocessing\n",
+    "subprocess-ausserhalb": "def neu():\n    return subprocess.run(['x'], check=False)\n",
+    "subprocess-anderes-feld": "def neu():\n    return subprocess.Popen\n",
+    "subprocess-als-wert": "def neu():\n    return [subprocess]\n",
+    "os-system": "def neu():\n    return os.system('x')\n",
+    "os-exec": "def neu():\n    return os.execv('x', ['x'])\n",
+    "globals": "def neu():\n    return globals()['lauf'](['x'])\n",
+    "modul-tabelle": "def neu():\n    return sys.modules[__name__]\n",
+    "eval": "def neu():\n    return eval('lauf')\n",
+    "parameter": "def neu(lauf):\n    return lauf\n",
+    "ueberschrieben": "def lauf(befehl):\n    return 0, '', ''\n",
+    "zuweisung": "def neu():\n    docker = print\n    return docker\n",
+    "schluesselwort": "def neu():\n    return dict(occ=1)\n",
+}
+
+
+def test_n22_startnamen_stehen_im_quelltext_nur_an_bekannten_stellen() -> None:
+    assert startnamen_befund(QUELLE) == []
+    # The census is the one the table test uses: every call site there is a call site here.
+    gezaehlt = sum(sum(je.values()) for je in STARTSTELLEN.values())
+    assert gezaehlt == len(aufrufstellen()) + 2
+    assert STARTSTELLEN["lauf"]["docker"] == STARTSTELLEN["docker"]["occ"] == 1
+
+
+@pytest.mark.parametrize("art", sorted(N22_UMWEGE))
+def test_n22_kontrolle_sieht_jeden_umweg_zu_einem_kindprozess(art: str) -> None:
+    # The frame itself is clean, or the finding below would say nothing about the piece.
+    assert startnamen_befund(QUELLE) == []
+    befund = startnamen_befund(QUELLE + "\n\n" + N22_UMWEGE[art])
+    assert befund, art
+    # And it is this piece that is found: its lines lie behind the last line of the frame.
+    letzte = QUELLE.count("\n")
+    zeilen = [int(nummer) for nummer in re.findall(r"zeile=([0-9]+)", " ".join(befund))]
+    assert not zeilen or min(zeilen) > letzte, befund
+
+
+# --- fourth round: the controls of the run fail where a new guard is missing ---------------------
+
+KONTROLLE_FELDER = {
+    "herkunft": "unterprozess_platz_ohne_herkunft=abgelehnt",
+    "anfrage": "anfrage_mit_wert=abgelehnt",
+    "auftrag": "auftrag_mit_wert=abgelehnt",
+    "strom": "strom_ueber_zeilengrenze=zurueckgehalten",
+}
+
+
+@pytest.mark.parametrize("art", [*KONTROLLE_FELDER, "bindung"])
+def test_kontrolle_im_lauf_versagt_wenn_eine_neue_sperre_fehlt(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    m.binde_lauf("nc35")
+    protokoll = m.Protokoll(welt.roh, welt.scratch, m.Geheimnisse(), "test")
+    assert m.kontrolle_geheimnis(protokoll) is True
+    gut = kontrollzeile(protokoll.stufe)
+    for feld in KONTROLLE_FELDER.values():
+        assert f" {feld} " in gut
+    echt_platz = m.platz_passt
+
+    def nur_nach_gestalt(sorte: str, wert: str) -> bool:
+        if sorte == "eigen":
+            return bool(re.fullmatch(m._CONTAINERNAME, wert)) and wert.startswith("nc35-")
+        if sorte == "image":
+            return bool(re.fullmatch(m._IMAGE_KENNUNG, wert))
+        return echt_platz(sorte, wert)
+
+    if art == "herkunft":
+        monkeypatch.setattr(m, "platz_passt", nur_nach_gestalt)
+    elif art == "anfrage":
+        monkeypatch.setattr(m, "pruefe_anfrageteile", lambda *teile, **mehr: None)
+    elif art == "auftrag":
+        monkeypatch.setattr(m, "pruefe_auftrag", lambda eingabe, instanz: None)
+    elif art == "strom":
+        monkeypatch.setattr(
+            m._GepruefterStrom, "_gepruefte_zeile", lambda strom, zeile: m.sicherer_text(zeile)
+        )
+    else:
+        monkeypatch.setattr(m, "_LAUF_INSTANZ", None)
+    assert m.kontrolle_geheimnis(protokoll) is False
+    zeile = kontrollzeile(protokoll.stufe)
+    assert zeile.split(" (")[0].endswith("kontrolle=versagt")
+    # Exactly the probe of the missing guard fails; a process bound to no instance fails
+    # every probe that needs the name of one.
+    versagt = {
+        "herkunft": {"herkunft"},
+        "anfrage": {"anfrage", "auftrag"},
+        "auftrag": {"auftrag"},
+        "strom": {"strom"},
+        "bindung": {"herkunft", "anfrage", "auftrag"},
+    }[art]
+    for name, feld in KONTROLLE_FELDER.items():
+        erwartet = feld.rsplit("=", 1)[0] + "=versagt" if name in versagt else feld
+        assert f" {erwartet} " in zeile, name
+    assert (" unterprozess_platz_mit_wert=versagt " in zeile) is (art == "bindung")
+
+
+@pytest.mark.parametrize("art", ["anzahl", "siegel"])
+def test_n13_halten_im_blinden_zustand_heilt_nichts(welt: Welt, art: str) -> None:
+    """Below the loader, which asks first: the hold itself renews nothing while it is blind."""
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    if art == "anzahl":
+        mache_blind()
+    else:
+        m._ENV_GEHEIMNISSE.vergiss("nc35:APP_SECRET")
+        m._ENV_GEHEIMNISSE.merke("nc35:APP_SECRET", "fremder-wert-nicht-aus-der-datei")
+        assert m._ENV_GEHEIMNISSE.anzahl() == m._ENV_SOLL
+    assert m.pruefung_blind() is True
+    eintraege, grund = m._halte_fest("nc35", "NEU_GELESEN=neuer-wert-0001\n")
+    assert (eintraege, grund) == ([("NEU_GELESEN", "neuer-wert-0001")], "")
+    assert m._ENV_GEHEIMNISSE.hat("nc35:UNBEKANNT-1")
+    assert m.pruefung_blind() is True
+
+
+def test_m_n8_ungleiche_antworten_beider_anmeldungen_sind_eine_abweichung(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    echt = welt.server.behandle
+
+    def je_anmeldung(methode: str, ziel: str, kopf: dict[str, str], rumpf: Any) -> Any:
+        basic = "authorization" in {name.lower() for name in kopf}
+        welt.server.faehigkeiten = {
+            "notes": {"api_version": ["1.4" if basic else "1.3"], "version": "6.1.2"}
+        }
+        return echt(methode, ziel, kopf, rumpf)
+
+    welt.server.behandle = je_anmeldung  # type: ignore[method-assign]
+    assert welt.lauf("m-n8") == 1
+    roh = "\n".join(rohzeilen(welt))
+    assert "api_versions=1.3 generation_1=ja auth=appapi " in roh
+    assert "api_versions=1.4 generation_1=ja auth=basic " in roh
+    assert "NOTES-VERSION GLEICH appapi_basic=nein " in roh
+    assert "MESSUNG M-N8 instanz=nc35 auth=appapi,basic erwartung=abweichend " in roh

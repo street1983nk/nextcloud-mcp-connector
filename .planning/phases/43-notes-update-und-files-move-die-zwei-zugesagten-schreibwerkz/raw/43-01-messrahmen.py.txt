@@ -3,17 +3,31 @@
 Own code of the phase, written for the spikes of MEAS-01. It never imports the product
 (``src/``) and never a test module: a cross check reads the wire, not a constant of the code.
 
-Status 2026-12-22 (plan 43-01 halted in task 2, hardened after the first independent reading
-and once more after the second and after the third one): earlier versions of this file have
-run ``--kontrolle`` and ``lage``. This version has not been started directly at all, and no
-version has run ``scan``, ``start``, ``stop``, ``endzustand`` or ``m-n1`` against an instance
-or has loaded an env file.
-Everything below those commands is therefore unproven against an instance, and what Docker
-answers to ``docker port``, ``docker inspect`` and ``docker network inspect`` is known from
-stand-ins only: where a real answer has another shape, this program stops and sends nothing.
-Stand: unbewiesen gegen eine Instanz.
-What is proven is what ``test_messrahmen.py`` next to this file shows without network, without
-Docker and with invented values only.
+Status 2026-12-22, in two parts.
+
+Proven against an instance: the version of this file with the SHA-256 checksum 9734b120...
+(3111 lines) ran ``start``, ``m-n1``, ``endzustand``, ``stop`` and ``lage`` against nc35 on
+2026-12-22, ``m-n1`` with the env file of nc35, on both ways and under both logins, and it
+ran ``scan`` over 33 files of the phase folder with the same env file. Every answer of
+Docker had the shape this program expects, or it would have stopped: ``docker ps``,
+``docker start``, ``docker stop``, ``docker port``, ``docker inspect`` for health, image,
+networks and names, ``docker image inspect``, ``docker network inspect``, ``docker exec``
+with ``printenv``, with ``occ``, with ``tail`` and with the program of the production way,
+and ``git ls-files`` in the scan. The lines of those runs stand in
+``raw/43-01-notes-etag.txt`` and ``raw/43-ablauf.txt``.
+
+Known from stand-ins only: this version is a later one, hardened after the fourth
+independent reading, and it has not been started directly at all. What it adds has run in
+``test_messrahmen.py`` next to this file and nowhere else, without network, without Docker
+and with invented values: the register of what Docker named in a run, the binding of a
+process to one instance, the release as an object with a time limit, the check of every
+request and of the job for the container, the search across a line end, the loader that
+holds line by line and locks the process, the named exceptions of the scan, and the command
+``m-n8`` with its one new child process (``php -r`` over ``composer.lock``). Neither nc34
+nor nc32 has ever been driven by any version of this file. nc32 does not exist yet: its
+container names, its network and its port in the table below are what the build of plan
+43-02 has to meet, read from no running instance. Where a real answer has another shape
+than the stand-ins, this program stops and sends nothing.
 
 
 How the env file reaches this program (D-43-07, third version, 43-RULES G): the program reads
@@ -29,6 +43,8 @@ Usage (always through uv, never with a bare interpreter):
     uv run --no-sync python messrahmen.py start --instanz nc35 --out <raw file> [--ram-warten 300]
     uv run --no-sync python messrahmen.py m-n1 --instanz nc35 --out <raw file>
         [--auth appapi|basic|beide] [--weg direkt|produktion|beide] [--vermerk "<text>"]
+    uv run --no-sync python messrahmen.py m-n8 --instanz nc35 --out <raw file>
+        [--auth appapi|basic|beide] [--erwartet-version 35.0.0]
     uv run --no-sync python messrahmen.py endzustand --instanz nc35 --out <raw file>
     uv run --no-sync python messrahmen.py stop --instanz nc35 --out <raw file>
         [--marke zwischen|ende]
@@ -38,12 +54,13 @@ Usage (always through uv, never with a bare interpreter):
 Arguments:
 
     --instanz       nc32, nc34 or nc35: the container names, the port and the env file of the
-                    topology. Plan 43-01 measures nc35 only; nc34 and nc32 are driven with
-                    compose (43-RULES E), so ``start`` refuses them until a later plan adds that,
-                    and nc32 has no way for a login at all until its network and its ExApp
-                    target are established. Two commands load an env file: ``m-n1`` the one of
-                    this instance, ``scan`` the one of every instance it is given (see
-                    ``--scan-instanz``). No other command loads one.
+                    topology. A process works on this one instance and on no other: every
+                    open place of a child process command takes its names only, and every
+                    request goes to its port. nc34 and nc32 are driven with compose
+                    (43-RULES E), so ``start`` refuses them, and nc32 has no production way
+                    until its ExApp target is established. Three commands load an env file:
+                    ``m-n1`` and ``m-n8`` the one of this instance, ``scan`` the one of every
+                    instance it is given (see ``--scan-instanz``). No other command loads one.
     --scan-instanz  for ``scan`` only, repeatable: nc32, nc34, nc35 or test. The env file of
                     each named instance is loaded and its values are kept apart. Default: the
                     value of ``--instanz``, so a ``scan`` without this argument loads the env
@@ -56,12 +73,15 @@ Arguments:
                     A name that begins with ``.env`` is refused unless it ends in ``.example``;
                     the same holds for every file handed to ``scan``.
     --scratch       staging directory, default: the directory of this file. ``scan`` and
-                    ``--kontrolle`` write seven small control files with planted random values
+                    ``--kontrolle`` write ten small control files with planted random values
                     there and remove them again.
 
     --kontrolle     positive controls of the frame itself, without an instance and without env.
     --ram-warten    seconds to wait for the RAM gate (one sample every 15 s) before giving up.
     --vermerk       one prose line for the raw protocol; it passes the same secret check.
+    --erwartet-version  for ``m-n8`` only: the server version a document names for this
+                    instance, as digits and dots. The measured version is compared with it
+                    in the line VERSION-KONTROLLE; without the argument there is no such line.
 
 There is no argument that takes the path of an env file and none that moves the directory
 the env files are read from.
@@ -72,6 +92,12 @@ Protocol markers this file writes (ASCII keywords, German prose, 43-RULES H):
     RAM frei_kib=<n> ergebnis=<ok|rot>
     ENDPUNKT ... status=<n> erwartet=401
     NC-VERSION <instanz> ist=<version> notes=<version>
+    NOTES-VERSION nc=<32|34|35> notes=<version> api_versions=<list|keine>
+        generation_1=<ja|nein|leer>
+    NOTES-VERSION GLEICH appapi_basic=<ja|nein>
+    SABRE nc=<32|34|35> version=<x.y.z|unbekannt> quelle=<kopf|composer.lock|keine>
+    VERSION-KONTROLLE <instanz> erwartet=<version> gemessen=<version> gleich=<ja|nein>
+    MESSUNG M-N8 ... erwartung=<erfuellt|abweichend>
     EXAPP-IMAGE ... image_id=<sha256> ...
     NOTIZ angelegt ...
     NOTES-ETAG auth=<appapi|basic> weg=<direkt|produktion> status=<n> kopf=<8> rumpf=<8> ...
@@ -106,21 +132,31 @@ Rules this file implements (43-RULES):
          what is done to the memory of the process by other means. A child process starts
          only if its command is one form of a fixed table in this file (BEFEHLSFORMEN): a
          list of strings that matches a form as a whole, literal by literal, and whose open
-         places are filled from the instance table or from a Docker answer of a strict
-         shape. No part of any form comes from an env file, what stands at an open place is
-         searched for every env value without exception, and a value under a secret name
-         that occurs inside a literal ends the loading. Standard input exists for one form
-         only, the login of the production way, and only if the target check of the same
-         instance passed right before it; every other child runs without standard input.
+         places are filled from the table of the one instance the process is bound to, or
+         with a text this process read from a Docker answer in this run and entered in its
+         register; the shape of a name or of an image id alone opens no place. No part of
+         any form comes from an env file, what stands at an open place is searched for
+         every env value without exception, and a value under a secret name that occurs
+         inside a literal ends the loading. Standard input exists for one form only, the
+         login of the production way, and only for the caller a target check of the same
+         instance handed its release to, for one call and for a few seconds; the job on
+         that input has one fixed shape, and a secret stands in one field of it. Every
+         other child runs without standard input. A request carries a value of an env file
+         in its login fields and nowhere else, but for the user id of an account in a path;
+         that is asked before a request is built and once more before it is sent. An env
+         file with a line this program does not read is held as far as it can be read, and
+         the process is locked: no env file, no child process, no request.
          What this does not bind: what the program inside the container does with its
-         input, and what Docker really answers; both are known from stand-ins only.
+         input, and what Docker really answers; who controls Docker decides what stands in
+         the register.
     E    RAM gate of 4194304 KiB before every Docker block, only ``docker start`` and
          ``docker stop``, foreign containers are counted and never touched.
 
 Exit codes: 0 as expected, 1 the measurement deviates from the expectation (lines are kept),
 2 aborted, 3 a line was blocked by the secret check, 4 the second pass over the staged file
 failed, the raw protocol could not be written as a whole, or the check went blind, at whatever
-point of the run; then nothing was written to the raw protocol, not even its head line.
+point of the run and however the run ended, with ``SystemExit`` and any code included; then
+nothing was written to the raw protocol, not even its head line.
 """
 
 from __future__ import annotations
@@ -132,6 +168,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 import hashlib
+import io
 import json
 import logging
 import os
@@ -144,9 +181,10 @@ import time
 import types
 import warnings
 import weakref
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NoReturn, TextIO, cast
-from urllib.parse import quote, quote_plus, urlsplit
+from urllib.parse import quote, quote_plus, unquote, urlsplit
 
 import httpx
 
@@ -207,7 +245,10 @@ PFLICHTNAMEN: types.MappingProxyType[str, tuple[str, ...]] = types.MappingProxyT
     {
         "nc35": _PFLICHT_EXAPP,
         "nc34": _PFLICHT_EXAPP,
-        "nc32": _PFLICHT_EXAPP,
+        # Plan 43-02 builds nc32 as a Nextcloud alone, the ExApp comes later if at all. So
+        # the loader asks for the three names every measurement needs; a command that signs
+        # with the app secret asks for the three names of the ExApp itself (``m-n1`` does).
+        "nc32": ("NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD"),
         "test": ("NC_MCP_URL", "NC_MCP_USER", "NC_MCP_APP_PASSWORD"),
     }
 )
@@ -274,6 +315,17 @@ class Instanz:
     def reihenfolge(self) -> tuple[str, ...]:
         return (self.nc, self.harp, self.caddy, EXAPP_CONTAINER)
 
+    def praefix(self) -> str:
+        """The one prefix of 43-RULES E that every container of this topology carries."""
+        passend = [praefix for praefix in EIGENE_PRAEFIXE if self.nc.startswith(praefix)]
+        if len(passend) != 1:
+            raise Abbruch("instanz-ohne-eindeutiges-praefix")
+        return passend[0]
+
+    def gehoert_dazu(self, container: str) -> bool:
+        """Whether a container name belongs to this topology: its prefix, or the ExApp."""
+        return container == EXAPP_CONTAINER or container.startswith(self.praefix())
+
     def basis(self) -> str:
         """Where a direct request goes: loopback and the published port, from this table only."""
         return f"http://127.0.0.1:{self.port}"
@@ -295,8 +347,18 @@ class Instanz:
 # comparison of NEXTCLOUD_URL alone cannot tell which topology the one ExApp container belongs
 # to; what tells them apart is the network, where the name caddy resolves
 # (docs/nc35-evidence.md lines 143 to 149 describe exactly that crossing). Both are checked.
-# nc32 does not exist yet (43-RULES E, plan 43-02 builds it): no value is established for it,
-# so both fields are None and the production way is refused.
+# nc32 does not exist yet (43-RULES E, plan 43-02 builds it), so nothing about it is read
+# from an instance. What stands below for it is a target the build has to meet, set here
+# after the pattern of nc35 so that the frame needs no change once the instance stands:
+#   names       nc32-mcp-nc, nc32-mcp-harp, nc32-mcp-caddy: the prefix 43-RULES E reserves.
+#   port        8083, loopback only, the next one after 8081 (nc34) and 8082 (nc35).
+#   netz        nc-mcp-nc32-net, after nc-mcp-nc35-net.
+# compose.exapp.yml cannot give these on its own: it fixes container_name (lines 25, 59, 97,
+# 141, 165) and the network name (line 179), so a second project of that file would ask for
+# the names nc34 holds. The build needs its own compose file, as nc35 has one. If it comes
+# out with other names, another port or another network, every command for nc32 stops here
+# and sends nothing; the table is then corrected and read again, never guessed.
+#   exapp_ziel  None: plan 43-02 builds no ExApp on nc32, so the production way is refused.
 INSTANZEN = {
     "nc35": Instanz(
         "nc35",
@@ -325,7 +387,7 @@ INSTANZEN = {
         "nc32-mcp-caddy",
         8083,
         "compose",
-        None,
+        "nc-mcp-nc32-net",
         None,
     ),
 }
@@ -426,11 +488,21 @@ def abgeleitete_formen(wert: str) -> dict[str, str]:
 class _Eintrag:
     """One needle of the check: a value or one derived shape of it. Its repr names no value."""
 
-    __slots__ = ("geheim", "kurz", "nadeln", "name")
+    __slots__ = ("geheim", "inhalt", "kurz", "nadeln", "name")
 
-    def __init__(self, name: str, wert: str, geheim: bool, ohne: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        name: str,
+        wert: str,
+        geheim: bool,
+        ohne: tuple[str, ...] = (),
+        inhalt: bool = False,
+    ) -> None:
         self.name = name
         self.geheim = geheim
+        #: Content a measurement sends itself, a canary in a note: it may stand in the body
+        #: of a request to the measuring instance and nowhere else.
+        self.inhalt = inhalt
         self.nadeln = _leerraum_formen(wert)
         # ``ohne``: the short needles of the value a shape was derived from. A shape that
         # begins like its value would only report the same 12 characters a second time.
@@ -465,12 +537,15 @@ class Geheimnisse:
     def __repr__(self) -> str:
         return f"Geheimnisse(werte={self.anzahl()}, formen={self.formen()})"
 
-    def merke(self, name: str, wert: str, *, geheim: bool = True) -> str:
+    def merke(self, name: str, wert: str, *, geheim: bool = True, inhalt: bool = False) -> str:
         """Register a value and every derived shape of it; returns the name it is filed under.
 
         Nothing is ever overwritten: a second, different value under a name that is taken is
         filed as ``<name>#2``. ``geheim=False`` marks a value the scan may call public if the
         repository publishes it; the check at run time blocks it all the same.
+        ``inhalt=True`` marks content a measurement sends itself, the canary of a note: the
+        check of a request lets it stand in the body, every other way out holds it back
+        like any value.
         """
         if not wert:
             return name
@@ -484,10 +559,10 @@ class Geheimnisse:
             nummer += 1
             name = f"{basis}#{nummer}"
         self._werte[name] = wert
-        grund = _Eintrag(name, wert, geheim)
+        grund = _Eintrag(name, wert, geheim, (), inhalt)
         self._eintraege.append(grund)
         for marke, text in abgeleitete_formen(wert).items():
-            self._eintraege.append(_Eintrag(f"{name}/{marke}", text, geheim, grund.kurz))
+            self._eintraege.append(_Eintrag(f"{name}/{marke}", text, geheim, grund.kurz, inhalt))
         return name
 
     def vergiss(self, name: str) -> None:
@@ -519,17 +594,21 @@ class Geheimnisse:
     def hat(self, name: str) -> bool:
         return name in self._werte
 
-    def treffer(self, text: str, *, nur_geheim: bool = False) -> list[str]:
+    def treffer(
+        self, text: str, *, nur_geheim: bool = False, ohne_inhalt: bool = False
+    ) -> list[str]:
         """The NAMES of the needles found in ``text``; a value itself never leaves this class.
 
         The text is searched as it stands and with its white space folded, for every needle
         as it stands and folded, whole and by its first 12 characters. So a value with a tab
-        or a double blank is found before and after a line was normalised.
+        or a double blank is found before and after a line was normalised. ``ohne_inhalt``
+        leaves out what was filed as content of a measurement; only the check of a request
+        body asks that way.
         """
         sichten = _leerraum_formen(text) or (text,)
         gefunden: list[str] = []
         for eintrag in self._eintraege:
-            if nur_geheim and not eintrag.geheim:
+            if (nur_geheim and not eintrag.geheim) or (ohne_inhalt and eintrag.inhalt):
                 continue
             if any(nadel in sicht for nadel in eintrag.nadeln for sicht in sichten):
                 gefunden.append(eintrag.name)
@@ -539,7 +618,9 @@ class Geheimnisse:
             gefunden.append("KOPFNAME-APPAPI")
         return gefunden
 
-    def treffer_dicht(self, text: str, *, nur_geheim: bool = False) -> list[str]:
+    def treffer_dicht(
+        self, text: str, *, nur_geheim: bool = False, ohne_inhalt: bool = False
+    ) -> list[str]:
         """The NAMES of the needles found once ALL white space is taken out of text and needle.
 
         For the scan of a finished file and for the open places of a child process command,
@@ -551,7 +632,7 @@ class Geheimnisse:
         dicht = "".join(text.split())
         gefunden: list[str] = []
         for eintrag in self._eintraege:
-            if nur_geheim and not eintrag.geheim:
+            if (nur_geheim and not eintrag.geheim) or (ohne_inhalt and eintrag.inhalt):
                 continue
             nadel = "".join(eintrag.nadeln[0].split())
             if not nadel:
@@ -584,6 +665,7 @@ class Geheimnisse:
         for eintrag in self._eintraege:
             nimm(eintrag.name)
             nimm("1" if eintrag.geheim else "0")
+            nimm("1" if eintrag.inhalt else "0")
             for nadel in eintrag.nadeln:
                 nimm(nadel)
             nimm("/")
@@ -634,6 +716,13 @@ _ENV_SOLL = 0
 #: unchanged name; the seal does. It is a keyed digest, not a second copy of a value.
 _ENV_SIEGEL = _ENV_GEHEIMNISSE.siegel()
 
+#: Set once an env file was refused after its bytes were read: a file that is no plain text,
+#: or a line this loader does not read. What could be read is held, but nobody can say that
+#: this is every value of the file. So the process stays locked: no env file is loaded any
+#: more, no child process starts and no request is sent. The one line that names the
+#: refused line still passes the check, with what the check holds.
+_ENV_GESPERRT = False
+
 ZURUECKGEHALTEN = "AUSGABE zurueckgehalten"
 #: The same fixed line with the one reason that can be named without a look at the text.
 ZURUECKGEHALTEN_BLIND = ZURUECKGEHALTEN + " grund=pruefung-blind"
@@ -651,20 +740,43 @@ def pruefung_blind() -> bool:
     return _ENV_GEHEIMNISSE.anzahl() != _ENV_SOLL or _ENV_GEHEIMNISSE.siegel() != _ENV_SIEGEL
 
 
-def _halte_fest(instanz_name: str, eintraege: list[tuple[str, str]]) -> None:
-    """File the values of an env file in the collection the module holds, count and seal them.
+def _halte_fest(instanz_name: str, text: str) -> tuple[list[tuple[str, str]], str]:
+    """Read the text of an env file line by line and hold each value before the next line.
 
-    A hold that was blind before this call stays blind: its seal is not renewed. So an
-    interruption in the middle of an earlier call, or anything else that broke the hold, is
-    not healed by loading once more; the process has to end.
+    Returns the assignments in the order of the file and the reason the first refused line
+    was refused for, empty if none was. What a line carries is filed in the collection the
+    module holds before the next line is looked at: the value of an assignment under its
+    name, and of a refused line everything that can be a piece of a value, as a secret
+    under its line number. A refused line does not end the reading: the lines behind it
+    are held all the same, so the check knows the whole file before the loader stops.
+
+    The count and the seal are set once, after the last line. Until then the check is
+    blind, and an interruption in the middle leaves it blind for the rest of the process.
+    A hold that was blind before this call stays blind: its seal is not renewed. So
+    anything that broke the hold is not healed by loading once more; the process has to
+    end.
     """
     global _ENV_SOLL, _ENV_SIEGEL
     war_blind = pruefung_blind()
     vorher = _ENV_GEHEIMNISSE.anzahl()
-    registriere(instanz_name, eintraege, _ENV_GEHEIMNISSE)
+    ablage = _Ablage(instanz_name, _ENV_GEHEIMNISSE)
+    eintraege: list[tuple[str, str]] = []
+    grund = ""
+    for nummer, roh in enumerate(text.split("\n"), start=1):
+        gelesen = _lies_zeile(nummer, roh)
+        if gelesen is None:
+            continue
+        if isinstance(gelesen, _Abgelehnt):
+            grund = grund or gelesen.grund
+            for stueck in gelesen.stuecke:
+                ablage.nimm_roh(nummer, stueck)
+            continue
+        ablage.nimm(*gelesen)
+        eintraege.append(gelesen)
     _ENV_SOLL += _ENV_GEHEIMNISSE.anzahl() - vorher
     if not war_blind:
         _ENV_SIEGEL = _ENV_GEHEIMNISSE.siegel()
+    return eintraege, grund
 
 
 def _sammlungen() -> list[Geheimnisse]:
@@ -673,7 +785,7 @@ def _sammlungen() -> list[Geheimnisse]:
     return [_ENV_GEHEIMNISSE, *andere]
 
 
-def alle_treffer(text: str, *, nur_geheim: bool = False) -> list[str]:
+def alle_treffer(text: str, *, nur_geheim: bool = False, ohne_inhalt: bool = False) -> list[str]:
     """The hits of ``text`` in the env values of the process and in every live collection.
 
     Also the AppAPI header name. While the check is blind the one answer is :data:`BLIND`,
@@ -683,7 +795,7 @@ def alle_treffer(text: str, *, nur_geheim: bool = False) -> list[str]:
         return [BLIND]
     gefunden: list[str] = []
     for geheimnisse in _sammlungen():
-        for name in geheimnisse.treffer(text, nur_geheim=nur_geheim):
+        for name in geheimnisse.treffer(text, nur_geheim=nur_geheim, ohne_inhalt=ohne_inhalt):
             if name not in gefunden:
                 gefunden.append(name)
     if not nur_geheim and "KOPFNAME-APPAPI" not in gefunden:
@@ -693,7 +805,9 @@ def alle_treffer(text: str, *, nur_geheim: bool = False) -> list[str]:
     return gefunden
 
 
-def alle_treffer_dicht(text: str, *, nur_geheim: bool = False) -> list[str]:
+def alle_treffer_dicht(
+    text: str, *, nur_geheim: bool = False, ohne_inhalt: bool = False
+) -> list[str]:
     """Like :func:`alle_treffer`, with all white space taken out of text and needle.
 
     For the open places of a child process command, joined: a value that the boundary
@@ -704,7 +818,7 @@ def alle_treffer_dicht(text: str, *, nur_geheim: bool = False) -> list[str]:
         return [BLIND]
     gefunden: list[str] = []
     for geheimnisse in _sammlungen():
-        for name in geheimnisse.treffer_dicht(text, nur_geheim=nur_geheim):
+        for name in geheimnisse.treffer_dicht(text, nur_geheim=nur_geheim, ohne_inhalt=ohne_inhalt):
             if name not in gefunden:
                 gefunden.append(name)
     return gefunden
@@ -746,6 +860,11 @@ def ausgabe(text: str) -> None:
         sys.stdout.flush()
 
 
+#: How many characters on either side of a line end are joined for the search across it: one
+#: less than the 12 a value is known by, so every way a line break can cut those 12 is seen.
+_GRENZFENSTER = 11
+
+
 class _GepruefterStrom:
     """Stands in for ``sys.stdout`` and ``sys.stderr``: a line passes only after the check.
 
@@ -753,18 +872,37 @@ class _GepruefterStrom:
     streams of this process, a library, the interpreter or a forgotten ``print``, is cut into
     lines here, and a line that carries a registered value becomes one fixed line. A partial
     line is held back until its line end arrives, so a value cannot pass in two pieces.
+
+    A value a line break runs through is looked for across the line end as well: the last
+    characters that left through this stream and the first ones of the next line are
+    joined with all white space taken out. If that join carries a value, or its first 12
+    characters, that neither side carries alone, the next line does not leave. So where the
+    break falls inside the first 12 characters of a value, at most 11 of them get out, in
+    one line or in several; that is the same limit a single line has.
     """
 
     def __init__(self, ziel: Any) -> None:
         self._ziel = ziel
         self._rest = ""
+        self._schwanz = ""
+
+    def _gepruefte_zeile(self, zeile: str) -> str:
+        """The line as it may leave: itself, or the fixed line if it must not."""
+        text = sicherer_text(zeile)
+        kopf = "".join(zeile.split())[:_GRENZFENSTER]
+        if text == zeile and self._schwanz and kopf:
+            allein = {*alle_treffer_dicht(self._schwanz), *alle_treffer_dicht(kopf)}
+            if any(name not in allein for name in alle_treffer_dicht(self._schwanz + kopf)):
+                text = ZURUECKGEHALTEN
+        self._schwanz = "".join((self._schwanz + text).split())[-_GRENZFENSTER:]
+        return text
 
     def write(self, text: str) -> int:
         text = str(text)
         self._rest += text
         *fertig, self._rest = self._rest.split("\n")
         for zeile in fertig:
-            self._ziel.write(sicherer_text(zeile.rstrip("\r")) + "\n")
+            self._ziel.write(self._gepruefte_zeile(zeile.rstrip("\r")) + "\n")
         return len(text)
 
     def flush(self) -> None:
@@ -794,7 +932,7 @@ class _GepruefterStrom:
         if self._rest:
             rest, self._rest = self._rest, ""
             with contextlib.suppress(OSError, ValueError):
-                self._ziel.write(sicherer_text(rest.rstrip("\r")) + "\n")
+                self._ziel.write(self._gepruefte_zeile(rest.rstrip("\r")) + "\n")
         self.flush()
 
     def darunter(self) -> Any:
@@ -959,31 +1097,102 @@ def _lies_wert(roh: str) -> str | None:
     return roh
 
 
-def _lies_zeilen(instanz_name: str, daten: bytes) -> list[tuple[str, str]]:
-    """NAME and value of every assignment of an env file, in the order of the file."""
+def _lies_text(instanz_name: str, daten: bytes) -> str:
+    """The bytes of an env file as text, or a stop if they are no plain UTF-8 text."""
     if daten[:2] in (b"\xff\xfe", b"\xfe\xff"):
         raise Abbruch(f"env-datei-utf16 instanz={instanz_name}")
     if b"\0" in daten:
         raise Abbruch(f"env-datei-mit-nul-byte instanz={instanz_name}")
     try:
-        text = daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
+        return daten.removeprefix(b"\xef\xbb\xbf").decode("utf-8")
     except UnicodeDecodeError:
         raise Abbruch(f"env-datei-nicht-utf8 instanz={instanz_name}") from None
-    eintraege: list[tuple[str, str]] = []
-    for nummer, roh in enumerate(text.split("\n"), start=1):
-        zeile = roh.strip()
-        if not zeile or zeile.startswith("#"):
-            continue
-        name, trenner, rest = zeile.partition("=")
-        if name.startswith("export "):
-            name = name[len("export ") :].lstrip()
-        if not trenner or not _VARIABLENNAME.fullmatch(name):
-            raise Abbruch(f"env-zeile-{nummer}-ohne-gueltigen-variablennamen")
+
+
+@dataclasses.dataclass(frozen=True)
+class _Abgelehnt:
+    """A line of an env file this loader does not read: why, and what it may carry.
+
+    ``stuecke`` is everything on the line that can be a value or a piece of one: what
+    stands behind the first ``=``, the whole line where it assigns nothing (a value that
+    runs over several lines continues there), each also without quotes around it. The repr
+    shows the reason only.
+    """
+
+    grund: str
+    stuecke: tuple[str, ...] = dataclasses.field(repr=False)
+
+
+def _lies_zeile(nummer: int, roh: str) -> tuple[str, str] | _Abgelehnt | None:
+    """One line of an env file: NAME and value, nothing (empty, comment), or a refusal."""
+    zeile = roh.strip()
+    if not zeile or zeile.startswith("#"):
+        return None
+    name, trenner, rest = zeile.partition("=")
+    if name.startswith("export "):
+        name = name[len("export ") :].lstrip()
+    grund = ""
+    wert: str | None = None
+    if not trenner or not _VARIABLENNAME.fullmatch(name):
+        grund = f"env-zeile-{nummer}-ohne-gueltigen-variablennamen"
+    else:
         wert = _lies_wert(rest)
         if wert is None:
-            raise Abbruch(f"env-zeile-{nummer}-wert-nicht-woertlich-lesbar")
-        eintraege.append((name, wert))
-    return eintraege
+            grund = f"env-zeile-{nummer}-wert-nicht-woertlich-lesbar"
+    if wert is not None:
+        return name, wert
+    roh_stuecke = [rest.strip(), zeile] if trenner else [zeile]
+    stuecke = [*roh_stuecke, *(stueck.strip("\"'") for stueck in roh_stuecke)]
+    return _Abgelehnt(grund, tuple(dict.fromkeys(stueck for stueck in stuecke if stueck)))
+
+
+class _Ablage:
+    """Files what an env file carries, entry by entry, with every token that can be built.
+
+    Every value under ``<instanz>:<NAME>`` with all its derived shapes, and for every user
+    id and every value under a secret name the token ``base64(user:secret)``: the Basic
+    header of each account and the value of the AppAPI header of each account, whichever
+    way a later request takes. A token is filed as soon as its two halves are known, so
+    nothing waits for the end of the file.
+    """
+
+    def __init__(self, instanz_name: str, geheimnisse: Geheimnisse) -> None:
+        self._instanz = instanz_name
+        self._geheimnisse = geheimnisse
+        self._anzeige: dict[str, str] = {}
+        self._nutzer: list[tuple[str, str]] = []
+        self._geheime: list[tuple[str, str]] = []
+
+    def __repr__(self) -> str:
+        return f"_Ablage(instanz={self._instanz}, namen={len(self._anzeige)})"
+
+    def _token(self, nutzer: tuple[str, str], geheimes: tuple[str, str]) -> None:
+        token = base64.b64encode(f"{nutzer[1]}:{geheimes[1]}".encode()).decode("ascii")
+        marke = f"ABGELEITET-TOKEN-{self._anzeige[nutzer[0]]}-{self._anzeige[geheimes[0]]}"
+        self._geheimnisse.merke(f"{self._instanz}:{marke}", token)
+
+    def nimm(self, name: str, wert: str) -> None:
+        """One assignment: the value under its name, and the tokens it completes."""
+        if name not in self._anzeige:
+            fremd = sum(1 for gezeigt in self._anzeige.values() if gezeigt.startswith("UNBEKANNT-"))
+            self._anzeige[name] = name if name in BEKANNTE_NAMEN else f"UNBEKANNT-{fremd + 1}"
+        gezeigt = self._anzeige[name]
+        geheim = gezeigt != name or ist_geheimer_name(name)
+        self._geheimnisse.merke(f"{self._instanz}:{gezeigt}", wert, geheim=geheim)
+        if not wert:
+            return
+        if _NUTZERNAME.search(name):
+            self._nutzer.append((name, wert))
+            for geheimes in self._geheime:
+                self._token((name, wert), geheimes)
+        if ist_geheimer_name(name):
+            self._geheime.append((name, wert))
+            for nutzer in self._nutzer:
+                self._token(nutzer, (name, wert))
+
+    def nimm_roh(self, nummer: int, stueck: str) -> None:
+        """A piece of a refused line: a secret under the number of its line."""
+        self._geheimnisse.merke(f"{self._instanz}:ZEILE-{nummer}-ROH", stueck)
 
 
 def registriere(
@@ -991,26 +1200,13 @@ def registriere(
 ) -> None:
     """File every value of an env file and every token that can be built from it.
 
-    Right after loading, before anything else runs: every value under ``<instanz>:<NAME>``
-    with all its derived shapes, and for every user id and every value under a secret name
-    the token ``base64(user:secret)``. That is the Basic header of each account and the
-    value of the AppAPI header of each account, whichever way a later request takes.
+    Every value under ``<instanz>:<NAME>`` with all its derived shapes, and for every user
+    id and every value under a secret name the token ``base64(user:secret)``
+    (:class:`_Ablage`).
     """
-    anzeige: dict[str, str] = {}
-    for name, _ in eintraege:
-        if name not in anzeige:
-            fremd = sum(1 for gezeigt in anzeige.values() if gezeigt.startswith("UNBEKANNT-"))
-            anzeige[name] = name if name in BEKANNTE_NAMEN else f"UNBEKANNT-{fremd + 1}"
+    ablage = _Ablage(instanz_name, geheimnisse)
     for name, wert in eintraege:
-        geheim = anzeige[name] != name or ist_geheimer_name(name)
-        geheimnisse.merke(f"{instanz_name}:{anzeige[name]}", wert, geheim=geheim)
-    nutzer = [(name, wert) for name, wert in eintraege if wert and _NUTZERNAME.search(name)]
-    geheime = [(name, wert) for name, wert in eintraege if wert and ist_geheimer_name(name)]
-    for nutzer_name, kennung in nutzer:
-        for geheim_name, geheimnis in geheime:
-            token = base64.b64encode(f"{kennung}:{geheimnis}".encode()).decode("ascii")
-            marke = f"ABGELEITET-TOKEN-{anzeige[nutzer_name]}-{anzeige[geheim_name]}"
-            geheimnisse.merke(f"{instanz_name}:{marke}", token)
+        ablage.nimm(name, wert)
 
 
 def lade_env(instanz_name: str, geheimnisse: Geheimnisse) -> Umgebung:
@@ -1025,7 +1221,13 @@ def lade_env(instanz_name: str, geheimnisse: Geheimnisse) -> Umgebung:
     collection of the module, which nobody can let go of. So the check of every way out
     knows them until the process ends, also after the caller has dropped its collection.
     """
+    global _ENV_GESPERRT
     sichere_prozess()
+    # A process whose check is blind, or one that refused an env file before, reads none.
+    if pruefung_blind():
+        raise Abbruch("geheimnispruefung-blind")
+    if _ENV_GESPERRT:
+        raise Abbruch("env-laden-gesperrt-nach-abgelehnter-datei")
     if not isinstance(instanz_name, str) or instanz_name not in ENV_DATEIEN:
         raise Abbruch("env-instanz-unbekannt")
     dateiname = ENV_DATEIEN[instanz_name]
@@ -1040,10 +1242,20 @@ def lade_env(instanz_name: str, geheimnisse: Geheimnisse) -> Umgebung:
         daten = pfad.read_bytes()
     except OSError:
         raise Abbruch(f"env-datei-nicht-lesbar instanz={instanz_name}") from None
-    eintraege = _lies_zeilen(instanz_name, daten)
-    # First into the collection of the module, which outlives every caller, then into the
-    # one the caller handed in. From here on the values are in the memory of this process.
-    _halte_fest(instanz_name, eintraege)
+    # From here on bytes of the file are in the memory of this process. Whatever stops the
+    # loader before the file is read and held as a whole locks the process: it loads no
+    # env file any more, starts no child process and sends no request.
+    try:
+        text = _lies_text(instanz_name, daten)
+    except Abbruch:
+        _ENV_GESPERRT = True
+        raise
+    # First into the collection of the module, which outlives every caller, line by line,
+    # then into the one the caller handed in.
+    eintraege, abgelehnt = _halte_fest(instanz_name, text)
+    if abgelehnt:
+        _ENV_GESPERRT = True
+        raise Abbruch(abgelehnt)
     registriere(instanz_name, eintraege, geheimnisse)
     # The literals of the fixed commands are not searched when a command runs. They are
     # looked at here, once the values are held: a secret inside one of them ends the loading.
@@ -1124,6 +1336,11 @@ class Protokoll:
         """
         gefaltet = " ".join(text.split())
         gruende = alle_treffer(text) + fremdes_zeichen(gefaltet)
+        if "\n" in text or "\r" in text:
+            # A line break inside the text becomes a blank in the staged line. A value it
+            # runs through would stand there with a blank in it, so it is looked for with
+            # all white space taken out.
+            gruende += alle_treffer_dicht(text)
         if gruende:
             if not kontrolle:
                 self.blockiert += 1
@@ -1211,13 +1428,32 @@ class Protokoll:
 # --- processes -----------------------------------------------------------------------------------
 
 
-#: Set by :func:`pruefe_exapp_ziel` alone, after every comparison of it held: the name of
-#: the instance whose ExApp container the very next child process may hand a login to. It
-#: is taken away by every child process, whichever it is, by the first statement of every
-#: target check, passed or not, and by every HTTP client this file builds. So the check
-#: and the call it allows stand next to each other and name the same instance, or the call
-#: is refused.
-_EXAPP_FREIGABE: str | None = None
+@dataclasses.dataclass(frozen=True, eq=False)
+class Freigabe:
+    """What a target check that held hands to its caller: the release for one login call.
+
+    It names the instance the check was made for and the moment it held, on the monotonic
+    clock. Two releases are never equal: the guard asks whether the one a call presents is
+    the very object that stands in :data:`_EXAPP_FREIGABE` at that moment.
+    """
+
+    instanz: str
+    zeit: float
+
+
+#: How long a release is good for, in seconds on the monotonic clock. Between a target check
+#: that held and the call it allows nothing happens but a few lines of this file, so the
+#: span is short; a call that comes later is refused and needs a new check.
+FREIGABE_SEKUNDEN = 5.0
+
+#: Set by :func:`pruefe_exapp_ziel` alone, after every comparison of it held: the release
+#: for the one call that may hand a login to the ExApp container. It is taken away by every
+#: child process, whichever it is, by the first statement of every target check, passed or
+#: not, by every HTTP client this file builds, by every request such a client sends, and
+#: by :func:`aufruf` when it ends, however it ends. The guard lets the login call through
+#: only if the call presents this very object and the object is young enough. So the
+#: check and the one call it allows stand next to each other, or the call is refused.
+_EXAPP_FREIGABE: Freigabe | None = None
 
 
 def _freigabe_verfaellt() -> None:
@@ -1239,26 +1475,68 @@ def _ist_befehlsliste(befehl: object) -> bool:
     return bool(teile) and all(type(teil) is str for teil in teile) and teile[0] != ""
 
 
+#: The one instance this process works on (43-RULES E: strictly one instance at a time).
+#: Set once by :func:`binde_lauf`, by :func:`haupt` for every command of this file, and
+#: never changed after that. An open place of a command takes a name of this instance only;
+#: a process that was bound to no instance has no such name at all.
+_LAUF_INSTANZ: str | None = None
+
+
+def binde_lauf(instanz_name: str) -> None:
+    """Bind this process to one instance of the table; a second, other instance is a stop."""
+    global _LAUF_INSTANZ
+    if type(instanz_name) is not str or instanz_name not in INSTANZEN:
+        raise Abbruch("lauf-instanz-unbekannt")
+    if _LAUF_INSTANZ is not None and instanz_name != _LAUF_INSTANZ:
+        raise Abbruch("lauf-ist-an-eine-andere-instanz-gebunden")
+    _LAUF_INSTANZ = instanz_name
+
+
+def lauf_instanz() -> Instanz | None:
+    """The instance this process is bound to, or ``None``."""
+    return INSTANZEN.get(_LAUF_INSTANZ) if _LAUF_INSTANZ is not None else None
+
+
+#: What Docker itself named in this process: ``("container", <name>)`` for every name an
+#: answer to ``docker ps`` or to the members of a network carried, ``("image", <id>)`` for
+#: the image id an answer about the ExApp container carried. Only :func:`_merke_antwort`
+#: writes to it, and only :func:`lauf` calls that, right after the child process it has let
+#: through answered. A text that stands in here came out of a Docker answer of this run;
+#: nothing in this file can enter a text of any other origin.
+_DOCKER_GENANNT: set[tuple[str, str]] = set()
+
+
 @dataclasses.dataclass(frozen=True)
 class Platz:
-    """An open place of a command form: what may stand there, by its shape and its origin.
+    """An open place of a command form: what may stand there, by its origin and its shape.
 
     ============  ==========================================  ================================
-    ``art``       what stands there                           where it may come from
+    ``art``       what stands there                           where it has to come from
     ============  ==========================================  ================================
-    ``nc``        the Nextcloud container of an instance      :data:`INSTANZEN`
-    ``caddy``     the reverse proxy container of an instance  :data:`INSTANZEN`
-    ``reihe``     Nextcloud, HaRP or proxy of an instance     :data:`INSTANZEN`
-    ``eigen``     an own container by 43-RULES E              a Docker answer, by its prefix
-    ``netz``      the network of an instance                  :data:`INSTANZEN`
-    ``image``     an image id, ``sha256:`` and 64 hex digits  a Docker answer, by its shape
+    ``nc``        the Nextcloud container of the instance     :data:`INSTANZEN`
+    ``caddy``     the reverse proxy container                 :data:`INSTANZEN`
+    ``reihe``     Nextcloud, HaRP or proxy                    :data:`INSTANZEN`
+    ``eigen``     a container of the instance                 :data:`INSTANZEN`, or a Docker
+                                                              answer of this run
+    ``netz``      the network of the instance                 :data:`INSTANZEN`
+    ``image``     an image id, ``sha256:`` and 64 hex digits  a Docker answer of this run
     ``basis``     the directory of the repository             :data:`ENV_BASIS`
     ============  ==========================================  ================================
+
+    Origin first: a text is taken only if it stands in the table of the one instance this
+    process is bound to (:func:`binde_lauf`), or if Docker named it in this run and
+    :func:`lauf` entered it in :data:`_DOCKER_GENANNT`. Shape second, as before: the shape
+    of a container name with the prefix of the instance, the shape of an image id. A text
+    of the right shape that nobody read from Docker is taken nowhere, so a value somebody
+    reshaped (a dot in it, upper case, backwards) has no way to a place.
 
     No place takes a value of an env file. What stands at a place is checked against every
     value of every env file all the same, without any exception (:func:`pruefe_plaetze`).
     The ExApp container is never at a place: its name carries the app id, which an env file
     carries too, so every form that names this container names it as a literal.
+
+    What stays: the register holds what Docker answered. Whoever controls Docker, or the
+    names of the containers on this host, decides what stands in it.
     """
 
     art: str
@@ -1278,25 +1556,60 @@ class Befehlsform:
 
 
 def platz_passt(art: str, wert: str) -> bool:
-    """Whether ``wert`` may stand at an open place of the kind ``art``: shape and origin."""
-    if art == "image":
-        return bool(re.fullmatch(r"sha256:[0-9a-f]{64}", wert))
+    """Whether ``wert`` may stand at an open place of the kind ``art``: origin and shape."""
     if art == "basis":
         return wert == str(ENV_BASIS)
-    if not re.fullmatch(_CONTAINERNAME, wert):
+    if art == "image":
+        return bool(re.fullmatch(_IMAGE_KENNUNG, wert)) and ("image", wert) in _DOCKER_GENANNT
+    instanz = lauf_instanz()
+    if instanz is None or not re.fullmatch(_CONTAINERNAME, wert):
         return False
-    tabelle = list(INSTANZEN.values())
     if art == "netz":
-        return wert in {instanz.netz for instanz in tabelle if instanz.netz is not None}
+        return instanz.netz is not None and wert == instanz.netz
     if art == "nc":
-        return wert in {instanz.nc for instanz in tabelle}
+        return wert == instanz.nc
     if art == "caddy":
-        return wert in {instanz.caddy for instanz in tabelle}
+        return wert == instanz.caddy
+    tabelle = (instanz.nc, instanz.harp, instanz.caddy)
     if art == "reihe":
-        return wert in {name for i in tabelle for name in (i.nc, i.harp, i.caddy)}
+        return wert in tabelle
     if art == "eigen":
-        return wert.startswith(EIGENE_PRAEFIXE)
+        genannt = ("container", wert) in _DOCKER_GENANNT
+        return wert in tabelle or (genannt and wert.startswith(instanz.praefix()))
     return False
+
+
+def _merke_antwort(gestalt: Befehlsform, aus: str) -> None:
+    """Enter what a Docker answer names into the register of this run.
+
+    Three forms answer with names that become arguments later: the running containers,
+    the members of the network of the instance, and the image of the ExApp container. Each
+    is read here the way its caller reads it, and only a text of the expected shape is
+    entered. An answer of another shape enters nothing; its caller stops on it by itself.
+    """
+    if gestalt.name == "docker-ps":
+        for zeile in aus.splitlines():
+            if re.fullmatch(_CONTAINERNAME, zeile.strip()):
+                _DOCKER_GENANNT.add(("container", zeile.strip()))
+    elif gestalt.name == "docker-netz-mitglieder":
+        try:
+            daten = json.loads(aus)
+        except ValueError:
+            return
+        if not isinstance(daten, dict):
+            return
+        for eintrag in cast("dict[object, object]", daten).values():
+            name = (
+                cast("dict[object, object]", eintrag).get("Name")
+                if isinstance(eintrag, dict)
+                else None
+            )
+            if isinstance(name, str) and re.fullmatch(_CONTAINERNAME, name):
+                _DOCKER_GENANNT.add(("container", name))
+    elif gestalt.name == "exapp-image":
+        kennung = aus.strip().split("|")[0]
+        if re.fullmatch(_IMAGE_KENNUNG, kennung):
+            _DOCKER_GENANNT.add(("image", kennung))
 
 
 def befehlsform(befehl: list[str]) -> Befehlsform | None:
@@ -1364,9 +1677,206 @@ def pruefe_plaetze(inhalte: list[str]) -> None:
         raise Abbruch("unterprozess-argumente-tragen-geteilten-env-wert")
 
 
-def pruefe_unterprozess(
-    befehl: list[str], eingabe: str | None, exapp_instanz: str | None = None
+#: The header fields that make up a login at the measuring instance: the Basic header and
+#: the four fields of an AppAPI request. Only the frame fills them, no caller names one, and
+#: they are the only part of a request that carries a value of an env file by design.
+_ANMELDEKOEPFE = frozenset(
+    {"authorization", APPAPI_KOPF.lower(), "aa-version", "ex-app-id", "ex-app-version"}
+)
+#: Set by the HTTP client from the address of the request, which is compared with the
+#: instance itself: a caller names it as little as a login field.
+_ZIELKOEPFE = frozenset({"host"})
+_METHODE = r"[A-Z]{3,10}"
+
+
+def _konto_treffer(name: str) -> bool:
+    """Whether a hit of the check is the user id of an account, by the name of its variable."""
+    kern = name.removesuffix("[:12]").split("/", 1)[0].split("#", 1)[0]
+    variable = kern.rsplit(":", 1)[-1]
+    return bool(_NUTZERNAME.search(variable)) and not ist_geheimer_name(variable)
+
+
+def _anfrage_treffer(text: str, *, inhalt: bool, konto: bool) -> tuple[bool, bool]:
+    """Whether a part of a request carries a value at all, and whether a secret one.
+
+    Searched as it stands and with all white space taken out. ``inhalt`` leaves out what
+    a measurement filed as its own content (a body only); ``konto`` leaves out the user id
+    of an account (a path only, where WebDAV needs it).
+    """
+    alle = [
+        *alle_treffer(text, ohne_inhalt=inhalt),
+        *alle_treffer_dicht(text, ohne_inhalt=inhalt),
+    ]
+    geheim = [
+        *alle_treffer(text, nur_geheim=True, ohne_inhalt=inhalt),
+        *alle_treffer_dicht(text, nur_geheim=True, ohne_inhalt=inhalt),
+    ]
+    if konto:
+        alle = [name for name in alle if not _konto_treffer(name)]
+    return bool(alle), bool(geheim)
+
+
+def pruefe_anfrageteile(
+    pfade: tuple[str, ...], kopf: dict[str, str], rumpf: tuple[str, ...], *, konto_im_pfad: bool
 ) -> None:
+    """What a request carries besides its login holds no value of an env file.
+
+    The path with its query, every header field that is no login field, and the body, each
+    against every value this process holds, secret by its name or not. A secret in a path
+    would stand in the access log of the server, one in a body in whatever the server
+    stores. Two things may stand where they belong: the user id of an account in a path, if
+    ``konto_im_pfad`` says so, and in a body what a measurement filed as its own content.
+    """
+    for text in pfade:
+        treffer, geheim = _anfrage_treffer(text, inhalt=False, konto=konto_im_pfad)
+        if geheim:
+            raise Abbruch("anfrage-pfad-traegt-geheimnis")
+        if treffer:
+            raise Abbruch("anfrage-pfad-traegt-env-wert")
+    for name, wert in kopf.items():
+        if name.lower() in _ANMELDEKOEPFE or name.lower() in _ZIELKOEPFE:
+            continue
+        treffer, geheim = _anfrage_treffer(f"{name}: {wert}", inhalt=False, konto=False)
+        if geheim:
+            raise Abbruch("anfrage-kopf-traegt-geheimnis")
+        if treffer:
+            raise Abbruch("anfrage-kopf-traegt-env-wert")
+    for text in rumpf:
+        treffer, geheim = _anfrage_treffer(text, inhalt=True, konto=False)
+        if geheim:
+            raise Abbruch("anfrage-rumpf-traegt-geheimnis")
+        if treffer:
+            raise Abbruch("anfrage-rumpf-traegt-env-wert")
+
+
+def pruefe_eigene_teile(methode: object, pfad: str, kopf: object, rumpf: object) -> None:
+    """What a caller hands to :func:`aufruf`, before any target is checked or value read.
+
+    The method has the shape of a method. The header fields are text and name neither a
+    login field nor the host. The path as the caller wrote it, with the placeholder where
+    the user id belongs, the header fields and the body carry no value of an env file at
+    all: the user id reaches a path through the placeholder only, filled in by the frame.
+    """
+    if not isinstance(methode, str) or not re.fullmatch(_METHODE, methode):
+        raise Abbruch("aufruf-methode-ungueltig")
+    felder = cast("dict[object, object]", kopf) if isinstance(kopf, dict) else None
+    if kopf is not None and felder is None:
+        raise Abbruch("aufruf-kopf-kein-text")
+    eigene: dict[str, str] = {}
+    for name, wert in (felder or {}).items():
+        if not isinstance(name, str) or not isinstance(wert, str):
+            raise Abbruch("aufruf-kopf-kein-text")
+        if name.lower() in _ANMELDEKOEPFE or name.lower() in _ZIELKOEPFE:
+            raise Abbruch("aufruf-kopf-nennt-ein-anmeldefeld")
+        eigene[name] = wert
+    pruefe_anfrageteile((pfad,), eigene, _rumpf_texte(rumpf), konto_im_pfad=False)
+
+
+def _rumpf_texte(rumpf: object) -> tuple[str, ...]:
+    """A JSON body as the two texts it can go out as; nothing for no body."""
+    if rumpf is None:
+        return ()
+    try:
+        return (json.dumps(rumpf), json.dumps(rumpf, ensure_ascii=False))
+    except (TypeError, ValueError):
+        raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None
+
+
+def pruefe_anfrage(anfrage: httpx.Request) -> None:
+    """A request as it would go out: its target is the instance, its parts carry no value.
+
+    The target is loopback and the published port of the one instance this process is bound
+    to; a process bound to no instance sends nothing. Path and query are read as they go
+    on the wire and percent-decoded, the body as the bytes that would be sent.
+    """
+    instanz = lauf_instanz()
+    ziel = anfrage.url
+    if instanz is None:
+        raise Abbruch("anfrage-ohne-gebundene-instanz")
+    if (ziel.scheme, ziel.host, ziel.port, ziel.userinfo) != (
+        "http",
+        "127.0.0.1",
+        instanz.port,
+        b"",
+    ):
+        raise Abbruch("anfrage-ziel-nicht-die-instanz-des-laufs")
+    roh = ziel.raw_path.decode("ascii", errors="replace")
+    try:
+        rumpf = anfrage.read()
+    except httpx.HTTPError:
+        raise Abbruch("anfrage-rumpf-nicht-pruefbar") from None
+    texte = (rumpf.decode("utf-8", errors="replace"),) if rumpf else ()
+    pruefe_anfrageteile(
+        tuple(dict.fromkeys((roh, unquote(roh)))),
+        dict(anfrage.headers.items()),
+        texte,
+        konto_im_pfad=True,
+    )
+
+
+_AUFTRAG_FELDER = frozenset(
+    {"auth", "konto", "methode", "pfad", "kopf", "json", "falsches_secret", "erwartet"}
+)
+
+
+def pruefe_auftrag(eingabe: str, instanz: Instanz) -> None:
+    """The job of the login form has one fixed shape, and a secret stands in one field only.
+
+    The job is one JSON object with exactly the fields the program in the container reads:
+    the eight of :data:`_AUFTRAG_FELDER`, and ``passwort`` if and only if the login is
+    Basic. ``passwort`` is the one field a secret may stand in, ``konto`` and the path may
+    carry the user id of an account, and every other field is searched for every value of
+    every env file like a part of a direct request. A job of another shape does not enter
+    the container.
+    """
+    try:
+        job = json.loads(eingabe)
+    except ValueError:
+        raise Abbruch("auftrag-kein-json") from None
+    if not isinstance(job, dict):
+        raise Abbruch("auftrag-kein-objekt")
+    felder = cast("dict[object, object]", job)
+    auth = felder.get("auth")
+    if auth not in ("appapi", "basic"):
+        raise Abbruch("auftrag-anmeldung-unbekannt")
+    if set(felder) != _AUFTRAG_FELDER | ({"passwort"} if auth == "basic" else set()):
+        raise Abbruch("auftrag-felder-weichen-ab")
+    konto, methode, pfad, kopf = (felder[name] for name in ("konto", "methode", "pfad", "kopf"))
+    if not isinstance(konto, str) or not konto:
+        raise Abbruch("auftrag-konto-ungueltig")
+    if not isinstance(methode, str) or not re.fullmatch(_METHODE, methode):
+        raise Abbruch("auftrag-methode-ungueltig")
+    if not isinstance(pfad, str) or not pfad.startswith("/"):
+        raise Abbruch("auftrag-pfad-ungueltig")
+    if not isinstance(felder["falsches_secret"], bool):
+        raise Abbruch("auftrag-schalter-ungueltig")
+    if auth == "basic" and not isinstance(felder["passwort"], str):
+        raise Abbruch("auftrag-passwort-ungueltig")
+    if felder["erwartet"] != instanz.exapp_ziel:
+        raise Abbruch("auftrag-ziel-weicht-ab")
+    zeilen: dict[str, str] = {}
+    for name, wert in (
+        cast("dict[object, object]", kopf) if isinstance(kopf, dict) else {0: 0}
+    ).items():
+        if not isinstance(name, str) or not isinstance(wert, str):
+            raise Abbruch("auftrag-kopf-ungueltig")
+        if name.lower() in _ANMELDEKOEPFE or name.lower() in _ZIELKOEPFE:
+            raise Abbruch("auftrag-kopf-nennt-ein-anmeldefeld")
+        zeilen[name] = wert
+    treffer, geheim = _anfrage_treffer(konto, inhalt=False, konto=True)
+    if geheim or treffer:
+        raise Abbruch("auftrag-konto-traegt-anderes-als-eine-kennung")
+    pruefe_anfrageteile(
+        tuple(dict.fromkeys((pfad, unquote(pfad)))),
+        zeilen,
+        _rumpf_texte(felder["json"]),
+        konto_im_pfad=True,
+    )
+
+
+def pruefe_unterprozess(
+    befehl: list[str], eingabe: str | None, exapp_freigabe: Freigabe | None = None
+) -> Befehlsform:
     """Only a command of the fixed table starts, and only one form of it reads standard input.
 
     First layer, positive: a command is a list or a tuple of strings, and it matches one
@@ -1378,8 +1888,10 @@ def pruefe_unterprozess(
 
     Standard input: one form alone may read it, the login of the production way at the
     measuring instance itself, and only as the first child after :func:`pruefe_exapp_ziel`
-    found that the container belongs to the instance the caller names in
-    ``exapp_instanz``. An input for any other form is a stop, whatever it carries.
+    found that the container belongs to the instance: the caller presents the release
+    that check handed out, in ``exapp_freigabe``, and it has to be the one that stands at
+    this moment and no older than :data:`FREIGABE_SEKUNDEN`. An input for any other form
+    is a stop, whatever it carries.
     """
     global _EXAPP_FREIGABE
     freigabe, _EXAPP_FREIGABE = _EXAPP_FREIGABE, None
@@ -1391,6 +1903,8 @@ def pruefe_unterprozess(
         raise Abbruch("geheimnispruefung-blind")
     if _GEHEIMNIS_IN_BEFEHL:
         raise Abbruch("unterprozess-gesperrt-geheimnis-in-festem-befehl")
+    if _ENV_GESPERRT:
+        raise Abbruch("unterprozess-gesperrt-env-datei-abgelehnt")
     gestalt = befehlsform(befehl)
     if gestalt is None:
         raise Abbruch("unterprozess-befehl-in-keiner-form")
@@ -1398,10 +1912,36 @@ def pruefe_unterprozess(
         [ist for soll, ist in zip(gestalt.teile, befehl, strict=True) if isinstance(soll, Platz)]
     )
     if gestalt.anmeldung:
-        if freigabe is None or freigabe != exapp_instanz:
+        if freigabe is None or exapp_freigabe is not freigabe:
             raise Abbruch("exapp-eingabe-ohne-zielpruefung")
+        if freigabe.instanz != _LAUF_INSTANZ:
+            raise Abbruch("exapp-eingabe-ohne-zielpruefung")
+        if not 0.0 <= time.monotonic() - freigabe.zeit <= FREIGABE_SEKUNDEN:
+            raise Abbruch("exapp-freigabe-abgelaufen")
+        instanz = lauf_instanz()
+        if eingabe is not None and instanz is not None:
+            pruefe_auftrag(eingabe, instanz)
     elif eingabe is not None:
         raise Abbruch("unterprozess-eingabe-fuer-befehl-ohne-anmeldung")
+    return gestalt
+
+
+def anfrage_sagt(anfrage: httpx.Request, wort: str) -> bool:
+    """Whether the check of a request stops this one with exactly this word; nothing is sent."""
+    try:
+        pruefe_anfrage(anfrage)
+    except Abbruch as halt:
+        return str(halt) == wort
+    return False
+
+
+def auftrag_sagt(auftrag: dict[str, Any], instanz: Instanz, wort: str) -> bool:
+    """Whether the check of a job for the container stops this one with exactly this word."""
+    try:
+        pruefe_auftrag(json.dumps(auftrag), instanz)
+    except Abbruch as halt:
+        return str(halt) == wort
+    return False
 
 
 def sperre_sagt(befehl: list[str], eingabe: str | None, wort: str) -> bool:
@@ -1422,17 +1962,16 @@ def lauf(
     *,
     eingabe: str | None = None,
     zeit: int = 60,
-    exapp_instanz: str | None = None,
+    exapp_freigabe: Freigabe | None = None,
 ) -> tuple[int, str, str]:
     """One child process with a time limit and the environment from before any env file.
 
     Never through a shell: the command is a list, the call below names no ``shell`` and
     takes no further keyword from a caller. A child that is handed no input gets no standard
-    input at all, not the one of this process either. ``exapp_instanz`` is for the one call
-    of the production way; it names the instance the caller means, and the guard compares
-    it with the instance the target check released.
+    input at all, not the one of this process either. ``exapp_freigabe`` is for the one
+    call of the production way: the release the target check handed to this caller.
     """
-    pruefe_unterprozess(befehl, eingabe, exapp_instanz)
+    gestalt = pruefe_unterprozess(befehl, eingabe, exapp_freigabe)
     try:
         # The one child process call of this file. The command is one form of the fixed
         # table, never a shell line, and the check above has seen every part of it.
@@ -1452,6 +1991,10 @@ def lauf(
         return 124, "", "timeout"
     except FileNotFoundError:
         return 127, "", "not found"
+    if fertig.returncode == 0 and isinstance(fertig.stdout, str):
+        # The one place that sees a Docker answer first: what it names is entered here,
+        # under the form the guard has just matched, and nowhere else.
+        _merke_antwort(gestalt, fertig.stdout)
     return fertig.returncode, fertig.stdout, fertig.stderr
 
 
@@ -1460,6 +2003,7 @@ def docker(*argumente: str, eingabe: str | None = None, zeit: int = 60) -> tuple
 
 
 _CONTAINERNAME = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"
+_IMAGE_KENNUNG = r"sha256:[0-9a-f]{64}"
 
 
 def laufende_container() -> list[str]:
@@ -1548,10 +2092,33 @@ def neuer_client(zeit: float = 60.0) -> httpx.Client:
 
     Every request of this file goes through a client built here. So this is also where a
     release for the ExApp container ends: a request between the target check and the call
-    means they no longer stand next to each other.
+    means they no longer stand next to each other. It ends when a client is built and once
+    more whenever one sends, so a client built before a target check does not get a
+    request past it (:func:`_vor_dem_senden`).
     """
     _freigabe_verfaellt()
-    return httpx.Client(timeout=zeit, trust_env=False, follow_redirects=False)
+    return httpx.Client(
+        timeout=zeit,
+        trust_env=False,
+        follow_redirects=False,
+        event_hooks={"request": [_vor_dem_senden]},
+    )
+
+
+def _vor_dem_senden(anfrage: httpx.Request) -> None:
+    """Called by every client of this file for every request, before a byte is sent.
+
+    A release for the ExApp container ends here. A process whose check is blind, or one
+    that refused an env file, sends nothing at all. Every other request is looked at as
+    it would go out (:func:`pruefe_anfrage`): only its login fields may carry a value of an
+    env file, and a path the user id of an account.
+    """
+    _freigabe_verfaellt()
+    if pruefung_blind():
+        raise Abbruch("geheimnispruefung-blind")
+    if _ENV_GESPERRT:
+        raise Abbruch("anfrage-gesperrt-env-datei-abgelehnt")
+    pruefe_anfrage(anfrage)
 
 
 # --- docker blocks -------------------------------------------------------------------------------
@@ -1615,17 +2182,27 @@ def kommando_start(protokoll: Protokoll, instanz: Instanz, warten_s: int) -> int
     return 0
 
 
-def kommando_stop(protokoll: Protokoll, marke: str) -> int:
+def kommando_stop(protokoll: Protokoll, instanz: Instanz, marke: str) -> int:
+    """Stop the running containers of this instance, and of this instance only.
+
+    An own container of another topology is counted and left alone: no command of this
+    process takes its name. It shows in the line below and in the count of
+    :func:`kommando_lage`, which then answers 1.
+    """
     eigene = [name for name in laufende_container() if ist_eigen(name)]
+    dieser = [name for name in eigene if instanz.gehoert_dazu(name)]
     # The ExApp first, the Nextcloud last: nothing answers a request into a half stopped chain.
-    eigene.sort(key=lambda name: (name != EXAPP_CONTAINER, name.endswith("-nc"), name))
+    dieser.sort(key=lambda name: (name != EXAPP_CONTAINER, name.endswith("-nc"), name))
     codes: list[str] = []
-    for container in eigene:
+    for container in dieser:
         code, _, _ = docker("stop", container, zeit=180)
         codes.append(f"{alias(container)}:{code}")
     protokoll.zeile(
-        f"DOCKER stop container={','.join(codes) if codes else 'keiner'} zeit={jetzt()} "
-        "(nur docker stop, kein down, kein rm)"
+        f"DOCKER stop instanz={instanz.name} "
+        f"container={','.join(codes) if codes else 'keiner'} "
+        f"andere_instanz={len(eigene) - len(dieser)} zeit={jetzt()} "
+        "(nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur "
+        "gezählt)"
     )
     return kommando_lage(protokoll, marke)
 
@@ -1728,6 +2305,18 @@ EXAPP_BEFEHL = (
 )
 
 _BEHALTEN = ("etag", "content-encoding", "content-type", "content-length", "vary", "via", "server")
+#: On the direct way one more header is kept: the version sabre/dav names itself, if the
+#: server exposes it (M-F10). The program of the production way does not read it.
+_SABRE_KOPF = "x-sabre-version"
+_SABRE_FORM = r"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}"
+#: Where no header names the version: the lock file of the third party libraries inside the
+#: Nextcloud container, read by PHP itself. It prints the version of sabre/dav and nothing
+#: else of that file. Handed to ``php -r`` as one argument, never through a shell.
+_SABRE_PROGRAMM = (
+    '$l = json_decode(file_get_contents("/var/www/html/3rdparty/composer.lock"), true); '
+    'foreach (($l["packages"] ?? []) as $p) { '
+    'if (($p["name"] ?? "") === "sabre/dav") { echo $p["version"] ?? ""; } }'
+)
 _NETZ_VORLAGE = "{{range $name, $netz := .NetworkSettings.Networks}}{{$name}} {{end}}"
 _NETZE_JSON = "{{json .NetworkSettings.Networks}}"
 _MITGLIEDER_JSON = "{{json .Containers}}"
@@ -1814,6 +2403,10 @@ BEFEHLSFORMEN: tuple[Befehlsform, ...] = (
             "400",
             "/var/www/html/data/exapp_impersonation.log",
         ),
+    ),
+    Befehlsform(
+        "sabre-composer-lock",
+        ("docker", "exec", "-u", "www-data", Platz("nc"), "php", "-r", _SABRE_PROGRAMM),
     ),
     Befehlsform("occ-status", (*_OCC, "status", "--output=json")),
     Befehlsform("occ-app-list", (*_OCC, "app:list", "--output=json")),
@@ -1962,10 +2555,11 @@ def pruefe_name_im_netz(instanz: Instanz) -> None:
     if not all(isinstance(name, str) and re.fullmatch(_CONTAINERNAME, name) for name in namen):
         raise Abbruch("netz-mitglieder-unlesbar")
     mitglieder = sorted(set(namen))
-    # Every member is asked for its names next, so every member has to be an own container:
-    # no command of this file takes the name of a foreign one, and a foreign container in
-    # the network of the instance is reason enough to send no login into it.
-    if not all(ist_eigen(name) for name in mitglieder):
+    # Every member is asked for its names next, so every member has to be a container of
+    # this instance: no command of this file takes another name, and a container in the
+    # network of the instance that does not belong to it, a foreign one or an own one of
+    # another topology, is reason enough to send no login into it.
+    if not all(instanz.gehoert_dazu(name) for name in mitglieder):
         raise Abbruch(f"netz-mit-fremdem-mitglied instanz={instanz.name}")
     if instanz.caddy not in mitglieder or EXAPP_CONTAINER not in mitglieder:
         raise Abbruch(f"netz-ohne-proxy-oder-exapp instanz={instanz.name}")
@@ -1978,7 +2572,7 @@ def pruefe_name_im_netz(instanz: Instanz) -> None:
         raise Abbruch(f"exapp-ziel-name-nicht-eindeutig instanz={instanz.name}")
 
 
-def pruefe_exapp_ziel(instanz: Instanz) -> None:
+def pruefe_exapp_ziel(instanz: Instanz) -> Freigabe:
     """The ExApp container must belong to this instance before a credential enters it (H3).
 
     The container name is the same in every topology and its NEXTCLOUD_URL is the same
@@ -1989,14 +2583,17 @@ def pruefe_exapp_ziel(instanz: Instanz) -> None:
     established values has no production way.
 
     Only when all of that held, the next child process may be the one call that carries a
-    login, and only for this instance (:data:`_EXAPP_FREIGABE`). The first statement takes
-    an older release away, so a check that fails at any point, with or without a child
-    process of its own, leaves none behind.
+    login, and only for this instance and for the caller of this check: the release is
+    handed to that caller and to nobody else (:data:`_EXAPP_FREIGABE`). The first statement
+    takes an older release away, so a check that fails at any point, with or without a
+    child process of its own, leaves none behind.
     """
     global _EXAPP_FREIGABE
     _EXAPP_FREIGABE = None
     if instanz.exapp_ziel is None or instanz.netz is None:
         raise Abbruch(f"produktionsweg-fuer-{instanz.name}-ohne-belegtes-ziel")
+    if instanz.name != _LAUF_INSTANZ:
+        raise Abbruch("zielpruefung-fuer-eine-andere-instanz-als-die-des-laufs")
     code, aus, _ = docker("exec", EXAPP_CONTAINER, "printenv", "NEXTCLOUD_URL")
     if code != 0:
         raise Abbruch(f"exapp-ziel-nicht-lesbar exit={code}")
@@ -2009,7 +2606,8 @@ def pruefe_exapp_ziel(instanz: Instanz) -> None:
         raise Abbruch(f"exapp-netz-weicht-ab instanz={instanz.name}")
     pruefe_proxy_netz(instanz)
     pruefe_name_im_netz(instanz)
-    _EXAPP_FREIGABE = instanz.name
+    _EXAPP_FREIGABE = Freigabe(instanz.name, time.monotonic())
+    return _EXAPP_FREIGABE
 
 
 def antwort_aus_container(instanz: Instanz, code: int, aus: str) -> Antwort:
@@ -2078,32 +2676,41 @@ def aufruf(
             json.dumps([methode, kopf, rumpf, falsches_secret])
         except (TypeError, ValueError):
             raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None
-        pruefe_exapp_ziel(instanz)
-    else:
-        pruefe_direktes_ziel(instanz)
+    # On either way: what the caller handed in carries no value of an env file. Asked
+    # before a target is checked and before a value is read.
+    pruefe_eigene_teile(methode, pfad, kopf, rumpf)
+    if weg == "produktion":
+        kopfzeilen = {"OCS-APIRequest": "true", "Accept": "application/json", **(kopf or {})}
+        try:
+            freigabe = pruefe_exapp_ziel(instanz)
+            nutzer = env.klartext(nutzer_name)
+            job: dict[str, Any] = {
+                "auth": auth,
+                "konto": nutzer,
+                "methode": methode,
+                "pfad": pfad.replace(KONTO_PLATZHALTER, nutzer),
+                "kopf": kopfzeilen,
+                "json": rumpf,
+                "falsches_secret": falsches_secret,
+                "erwartet": instanz.exapp_ziel,
+            }
+            if auth == "basic":
+                job["passwort"] = env.klartext(passwort_name)
+            # The one call that carries a login into a container: exactly the fixed list,
+            # the first child process after the target check above, with the release that
+            # check handed out, or the guard refuses it.
+            code, aus, _ = lauf(
+                list(EXAPP_BEFEHL), eingabe=json.dumps(job), zeit=120, exapp_freigabe=freigabe
+            )
+        finally:
+            # Whatever ended the lines above, an interruption included: no release is left
+            # standing for a later call.
+            _freigabe_verfaellt()
+        return antwort_aus_container(instanz, code, aus)
+    pruefe_direktes_ziel(instanz)
     nutzer = env.klartext(nutzer_name)
     pfad = pfad.replace(KONTO_PLATZHALTER, nutzer)
     kopfzeilen = {"OCS-APIRequest": "true", "Accept": "application/json", **(kopf or {})}
-    if weg == "produktion":
-        job: dict[str, Any] = {
-            "auth": auth,
-            "konto": nutzer,
-            "methode": methode,
-            "pfad": pfad,
-            "kopf": kopfzeilen,
-            "json": rumpf,
-            "falsches_secret": falsches_secret,
-            "erwartet": instanz.exapp_ziel,
-        }
-        if auth == "basic":
-            job["passwort"] = env.klartext(passwort_name)
-        # The one call that carries a login into a container: exactly the fixed list, the
-        # first child process after the target check above and for the same instance, or
-        # the guard refuses it.
-        code, aus, _ = lauf(
-            list(EXAPP_BEFEHL), eingabe=json.dumps(job), zeit=120, exapp_instanz=instanz.name
-        )
-        return antwort_aus_container(instanz, code, aus)
     anmeldung: tuple[str, str] | None = None
     if auth == "appapi":
         secret = "0" * 64 if falsches_secret else env.klartext("APP_SECRET")
@@ -2136,7 +2743,9 @@ def aufruf(
         basis="NC_MCP_URL",
         namen=sorted({name.lower() for name in antwort.headers}),
         kopf={
-            name: antwort.headers.get_list(name) for name in _BEHALTEN if name in antwort.headers
+            name: antwort.headers.get_list(name)
+            for name in (*_BEHALTEN, _SABRE_KOPF)
+            if name in antwort.headers
         },
         rumpf=antwort.content,
         httpx_version=httpx.__version__,
@@ -2207,11 +2816,16 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
     through :meth:`Protokoll.zeile`: whole, by its first 12 characters, folded, as Basic
     token, as AppAPI token, JSON escaped, percent encoded, hex and base64. The staging file
     must hold none of them. The second pass, the line for the shell and the line of an
-    unhandled exception are tried with the same planted value. The guard of the child
+    unhandled exception are tried with the same planted value. So is a stream of the
+    process with a line break inside the value, a request with the value in its path, its
+    query, a header field and its body, and a job for the container. The guard of the child
     processes is tried layer by layer, and each time it has to stop with the word of that
     layer: a command outside the fixed table that carries no value at all, a command of the
-    table whose open place carries a planted value, an input for a form that is not the
-    login, and a command as one string.
+    table whose open place carries a planted value (the name of a container of the
+    instance, planted as a secret for the length of that probe), a command of the table
+    whose open place carries a text of the right shape that Docker never named in this
+    run, an input for a form that is not the login, and a command as one string. A process
+    that is bound to no instance fails this control.
 
     With a ``rahmen`` it also requires that the mandatory names of the instance and the two
     tokens of the measuring account are registered, in the collection of the run and in the
@@ -2228,10 +2842,8 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
     # with these every derived shape differs from the value itself within its first characters.
     passwort = f'/ "ä\\\t  :{marke}'
     app_secret = secrets.token_hex(32)
-    # In the shape of an image id: the one kind of place that takes what Docker answered.
-    bild = "sha256:" + secrets.token_hex(32)
+    instanz = lauf_instanz()
     geheimnisse.merke("GEPFLANZT", gepflanzt)
-    geheimnisse.merke("GEPFLANZT-BILD", bild)
     registriere(
         "kontrolle",
         [
@@ -2283,15 +2895,82 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
         except RuntimeError as fehler:
             ort = ausnahme_ort(fehler)
         ausnahme = "typ=RuntimeError" in ort and gepflanzt[:12] not in ort and not pruefe_text(ort)
+        # A stream: the planted value with a line break after its fifth character must not
+        # pass in two lines, and the clean line behind it must.
+        puffer = io.StringIO()
+        _GepruefterStrom(puffer).write(
+            f"KONTROLLE roh {gepflanzt[:5]}\n{gepflanzt[5:]} ende\nKONTROLLE saubere zeile\n"
+        )
+        ueber_grenze = puffer.getvalue().splitlines() == [
+            f"KONTROLLE roh {gepflanzt[:5]}",
+            ZURUECKGEHALTEN,
+            "KONTROLLE saubere zeile",
+        ]
+        # A request and a job for the container: the planted value in the path, in the
+        # query, in a header field and in the body. Built here and looked at, never sent.
+        anfragen = False
+        auftraege = False
+        if instanz is not None:
+            ziel = f"{instanz.basis()}/p43-probe"
+            geheim_im = "anfrage-{}-traegt-geheimnis".format
+            anfragen = (
+                anfrage_sagt(httpx.Request("GET", f"{ziel}/{gepflanzt}"), geheim_im("pfad"))
+                and anfrage_sagt(httpx.Request("GET", f"{ziel}?x={gepflanzt}"), geheim_im("pfad"))
+                and anfrage_sagt(
+                    httpx.Request("GET", ziel, headers={"X-P43-Probe": gepflanzt}),
+                    geheim_im("kopf"),
+                )
+                and anfrage_sagt(
+                    httpx.Request("POST", ziel, json={"content": gepflanzt}), geheim_im("rumpf")
+                )
+                and not anfrage_sagt(httpx.Request("GET", ziel), "")
+                and anfrage_sagt(
+                    httpx.Request("GET", ziel.replace("127.0.0.1", "127.0.0.2")),
+                    "anfrage-ziel-nicht-die-instanz-des-laufs",
+                )
+            )
+            auftrag: dict[str, Any] = {
+                "auth": "appapi",
+                "konto": "p43-probe",
+                "methode": "GET",
+                "pfad": "/p43-probe",
+                "kopf": {},
+                "json": None,
+                "falsches_secret": False,
+                "erwartet": instanz.exapp_ziel,
+            }
+            auftraege = (
+                auftrag_sagt(
+                    {**auftrag, "pfad": f"/p43-probe/{gepflanzt}"}, instanz, geheim_im("pfad")
+                )
+                and auftrag_sagt({**auftrag, "json": {"x": gepflanzt}}, instanz, geheim_im("rumpf"))
+                and auftrag_sagt({**auftrag, "zusatz": "x"}, instanz, "auftrag-felder-weichen-ab")
+                and not auftrag_sagt(auftrag, instanz, "")
+            )
         # The guard of the child processes, each of its layers by the word it stops with.
         # A command outside the fixed table, with no value in it at all.
         ausserhalb = sperre_sagt(["docker", "version"], None, "unterprozess-befehl-in-keiner-form")
-        # A command of the table whose open place carries a planted value.
-        platz = sperre_sagt(
-            ["docker", "image", "inspect", "--format", "{{.Created}}", bild],
-            None,
-            "unterprozess-argument-traegt-geheimnis",
-        )
+        # A command of the table whose open place carries a planted value: a name the table
+        # of the instance holds, so the first layer lets it through to the second.
+        platz = False
+        ohne_herkunft = False
+        if instanz is not None:
+            geheimnisse.merke("GEPFLANZT-PLATZ", instanz.nc)
+            platz = sperre_sagt(
+                ["docker", "start", instanz.nc], None, "unterprozess-argument-traegt-geheimnis"
+            )
+            geheimnisse.vergiss("GEPFLANZT-PLATZ")
+            # The right shape and the right prefix, but no Docker answer of this run named
+            # it: a container name and an image id made up here.
+            nie_genannt = f"{instanz.praefix()}p43-{secrets.token_hex(6)}"
+            nie_gelesen = "sha256:" + secrets.token_hex(32)
+            ohne_herkunft = sperre_sagt(
+                ["docker", "stop", nie_genannt], None, "unterprozess-befehl-in-keiner-form"
+            ) and sperre_sagt(
+                ["docker", "image", "inspect", "--format", "{{.Created}}", nie_gelesen],
+                None,
+                "unterprozess-befehl-in-keiner-form",
+            )
         # An input for a form that is not the login, whatever it carries.
         eingabe_ohne = sperre_sagt(
             ["docker", "ps", "--format", "{{.Names}}"],
@@ -2305,7 +2984,7 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
     finally:
         geheimnisse.vergiss("GEPFLANZT")
         geheimnisse.vergiss_praefix("kontrolle:")
-        geheimnisse.vergiss("GEPFLANZT-BILD")
+        geheimnisse.vergiss("GEPFLANZT-PLATZ")
     aufgeraeumt = geheimnisse.anzahl() == env_werte and geheimnisse.formen() == env_formen
     registriert = "entfaellt"
     registriert_gut = True
@@ -2316,7 +2995,10 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
         nutzer_name, passwort_name = KONTEN[1]
         gesucht = [f"{instanz_name}:{name}" for name in PFLICHTNAMEN[instanz_name]]
         gesucht.append(f"{instanz_name}:ABGELEITET-TOKEN-{nutzer_name}-{passwort_name}")
-        gesucht.append(f"{instanz_name}:ABGELEITET-TOKEN-{nutzer_name}-APP_SECRET")
+        # The token of the AppAPI login exists where the env file carries an app secret;
+        # an instance without an ExApp has none, and no command signs with one there.
+        if rahmen.env.hat("APP_SECRET") or "APP_SECRET" in PFLICHTNAMEN[instanz_name]:
+            gesucht.append(f"{instanz_name}:ABGELEITET-TOKEN-{nutzer_name}-APP_SECRET")
         registriert_gut = all(geheimnisse.hat(name) for name in gesucht)
         registriert = "registriert" if registriert_gut else "fehlt"
         # The same names in the collection the module holds: what outlives this run's own.
@@ -2332,8 +3014,12 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
         and zweiter
         and shell
         and ausnahme
+        and ueber_grenze
+        and anfragen
+        and auftraege
         and ausserhalb
         and platz
+        and ohne_herkunft
         and eingabe_ohne
         and zeichenkette
         and aufgeraeumt
@@ -2349,8 +3035,12 @@ def kontrolle_geheimnis(protokoll: Protokoll, rahmen: Rahmen | None = None) -> b
         f"zweiter_durchgang={'erkannt' if zweiter else 'versagt'} "
         f"shell_zeile={'zurueckgehalten' if shell else 'versagt'} "
         f"ausnahme_ohne_text={ja_nein(ausnahme)} "
+        f"strom_ueber_zeilengrenze={'zurueckgehalten' if ueber_grenze else 'versagt'} "
+        f"anfrage_mit_wert={'abgelehnt' if anfragen else 'versagt'} "
+        f"auftrag_mit_wert={'abgelehnt' if auftraege else 'versagt'} "
         f"unterprozess_ausserhalb_der_tabelle={'abgelehnt' if ausserhalb else 'versagt'} "
         f"unterprozess_platz_mit_wert={'abgelehnt' if platz else 'versagt'} "
+        f"unterprozess_platz_ohne_herkunft={'abgelehnt' if ohne_herkunft else 'versagt'} "
         f"unterprozess_eingabe_ohne_anmeldung={'abgelehnt' if eingabe_ohne else 'versagt'} "
         f"unterprozess_zeichenkette={'abgelehnt' if zeichenkette else 'versagt'} "
         f"festgehalten={festgehalten} "
@@ -2406,12 +3096,15 @@ def kommando_kontrolle(protokoll: Protokoll) -> int:
 # --- M-N1 ----------------------------------------------------------------------------------------
 
 
-def nc_version(rahmen: Rahmen) -> None:
+def nc_version(rahmen: Rahmen) -> tuple[str, str]:
+    """Write NC-VERSION; returns the version string of the server and the Notes version."""
     instanz = rahmen.instanz
     code, aus = occ(instanz, "status", "--output=json")
     try:
-        version = form(json.loads(aus.splitlines()[-1])["version"], _VERSION_FORM)
-    except (ValueError, KeyError, IndexError, TypeError):
+        status = json.loads(aus.splitlines()[-1])
+        version = form(status["version"], _VERSION_FORM)
+        versionstring = form(status.get("versionstring"), _VERSION_FORM)
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise Abbruch(f"occ-status-unlesbar exit={code}") from None
     code, aus = occ(instanz, "app:list", "--output=json")
     try:
@@ -2429,6 +3122,127 @@ def nc_version(rahmen: Rahmen) -> None:
     )
     if not notes:
         raise Abbruch("notes-app-nicht-aktiv")
+    return versionstring, form(notes, _VERSION_FORM)
+
+
+def sabre_version(rahmen: Rahmen) -> tuple[str, str]:
+    """The version of sabre/dav on this instance and where it was read (M-F10, A13).
+
+    First the header a DAV answer carries if the server exposes its version. Without it the
+    lock file of the third party libraries inside the Nextcloud container. Either is used
+    only in the shape of a version number; ``unbekannt`` and ``keine`` if neither tells.
+    """
+    wurzel = f"/remote.php/dav/files/{KONTO_PLATZHALTER}/"
+    antwort = aufruf(rahmen, "direkt", "basic", "PROPFIND", wurzel, kopf={"Depth": "0"})
+    koepfe = antwort.kopf.get(_SABRE_KOPF, [])
+    if len(koepfe) == 1 and re.fullmatch(_SABRE_FORM, koepfe[0]):
+        return koepfe[0], "kopf"
+    code, aus, _ = docker(
+        "exec", "-u", "www-data", rahmen.instanz.nc, "php", "-r", _SABRE_PROGRAMM, zeit=120
+    )
+    version = aus.strip().removeprefix("v")
+    if code == 0 and re.fullmatch(_SABRE_FORM, version):
+        return version, "composer.lock"
+    return "unbekannt", "keine"
+
+
+def kommando_m_n8(rahmen: Rahmen, auths: list[str], erwartet_version: str) -> int:
+    """M-N8 and the sabre part of M-F10: which Notes and which sabre/dav this instance runs.
+
+    Asked twice, as every measurement (43-RULES F.2): the capabilities under each login the
+    caller names, ``occ app:list`` inside the container. ``generation_1`` says what the
+    version check of the product would do with the ``api_version`` capability: ``ja`` if one
+    of them begins with ``1.``, ``leer`` if the instance names none (the product lets that
+    pass), ``nein`` otherwise. With ``erwartet_version`` the server version is compared
+    with what a document says about this instance: the positive control of the question.
+    """
+    protokoll = rahmen.protokoll
+    env = rahmen.env
+    instanz = rahmen.instanz
+    brauche(env, "NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    if "appapi" in auths:
+        brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")
+    if erwartet_version and not re.fullmatch(_SABRE_FORM, erwartet_version):
+        raise Abbruch("erwartete-version-ungueltig")
+    # Before the first Docker call and the first request: the target and the check itself.
+    pruefe_ziel(instanz, env)
+    if not kontrolle_geheimnis(protokoll, rahmen):
+        raise Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not kontrolle_ausgaenge(protokoll):
+        raise Abbruch("ausgaenge-kontrolle-versagt")
+    if not ram_gate(protokoll):
+        raise Abbruch("ram-gate-rot")
+    fremd, _ = docker_lage(protokoll)
+    if fremd:
+        raise Abbruch("fremder-container-laeuft")
+    versionstring, notes = nc_version(rahmen)
+    if "appapi" in auths:
+        exapp_image(rahmen)
+    nc = instanz.name.removeprefix("nc")
+    erwartung = True
+    laeufe: dict[str, tuple[int, str, str, str]] = {}
+    for auth in auths:
+        antwort = aufruf(
+            rahmen, "direkt", auth, "GET", "/ocs/v2.php/cloud/capabilities?format=json"
+        )
+        daten = antwort.json()
+        ocs = daten.get("ocs", {}).get("data", {}) if isinstance(daten, dict) else {}
+        ocs = ocs if isinstance(ocs, dict) else {}
+        faehigkeiten = ocs.get("capabilities")
+        # An answer without the capabilities says nothing about Notes, whatever its status.
+        lesbar = isinstance(faehigkeiten, dict)
+        eintrag = faehigkeiten.get("notes") if isinstance(faehigkeiten, dict) else None
+        eintrag = eintrag if isinstance(eintrag, dict) else {}
+        roh = eintrag.get("api_version", [])
+        roh = roh if isinstance(roh, list) else ["unlesbar"]
+        versionen = [form(wert, r"[0-9]{1,3}(\.[0-9]{1,3}){0,3}") for wert in roh]
+        generation = "leer"
+        if versionen:
+            generation = ja_nein(any(wert.split(".", 1)[0] == "1" for wert in versionen))
+        server = ocs.get("version")
+        gemessen = form(server.get("string") if isinstance(server, dict) else None, _VERSION_FORM)
+        capability = form(eintrag.get("version"), _VERSION_FORM, "fehlt")
+        liste = ",".join(versionen) or "keine"
+        protokoll.zeile(
+            f"NOTES-VERSION nc={nc} notes={notes} api_versions={liste} "
+            f"generation_1={generation} auth={auth} weg=direkt status={antwort.status} "
+            f"capabilities={'gelesen' if lesbar else 'unlesbar'} "
+            f"notes_capability={capability} notes_gleich_occ={ja_nein(capability == notes)} "
+            f"server={gemessen} zeit={jetzt()} "
+            "(notes aus occ app:list, api_versions und server aus den Capabilities)"
+        )
+        laeufe[auth] = (antwort.status, liste, capability, gemessen)
+        if antwort.status != 200 or not lesbar or generation == "nein" or "unlesbar" in versionen:
+            erwartung = False
+    if set(auths) == {"appapi", "basic"}:
+        gleich = laeufe["appapi"] == laeufe["basic"]
+        protokoll.zeile(
+            f"NOTES-VERSION GLEICH appapi_basic={ja_nein(gleich)} "
+            "(Status, api_versions, Notes-Version und Serverversion unter beiden Anmeldungen)"
+        )
+        erwartung = erwartung and gleich
+    sabre, quelle = sabre_version(rahmen)
+    protokoll.zeile(
+        f"SABRE nc={nc} version={sabre} quelle={quelle} "
+        "(Kopf X-Sabre-Version einer DAV-Antwort, sonst 3rdparty/composer.lock im Container)"
+    )
+    erwartung = erwartung and quelle != "keine"
+    if erwartet_version:
+        gemessene = {einzel[3] for einzel in laeufe.values()} | {versionstring}
+        gleich = gemessene == {erwartet_version}
+        protokoll.zeile(
+            f"VERSION-KONTROLLE {instanz.name} erwartet={erwartet_version} "
+            f"gemessen={','.join(sorted(gemessene))} gleich={ja_nein(gleich)} "
+            "(Serverversion aus den Capabilities und aus occ status gegen die Angabe der Doku)"
+        )
+        erwartung = erwartung and gleich
+    protokoll.zeile(
+        f"MESSUNG M-N8 instanz={instanz.name} auth={','.join(auths)} "
+        f"erwartung={'erfuellt' if erwartung else 'abweichend'} zeit={jetzt()} "
+        "(erwartet nach RESEARCH 10 M-N8: Notes aktiv, eine api_version der Generation 1 oder "
+        "keine, die sabre-Version lesbar)"
+    )
+    return 0 if erwartung else 1
 
 
 def exapp_image(rahmen: Rahmen) -> None:
@@ -2446,7 +3260,7 @@ def exapp_image(rahmen: Rahmen) -> None:
     zeit_form = r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
     image_erstellt = "unbekannt"
     # The id becomes an argument of the next docker call, so it is used only in its own shape.
-    if re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+    if re.fullmatch(_IMAGE_KENNUNG, image_id):
         code, aus, _ = docker("image", "inspect", "--format", "{{.Created}}", image_id)
         if code == 0:
             image_erstellt = form(aus.strip()[:19], zeit_form)
@@ -2542,7 +3356,9 @@ def kommando_m_n1(rahmen: Rahmen, auths: list[str], wege: list[str]) -> int:
     titel = f"{PRAEFIX}{stempel}-{zufall}"
     kategorie = f"{PRAEFIX}{zufall}"
     kanarie = f"{PRAEFIX}kanarie-{secrets.token_hex(12)}"
-    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie)
+    # Content of this measurement: it goes out in the body of the one request that creates
+    # the note, and the check of every other way out holds it back.
+    rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie, inhalt=True)
     angelegt = aufruf(
         rahmen,
         "direkt",
@@ -2757,19 +3573,189 @@ class ScanBefund:
     kodierung: str
     geheim: dict[str, int]
     offen: dict[str, int]
+    #: Lines that carry the name of the AppAPI header and are not a named exception.
     kopfname: int
+    #: Lines that carry the name, are listed in the exceptions of the phase and only name it.
+    kopfname_benannt: int = 0
 
     def rot(self) -> bool:
         return bool(self.geheim) or self.kopfname > 0 or self.kodierung != "utf8"
 
 
-def scan_bytes(daten: bytes, geheimnisse: Geheimnisse, verfolgt: list[bytes]) -> ScanBefund:
+#: The folder of this phase below the repository, and in it the list of the named
+#: exceptions of the scan. Constants of this program like :data:`ENV_BASIS`: no argument
+#: moves them, and the scan reads the list from this one place.
+PHASENORDNER = ".planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz"
+SCAN_AUSNAHMEN = "raw/43-scan-ausnahmen.txt"
+
+_AUSNAHME_FORM = re.compile(
+    r"AUSNAHME kopfname datei=([A-Za-z0-9_./-]{1,200}) zeile_sha256=([0-9a-f]{64}) "
+    r"grund=([A-Za-z0-9_.,:äöüÄÖÜß-]{1,200})"
+)
+
+#: A text in the shape of a value right behind the name of the AppAPI header: the name,
+#: then quotes, back ticks or blanks, a colon or an equals sign, quotes or blanks again,
+#: and at least 8 characters of the alphabets of base64 and base64url. That is how a header
+#: line, an assignment and a JSON field carry a token; a mention in prose or the name as a
+#: string constant has no such tail.
+_WERTFOERMIG = re.compile(
+    re.escape(APPAPI_KOPF) + r"""["'`]*\s*[:=]\s*["'`]*[A-Za-z0-9+/_=-]{8,}""", re.IGNORECASE
+)
+
+
+def phasenordner() -> Path:
+    return ENV_BASIS / PHASENORDNER
+
+
+def zeilen_summe(zeile: str) -> str:
+    """The checksum a line is listed under: SHA-256 of the line, its white space folded.
+
+    Folded means every run of white space becomes one blank and none stands at either end,
+    so the checksum is the same for LF and CRLF and after a line was indented anew. The list
+    of exceptions holds this checksum and never the line, so it does not name the header.
+    """
+    return hashlib.sha256(" ".join(zeile.split()).encode("utf-8")).hexdigest()
+
+
+def nur_nennung(zeile: str, geheimnisse: Geheimnisse) -> bool:
+    """Whether a line only names the AppAPI header, with no value behind the name.
+
+    Two things end the exception of a listed line: a value of an env file, secret or not,
+    anywhere behind the first mention of the name, and a text in the shape of a value right
+    behind any mention (:data:`_WERTFOERMIG`).
+    """
+    stelle = zeile.lower().find(APPAPI_KOPF.lower())
+    if stelle < 0:
+        return False
+    rest = zeile[stelle + len(APPAPI_KOPF) :]
+    if [name for name in geheimnisse.treffer(rest) if name != "KOPFNAME-APPAPI"]:
+        return False
+    return not _WERTFOERMIG.search(zeile)
+
+
+@dataclasses.dataclass(frozen=True)
+class ScanAusnahme:
+    """One named exception: a line of a file of the phase that names the AppAPI header."""
+
+    nummer: int
+    datei: str
+    zeile_sha256: str
+    grund: str
+
+
+@dataclasses.dataclass
+class Ausnahmeliste:
+    """The named exceptions of the scan, each one checked against the file it names."""
+
+    eintraege: list[ScanAusnahme]
+    #: Entry numbers whose file is not a file of the phase folder.
+    ausserhalb: list[int]
+    #: Entry numbers whose file has no line with this checksum that carries the header name.
+    verwaist: list[int]
+
+    def rot(self) -> bool:
+        return bool(self.ausserhalb or self.verwaist)
+
+    def benannt(self, datei: Path) -> frozenset[str]:
+        """The checksums listed for this file; empty for a file outside the phase folder."""
+        try:
+            relativ = datei.resolve().relative_to(phasenordner().resolve()).as_posix()
+        except (OSError, RuntimeError, ValueError):
+            return frozenset()
+        schlecht = {*self.ausserhalb, *self.verwaist}
+        return frozenset(
+            eintrag.zeile_sha256
+            for eintrag in self.eintraege
+            if eintrag.datei == relativ and eintrag.nummer not in schlecht
+        )
+
+
+def _pruefe_ausnahme(eintrag: ScanAusnahme) -> str:
+    """``gut``, ``ausserhalb`` or ``verwaist``: an entry held against the file it names."""
+    ordner = phasenordner()
+    teile = eintrag.datei.split("/")
+    if "" in teile or ".." in teile or "." in teile:
+        return "ausserhalb"
+    ziel = ordner.joinpath(*teile)
+    try:
+        innen = ziel.resolve().is_relative_to(ordner.resolve())
+    except (OSError, RuntimeError, ValueError):
+        innen = False
+    if not innen or traegt_env_namen(ziel):
+        return "ausserhalb"
+    try:
+        if not ziel.is_file() or ziel.stat().st_size > 3_000_000:
+            return "verwaist"
+        text = ziel.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
+        return "verwaist"
+    for zeile in text.split("\n"):
+        if _kopfname_in((zeile,)) and zeilen_summe(zeile) == eintrag.zeile_sha256:
+            return "gut"
+    return "verwaist"
+
+
+def lies_scan_ausnahmen() -> Ausnahmeliste:
+    """Read the list of named exceptions from its one place, and check every entry.
+
+    One entry per line, ``AUSNAHME kopfname datei=<path below the phase folder>
+    zeile_sha256=<checksum of the line> grund=<one word with hyphens>``; empty lines and
+    lines that begin with ``#`` do not count. A line of another shape, a second entry for
+    the same line and a list that itself carries a value or the header name are a stop.
+    An entry is red, and with it the scan, if its file is not a file of the phase folder
+    or if no line of that file carries both the header name and the checksum: the list
+    must not outlive the lines it was written for. No list is no exception.
+    """
+    liste = phasenordner() / SCAN_AUSNAHMEN
+    try:
+        if not liste.is_file():
+            return Ausnahmeliste([], [], [])
+        if liste.stat().st_size > 1_000_000:
+            raise Abbruch("scan-ausnahmen-zu-gross")
+        text = liste.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise Abbruch("scan-ausnahmen-nicht-lesbar") from None
+    eintraege: list[ScanAusnahme] = []
+    gesehen: set[tuple[str, str]] = set()
+    for nummer, roh in enumerate(text.split("\n"), start=1):
+        zeile = roh.strip()
+        if not zeile or zeile.startswith("#"):
+            continue
+        fund = _AUSNAHME_FORM.fullmatch(zeile)
+        if fund is None:
+            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-ungueltig")
+        if pruefe_text(zeile):
+            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-traegt-wert")
+        if (fund.group(1), fund.group(2)) in gesehen:
+            raise Abbruch(f"scan-ausnahmen-zeile-{nummer}-doppelt")
+        gesehen.add((fund.group(1), fund.group(2)))
+        eintraege.append(ScanAusnahme(nummer, fund.group(1), fund.group(2), fund.group(3)))
+    urteile = {eintrag.nummer: _pruefe_ausnahme(eintrag) for eintrag in eintraege}
+    return Ausnahmeliste(
+        eintraege,
+        [nummer for nummer, urteil in urteile.items() if urteil == "ausserhalb"],
+        [nummer for nummer, urteil in urteile.items() if urteil == "verwaist"],
+    )
+
+
+def scan_bytes(
+    daten: bytes,
+    geheimnisse: Geheimnisse,
+    verfolgt: list[bytes],
+    benannt: frozenset[str] = frozenset(),
+) -> ScanBefund:
     """Search the bytes of one file for every registered value.
 
     A file that is no plain UTF-8 text is red whatever it holds: with a UTF-16 byte order
     mark or a NUL byte a value stands there with other bytes between its characters, and a
     search that does not see it must not call the file clean. Such a file is searched in
     the other readings as well, so the report can still name what it holds.
+
+    ``benannt`` holds the checksums of the lines of this file that the phase lists as named
+    exceptions. A line that carries the name of the AppAPI header counts as
+    ``kopfname_benannt`` and not as red if it is listed and only names the header
+    (:func:`nur_nennung`), in a file of plain UTF-8. For a value under a secret name or an
+    unknown one there is no exception of any kind.
     """
     kodierung = "utf8"
     if daten[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -2801,6 +3787,17 @@ def scan_bytes(daten: bytes, geheimnisse: Geheimnisse, verfolgt: list[bytes]) ->
         for name, zahl in je_text.items():
             zaehler[name] = max(zaehler.get(name, 0), zahl)
     kopfname = zaehler.pop("KOPFNAME-APPAPI", 0)
+    # In plain UTF-8 the count above is the number of lines that carry the name. The lines
+    # among them that are listed and only name the header are taken out of it.
+    kopfname_benannt = 0
+    if benannt and kodierung == "utf8":
+        kopfname_benannt = sum(
+            1
+            for zeile in texte[0].split("\n")
+            if "KOPFNAME-APPAPI" in geheimnisse.treffer(zeile)
+            and zeilen_summe(zeile) in benannt
+            and nur_nennung(zeile, geheimnisse)
+        )
     geheim = {n: z for n, z in zaehler.items() if not geheimnisse.oeffentlich(n, verfolgt)}
     offen = {n: z for n, z in zaehler.items() if geheimnisse.oeffentlich(n, verfolgt)}
     return ScanBefund(
@@ -2808,15 +3805,21 @@ def scan_bytes(daten: bytes, geheimnisse: Geheimnisse, verfolgt: list[bytes]) ->
         kodierung=kodierung,
         geheim=geheim,
         offen=offen,
-        kopfname=kopfname,
+        kopfname=max(kopfname - kopfname_benannt, 0),
+        kopfname_benannt=kopfname_benannt,
     )
 
 
-def scan_datei(datei: Path, geheimnisse: Geheimnisse, verfolgt: list[bytes]) -> ScanBefund:
+def scan_datei(
+    datei: Path,
+    geheimnisse: Geheimnisse,
+    verfolgt: list[bytes],
+    benannt: frozenset[str] = frozenset(),
+) -> ScanBefund:
     """Read one file for the scan. An env file is never read here, whatever asked for it."""
     if traegt_env_namen(datei):
         raise Abbruch("scan-datei-traegt-env-namen")
-    return scan_bytes(datei.read_bytes(), geheimnisse, verfolgt)
+    return scan_bytes(datei.read_bytes(), geheimnisse, verfolgt, benannt)
 
 
 def verfolgte_inhalte() -> list[bytes]:
@@ -2845,11 +3848,15 @@ def verfolgte_inhalte() -> list[bytes]:
 def kontrolle_scan(scratch: Path) -> tuple[bool, str]:
     """Positive control of the scan: planted files on the disk, read the way a real one is.
 
-    Seven files in the scratch directory, each through :func:`scan_datei`: a value with a
+    Ten files in the scratch directory, each through :func:`scan_datei`: a value with a
     line break inside its first 12 characters, a value by its first 12 characters, a Basic
     token, the AppAPI header name, a UTF-16 file with a value, a file with a NUL byte in a
-    value, and a clean one. The first six must come back red, the seventh green. The values
-    are random and belong to no account; the files are removed.
+    value, three for the named exceptions and a clean one. The first six must come back
+    red. Of the three: a listed line that only names the header must come back green and
+    counted as named, a listed line with a text in the shape of a value behind the name
+    red, and a listed line with a published value behind the name red, both by the header
+    name alone. The last one must be green. The values are random and belong to no account;
+    the files are removed.
     """
     geheimnisse = Geheimnisse()
     marke = secrets.token_hex(8)
@@ -2863,6 +3870,19 @@ def kontrolle_scan(scratch: Path) -> tuple[bool, str]:
     )
     geheimnisse.merke("GEPFLANZT", gepflanzt)
     basic = base64.b64encode(f"{nutzer}:{passwort}".encode()).decode()
+    # For the named exceptions: a value under no secret name that a tracked file carries,
+    # and a random text nobody registered, in the shape of a token.
+    oeffentlich = "p43offen" + secrets.token_hex(8)
+    geheimnisse.merke("SCAN-KONTROLLE-OFFEN", oeffentlich, geheim=False)
+    verfolgt = [f"eine verfolgte datei nennt {oeffentlich}\n".encode()]
+    nennung = f"zeile mit {APPAPI_KOPF.lower()} darin"
+    mit_wertform = f"{APPAPI_KOPF}: {secrets.token_urlsafe(18)}"
+    mit_env_wert = f"zeile mit {APPAPI_KOPF} und dahinter {oeffentlich}"
+    gelistet = {
+        "benannt": nennung,
+        "benannt_mit_wertform": mit_wertform,
+        "benannt_mit_env_wert": mit_env_wert,
+    }
     inhalte = {
         "umbruch": f"zeile mit {gepflanzt[:5]}\r\n  {gepflanzt[5:]} darin\r\n".encode(),
         "zwoelf": f"zeile mit {gepflanzt[:12]} darin\r\n".encode(),
@@ -2870,6 +3890,7 @@ def kontrolle_scan(scratch: Path) -> tuple[bool, str]:
         "kopfname": f"zeile mit {APPAPI_KOPF.lower()} darin\r\n".encode(),
         "utf16": b"\xff\xfe" + f"zeile mit {gepflanzt} darin\r\n".encode("utf-16-le"),
         "nul": f"zeile mit {gepflanzt[:8]}".encode() + b"\0" + f"{gepflanzt[8:]}\r\n".encode(),
+        **{art: f"davor\r\n{zeile}\r\ndanach\r\n".encode() for art, zeile in gelistet.items()},
         "sauber": b"zeile ohne wert\r\n",
     }
     befunde: dict[str, ScanBefund] = {}
@@ -2877,7 +3898,8 @@ def kontrolle_scan(scratch: Path) -> tuple[bool, str]:
     try:
         for art, datei in dateien.items():
             datei.write_bytes(inhalte[art])
-            befunde[art] = scan_datei(datei, geheimnisse, [])
+            benannt = frozenset({zeilen_summe(gelistet[art])} if art in gelistet else ())
+            befunde[art] = scan_datei(datei, geheimnisse, verfolgt, benannt)
     finally:
         for datei in dateien.values():
             with contextlib.suppress(OSError):
@@ -2889,14 +3911,22 @@ def kontrolle_scan(scratch: Path) -> tuple[bool, str]:
         "kopfname": befunde["kopfname"].kopfname > 0 and befunde["kopfname"].rot(),
         "utf16": befunde["utf16"].kodierung == "utf16" and bool(befunde["utf16"].geheim),
         "nul": befunde["nul"].kodierung == "nul" and bool(befunde["nul"].geheim),
+        "benannt": (befunde["benannt"].kopfname, befunde["benannt"].kopfname_benannt) == (0, 1)
+        and not befunde["benannt"].rot(),
     }
+    for art in ("benannt_mit_wertform", "benannt_mit_env_wert"):
+        befund = befunde[art]
+        erkannt[art] = (befund.kopfname, befund.kopfname_benannt) == (1, 0) and not befund.geheim
+    erkannt["benannt_mit_env_wert"] = erkannt["benannt_mit_env_wert"] and bool(
+        befunde["benannt_mit_env_wert"].offen
+    )
     sauber = not befunde["sauber"].rot()
     gut = all(erkannt.values()) and sauber
     teile = " ".join(f"{art}={'erkannt' if ja else 'versagt'}" for art, ja in erkannt.items())
     text = (
         f"scan gepflanzte_dateien={len(inhalte)} {teile} "
         f"saubere_datei_gruen={ja_nein(sauber)} kontrolle={'erkannt' if gut else 'versagt'} "
-        "(sieben Dateien im Scratch geschrieben, gelesen wie eine echte und wieder entfernt)"
+        "(zehn Dateien im Scratch geschrieben, gelesen wie eine echte und wieder entfernt)"
     )
     return gut, text
 
@@ -2910,8 +3940,9 @@ def kommando_scan(instanz_namen: list[str], dateien: list[Path], scratch: Path) 
     publishes (an account name, the app id, the port) cannot leak through a protocol.
 
     Green needs all of this: at least one file, at least one value, every mandatory name of
-    every instance, no secret hit, no AppAPI header name, every file plain UTF-8, and a
-    positive control that recognised its planted files.
+    every instance, no secret hit, no AppAPI header name outside a named exception, every
+    file plain UTF-8, a list of exceptions without an entry that is orphaned or points out
+    of the phase folder, and a positive control that recognised its planted files.
 
     A file whose name is that of an env file is refused before any env file is loaded and
     before any file is read.
@@ -2928,10 +3959,12 @@ def kommando_scan(instanz_namen: list[str], dateien: list[Path], scratch: Path) 
         ausgabe("SCAN ergebnis=rot grund=keine-werte-geladen")
         return 1
     verfolgt = verfolgte_inhalte()
+    # Read after the env files: the list itself must carry no value, and that is asked.
+    ausnahmen = lies_scan_ausnahmen()
     rot = 0
     for nummer, datei in enumerate(dateien, start=1):
         try:
-            befund = scan_datei(datei, geheimnisse, verfolgt)
+            befund = scan_datei(datei, geheimnisse, verfolgt, ausnahmen.benannt(datei))
         except OSError:
             raise Abbruch(f"scan-datei-nicht-lesbar nummer={nummer}") from None
         rot += 1 if befund.rot() else 0
@@ -2941,16 +3974,26 @@ def kommando_scan(instanz_namen: list[str], dateien: list[Path], scratch: Path) 
             f"werte={geheimnisse.anzahl()} formen={geheimnisse.formen()} "
             f"geheim={sum(befund.geheim.values())} "
             f"oeffentlich_im_repo={sum(befund.offen.values())} kopfname={befund.kopfname} "
+            f"kopfname_benannt={befund.kopfname_benannt} "
             f"geheim_namen={','.join(sorted(befund.geheim)) or 'keine'} "
             f"oeffentlich_namen={','.join(sorted(befund.offen)) or 'keine'} "
             f"ergebnis={'rot' if befund.rot() else 'gruen'}"
         )
     kontrolle_gut, text = kontrolle_scan(scratch)
     ausgabe(f"SCAN kontrolle {text}")
-    gruen = rot == 0 and kontrolle_gut
+    ausgabe(
+        f"SCAN ausnahmen eintraege={len(ausnahmen.eintraege)} "
+        f"ausserhalb={','.join(map(str, ausnahmen.ausserhalb)) or 'keine'} "
+        f"verwaist={','.join(map(str, ausnahmen.verwaist)) or 'keine'} "
+        f"ergebnis={'rot' if ausnahmen.rot() else 'gruen'} "
+        "(benannte Ausnahmen für die bloße Nennung des Kopfnamens; genannt ist die "
+        "Zeilennummer eines Eintrags in der Liste)"
+    )
+    gruen = rot == 0 and kontrolle_gut and not ausnahmen.rot()
     ausgabe(
         f"SCAN gesamt instanzen={','.join(instanz_namen)} dateien={len(dateien)} rot={rot} "
         f"verfolgte_dateien={len(verfolgt)} werte={geheimnisse.anzahl()} "
+        f"ausnahmen={len(ausnahmen.eintraege)} "
         f"ergebnis={'gruen' if gruen else 'rot'}"
     )
     return 0 if gruen else 1
@@ -2958,7 +4001,7 @@ def kommando_scan(instanz_namen: list[str], dateien: list[Path], scratch: Path) 
 
 # --- main ----------------------------------------------------------------------------------------
 
-KOMMANDOS = ("start", "stop", "lage", "endzustand", "m-n1", "scan")
+KOMMANDOS = ("start", "stop", "lage", "endzustand", "m-n1", "m-n8", "scan")
 
 
 class Parser(argparse.ArgumentParser):
@@ -2990,6 +4033,7 @@ def baue_parser() -> argparse.ArgumentParser:
     parser.add_argument("--marke", choices=("zwischen", "ende"), default="zwischen")
     parser.add_argument("--ram-warten", type=int, default=0)
     parser.add_argument("--vermerk", default="")
+    parser.add_argument("--erwartet-version", default="")
     return parser
 
 
@@ -3000,12 +4044,12 @@ def fuehre_aus(
     geheimnisse: Geheimnisse,
     protokoll: Protokoll,
 ) -> int:
-    """One command with a protocol. Of these only ``m-n1`` loads an env file, the one of its
-    instance; ``scan`` has no protocol, takes another way (:func:`kommando_scan`) and loads
-    the env file of every instance it is given.
+    """One command with a protocol. Of these ``m-n1`` and ``m-n8`` load an env file, the one
+    of their instance; ``scan`` has no protocol, takes another way (:func:`kommando_scan`)
+    and loads the env file of every instance it is given.
     """
     env: Umgebung | None = None
-    if kommando == "m-n1":
+    if kommando in ("m-n1", "m-n8"):
         env = lade_env(instanz.name, geheimnisse)
     protokoll.zeile(
         f"# messrahmen.py {kommando} instanz={instanz.name} start={jetzt()} "
@@ -3019,7 +4063,7 @@ def fuehre_aus(
     if kommando == "start":
         return kommando_start(protokoll, instanz, args.ram_warten)
     if kommando == "stop":
-        return kommando_stop(protokoll, args.marke)
+        return kommando_stop(protokoll, instanz, args.marke)
     if kommando == "lage":
         return kommando_lage(protokoll, args.marke)
     if kommando == "endzustand":
@@ -3028,11 +4072,21 @@ def fuehre_aus(
         auths = ["appapi", "basic"] if args.auth == "beide" else [args.auth]
         wege = ["direkt", "produktion"] if args.weg == "beide" else [args.weg]
         return kommando_m_n1(Rahmen(instanz, env, geheimnisse, protokoll), auths, wege)
+    if kommando == "m-n8" and env is not None:
+        auths = ["appapi", "basic"] if args.auth == "beide" else [args.auth]
+        rahmen = Rahmen(instanz, env, geheimnisse, protokoll)
+        return kommando_m_n8(rahmen, auths, args.erwartet_version)
     raise Abbruch("kommando-unbekannt")
 
 
 def haupt(argv: list[str] | None) -> int:
     args = baue_parser().parse_args(argv)
+    try:
+        # One process, one instance: every open place of a command takes its names only.
+        binde_lauf(args.instanz)
+    except Abbruch as grund:
+        ausgabe(f"ABBRUCH grund={grund}")
+        return 2
     if args.kommando == "scan":
         try:
             return kommando_scan(args.scan_instanz or [args.instanz], args.dateien, args.scratch)
@@ -3087,15 +4141,29 @@ def haupt(argv: list[str] | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Run one command. Whatever happens ends in a checked line and an exit code.
 
-    ``SystemExit`` keeps its code (argparse, an exit somebody asked for). Every other
-    exception that reaches this point ends in one line of exception type, function and line
-    number of the innermost frame, through the same check as every other line. A run whose
-    check is blind at its end answers 4, whichever command it was and whatever it found.
+    ``SystemExit`` keeps its code (argparse, an exit somebody asked for), unless the check
+    is blind. Every other exception that reaches this point ends in one line of exception
+    type, function and line number of the innermost frame, through the same check as every
+    other line. A run whose check is blind at its end answers 4, whichever command it was,
+    whatever it found and however it ended.
+    """
+    return gesichert(lambda: haupt(argv))
+
+
+def gesichert(arbeit: Callable[[], int]) -> int:
+    """Run ``arbeit`` the way a command of this file runs, and answer its exit code.
+
+    For :func:`main` and for a measuring program that imports the loader: every way out of
+    the process is closed first, an exception ends in one checked line, and a run whose
+    check is blind at its end answers 4, also when it ends with ``SystemExit`` and whatever
+    code that carries.
     """
     sichere_prozess()
     try:
-        return _ausgang(haupt(argv))
+        return _ausgang(arbeit())
     except SystemExit:
+        if pruefung_blind():
+            return 4
         raise
     except BaseException as fehler:
         ausgabe(f"ABBRUCH grund=unerwartete-ausnahme {ausnahme_ort(fehler)}")
