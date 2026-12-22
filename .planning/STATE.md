@@ -846,6 +846,7 @@ Recent decisions affecting current work:
 - [Phase 32]: 32-05b: tests/conftest.py setzt unter NC_MCP_REQUIRE_LIVE=1 keinen Skip-Marker mehr (W3); die Kanarie nutzt den Stamm als Titel und Suchwort, nie den Marker; Aufgabenliste der Welt als zweite Sammlung, Kalender der Welt bleibt VEVENT
 
 ### Roadmap Evolution
+- Phase 43 added: notes_update und files_move, die zwei zugesagten Schreibwerkzeuge (Owner-Entscheid 22.12.2026 "beide bauen, volle Phase"; eine Phase mit zwei Werkzeugstraengen, 16 bis 20 Plaene erwartet, zwei Mess-Spikes zuerst)
 
 - Phase 35 added (2026-11-19): Release 0.9.0 Profile Fields, Einzelphase ohne Milestone nach Merge von PR #49 (main 66ffa30d, CI grün)
 - v1.10 Roadmap (2026-12-12): Phasen 40 bis 42. Phase 38 (v1.9, zurückgestellt) bleibt mit Nummer und Ordner stehen, ihr Review-Material geht in Phase 40 auf; Phase 41 hängt an Phase 40, weil ETAG-01 auf dem gemergten `files_update` aufsetzt
