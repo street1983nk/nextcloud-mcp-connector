@@ -81,9 +81,17 @@ Neue IDs setzen die bestehende Systematik fort.
 
 | Was | Warum |
 |-----|-------|
-| files_move / notes_update | Eigene Schreib-Features mit eigener Security-Phase; PII wartet (Owner 12.12.) |
+| files_move / notes_update | Owner-Entscheid 22.12.2026: wird als Phase 43 gebaut, eigene Security-Abnahme bleibt |
 | Forum-Post 0.10.1 | Dauerregel: Forum-Posts gebuendelt, der Owner postet |
 | ghcr-Testimage fuer #59 | Nur auf Wunsch des Melders (braucht Versionssprung wegen image-tag==version-Test) |
+
+### Die zwei zugesagten Schreibwerkzeuge, Phase 43 (MEAS, NUPD, FMOV)
+
+- [ ] **MEAS-01**: Vor jeder Zeile Produktcode ist gemessen und als Spike-Doku mit Rohmessungen belegt, ob die Notes-REST-API v1 einen ETag liefert und `If-Match` auf `PUT /notes/{id}` auswertet, und ob Files-DAV auf `MOVE` mit `If-Match` dieselben Antworten gibt wie CalDAV (gemessen ist bisher nur CalDAV, `docs/spike-tasks.md`). Faellt eine der beiden Messungen aus, wird die betroffene Zusage dem Melder gegenueber korrigiert statt umgebaut.
+- [ ] **NUPD-01**: Mit `NC_MCP_NOTES_UPDATE` an kann `notes_update` eine vorhandene Notiz aendern, nur mit genau einem starken ETag, mit Abweisung des Falls "gleiche Sekunde" wie bei `files_update`; mit dem Schalter aus ist die Werkzeugliste byte-gleich zu 0.10.1 (Schema-Vergleich). Per Vorgabe aus.
+- [ ] **NUPD-02**: Das Versprechen in `nextcloud/clients/notes.py`, es gebe absichtlich keine Update- und keine Delete-Funktion (TOOL-09, T-01-41), ist ersetzt statt ueberschrieben: der neue Wortlaut nennt, was jetzt gilt und was weiterhin nicht geht (kein Loeschen), das Bedrohungsmodell traegt den neuen Eintrag samt Gegenmassnahme, und `notes_read` liefert den ETag aus, ohne dass ein Inhaltsfeld in den Audit-Eintrag geraet.
+- [ ] **FMOV-01**: Mit `NC_MCP_FILES_MOVE` an verschiebt `files_move` eine Datei nur, wenn sie seit dem Lesen unveraendert ist, der Zielordner vorhanden und schreibbar ist und das Ziel frei ist (`Overwrite: F`, nur 201 gilt als Erfolg, 204 wird laut gemeldet). Vorbild ist `tasks.move_todo`. Per Vorgabe aus.
+- [ ] **FMOV-02**: Veraltete Quelle, belegtes Ziel, getaggte Quelle und getaggtes Ziel bekommen dieselbe Konfliktmeldung, damit die Antwort kein Existenz-Orakel wird; die dritte Ausnahme im Vertragstor `tests/contract/test_no_destructive_calls.py` traegt eine schriftliche Begruendung; bei nicht pruefbarer Sicht wird fail-closed ohne jeden Request abgebrochen.
 
 ## Traceability
 
@@ -113,3 +121,8 @@ Neue IDs setzen die bestehende Systematik fort.
 | FIXL-04 | Phase 42 | Complete (42-01, 16.12.2026) |
 
 Abdeckung: 22/22 v1.10-Requirements genau einer Phase zugeordnet, keine Waisen, keine Doppelungen (ATTH/TESTH am 16.12.2026 aus dem Befunde-Eingang ergaenzt; REL-04 und FIXL-01 bis FIXL-04 am 16.12.2026 bei der Planung der Phase 42 nach Owner-Entscheid "volle Liste" ergänzt).
+| MEAS-01 | Phase 43 | Pending |
+| NUPD-01 | Phase 43 | Pending |
+| NUPD-02 | Phase 43 | Pending |
+| FMOV-01 | Phase 43 | Pending |
+| FMOV-02 | Phase 43 | Pending |

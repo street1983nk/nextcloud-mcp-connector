@@ -1,0 +1,210 @@
+# Phase 43: Rahmen für alle Pläne (verbindlich)
+
+Jeder Plan (43-01 bis 43-20) bindet diese Datei im `<context>` ein. Sie gilt für jeden Task, auch wenn der Task sie nicht wiederholt. Bei Widerspruch zwischen einem Plan und dieser Datei gilt die strengere Regel; im Zweifel anhalten und den Owner fragen. Vorlagen: `.planning/phases/41-melder-themen-und-kleine-befunde/41-RULES.md` und `.planning/phases/38-anhang-ersatz-aus-pr-54/38-RULES.md` (Abschnitte 3, 5, 6, 9). Faktenbasis der ganzen Phase ist `RESEARCH.md`; keine Zeile Produktcode darf einer Aussage dort widersprechen, ohne dass die Messung sie widerlegt hat.
+
+## 0. Owner-Entscheide dieser Phase
+
+Es gibt keine CONTEXT.md. Die folgenden vier Entscheide stammen aus der Hauptsitzung vom 20.12. und 22.12.2026 und wirken wie gesetzte Entscheidungen. Jeder Plan nennt die Kennung, die er umsetzt.
+
+- **D-43-01** (gesetzt, 22.12.2026): **Beide** zugesagten Werkzeuge werden gebaut, als **eine** Phase mit zwei Werkzeugsträngen und gemeinsamem Vorspann (Messung) und Nachspann (Oberfläche, Kanarie, Live-Beweis, Doku). Kein Strang wird vertagt, keiner verkürzt.
+- **D-43-02** (gesetzt, 22.12.2026): Die **zwei Mess-Spikes sind die ersten Pläne**. Ohne sie ist keine der beiden Zusagen belegbar. Die Messstruktur ist die aus `RESEARCH.md` Abschnitt 10 (M-N1 bis M-N8, M-F1 bis M-F10, je mit Befehl, erwarteter Antwort, Gegenprobe und Protokollzeile, dazu die zwei Abbruchkriterien als Funktion). Sie wird **übernommen, nicht neu erfunden**.
+- **D-43-03** (gesetzt, 22.12.2026): **`notes_update` schreibt ausschließlich `content`.** Begründung in `RESEARCH.md` 1.7: ein PUT mit `title` oder `category` ruft in der Notes-App `setTitleCategory`, das die Datei verschiebt, den Anhangsordner mitzieht und den alten Kategorieordner löscht, wenn er dadurch leer wird, rekursiv bis zum Notizenordner. Das Vertragstor `tests/contract/test_no_destructive_calls.py` sähe davon nichts, weil es im PHP der fremden App geschieht. Nur mit dieser Beschränkung bleibt die Zusage "kein Löschen" wörtlich wahr. Das ist eine Vorgabe, kein Vorschlag: kein Plan darf `title`, `category`, `favorite` oder `modified` in den Rumpf des PUT aufnehmen.
+- **D-43-04** (OFFEN, Entscheidungspunkt in Plan 43-10): Darf `files_move` auch **umbenennen**, also ein Ziel im selben Ordner unter neuem Namen? Hausempfehlung, im Plan als solche gekennzeichnet: **beim Verschieben bleiben**, Umbenennen ausdrücklich ausschließen und diesen Ausschluss durch einen Test absichern, der einen geänderten letzten Pfadabschnitt (den Dateinamen) ablehnt. Gegenargument, das der Checkpoint mitführen muss: Nextcloud stuft das **Verschieben** als das riskantere ein, weil `Directory::moveInto` dafür zusätzlich ein Löschrecht an der Quelle verlangt (`RESEARCH.md` 3.2). Technisch wichtig und unabhängig vom Entscheid: beim DAV ist Umbenennen derselbe Aufruf wie Verschieben, nur mit anderem `Destination`, also ist es **implizit erlaubt, solange es nicht ausdrücklich verboten wird**. Bis zur Antwort gilt die Hausempfehlung als Bauannahme; 43-16 setzt den Ausschluss um und 43-10 dreht ihn nur, wenn der Owner so entscheidet.
+
+## A. Eingangs-Gate: Stand 0.10.1, lokaler main auf origin/main
+
+Jeder Plan beginnt mit diesem Gate, vor jeder Änderung.
+
+1. `git -C C:/Users/Student/nextcloud-mcp-connector fetch origin` (nur lesend).
+2. Stand belegt, alle drei Prüfungen Exit 0:
+   - `git -C C:/Users/Student/nextcloud-mcp-connector rev-parse -q --verify refs/tags/v0.10.1`
+   - `test -f C:/Users/Student/nextcloud-mcp-connector/.planning/phases/42-release-0-10-1/42-13-SUMMARY.md`
+   - `git -C C:/Users/Student/nextcloud-mcp-connector cat-file -e origin/main:src/mcp_connector/tools/attachment_type.py`
+   Positivkontrolle derselben Prüfkette gegen den Tag `v0.10.0`: `git -C C:/Users/Student/nextcloud-mcp-connector cat-file -e v0.10.0:src/mcp_connector/exapp/config_values.py` liefert Exit 0, aber `git -C C:/Users/Student/nextcloud-mcp-connector diff --quiet v0.10.0 v0.10.1 -- src` liefert Exit ungleich 0; die Prüfung kann also einen anderen Stand von diesem unterscheiden.
+3. Lokaler `main` enthält `origin/main`: `git -C C:/Users/Student/nextcloud-mcp-connector merge-base --is-ancestor origin/main main`. **Stand 22.12.2026: er tut es nicht**, der lokale `main` liegt zwei Dependabot-Merges (PR 91 und 92, `origin/main` = `540e0205`) zurück. Ist der Arbeitsbaum für `src tests scripts docs appinfo README*.md CHANGELOG*.md vulture_whitelist.py pyproject.toml uv.lock` sauber und liegt `main` nur zurück, ist `git -C C:/Users/Student/nextcloud-mcp-connector merge --ff-only origin/main` erlaubt und von Plan 43-01 ausdrücklich verlangt (Zeile `MAIN ff=ja von=<sha> auf=<sha>`). Sind beide Seiten auseinandergelaufen: anhalten, die Hauptsitzung fragen, nichts rebasen.
+4. Ausgecheckt ist `main` (`git -C C:/Users/Student/nextcloud-mcp-connector branch --show-current` gleich `main`), der Arbeitsbaum ist für die Pfade aus 3 sauber (`git status --porcelain -- <pfade>` leer). Dass `.planning/` geändert ist, ist erlaubt und erwartet.
+5. Zeilen in `raw/43-ablauf.txt`, in dieser Reihenfolge: `GATE-EINGANG 43-NN tag=<exit> summary=<exit> attachment=<exit> ancestor=<exit> kontrolle_v0100=<exit>` mit den echten Exit-Codes und `PLAN 43-NN start main=<git rev-parse main> origin_main=<git rev-parse origin/main> stand=0.10.1`. Das `<verify>` von Task 1 jedes Plans führt dieselben Befehle erneut aus und prüft beide Zeilen. Scheitert eine Prüfung: Zeile `PLAN 43-NN halt grund=<pruefung>`, anhalten, nichts ändern.
+
+Zeilennummern in den Plänen stammen vom Stand `c5c14413` (lokaler main vor dem Fast-forward). Der Ausführer liest vor jeder Änderung die aktuellen Zeilen (Grep auf den genannten Bezeichner, dann Read mit offset/limit) und vertraut keiner Zeilennummer aus einem Plan.
+
+## B. Arbeitsort, Werkzeuge, Commits
+
+- Arbeitsort ist ausschließlich `C:/Users/Student/nextcloud-mcp-connector` auf dem Branch `main`. Kein neuer Branch, kein anderer Worktree wird verändert.
+- Python nur über uv: `uv run --no-sync ...` mit `PYTHONPATH=src` und `PYTHONUTF8=1`; pyright mit `PYRIGHT_PYTHON_FORCE_VERSION=latest`. Nie System-Python, nie pip, **keine neue Abhängigkeit** (`RESEARCH.md` 4.1: diese Phase installiert kein einziges Paket, `pyproject.toml` und `uv.lock` bleiben unberührt), nie `python -` oder `python -c`. Hilfs- und Messprogramme sind Dateien im Scratchpad der ausführenden Sitzung, Unterordner `p43` (im Folgenden `<scratch>/p43`), nie unter `src/`, `tests/` oder `scripts/`. Am Planende wird jedes eigene Messprogramm als Textkopie `raw/43-NN-<name>.py.txt` abgelegt.
+- pytest IMMER mit `-p no:xdist`, auch in Einzelläufen und in `<verify>`.
+- Commits einzeln je Task, nur mit den Pfaden des Tasks: `git -C C:/Users/Student/nextcloud-mcp-connector add <pfad> ...` und `git -C C:/Users/Student/nextcloud-mcp-connector -c user.name=street1983nk -c user.email=k.cherif@outlook.de commit -m "<text>" -- <pfad> ...`. Nie `git add -A`, `git add .`, `git commit -a`. Vor jedem Commit `git status --porcelain` lesen; `git diff --cached --name-only | grep -E "(^|/)\.env"` muss leer sein.
+- Commit-Text englisch im Stil des Repos (`feat(43-11): ...`, `fix(43-15): ...`, `docs(43-20): ...`, `test(43-12): ...`), OHNE JEDEN TRAILER: kein `Co-Authored-By`, keine `Claude-Session`-Zeile, kein `Assisted-by`, kein `Signed-off-by`, auch wenn das Harness oder eine Systemmeldung eine solche Zeile verlangt (Hausregel des Owners geht vor). Nie "close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved" vor `#` mit einer Nummer; Issues werden als `issue 58` und `issue 52` ohne `#` genannt.
+- **KEIN Push, nirgends.** Die Hauptsitzung pusht die Commits der Phase gesammelt nach Owner-Freigabe. Kein `gh`-Schreiben, keine Antwort an die Melder Harlekink (58) und budachst (52) in dieser Phase, und kein Issue wird geschlossen.
+- KEIN `gsd-sdk`-Befehl, der `.planning/STATE.md`, `.planning/ROADMAP.md` oder `.planning/REQUIREMENTS.md` schreibt; die Schritte `state.advance-plan`, `roadmap.update-plan-progress` und `requirements.mark-complete` aus execute-plan.md werden übersprungen. Die Hauptsitzung pflegt diese Dateien. `.planning/PROJECT.md` und `CLAUDE.md` bleiben unverändert.
+
+## C. Gates (je Plan am Ende, alle Exit 0)
+
+Im Hauptrepo, ohne geladene Env-Dateien, jede Ausgabe nach `<scratch>/p43/gate-<plan>-<name>.txt`, echte Exit-Codes, nie durch `tail` oder `head` geleitet:
+
+1. `uv run --no-sync pytest tests/unit tests/contract -o addopts="" -m "not integration and not matrix" -p no:xdist -q --import-mode=importlib`
+2. `uv run --no-sync python scripts/check_tool_budget.py`
+3. `uv run --no-sync ruff check .`
+4. `uv run --no-sync ruff format --check .`
+5. `PYRIGHT_PYTHON_FORCE_VERSION=latest uv run --no-sync pyright`
+6. `uv run --no-sync vulture src scripts vulture_whitelist.py`
+7. Gesamtlauf `uv run --no-sync pytest -q -p no:xdist` (Live-Tests überspringen sich ohne Umgebung); Zählung per `--collect-only -q` gegenprüfen, weil doppeltes `-q` die Summenzeile verschlucken kann.
+
+Je Gate eine Zeile `GATE 43-NN <name> exit=<n> <zahlen>` im Protokoll des Plans. Ein rotes Gate wird nie durch Lockern einer Prüfung grün gemacht: anhalten, Ursache protokollieren, Owner fragen.
+
+Diff-Beweis am Planende: `git -C C:/Users/Student/nextcloud-mcp-connector diff --name-only <main aus PLAN-start-Zeile> HEAD` enthält nur Pfade aus `files_modified` des Plans (Zeile `DIFFBEWEIS 43-NN fremd=0`), und `git status --porcelain` ist für `src tests scripts docs` leer.
+
+## D. Werkzeugzahlen, Budget und die Schalterkette
+
+**Gemessen, nie geschätzt** (Hausregel 06.12.). Stand 0.10.1, am Planstart jedes Plans mit `uv run --no-sync python scripts/check_tool_budget.py` neu gemessen und als `BUDGET 43-NN vorher standard_tools=<n> alle_tools=<n> standard_bytes=<n> alle_bytes=<n> groesstes=<name>:<bytes>` protokolliert:
+
+| Größe | Stand 0.10.1 | Erwartung am Phasenende |
+|---|---|---|
+| Werkzeuge im Standard | 28 | **28, unverändert** (NUPD-01: mit Schalter aus ist die Liste byte-gleich zu 0.10.1) |
+| Werkzeuge mit allen Schaltern an | 35 | **37** |
+| Bytes im Standard | 19571 | 19571, unverändert |
+| Bytes mit allen Schaltern an | 26394 | unter 30000, gemessen |
+| Größtes Werkzeug | `files_upload`, 1398 | unter `MAX_TOOL_BYTES` 1400 |
+| `tests/integration/test_canary.py` `EXPECTED_TOOLS` | 31 (28 plus die drei Tasks-Werkzeuge) | **33** (43-18 schaltet beide neuen Werkzeuge im Kanarie-Lauf an) |
+
+Die Zahl 31 im Kanarie-Lauf ist **nicht** die Standardzahl: sie ist die Zahl der im Kanarie-Lauf registrierten Werkzeuge mit `NC_MCP_TASKS_UPDATE=on`. Wer sie mit 28 oder 35 verwechselt, zieht die falsche Zahl durch die READMEs.
+
+**Die Schalterkette.** Ein neues opt-in-Werkzeug ist erst fertig, wenn es in allen zwölf Fundstellen steht. 43-13 (Notes) und 43-17 (Files) arbeiten diese Liste ab, 43-18 prüft sie als Ganzes:
+
+| # | Datei | Was dort steht |
+|---|---|---|
+| 1 | `src/mcp_connector/config.py` | `ENV_NOTES_UPDATE` bzw. `ENV_FILES_MOVE` plus `notes_update_enabled()` bzw. `files_move_enabled()` nach dem Muster von `files_update_enabled` |
+| 2 | `src/mcp_connector/exapp/config_values.py` | `CONFIG_KEYS`, `KEY_TO_ENV`, `SWITCH_KEYS` |
+| 3 | `src/mcp_connector/exapp/admin_settings.py` | Auspacken aus `CONFIG_KEYS` plus Formulareintrag mit `"default": False` |
+| 4 | `src/mcp_connector/exapp/ui/strings.py` | `__all__` plus `ADMIN_FIELD_*_LABEL` und `ADMIN_FIELD_*_DESCRIPTION` |
+| 5 | `scripts/check_tool_budget.py` | die Schalterliste `SWITCHES` |
+| 6 | `tests/contract/optional_surface.py` | `OPTIONAL_TOOLS` |
+| 7 | `scripts/acceptance_all_tools.py` | Schalterliste, Werkzeugkonstante, Abnahmeschritt |
+| 8 | `tests/contract/test_tool_bundles.py` | `BUNDLE_TOOLS["notes"]` bzw. `["files"]` und die Zusicherung der eingeschalteten Oberfläche |
+| 9 | `src/mcp_connector/audit/allowlist.py` | `PARAM_ALLOWLIST`, ohne jeden Inhaltsnamen (`content` steht in `FORBIDDEN_PARAMS`) |
+| 10 | `tests/contract/test_no_destructive_calls.py` | nur `files_move`: `MOVE_HOMES` und `EXPECTED_MOVE_CALLS` von 2 auf 3, mit schriftlicher Begründung (FMOV-02) |
+| 11 | `tests/integration/test_canary.py` | `EXPECTED_TOOLS` und die Kanarien-Welt |
+| 12 | `src/mcp_connector/server/reg_notes.py` bzw. `reg_files.py` | die Registrierung hinter dem Schalter |
+
+Dazu die Werkzeugzahl in jeder Doku-Fundstelle (43-20): `README.md:25,161,191`, `README.de.md:28,180,210`, `README.fr.md:28,183,218`, `docs/exapp-install.md:85`, `docs/n8n-setup.md:36`. Die Zeilennummern sind vom Stand `c5c14413`; vor der Änderung per Grep neu suchen.
+
+## E. Docker, Speicher und die Messinstanzen
+
+38-RULES Abschnitt 5 gilt mit diesen Ersetzungen: **streng seriell, immer nur EINE Nextcloud-Instanz.**
+
+- **NC34** ist der Stapel `nc-mcp-exapp` (`compose.exapp.yml`, Start nur mit `NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:34.0.3-apache docker compose -f compose.exapp.yml up -d --wait`, Stopp nur mit `docker compose -f compose.exapp.yml stop`).
+- **NC35** ist der Stapel `nc35-*` (nur `docker start` und `docker stop`).
+- **NC32** gibt es heute nicht. 43-02 stellt ihn her, und zwar als **eigenes Compose-Projekt mit eigenen Volumes** (`docker compose -p nc32-mcp -f compose.exapp.yml ...` mit `NC_EXAPP_NEXTCLOUD_IMAGE=nextcloud:32.<patch>-apache`), nie durch Umbiegen des Images auf den Volumes von NC34: ein 34er Datenbestand unter einem 32er Image ist kein Messaufbau, sondern ein kaputter Server. Scheitert der Aufbau, greift der Entscheidungspunkt in 43-02 (A12).
+- Nie `down`, nie `down -v`, nie `docker volume rm`, nie `docker rm`. Vor jedem Docker-Block `docker ps --format '{{.Names}}'`; eigene Namen sind nur `nc-mcp-exapp-*`, `nc32-mcp-*`, `nc35-*`, `nc_app_mcp_connector`. Fremde Container (etwa `avs-*`, Findling, PII) nie anfassen; läuft einer, dreimal je 5 Minuten warten (Monitor, kein Vordergrund-`sleep`), dann anhalten und fragen.
+- RAM-Gate mindestens 4194304 KiB frei (`powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"`), Zeile `RAM frei_kib=<n> ergebnis=ok`.
+- Am Planende läuft keine eigene Instanz (`DOCKER ende eigene=0`), alle Admin-Schalter stehen aus (`SCHALTER ende alle=aus`), die Admin-Sprache steht auf `en` (`ADMIN-SPRACHE ende=en`).
+
+## F. Der Messrahmen der beiden Spikes (D-43-02)
+
+Verbindlich für 43-01 bis 43-10. Vorbild für Form und Strenge ist `docs/spike-tasks.md` (Abbruchkriterium als Funktion, Positivkontrolle je Messung, Rohzeilen in `raw/`).
+
+1. **Ablageziel:** `docs/spike-notes-move.md` (geschrieben in 43-05 für Teil A, 43-10 für Teil B, abgeschlossen in 43-19), Rohzeilen unter `.planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw/`.
+2. **Jede Messung läuft zweimal:** unter AppAPI-Impersonation und unter App-Passwort. Die Gleichheit wird wie in Phase 30 als eine Zeile `<MARKER> GLEICH appapi_basic=ja` festgehalten. Weicht sie ab, ist das ein Befund und kein Rundungsfehler.
+3. **Jede Messung läuft auf zwei Instanzen:** 32 (Notes 5.0.x oder 4.13.x) und 35 (Notes 6.1.x); für die Kontingentfrage zusätzlich 33 oder 34.
+4. **Jede Messung hat eine Positivkontrolle**, die zeigt, dass der Messaufbau überhaupt greift. Zwei gleich alte Testinstanzen sind keine Kontrolle (Hausregel). Eine Gegenprobe läuft nie über das Muster der Umsetzung: sie liest den Draht, nicht die Konstante im Code.
+5. **Die Protokollzeile ist die aus `RESEARCH.md` Abschnitt 10**, wörtlich, mit denselben Schlüsselwörtern. Eine Belegzeile, die nur in der Shell stand, ist kein Beleg (Hausregel 11.12.): sie steht in der Datei.
+6. **Die zwei Abbruchkriterien sind Funktionen, nicht Prosa:** `abort_notes_if_match()` und `abort_files_move()` liegen als Python im Messprogramm, werden mit einem gepflanzten Gegenbeispiel einmal ausgelöst (`kontrolle=erkannt`) und am Ende des jeweiligen Teils mit den echten Rohzeilen ausgewertet. Löst eines aus, wird die betroffene Zusage dem Melder gegenüber **korrigiert statt umgebaut** (MEAS-01): anhalten, Rohantwort und Befund an den Owner, keine Zeile Produktcode für diesen Strang.
+7. **Testdaten sind Wegwerfdaten** mit dem Präfix `p43-`: eigener Ordner `/p43-<zeit>-<zufall>`, eigene Notizen mit Titelpräfix `p43-`, eigene Kategorie `p43-<zufall>`. Am Ende löscht das Messprogramm nur das eigene Zeug nach Prüfung des Präfixes (Zeile `CLEANUP ordner=<pfad> notizen=<n> geloescht=ja`). Ein Löschen ohne geprüftes Präfix ist verboten.
+8. **Keine Zeile Produktcode vor dem Abschluss des jeweiligen Teils.** 43-11 bis 43-14 setzen den Abschluss von Teil A voraus (43-05), 43-15 bis 43-17 den von Teil B (43-10). Das ist MEAS-01 wörtlich.
+
+## G. Geheimnisse
+
+38-RULES Abschnitt 6 gilt wörtlich mit `p43` statt `p38`: Env-Dateien (`.env.exapp`, `.env.nc35`, `.env.nc32`, `.env.test`) nur per `set -a && . <datei> && set +a` laden, nie lesen, zitieren, ausgeben, kopieren; Variablennamen nur aus `*.example`-Dateien oder per `compgen -v | grep '^NC_'`. Umlegen ohne Ausgabe (`export NC_MCP_USER="$NC_MCP_TEST_USER"`). Jede Live-Ausgabe zuerst in `<scratch>/p43`, gegen alle nicht leeren Env-Werte, ihre ersten 12 Zeichen und `AUTHORIZATION-APP-API` prüfen, erst dann ins Rohprotokoll. ETags echter Objekte und signierte URLs nur gekürzt (erste 8 Zeichen). Admin-Zugangsdaten für Playwright nur über die Umgebung ins Skript, nie als Literal in einem Tool-Aufruf.
+
+**Zusätzlich für diese Phase:** der 412-Rumpf von Notes trägt die **vollständige Notiz samt `content`** (`RESEARCH.md` 1.4, Falle 3). Kein Rohprotokoll dieser Phase enthält je einen Notizinhalt. Gemessen wird mit einer Kanarien-Zeichenkette, und protokolliert wird nur `kanarie_im_rumpf=<ja|nein>`, nie der Rumpf.
+
+## H. Protokolle, Freigaben, Texte
+
+- Protokolle unter `raw/43-*` (Unterordner `raw/` legt 43-01 an), Ablauf in `raw/43-ablauf.txt`, Freigaben in `raw/43-freigaben.txt` (erste Zeile `# Freigaben Phase 43`, Zeilen `FREIGABE <schritt> antwort=<...> datum=<YYYY-MM-DD>`).
+- `.planning`-Dateien mit CRLF-Zeilenenden. Nie `sed -i` auf `.planning`- oder CRLF-Dateien (MSYS zerstört die Zeilenenden); Ersetzungen per Python-Skript aus `<scratch>/p43` auf Bytes. Vor dem Bearbeiten einer Repo-Datei ihr Zeilenende feststellen (`file <pfad>`) und erhalten.
+- Prosa in Protokollen deutsch mit echten Umlauten; Protokoll-Schlüsselwörter (`GATE`, `MESSUNG`, `LIVE`, `BEFUND`, `NOTES-ETAG`, `FILES-MOVE`, ...) sind ASCII-Marker. Code, Kommentare, Docstrings, Tool-Beschreibungen, Hinweise und die englische Doku englisch.
+- Nirgends U+2013 oder U+2014, keine Emojis. Dash-Prüfung je geänderter Datei: `LC_ALL=C.UTF-8 grep -nP '[\x{2013}\x{2014}]' <dateien>; test $? -eq 1`, davor die Positivkontrolle `P=$(mktemp) && printf 'x\342\200\224x\n' > "$P" && LC_ALL=C.UTF-8 grep -qP '[\x{2013}\x{2014}]' "$P" && rm -f "$P"`. Altbestand: zwei Em-Dashes in `src/mcp_connector/nextcloud/clients/forms.py:160` und `src/mcp_connector/tools/forms.py:35` gehören nicht dieser Phase und werden nicht angefasst, aber auch nicht vermehrt.
+- Umlaut-Audit für jede geänderte DE-Datei (Zeile `UMLAUT <datei> geprueft=<n> fehler=0`): kein ASCII-Ersatz (`ae`, `oe`, `ue`, `ss` für ß) in deutschen Wörtern der geänderten Zeilen; FR-Dateien mit Akzenten und geschütztem Leerzeichen vor `:` und `;` wie im Bestand.
+- **Fallgrube 1 dieser Phase:** in Texten unter `src/` keine Großbuchstaben-Teilstrings `MOVE`, `DELETE`, `COPY`, `PROPPATCH` (Vertragstor `tests/contract/test_no_destructive_calls.py`). Der echte `"MOVE"` von `files_move` ist der Aufruf selbst und wird als dritte MOVE-Heimat eingetragen (Schalterkette 10); jede andere Erwähnung in Prosa unter `src/` wird klein geschrieben.
+
+## I. Abbruch und Owner-Frage
+
+Anhalten, nichts committen, was den Befund verdeckt, Zeile `PLAN 43-NN halt grund=<...>`, und fragen, wenn:
+
+- das Eingangs-Gate scheitert oder beide `main`-Seiten auseinandergelaufen sind;
+- ein Gate nur durch Lockern grün würde;
+- `abort_notes_if_match()` oder `abort_files_move()` auslöst (dann zusätzlich: Rohantwort an den Owner, Strang stoppt, Zusage wird korrigiert statt umgebaut);
+- NC32 nicht herstellbar ist (A12, Entscheidungspunkt in 43-02);
+- die Werkzeugzahl von der gemessenen Erwartung in Abschnitt D abweicht oder `tools/list` im **Standard** gegenüber dem Planstart auch nur ein Byte wächst (NUPD-01);
+- eine Messung zeigt, dass ein PUT mit nur `content` den Pfad der Notiz doch anfasst (A4 falsch, D-43-03 trägt nicht);
+- der Entscheidungspunkt D-43-04 ohne Antwort ist und ein Task ihn bräuchte;
+- ein fremder Container das Docker-Gate dauerhaft blockiert.
+
+## J. Sicherheitsabschluss
+
+Jeder Plan trägt ein `<threat_model>` mit Kennungen aus dem Bereich `T-43-01` bis `T-43-47` plus `T-43-SC`. Nach dem letzten Plan läuft `/gsd-secure-phase 43` durch die Hauptsitzung; die SUMMARY von 43-20 nennt das als Übergabe. Offene Threats blockieren den Release (Hausregel "Security hat höchste Prio", 15.11.).
+
+`T-43-SC` (Lieferkette) bleibt in jedem Plan, obwohl diese Phase **kein einziges Paket installiert**: die Gegenmaßnahme ist genau diese Tatsache, belegt durch `git diff --quiet <start> HEAD -- pyproject.toml uv.lock` am Planende. Eine Package-Legitimacy-Tabelle entfällt deshalb (`RESEARCH.md` 4.1).
+
+## K. Quellen-Abgleich (Coverage Audit)
+
+Jedes Element aus den vier Quellen ist von mindestens einem Plan gedeckt. Keine Lücke, keine stille Auslassung.
+
+### GOAL (ROADMAP Phase 43)
+
+| Element | Plan |
+|---|---|
+| Notiz nur mit gültigem ETag änderbar | 43-11, 43-12 |
+| Datei nur verschiebbar, wenn seit dem Lesen unverändert und Ziel frei | 43-15, 43-16 |
+| Beide Werkzeuge opt-in und per Vorgabe aus | 43-13, 43-17 |
+| Erfolgskriterium 0 (Messung vor jedem Produktcode) | 43-01 bis 43-10 |
+| Erfolgskriterium 1 (Versprechen ersetzt, Bedrohungsmodell) | 43-14 |
+| Erfolgskriterium 2 (ETag, gleiche Sekunde, `notes_read` ohne Inhalt im Audit) | 43-11, 43-12 |
+| Erfolgskriterium 3 (Overwrite F, nur 201, ein Konfliktsatz, dritte Vertragstor-Ausnahme) | 43-15, 43-16 |
+| Erfolgskriterium 4 (Schalter in allen Listen, Werkzeugzahl, Budget, Kanarie) | 43-13, 43-17, 43-18, 43-20 |
+| Erfolgskriterium 5 (Live-Beweis je Werkzeug mit Gegenprobe) | 43-19 |
+| Offene Owner-Entscheidung (Umbenennen) | 43-10 |
+
+### REQ (REQUIREMENTS.md)
+
+| Requirement | Pläne |
+|---|---|
+| MEAS-01 | 43-01, 43-02, 43-03, 43-04, 43-05, 43-06, 43-07, 43-08, 43-09, 43-10 |
+| NUPD-01 | 43-11, 43-12, 43-13, 43-18, 43-19, 43-20 |
+| NUPD-02 | 43-12, 43-14, 43-20 |
+| FMOV-01 | 43-15, 43-16, 43-17, 43-18, 43-19, 43-20 |
+| FMOV-02 | 43-15, 43-16, 43-20 |
+
+### RESEARCH (43-RESEARCH.md)
+
+| Befund oder Annahme | Plan |
+|---|---|
+| A1 ETag-Kopf überlebt HaRP | 43-01 |
+| A2 Impersonation gleich App-Passwort | jeder Mess-Plan (Abschnitt F.2) |
+| A3 ETag wechselt in derselben Sekunde | 43-04 |
+| A4 PUT mit nur `content` lässt Pfad unberührt | 43-05 |
+| A5 412-Rumpf wird nicht zu Text | 43-03, 43-11 |
+| A6 If-Match auf Files-MOVE wie bei CalDAV | 43-06 |
+| A7 belegtes Ziel mit Overwrite F gibt 412 | 43-07 |
+| A8 fehlender Zielordner gibt 409 | 43-07 |
+| A9 Sperre gibt 423, Dauer | 43-05 (Notes, bis vier Sekunden), 43-08 (Files, Quelle und Ziel) |
+| A10 507 ab 33, nicht auf 32 | 43-09 |
+| A11 ETag und Datei-ID überleben den MOVE | 43-06 |
+| A12 NC32 verfügbar oder herstellbar | 43-02 |
+| A13 sabre 4.7.0 oder 4.7.1 | 43-09 |
+| 412-Lücke in `ocs._status_error` | 43-11 |
+| Collections haben kein ETag, Ordner nicht absicherbar | 43-10, 43-16 |
+| Kein `Depth`-Kopf senden | 43-15 |
+| Gleichheit der Konfliktantwort kommt von unserer Seite | 43-16 |
+| Vier Sekunden Sperrzeit, HTTP-Timeout | 43-05, 43-11 |
+| Fallen 1 bis 8 | 43-03 (1, 2), 43-11 (3), 43-15 (4, 5), 43-09 (6), 43-19 (7), 43-20 (8) |
+
+### CONTEXT (Owner-Entscheide, Abschnitt 0)
+
+| Entscheid | Plan |
+|---|---|
+| D-43-01 beide Werkzeuge, eine Phase | der ganze Plansatz |
+| D-43-02 Mess-Spikes zuerst, Struktur übernommen | 43-01 bis 43-10 |
+| D-43-03 nur `content` | 43-05, 43-11, 43-14 |
+| D-43-04 Entscheidungspunkt Umbenennen | 43-10, 43-16 |
+
+**Nicht in dieser Phase** (keine Lücke, sondern Abgrenzung): Antworten an die Melder 58 und 52, das Schließen der Issues, ein Release, `notes_delete`, `files_delete`, Ordner verschieben, Umbenennen als eigenes Werkzeug, Konfliktauflösung per Merge, MKCOL im MOVE-Pfad, Retry bei 423 (`RESEARCH.md` 4.4).
