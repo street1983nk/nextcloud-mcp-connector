@@ -6,3 +6,6 @@ FREIGABE env-dateien antwort=messprogramm-liest-env-datei-selbst-ueber-parameter
 FREIGABE main-divergenz antwort=rebase-nachtraeglich-gebilligt-nicht-vorab-freigegeben datum=2026-12-22 beleg=range-diff-vier-commits-gleich-planungsdateien-ohne-unterschied-nichts-gepusht
 FREIGABE main-divergenz antwort=rebase datum=2026-12-22 art=nachtraeglich-gebilligt berichtigt=form-der-zeile-darueber-inhalt-unveraendert
 FREIGABE env-dateien antwort=weg-1-messprogramm-liest-env-datei-selbst-pfad-fest-je-instanz datum=2026-12-22 umfang=nur-messrahmen-nur-vier-test-env-dateien-kein-wert-verlaesst-den-prozess ersetzt=die-env-zeile-darueber hinweis=nutzt-eine-im-hook-benannte-luecke-owner-entscheid-in-kenntnis-davon
+FREIGABE positivliste antwort=ja-regeltext-zu-D-43-07-d-und-abschnitt-G-eintragen datum=2026-12-22 beleg=commit-50c874b6 anlass=owner-frage-ist-die-ausnahme-der-beste-weg-aufwand-egal
+FREIGABE erster-env-lauf antwort=ja-m-n1-instanz-nc35 datum=2026-12-22 fassung=sha256-9734b120 bedingungen=review-4-genau-diese-datei-ausgabe-in-datei-abbruch-nie-lockern ergebnis=exit-0-kein-abbruch
+FREIGABE vertretung antwort=owner-abwesend-hauptsitzung-entscheidet-fachliches-im-sinn-des-besten-werkzeugs datum=2026-12-22 grenzen=kein-push-keine-aussenaeusserung-kein-force art=auslegung-der-hauptsitzung-vom-owner-nicht-im-wortlaut-bestaetigt
