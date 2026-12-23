@@ -1,0 +1,200 @@
+#!/usr/bin/env bash
+# Plan 43-02, task 1: bring up the Nextcloud 32 measuring instance once and prepare it.
+#
+# Usage: bash nc32.sh        (no argument, from anywhere)
+#
+# It runs `docker compose up` for compose.nc32.yml exactly once and refuses if one of the
+# containers exists already. It never runs down, rm or prune. Every step has a time limit and
+# prints one line: NC32 schritt=<name> ergebnis=<ok|fehler|timeout> dauer_s=<n>. The first step
+# that is not ok ends the script; nothing is taken back.
+#
+# Secrets: the shared key of HaRP, two account passwords and two app passwords are made here,
+# live in variables of this process and are never printed. They reach occ and curl over
+# standard input only, so they are in no argument list. The two app passwords end up in the
+# connection file of the instance, which this script writes itself under one fixed name.
+set -eu
+set -o pipefail
+
+REPO="C:/Users/Student/nextcloud-mcp-connector"
+HIER="$(cd "$(dirname "$0")" && pwd)"
+COMPOSE="compose.nc32.yml"
+NC="nc32-mcp-nc"
+ADRESSE="http://127.0.0.1:8083"
+KONTO_A="spike30a"
+KONTO_B="spike30b"
+ENV_DATEI="${REPO}/.env.nc32"
+
+cd "$REPO"
+
+occ() {
+  MSYS_NO_PATHCONV=1 timeout "${GRENZE:-120}" docker exec -u www-data "$NC" php occ "$@"
+}
+
+# The password travels on standard input: an exported variable of the host never reaches the
+# process docker exec starts, and an argument would show in the process list.
+occ_pw() {
+  local passwort="$1"
+  shift
+  printf '%s' "$passwort" |
+    MSYS_NO_PATHCONV=1 timeout "${GRENZE:-120}" docker exec -i -u www-data "$NC" \
+      sh -c 'OC_PASS="$(cat)"; export OC_PASS; exec php occ "$@"' sh "$@"
+}
+
+# One request as one account. printf is a builtin of the shell, curl reads the login and the
+# rest of its options from standard input. Prints the status code, the body goes to $ANTWORT.
+anfrage() {
+  local konto="$1" passwort="$2" methode="$3" pfad="$4" zusatz="$5"
+  printf 'user = "%s:%s"\nrequest = "%s"\nurl = "%s%s"\n%s\n' \
+    "$konto" "$passwort" "$methode" "$ADRESSE" "$pfad" "$zusatz" |
+    timeout 60 curl -q -sS --noproxy '*' -m 50 -o "$ANTWORT" -w '%{http_code}' -K -
+}
+
+schritt() {
+  local name="$1" beginn code=0
+  shift
+  beginn="$(date +%s)"
+  "$@" || code=$?
+  local dauer=$(($(date +%s) - beginn))
+  if [ "$code" -eq 0 ]; then
+    echo "NC32 schritt=${name} ergebnis=ok dauer_s=${dauer}"
+    return 0
+  fi
+  if [ "$code" -eq 124 ]; then
+    echo "NC32 schritt=${name} ergebnis=timeout dauer_s=${dauer}"
+  else
+    echo "NC32 schritt=${name} ergebnis=fehler dauer_s=${dauer} exit=${code}"
+  fi
+  exit 1
+}
+
+s_hochfahren() {
+  if timeout 60 docker ps -a --format '{{.Names}}' | grep '^nc32-mcp-' >/dev/null; then
+    echo "NC32 hinweis=container-schon-vorhanden"
+    return 3
+  fi
+  HP_SHARED_KEY="$(openssl rand -hex 32)" || return 1
+  export HP_SHARED_KEY
+  timeout 1500 docker compose -f "$COMPOSE" up -d --wait >"${HIER}/nc32-compose-up.txt" 2>&1
+}
+
+s_installiert() {
+  local ende=$(($(date +%s) + 300))
+  while [ "$(date +%s)" -lt "$ende" ]; do
+    if GRENZE=60 occ status --output=json 2>/dev/null | grep '"installed":true' >/dev/null; then
+      return 0
+    fi
+    sleep 5
+  done
+  return 124
+}
+
+s_notes() {
+  local code=0
+  GRENZE=300 occ app:install notes >"${HIER}/nc32-notes.txt" 2>&1 || code=$?
+  [ "$code" -ne 124 ] || return 124
+  if [ "$code" -ne 0 ]; then
+    occ app:enable notes >>"${HIER}/nc32-notes.txt" 2>&1 || return $?
+  fi
+  NOTES="$(occ app:list --output=json | tr -d ' \r\n' |
+    sed -n 's/.*"enabled":{\([^}]*\)}.*/\1/p' |
+    sed -n 's/.*"notes":"\([0-9.]*\)".*/\1/p')" || return $?
+  [ -n "$NOTES" ] || return 4
+  echo "NC32 notes=${NOTES} quelle=occ-app-list"
+}
+
+s_konten() {
+  PW_A="$(openssl rand -hex 24)" || return 1
+  PW_B="$(openssl rand -hex 24)" || return 1
+  occ_pw "$PW_A" user:add --password-from-env "$KONTO_A" >/dev/null 2>&1 || return $?
+  occ_pw "$PW_B" user:add --password-from-env "$KONTO_B" >/dev/null 2>&1 || return $?
+  ANGELEGT=2
+}
+
+# Without --name: that option exists from Nextcloud 33 on. The command prints a label and the
+# token on its last line.
+token() {
+  local roh
+  roh="$(occ_pw "$2" user:auth-tokens:add "$1" --password-from-env 2>/dev/null)" || return $?
+  printf '%s\n' "$roh" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n1 | tr -d ' \t'
+}
+
+s_app_passwoerter() {
+  APP_A="$(token "$KONTO_A" "$PW_A")" || return $?
+  APP_B="$(token "$KONTO_B" "$PW_B")" || return $?
+  [[ "$APP_A" =~ ^[A-Za-z0-9]{20,}$ ]] || return 5
+  [[ "$APP_B" =~ ^[A-Za-z0-9]{20,}$ ]] || return 5
+  [ "$APP_A" != "$APP_B" ] || return 6
+}
+
+# Phase 30 again: account B owns two folders and shares them with account A, one with
+# permission 1 (read), one with 15 (read, update, create, delete). Account A then asks for the
+# permissions of both, so the lines below say what the server grants and not what was sent.
+teile() {
+  local ordner="$1" rechte="$2" code
+  code="$(anfrage "$KONTO_B" "$APP_B" MKCOL "/remote.php/dav/files/${KONTO_B}/${ordner}" '')" ||
+    return $?
+  echo "NC32 freigabe ordner=/${ordner} mkcol_status=${code}"
+  [ "$code" = "201" ] || return 7
+  code="$(anfrage "$KONTO_B" "$APP_B" POST \
+    "/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json" \
+    "header = \"OCS-APIRequest: true\"
+data = \"path=/${ordner}&shareType=0&shareWith=${KONTO_A}&permissions=${rechte}\"")" || return $?
+  echo "NC32 freigabe ordner=/${ordner} permissions=${rechte} status=${code}"
+  [ "$code" = "200" ] || return 8
+}
+
+rechte_bei_a() {
+  local code
+  code="$(anfrage "$KONTO_A" "$APP_A" PROPFIND "/remote.php/dav/files/${KONTO_A}/$1" \
+    'header = "Depth: 0"
+header = "Content-Type: application/xml"
+data = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:prop><oc:permissions/></d:prop></d:propfind>"')" ||
+    return $?
+  [ "$code" = "207" ] || return 9
+  sed -n 's/.*<oc:permissions>\([A-Z]*\)<\/oc:permissions>.*/\1/p' "$ANTWORT"
+}
+
+s_freigaben() {
+  local ro rw
+  teile spike30-share-ro 1 || return $?
+  teile spike30-share-rw 15 || return $?
+  ro="$(rechte_bei_a spike30-share-ro)" || return $?
+  rw="$(rechte_bei_a spike30-share-rw)" || return $?
+  echo "NC32 freigabe rechte_aus_sicht_von=${KONTO_A} ro=${ro:-leer} rw=${rw:-leer}"
+  [[ "$ro" =~ ^[A-Z]+$ && ! "$ro" =~ [CKW] ]] && RO=ja
+  [[ "$rw" == *C*K* || "$rw" == *K*C* ]] && RW=ja
+  [ "$RO" = "ja" ] && [ "$RW" = "ja" ]
+}
+
+# The bootstrap step: this script writes the connection file of the instance, nobody else.
+# Five names, all known to the loader of the measuring frame, none of the ExApp.
+s_env_datei() {
+  [ ! -e "$ENV_DATEI" ] || return 10
+  (
+    umask 077
+    printf '%s=%s\n' \
+      NC_MCP_URL "$ADRESSE" \
+      NC_MCP_TEST_USER "$KONTO_A" \
+      NC_MCP_TEST_APP_PASSWORD "$APP_A" \
+      NC_MCP_TEST_USER2 "$KONTO_B" \
+      NC_MCP_TEST_APP_PASSWORD2 "$APP_B" >"$ENV_DATEI"
+  ) || return $?
+  echo "NC32 env-datei namen=5 geschrieben=ja"
+}
+
+ANTWORT="${HIER}/nc32-antwort.xml"
+NOTES=""
+ANGELEGT=0
+RO=nein
+RW=nein
+
+schritt hochfahren s_hochfahren
+schritt installiert s_installiert
+schritt notes s_notes
+schritt konten s_konten
+schritt app-passwoerter s_app_passwoerter
+schritt freigaben s_freigaben
+echo "MESSNUTZER nc=32 angelegt=${ANGELEGT} freigabe_rw=${RW} freigabe_ro=${RO}"
+schritt env-datei s_env_datei
+rm -f "$ANTWORT"
+echo "NC32 aufbau=fertig notes=${NOTES}"
