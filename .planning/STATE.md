@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-13 komplett, damit alle 13 Plaene der Phase 42 fertig
-Status: Phase 42 abgeschlossen, 13 von 13 Plaenen; 0.10.1 im Store, Belegkette vollstaendig, Sicherheitsvertrag 46/46 geschlossen
-Last activity: 2026-12-17 -- 42-13 komplett (5 Antworten gepostet, 207 Bilder geloescht, dritter Auditlauf SECURED, Phase 42 darf abgehakt werden)
+Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
+Plan: 43-03 komplett (43-01, 43-02, 43-03 fertig; naechster runnable 43-04)
+Status: AppAPI auf nc32 registriert und unabhaengig geprueft (D-43-09, review-1 freigabefaehig); M-N1 bis M-N4 gemessen, alle vier Kanten appapi_basic=ja; Strang ruht nach Owner-Weisung 23.12. (erst PII), 43-04 ff. danach
+Last activity: 2026-12-23 -- 43-03 komplett (Notes If-Match auf nc32+nc35 je appapi+basic, 412-Rumpf mit Kanarie belegt, abort_notes_if_match loest nicht aus; scan lauf=11 gruen)
 
 Progress: [███░░░░░░░] 33%
 

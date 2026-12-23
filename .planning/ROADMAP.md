@@ -291,9 +291,9 @@ Plans:
 **Plans**: 20 plans
 
 Plans:
-- [ ] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
-- [ ] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
-- [ ] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
+- [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
+- [x] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
+- [x] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
 - [ ] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
 - [ ] 43-05-PLAN.md: M-N6 und M-N7: was ein PUT mit category anrichtet (Beleg fuer D-43-03), readonly, Sperre und Kontingent
 - [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
