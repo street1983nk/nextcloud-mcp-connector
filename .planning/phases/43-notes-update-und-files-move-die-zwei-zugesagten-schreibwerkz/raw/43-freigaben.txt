@@ -13,3 +13,4 @@ FREIGABE register-und-anfragen antwort=ja-regelsaetze-der-pruefstelle-woertlich-
 FREIGABE scan-ausnahmen antwort=ja-liste-mit-elf-eintraegen-und-regelsatz-in-abschnitt-G datum=2026-12-23 liste=raw/43-scan-ausnahmen.txt sha256=61733f621ae1473ab4197605bc20d6036fbbf60ca3b827074771dba27bfc1611 beleg=raw/43-01-review-5.txt-abschnitt-5-und-9 art=vertretung-der-hauptsitzung-vom-owner-zu-bestaetigen
 FREIGABE lauf-mit-fassung-e3e7d4bd antwort=ja-m-n1-m-n8-scan datum=2026-12-23 fassung=sha256-e3e7d4bd06258741754108ba37cde89bba4c6e3b2d4427f2d5371325bfc0cc82 bedingungen=review-5-genau-diese-datei-ausgabe-in-datei-abbruch-nie-lockern-nc32-nur-auth-basic art=vertretung-der-hauptsitzung-vom-owner-zu-bestaetigen
 FREIGABE nc32-aufbau antwort=ja-einmalig-up-danach-nur-start-stop datum=2026-12-23 art=vertretung-der-hauptsitzung-vom-owner-zu-bestaetigen
+FREIGABE a12 antwort=entfaellt-nc32-steht datum=2026-12-23
