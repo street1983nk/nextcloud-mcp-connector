@@ -63,3 +63,88 @@ BERICHTIGUNG 43-03 betrifft=zwei-zeilen-darueber felder=zeit werte=15:37:40,15:3
 DOCKER stop instanz=nc32 container=nc32-mcp-caddy:0,nc32-mcp-harp:0,nc32-mcp-nc:0 andere_instanz=0 zeit=2026-12-23T15:36:32 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
 DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T15:36:32 (docker ps)
 GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T15:36:32
+# messrahmen.py start instanz=nc35 start=2026-12-23T15:37:11 env_instanz=keine env_werte=0 env_formen=0
+DOCKER fremd=0 laufend=0 eigene=0 zeit=2026-12-23T15:37:11 (docker ps, fremde Container nur gezählt und nicht angefasst)
+RAM frei_kib=6919852 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-23T15:37:12
+DOCKER start instanz=nc35 container=nc35-nc,nc35-harp,nc35-caddy,exapp exit=0,0,0,0 zeit=2026-12-23T15:37:13 (nur docker start, kein up, kein rm)
+DOCKER gesund instanz=nc35 nc35-nc=true:healthy nc35-harp=true:healthy nc35-caddy=true:ohne exapp=true:healthy
+ENDPUNKT instanz=nc35 ziel=exapp-mcp ohne_anmeldung status=401 erwartet=401 versuche=1
+GEHEIMNISPRUEFUNG lauf=start zeilen=6 blockiert=0 werte=0 formen=0 zeit=2026-12-23T15:37:23
+# notes_ifmatch.py negativ instanz=nc35 start=2026-12-23T15:37:23 env_instanz=nc35 env_werte=33 env_formen=172
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=ja env_werte=33 env_formen=172 pflicht_und_tokens=registriert kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+RAM frei_kib=6652312 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-23T15:37:24
+DOCKER fremd=0 laufend=4 eigene=4 zeit=2026-12-23T15:37:24 (docker ps, fremde Container nur gezählt und nicht angefasst)
+NC-VERSION nc35 ist=35.0.0.10 notes=6.1.0 notes_aktiv=ja notes_abgeschaltet=nein (occ status und occ app:list im Nextcloud-Container)
+EXAPP-IMAGE instanz=nc35 image_id=sha256:341ca8862f3f333d73ead4afb3b9e08d07a905b367425b59e7625c415a92e11f image_erstellt=2026-12-22T08:54:39 container_erstellt=2026-12-22T09:07:37 laeuft=true tag_gleich_registry_app_id_app_version=ja app_version_container_gleich_env=ja aa_version=35.0.0 nextcloud_url_im_container=http://caddy nextcloud_url_gleich_erwartet=ja (docker inspect und printenv im ExApp-Container; Zeiten in UTC)
+KONTROLLE NOTES-412-RUMPF kanariensuche nc=35 auth=appapi kontrolle=erkannt gepflanzt_gefunden=ja ohne_kanarie_gefunden=nein (dieselbe Suchfunktion auf einem Rumpf mit absichtlich eingesetzter Kanarie und auf einem ohne sie)
+NOTIZ angelegt nc=35 auth=appapi weg=direkt status=200 id=29621 titel=p43-20261223153725-299d4d kategorie=p43-299d4d ordner=Notes/p43-299d4d zeit=2026-12-23T15:37:26
+NOTES-412-RUMPF nc=35 hat_content=ja kanarie_im_rumpf=ja hat_message=nein auth=appapi status=412 zeit=2026-12-23T15:37:26 (drei Fragen an den 412-Rumpf im Programm; der Rumpf selbst steht in keiner Zeile)
+NOTES-PUT if-match-stern nc=35 status=412 ueberschrieben=nein auth=appapi zeit=2026-12-23T15:37:27
+NOTES-PUT ohne-if-match nc=35 status=200 ueberschrieben=ja auth=appapi zeit=2026-12-23T15:37:28
+NOTES-PUT wiederhergestellt nc=35 status=200 alter_inhalt=ja auth=appapi zeit=2026-12-23T15:37:28 (nach dem Lauf ohne Kopf wird die Notiz wieder auf den vorigen Inhalt gesetzt)
+CLEANUP ordner=Notes/p43-299d4d notizen=1 geloescht=ja praefix_geprueft=ja status_loeschen=200 notiz_danach=404 ordner_vorher=207 ordner_danach=404 fehler=keiner zeit=2026-12-23T15:37:29 (nur die eine Notiz dieses Laufs, Titel und Kategorie mit Präfix p43- zurückgelesen; der Kategorieordner wird nicht eigens gelöscht, sein Status danach ist gemessen)
+KONTROLLE NOTES-412-RUMPF kanariensuche nc=35 auth=basic kontrolle=erkannt gepflanzt_gefunden=ja ohne_kanarie_gefunden=nein (dieselbe Suchfunktion auf einem Rumpf mit absichtlich eingesetzter Kanarie und auf einem ohne sie)
+NOTIZ angelegt nc=35 auth=basic weg=direkt status=200 id=29626 titel=p43-20261223153729-065988 kategorie=p43-065988 ordner=Notes/p43-065988 zeit=2026-12-23T15:37:30
+NOTES-412-RUMPF nc=35 hat_content=ja kanarie_im_rumpf=ja hat_message=nein auth=basic status=412 zeit=2026-12-23T15:37:30 (drei Fragen an den 412-Rumpf im Programm; der Rumpf selbst steht in keiner Zeile)
+NOTES-PUT if-match-stern nc=35 status=412 ueberschrieben=nein auth=basic zeit=2026-12-23T15:37:31
+NOTES-PUT ohne-if-match nc=35 status=200 ueberschrieben=ja auth=basic zeit=2026-12-23T15:37:31
+NOTES-PUT wiederhergestellt nc=35 status=200 alter_inhalt=ja auth=basic zeit=2026-12-23T15:37:32 (nach dem Lauf ohne Kopf wird die Notiz wieder auf den vorigen Inhalt gesetzt)
+CLEANUP ordner=Notes/p43-065988 notizen=1 geloescht=ja praefix_geprueft=ja status_loeschen=200 notiz_danach=404 ordner_vorher=207 ordner_danach=404 fehler=keiner zeit=2026-12-23T15:37:33 (nur die eine Notiz dieses Laufs, Titel und Kategorie mit Präfix p43- zurückgelesen; der Kategorieordner wird nicht eigens gelöscht, sein Status danach ist gemessen)
+NOTES-PUT GLEICH appapi_basic=ja nc=35 rumpf_status=412/412 hat_content=ja/ja kanarie_im_rumpf=ja/ja hat_message=nein/nein stern_status=412/412 stern_ueberschrieben=nein/nein ohne_status=200/200 ohne_ueberschrieben=ja/ja wiederhergestellt=ja/ja (je Feld appapi/basic; deckt auch NOTES-412-RUMPF)
+MESSUNG M-N4-412-RUMPF instanz=nc35 auth=appapi,basic weg=direkt erwartung=erfuellt zeit=2026-12-23T15:37:33 (erwartet nach RESEARCH 10: Stern 412 ohne Schreiben, fehlender Kopf 200 mit bedingungslosem Schreiben, 412-Rumpf traegt content und kein message)
+GEHEIMNISPRUEFUNG lauf=4303-negativ zeilen=23 blockiert=0 werte=43 formen=236 zeit=2026-12-23T15:37:33
+# messrahmen.py endzustand instanz=nc35 start=2026-12-23T15:37:44 env_instanz=keine env_werte=0 env_formen=0
+SCHALTER ende files_update=off files_update_attachment=nicht-gesetzt attachment_hosts=nicht-gesetzt tasks_update=off profile_fields_read=off forms=off (occ app_api:app:config:get je Schlüssel)
+SCHALTER ende alle=aus
+ADMIN-SPRACHE ende=en (occ user:setting admin core lang, exit=0)
+GEHEIMNISPRUEFUNG lauf=endzustand zeilen=4 blockiert=0 werte=0 formen=0 zeit=2026-12-23T15:37:46
+# messrahmen.py stop instanz=nc35 start=2026-12-23T15:37:47 env_instanz=keine env_werte=0 env_formen=0
+DOCKER stop instanz=nc35 container=exapp:0,nc35-caddy:0,nc35-harp:0,nc35-nc:0 andere_instanz=0 zeit=2026-12-23T15:37:49 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
+DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T15:37:49 (docker ps)
+GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T15:37:49
+RAM frei_kib=6763148 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-23T15:38:01 stelle=vor-docker-start-nc32 (powershell FreePhysicalMemory, gemessen vom Ausführer)
+DOCKER start instanz=nc32 container=nc32-mcp-nc:0,nc32-mcp-harp:0,nc32-mcp-caddy:0 gesund=ja status_php=200 versuche=1 zeit=2026-12-23T15:38:23 (docker start je Container von Hand in dieser Reihenfolge, der Rahmen verweigert start für compose-gesteuerte Instanzen; kein up, kein rm; nc_app_mcp_connector läuft nicht)
+# notes_ifmatch.py negativ instanz=nc32 start=2026-12-23T15:38:32 env_instanz=nc32 env_werte=14 env_formen=63
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=ja env_werte=14 env_formen=63 pflicht_und_tokens=registriert kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+RAM frei_kib=6728248 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-23T15:38:32
+DOCKER fremd=0 laufend=3 eigene=3 zeit=2026-12-23T15:38:32 (docker ps, fremde Container nur gezählt und nicht angefasst)
+NC-VERSION nc32 ist=32.0.15.1 notes=5.0.2 notes_aktiv=ja notes_abgeschaltet=nein (occ status und occ app:list im Nextcloud-Container)
+EXAPP-IMAGE instanz=nc32 container=keiner aa_version=32.0.0 quelle=occ-app-list zeit=2026-12-23T15:38:33 (D-43-09: Instanz ohne ExApp-Container; AA-VERSION ist die Version der App app_api dieser Instanz, gelesen mit occ app:list; kein Container wurde angesehen)
+KONTROLLE NOTES-412-RUMPF kanariensuche nc=32 auth=appapi kontrolle=erkannt gepflanzt_gefunden=ja ohne_kanarie_gefunden=nein (dieselbe Suchfunktion auf einem Rumpf mit absichtlich eingesetzter Kanarie und auf einem ohne sie)
+NOTIZ angelegt nc=32 auth=appapi weg=direkt status=200 id=112 titel=p43-20261223153834-2fd3ea kategorie=p43-2fd3ea ordner=Notes/p43-2fd3ea zeit=2026-12-23T15:38:34
+NOTES-412-RUMPF nc=32 hat_content=ja kanarie_im_rumpf=ja hat_message=nein auth=appapi status=412 zeit=2026-12-23T15:38:35 (drei Fragen an den 412-Rumpf im Programm; der Rumpf selbst steht in keiner Zeile)
+NOTES-PUT if-match-stern nc=32 status=412 ueberschrieben=nein auth=appapi zeit=2026-12-23T15:38:35
+NOTES-PUT ohne-if-match nc=32 status=200 ueberschrieben=ja auth=appapi zeit=2026-12-23T15:38:35
+NOTES-PUT wiederhergestellt nc=32 status=200 alter_inhalt=ja auth=appapi zeit=2026-12-23T15:38:36 (nach dem Lauf ohne Kopf wird die Notiz wieder auf den vorigen Inhalt gesetzt)
+CLEANUP ordner=Notes/p43-2fd3ea notizen=1 geloescht=ja praefix_geprueft=ja status_loeschen=200 notiz_danach=404 ordner_vorher=207 ordner_danach=404 fehler=keiner zeit=2026-12-23T15:38:37 (nur die eine Notiz dieses Laufs, Titel und Kategorie mit Präfix p43- zurückgelesen; der Kategorieordner wird nicht eigens gelöscht, sein Status danach ist gemessen)
+KONTROLLE NOTES-412-RUMPF kanariensuche nc=32 auth=basic kontrolle=erkannt gepflanzt_gefunden=ja ohne_kanarie_gefunden=nein (dieselbe Suchfunktion auf einem Rumpf mit absichtlich eingesetzter Kanarie und auf einem ohne sie)
+NOTIZ angelegt nc=32 auth=basic weg=direkt status=200 id=117 titel=p43-20261223153837-d24294 kategorie=p43-d24294 ordner=Notes/p43-d24294 zeit=2026-12-23T15:38:37
+NOTES-412-RUMPF nc=32 hat_content=ja kanarie_im_rumpf=ja hat_message=nein auth=basic status=412 zeit=2026-12-23T15:38:38 (drei Fragen an den 412-Rumpf im Programm; der Rumpf selbst steht in keiner Zeile)
+NOTES-PUT if-match-stern nc=32 status=412 ueberschrieben=nein auth=basic zeit=2026-12-23T15:38:38
+NOTES-PUT ohne-if-match nc=32 status=200 ueberschrieben=ja auth=basic zeit=2026-12-23T15:38:39
+NOTES-PUT wiederhergestellt nc=32 status=200 alter_inhalt=ja auth=basic zeit=2026-12-23T15:38:39 (nach dem Lauf ohne Kopf wird die Notiz wieder auf den vorigen Inhalt gesetzt)
+CLEANUP ordner=Notes/p43-d24294 notizen=1 geloescht=ja praefix_geprueft=ja status_loeschen=200 notiz_danach=404 ordner_vorher=207 ordner_danach=404 fehler=keiner zeit=2026-12-23T15:38:42 (nur die eine Notiz dieses Laufs, Titel und Kategorie mit Präfix p43- zurückgelesen; der Kategorieordner wird nicht eigens gelöscht, sein Status danach ist gemessen)
+NOTES-PUT GLEICH appapi_basic=ja nc=32 rumpf_status=412/412 hat_content=ja/ja kanarie_im_rumpf=ja/ja hat_message=nein/nein stern_status=412/412 stern_ueberschrieben=nein/nein ohne_status=200/200 ohne_ueberschrieben=ja/ja wiederhergestellt=ja/ja (je Feld appapi/basic; deckt auch NOTES-412-RUMPF)
+MESSUNG M-N4-412-RUMPF instanz=nc32 auth=appapi,basic weg=direkt erwartung=erfuellt zeit=2026-12-23T15:38:42 (erwartet nach RESEARCH 10: Stern 412 ohne Schreiben, fehlender Kopf 200 mit bedingungslosem Schreiben, 412-Rumpf traegt content und kein message)
+GEHEIMNISPRUEFUNG lauf=4303-negativ zeilen=23 blockiert=0 werte=24 formen=127 zeit=2026-12-23T15:38:42
+# messrahmen.py stop instanz=nc32 start=2026-12-23T15:38:43 env_instanz=keine env_werte=0 env_formen=0
+DOCKER stop instanz=nc32 container=nc32-mcp-caddy:0,nc32-mcp-harp:0,nc32-mcp-nc:0 andere_instanz=0 zeit=2026-12-23T15:38:45 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
+DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T15:38:45 (docker ps)
+GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T15:38:45
+# notes_ifmatch.py meldung start=2026-12-23T15:38:56 env_instanz=keine (in-process, ohne Instanz, ohne Env-Datei)
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=entfaellt env_werte=0 env_formen=0 pflicht_und_tokens=entfaellt kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+NOTES-412-MELDUNG kanarie_in_message=nein kanarie_in_hint=nein laenge=63 typ=ToolError zeit=2026-12-23T15:38:56 (der kuenstliche 412 mit voller Notiz durch notes_client.get_note und ocs.parse_app_json, httpx.MockTransport, in-process ohne Instanz; A5)
+KONTROLLE NOTES-412-MELDUNG gepflanztes_message_feld kontrolle=erkannt (derselbe Weg mit einem Rumpf, dessen message-Feld die Kanarie traegt, muss sie in der Fehlermeldung zeigen)
+MESSUNG A5-MELDUNG erwartung=erfuellt zeit=2026-12-23T15:38:56 (erwartet: die Kanarie landet heute weder in message noch in hint, weil parse_app_json nur payload.message liest und eine Notiz kein solches Feld hat)
+GEHEIMNISPRUEFUNG lauf=4303-meldung zeilen=6 blockiert=0 werte=1 formen=4 zeit=2026-12-23T15:38:56
+ABBRUCH kontrolle=erkannt (gepflanzte Zeilenmenge: jede veraltet-Zeile auf status=200 gesetzt, abort_notes_if_match() loest aus mit grund=m-n3-status-200-statt-412-auf-nc32-appapi)
+ABBRUCH notes_if_match=nein grund=m-n2-200-etag-gewechselt-inhalt-gesendet-m-n3-412-auf-allen-kanten
+VERMERK 43-03 abbruch.py nach dem ersten Lauf nur mit ruff format umgebrochen (Leerraum und Klammern, Logik und Zeilen unverändert); der folgende Lauf ist der Lauf der als Textkopie abgelegten Fassung
+ABBRUCH kontrolle=erkannt (gepflanzte Zeilenmenge: jede veraltet-Zeile auf status=200 gesetzt, abort_notes_if_match() loest aus mit grund=m-n3-status-200-statt-412-auf-nc32-appapi)
+ABBRUCH notes_if_match=nein grund=m-n2-200-etag-gewechselt-inhalt-gesendet-m-n3-412-auf-allen-kanten
+# messrahmen.py lage instanz=nc35 start=2026-12-23T16:52:26 env_instanz=keine env_werte=0 env_formen=0
+DOCKER ende eigene=0 laufend=0 zeit=2026-12-23T16:52:26 (docker ps)
+GEHEIMNISPRUEFUNG lauf=lage zeilen=2 blockiert=0 werte=0 formen=0 zeit=2026-12-23T16:52:26

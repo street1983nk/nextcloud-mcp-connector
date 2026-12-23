@@ -1,0 +1,684 @@
+"""Measuring program of plan 43-03: M-N2, M-N3, M-N4 and the 412 body of the Notes API.
+
+It runs on the measuring frame of phase 43 (messrahmen.py in the same directory) and only
+through it: the env file of the instance is read by the frame's loader, every request goes
+through ``aufruf`` on the direct way, every child process is one of the frame's fixed
+commands, and every line leaves the process through the frame's checked protocol only
+(D-43-07, third version with the register amendment).
+
+Three commands:
+
+``ifmatch``   Task 1. Per login way: create a throwaway note, read its ETag from header and
+              body, send PUT with the quoted current validator (expect 200, new etag, byte
+              equal content read back over the wire), the same PUT with the bare token
+              (expect 412, pitfall 1), and the same PUT with the now stale quoted validator
+              (expect 412, note unchanged, read back over the other login way).
+``negativ``   Task 2, instance part. Per login way: ``If-Match: *`` (expect 412), a PUT
+              without the header (expect 200, unconditional overwrite, then restore), and
+              the security question of M-N3: does the 412 body carry ``content`` and the
+              canary planted before? Only yes/no answers reach the protocol, never the body.
+``meldung``   Task 2, in-process part (A5). No instance, no env file: a synthetic 412 with a
+              full note body runs through the product client (``notes.get_note`` with
+              ``httpx.MockTransport``) and the resulting error message and hint are searched
+              for the canary. A planted ``message`` field is the positive control.
+
+Expected results are the ones RESEARCH.md sections 1.2, 1.4 and 10 derive from the server
+code; a deviation ends with exit 1 and is a finding, never corrected in silence. The
+summary judgement of the strand is not taken here: ``abort_notes_if_match()`` (task 3)
+reads the raw lines this program wrote and decides.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import dataclasses
+import datetime as dt
+import hashlib
+import json
+import re
+import secrets
+import sys
+from pathlib import Path
+from typing import Any
+
+import httpx
+import messrahmen as m
+
+#: Fields of one login way's task 1 run, compared appapi against basic for the GLEICH line.
+_T1_FELDER = (
+    "aktuell_status",
+    "etag_verschieden",
+    "inhalt_neu",
+    "kopf_etag_auf_put",
+    "blank_status",
+    "blank_angenommen",
+    "veraltet_status",
+    "unveraendert",
+)
+
+_T2_FELDER = (
+    "rumpf_status",
+    "hat_content",
+    "kanarie_im_rumpf",
+    "hat_message",
+    "stern_status",
+    "stern_ueberschrieben",
+    "ohne_status",
+    "ohne_ueberschrieben",
+    "wiederhergestellt",
+)
+
+
+def _hash(text: str) -> bytes:
+    return hashlib.sha256(text.encode("utf-8")).digest()
+
+
+@dataclasses.dataclass
+class Notiz:
+    """One throwaway note of one login way: id, path and what the last read returned."""
+
+    nummer: int
+    pfad: str
+    titel: str
+    kategorie: str
+
+
+def _nc(instanz: m.Instanz) -> str:
+    """``35`` for nc35: the protocol lines of the plan carry the bare number."""
+    return instanz.name.removeprefix("nc")
+
+
+def _gelesen(rahmen: m.Rahmen, auth: str, pfad: str) -> tuple[int, list[str], Any]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", pfad)
+    return antwort.status, antwort.kopf.get("etag", []), antwort.json()
+
+
+def _inhalt_hash(rumpf: Any) -> bytes | None:
+    inhalt = rumpf.get("content") if isinstance(rumpf, dict) else None
+    return _hash(inhalt) if isinstance(inhalt, str) else None
+
+
+def _etag(rumpf: Any) -> str:
+    wert = rumpf.get("etag") if isinstance(rumpf, dict) else None
+    return wert if isinstance(wert, str) else ""
+
+
+def vorspann(rahmen: m.Rahmen, auths: list[str]) -> str:
+    """The checks every instance run of this program makes before the first request.
+
+    Mirrors the frame's own M-N1 lead-in: required names, target check, the planted-value
+    control of the secret check, the ways out of the process, the RAM gate, no foreign
+    container, the server and Notes version, and the AppAPI identity of the instance when a
+    login way needs it. Returns the notes folder of the measuring account.
+    """
+    env = rahmen.env
+    instanz = rahmen.instanz
+    m.brauche(env, "NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    if "appapi" in auths:
+        m.brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")
+    m.pruefe_ziel(instanz, env)
+    if not m.kontrolle_geheimnis(rahmen.protokoll, rahmen):
+        raise m.Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not m.kontrolle_ausgaenge(rahmen.protokoll):
+        raise m.Abbruch("ausgaenge-kontrolle-versagt")
+    if not m.ram_gate(rahmen.protokoll):
+        raise m.Abbruch("ram-gate-rot")
+    fremd, _ = m.docker_lage(rahmen.protokoll)
+    if fremd:
+        raise m.Abbruch("fremder-container-laeuft")
+    m.nc_version(rahmen)
+    if "appapi" in auths:
+        m.exapp_image(rahmen)
+
+    einstellungen = m.aufruf(rahmen, "direkt", "basic", "GET", f"{m.NOTES_API}/settings")
+    daten = einstellungen.json()
+    ordner = daten.get("notesPath") if isinstance(daten, dict) else None
+    if einstellungen.status != 200 or not isinstance(ordner, str):
+        raise m.Abbruch(f"notes-einstellungen-status-{einstellungen.status}")
+    if not re.fullmatch(r"[A-Za-z0-9 ._/-]{1,60}", ordner):
+        raise m.Abbruch("notes-ordner-unlesbar")
+    return ordner
+
+
+def neue_notiz(rahmen: m.Rahmen, auth: str, inhalt: str, ordner: str) -> Notiz:
+    """Create the one throwaway note of a measuring block, prefix ``p43-`` throughout."""
+    stempel = dt.datetime.now().strftime("%Y%m%d%H%M%S")
+    zufall = secrets.token_hex(3)
+    titel = f"{m.PRAEFIX}{stempel}-{zufall}"
+    kategorie = f"{m.PRAEFIX}{zufall}"
+    angelegt = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "POST",
+        f"{m.NOTES_API}/notes",
+        rumpf={"title": titel, "content": inhalt, "category": kategorie},
+    )
+    notiz = angelegt.json()
+    if (
+        angelegt.status != 200
+        or not isinstance(notiz, dict)
+        or not isinstance(notiz.get("id"), int)
+    ):
+        raise m.Abbruch(f"notiz-anlegen-status-{angelegt.status}")
+    nummer = int(notiz["id"])
+    rahmen.protokoll.zeile(
+        f"NOTIZ angelegt nc={_nc(rahmen.instanz)} auth={auth} weg=direkt "
+        f"status={angelegt.status} id={nummer} titel={titel} kategorie={kategorie} "
+        f"ordner={ordner}/{kategorie} zeit={m.jetzt()}"
+    )
+    return Notiz(nummer, f"{m.NOTES_API}/notes/{nummer}", titel, kategorie)
+
+
+def andere(auth: str, auths: list[str]) -> str:
+    """The other login way, the counter-check of M-N3; the same one if only one is run."""
+    rest = [kandidat for kandidat in auths if kandidat != auth]
+    return rest[0] if rest else auth
+
+
+def kommando_ifmatch(rahmen: m.Rahmen, auths: list[str]) -> int:
+    """Task 1: M-N2 (current validator), the bare token (pitfall 1) and M-N3 (stale)."""
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    ordner = vorspann(rahmen, auths)
+    erwartung = True
+    laeufe: dict[str, dict[str, str]] = {}
+    kontrolliert = False
+
+    for auth in auths:
+        inhalt1 = f"{m.PRAEFIX}eins-{secrets.token_hex(8)}\nzweite zeile\n"
+        inhalt2 = f"{m.PRAEFIX}zwei-{secrets.token_hex(8)}\nneuer text\n"
+        inhalt3 = f"{m.PRAEFIX}drei-{secrets.token_hex(8)}\n"
+        for nummer, inhalt in enumerate((inhalt1, inhalt2, inhalt3), start=1):
+            rahmen.geheimnisse.merke(f"NOTIZINHALT-T1-{auth}-{nummer}", inhalt, inhalt=True)
+        notiz = neue_notiz(rahmen, auth, inhalt1, ordner)
+        try:
+            status, koepfe, rumpf = _gelesen(rahmen, auth, notiz.pfad)
+            kopf1 = koepfe[0] if len(koepfe) == 1 else None
+            etag1 = _etag(rumpf)
+            gelesen_gut = (
+                status == 200
+                and isinstance(kopf1, str)
+                and m.etag_gleich(kopf1, etag1)
+                and m.kopf_form(koepfe) == "gequotet"
+            )
+            protokoll.zeile(
+                f"NOTES-ETAG gelesen nc={nc} auth={auth} status={status} "
+                f"kopf_form={m.kopf_form(koepfe)} kopf_gleich_rumpf={m.ja_nein(gelesen_gut)} "
+                f"etag={m.kurz(etag1)} zeit={m.jetzt()}"
+            )
+            erwartung = erwartung and gelesen_gut
+            if gelesen_gut and not kontrolliert and isinstance(kopf1, str):
+                erwartung = m.kontrolle_etag(protokoll, kopf1, etag1, "gemessen") and erwartung
+                kontrolliert = True
+            if not isinstance(kopf1, str):
+                raise m.Abbruch("etag-kopf-fehlt-oder-mehrfach")
+
+            # M-N2: the quoted current validator. Body carries content and nothing else
+            # (D-43-03). The new etag comes out of the BODY; whether the PUT answers with an
+            # ETag header at all is measured, not assumed (RESEARCH 1.2 c).
+            put2 = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": kopf1},
+                rumpf={"content": inhalt2},
+            )
+            etag2 = _etag(put2.json())
+            put2_koepfe = put2.kopf.get("etag", [])
+            status_n, _, rumpf_n = _gelesen(rahmen, auth, notiz.pfad)
+            inhalt_neu = status_n == 200 and _inhalt_hash(rumpf_n) == _hash(inhalt2)
+            etag_nachgelesen = _etag(rumpf_n)
+            verschieden = bool(etag1) and bool(etag2) and etag1 != etag2
+            protokoll.zeile(
+                f"NOTES-IF-MATCH aktuell nc={nc} auth={auth} status={put2.status} "
+                f"etag_vorher={m.kurz(etag1)} etag_nachher={m.kurz(etag2)} "
+                f"inhalt_neu={m.ja_nein(inhalt_neu)} "
+                f"kopf_etag_auf_put={m.ja_nein(bool(put2_koepfe))} "
+                f"etag_verschieden={m.ja_nein(verschieden)} "
+                f"rumpf_etag_gleich_nachgelesen={m.ja_nein(etag2 == etag_nachgelesen)} "
+                f"weg=direkt zeit={m.jetzt()} (Vergleich ueber den Hash des per GET "
+                "gelesenen Inhalts, nicht ueber ein Client-Feld)"
+            )
+            erwartung = erwartung and put2.status == 200 and verschieden and inhalt_neu
+            erwartung = erwartung and not put2_koepfe and etag2 == etag_nachgelesen
+
+            # Pitfall 1: the bare token without quotes. The server compares against the
+            # quoted form, so this must be refused and nothing may change.
+            blank = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": etag2},
+                rumpf={"content": inhalt3},
+            )
+            status_b, _, rumpf_b = _gelesen(rahmen, auth, notiz.pfad)
+            angenommen = status_b == 200 and _inhalt_hash(rumpf_b) == _hash(inhalt3)
+            protokoll.zeile(
+                f"NOTES-IF-MATCH blank nc={nc} auth={auth} status={blank.status} "
+                f"angenommen={m.ja_nein(angenommen)} etag_gesendet={m.kurz(etag2)} "
+                f"zeit={m.jetzt()} (das blanke Token ohne Anfuehrungszeichen, Falle 1)"
+            )
+            erwartung = erwartung and blank.status == 412 and not angenommen
+
+            # M-N3: the stale validator of the first read. The counter-check reads over the
+            # other login way and compares hash and etag over the wire.
+            veraltet = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": kopf1},
+                rumpf={"content": inhalt3},
+            )
+            gegen_auth = andere(auth, auths)
+            status_v, koepfe_v, rumpf_v = _gelesen(rahmen, gegen_auth, notiz.pfad)
+            unveraendert = (
+                status_v == 200
+                and _etag(rumpf_v) == etag2
+                and _inhalt_hash(rumpf_v) == _hash(inhalt2)
+                and koepfe_v == [f'"{etag2}"']
+            )
+            protokoll.zeile(
+                f"NOTES-IF-MATCH veraltet nc={nc} auth={auth} status={veraltet.status} "
+                f"unveraendert={m.ja_nein(unveraendert)} gegengeprueft_ueber={gegen_auth} "
+                f"etag_gesendet={m.kurz(etag1)} zeit={m.jetzt()} (unveraendert heisst: ETag "
+                "und Inhaltshash nach dem Versuch gleich dem Stand nach M-N2, gelesen ueber "
+                "den anderen Anmeldeweg)"
+            )
+            erwartung = erwartung and veraltet.status == 412 and unveraendert
+
+            laeufe[auth] = {
+                "aktuell_status": str(put2.status),
+                "etag_verschieden": m.ja_nein(verschieden),
+                "inhalt_neu": m.ja_nein(inhalt_neu),
+                "kopf_etag_auf_put": m.ja_nein(bool(put2_koepfe)),
+                "blank_status": str(blank.status),
+                "blank_angenommen": m.ja_nein(angenommen),
+                "veraltet_status": str(veraltet.status),
+                "unveraendert": m.ja_nein(unveraendert),
+            }
+        finally:
+            erwartung = (
+                m.aufraeumen(rahmen, notiz.nummer, notiz.titel, notiz.kategorie, ordner)
+                and erwartung
+            )
+
+    if set(auths) == {"appapi", "basic"}:
+        gleich = all(laeufe["appapi"][feld] == laeufe["basic"][feld] for feld in _T1_FELDER)
+        paare = " ".join(
+            f"{feld}={laeufe['appapi'][feld]}/{laeufe['basic'][feld]}" for feld in _T1_FELDER
+        )
+        protokoll.zeile(
+            f"NOTES-IF-MATCH GLEICH appapi_basic={m.ja_nein(gleich)} nc={nc} {paare} "
+            "(je Feld appapi/basic)"
+        )
+        erwartung = erwartung and gleich
+
+    protokoll.zeile(
+        f"MESSUNG M-N2-M-N3 instanz={rahmen.instanz.name} auth={','.join(auths)} weg=direkt "
+        f"erwartung={'erfuellt' if erwartung else 'abweichend'} zeit={m.jetzt()} "
+        "(erwartet nach RESEARCH 10: gequoteter Validator 200 mit neuem etag aus dem Rumpf "
+        "und byte-gleichem Inhalt, blankes Token 412, veralteter Validator 412 und die "
+        "Notiz unveraendert)"
+    )
+    return 0 if erwartung else 1
+
+
+def _suche_im_rumpf(rumpf: bytes, kanarie: str) -> tuple[bool, bool, bool]:
+    """The three questions to a 412 body; the body itself reaches no line and no file."""
+    try:
+        daten = json.loads(rumpf.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        daten = None
+    hat_content = isinstance(daten, dict) and "content" in daten
+    hat_message = isinstance(daten, dict) and "message" in daten
+    kanarie_drin = kanarie.encode("utf-8") in rumpf
+    return hat_content, kanarie_drin, hat_message
+
+
+def kommando_negativ(rahmen: m.Rahmen, auths: list[str]) -> int:
+    """Task 2 on the instance: M-N4 and the content question of the 412 body."""
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    ordner = vorspann(rahmen, auths)
+    erwartung = True
+    laeufe: dict[str, dict[str, str]] = {}
+
+    for auth in auths:
+        inhalt_a = f"{m.PRAEFIX}alt-{secrets.token_hex(8)}\n"
+        kanarie = f"{m.PRAEFIX}kanarie-{secrets.token_hex(12)}"
+        inhalt_b = f"{m.PRAEFIX}neu-{secrets.token_hex(8)}\n"
+        inhalt_c = f"{m.PRAEFIX}stern-{secrets.token_hex(8)}\n"
+        inhalt_d = f"{m.PRAEFIX}ohne-{secrets.token_hex(8)}\n"
+        for name, wert in (
+            ("NOTIZINHALT-T2A", inhalt_a),
+            ("NOTIZINHALT-T2K", kanarie),
+            ("NOTIZINHALT-T2B", inhalt_b),
+            ("NOTIZINHALT-T2C", inhalt_c),
+            ("NOTIZINHALT-T2D", inhalt_d),
+        ):
+            rahmen.geheimnisse.merke(f"{name}-{auth}", wert, inhalt=True)
+
+        # The positive control of the canary search runs before the measurement, on a body
+        # built in this process with the canary deliberately planted, and on one without it.
+        gepflanzt = json.dumps({"id": 1, "content": f"text {kanarie} text"}).encode("utf-8")
+        ohne = json.dumps({"id": 1, "content": "text ohne kanarie"}).encode("utf-8")
+        _, drin, _ = _suche_im_rumpf(gepflanzt, kanarie)
+        _, leer, _ = _suche_im_rumpf(ohne, kanarie)
+        gut = drin and not leer
+        protokoll.zeile(
+            f"KONTROLLE NOTES-412-RUMPF kanariensuche nc={nc} auth={auth} "
+            f"kontrolle={'erkannt' if gut else 'versagt'} gepflanzt_gefunden={m.ja_nein(drin)} "
+            f"ohne_kanarie_gefunden={m.ja_nein(leer)} (dieselbe Suchfunktion auf einem Rumpf "
+            "mit absichtlich eingesetzter Kanarie und auf einem ohne sie)"
+        )
+        erwartung = erwartung and gut
+
+        notiz = neue_notiz(rahmen, auth, inhalt_a, ordner)
+        try:
+            status, koepfe, _rumpf = _gelesen(rahmen, auth, notiz.pfad)
+            kopf1 = koepfe[0] if len(koepfe) == 1 else None
+            if status != 200 or not isinstance(kopf1, str):
+                raise m.Abbruch(f"notiz-lesen-status-{status}")
+
+            # The note gets the canary as content, with the current validator.
+            mit_kanarie = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": kopf1},
+                rumpf={"content": kanarie},
+            )
+            etag2 = _etag(mit_kanarie.json())
+            if mit_kanarie.status != 200 or not etag2:
+                raise m.Abbruch(f"kanarien-put-status-{mit_kanarie.status}")
+
+            # The security question of M-N3: a stale PUT answers 412, and the body is asked
+            # three yes/no questions in this process. No part of it is staged or printed.
+            rumpf412 = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": kopf1},
+                rumpf={"content": inhalt_b},
+            )
+            hat_content, kanarie_drin, hat_message = _suche_im_rumpf(rumpf412.rumpf, kanarie)
+            protokoll.zeile(
+                f"NOTES-412-RUMPF nc={nc} hat_content={m.ja_nein(hat_content)} "
+                f"kanarie_im_rumpf={m.ja_nein(kanarie_drin)} hat_message={m.ja_nein(hat_message)} "
+                f"auth={auth} status={rumpf412.status} zeit={m.jetzt()} (drei Fragen an den "
+                "412-Rumpf im Programm; der Rumpf selbst steht in keiner Zeile)"
+            )
+            erwartung = erwartung and rumpf412.status == 412
+
+            # M-N4 first half: the star never matches (in_array sees it as a literal).
+            stern = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": "*"},
+                rumpf={"content": inhalt_c},
+            )
+            status_s, _, rumpf_s = _gelesen(rahmen, auth, notiz.pfad)
+            stern_ueber = status_s == 200 and _inhalt_hash(rumpf_s) == _hash(inhalt_c)
+            protokoll.zeile(
+                f"NOTES-PUT if-match-stern nc={nc} status={stern.status} "
+                f"ueberschrieben={m.ja_nein(stern_ueber)} auth={auth} zeit={m.jetzt()}"
+            )
+            erwartung = erwartung and stern.status == 412 and not stern_ueber
+
+            # M-N4 second half: no header means no check at all (if ($ifMatch) skips it).
+            ohne_kopf = m.aufruf(
+                rahmen, "direkt", auth, "PUT", notiz.pfad, rumpf={"content": inhalt_d}
+            )
+            status_o, _, rumpf_o = _gelesen(rahmen, auth, notiz.pfad)
+            ohne_ueber = status_o == 200 and _inhalt_hash(rumpf_o) == _hash(inhalt_d)
+            protokoll.zeile(
+                f"NOTES-PUT ohne-if-match nc={nc} status={ohne_kopf.status} "
+                f"ueberschrieben={m.ja_nein(ohne_ueber)} auth={auth} zeit={m.jetzt()}"
+            )
+            erwartung = erwartung and ohne_kopf.status == 200 and ohne_ueber
+
+            # Back to the known state: the canary content returns, with the current
+            # validator from a fresh read, so later measurements start from known ground.
+            _, koepfe_r, _ = _gelesen(rahmen, auth, notiz.pfad)
+            kopf_r = koepfe_r[0] if len(koepfe_r) == 1 else None
+            wieder = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                notiz.pfad,
+                kopf={"If-Match": kopf_r or ""},
+                rumpf={"content": kanarie},
+            )
+            status_w, _, rumpf_w = _gelesen(rahmen, auth, notiz.pfad)
+            wiederhergestellt = status_w == 200 and _inhalt_hash(rumpf_w) == _hash(kanarie)
+            protokoll.zeile(
+                f"NOTES-PUT wiederhergestellt nc={nc} status={wieder.status} "
+                f"alter_inhalt={m.ja_nein(wiederhergestellt)} auth={auth} zeit={m.jetzt()} "
+                "(nach dem Lauf ohne Kopf wird die Notiz wieder auf den vorigen Inhalt "
+                "gesetzt)"
+            )
+            erwartung = erwartung and wiederhergestellt
+
+            laeufe[auth] = {
+                "rumpf_status": str(rumpf412.status),
+                "hat_content": m.ja_nein(hat_content),
+                "kanarie_im_rumpf": m.ja_nein(kanarie_drin),
+                "hat_message": m.ja_nein(hat_message),
+                "stern_status": str(stern.status),
+                "stern_ueberschrieben": m.ja_nein(stern_ueber),
+                "ohne_status": str(ohne_kopf.status),
+                "ohne_ueberschrieben": m.ja_nein(ohne_ueber),
+                "wiederhergestellt": m.ja_nein(wiederhergestellt),
+            }
+        finally:
+            erwartung = (
+                m.aufraeumen(rahmen, notiz.nummer, notiz.titel, notiz.kategorie, ordner)
+                and erwartung
+            )
+
+    if set(auths) == {"appapi", "basic"}:
+        gleich = all(laeufe["appapi"][feld] == laeufe["basic"][feld] for feld in _T2_FELDER)
+        paare = " ".join(
+            f"{feld}={laeufe['appapi'][feld]}/{laeufe['basic'][feld]}" for feld in _T2_FELDER
+        )
+        protokoll.zeile(
+            f"NOTES-PUT GLEICH appapi_basic={m.ja_nein(gleich)} nc={nc} {paare} "
+            "(je Feld appapi/basic; deckt auch NOTES-412-RUMPF)"
+        )
+        erwartung = erwartung and gleich
+
+    protokoll.zeile(
+        f"MESSUNG M-N4-412-RUMPF instanz={rahmen.instanz.name} auth={','.join(auths)} "
+        f"weg=direkt erwartung={'erfuellt' if erwartung else 'abweichend'} zeit={m.jetzt()} "
+        "(erwartet nach RESEARCH 10: Stern 412 ohne Schreiben, fehlender Kopf 200 mit "
+        "bedingungslosem Schreiben, 412-Rumpf traegt content und kein message)"
+    )
+    return 0 if erwartung else 1
+
+
+def _notenrumpf(kanarie: str) -> dict[str, Any]:
+    """A full note the way the Notes app answers a 412: content included, no message."""
+    return {
+        "id": 4303,
+        "etag": "0123456789abcdef0123456789abcdef",
+        "title": "p43-meldung",
+        "category": "",
+        "content": f"p43-notiz {kanarie} zweite zeile",
+        "modified": 1766500000,
+        "favorite": False,
+        "readonly": False,
+    }
+
+
+def kommando_meldung(protokoll: m.Protokoll, geheimnisse: m.Geheimnisse) -> int:
+    """A5 in-process: the artificial 412 through the product client, no instance involved.
+
+    The product code is imported here and not at module level, so the instance commands run
+    without PYTHONPATH=src; this command is started with it.
+    """
+    from mcp_connector.errors import ToolError
+    from mcp_connector.nextcloud.clients import notes as notes_client
+    from mcp_connector.nextcloud.credentials import Credentials
+
+    if not m.kontrolle_geheimnis(protokoll):
+        raise m.Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not m.kontrolle_ausgaenge(protokoll):
+        raise m.Abbruch("ausgaenge-kontrolle-versagt")
+
+    kanarie = f"{m.PRAEFIX}kanarie-{secrets.token_hex(12)}"
+    geheimnisse.merke("MELDUNG-KANARIE", kanarie, inhalt=True)
+    creds = Credentials(
+        base_url="http://p43-messung.invalid",
+        user="p43-nutzer",
+        secret="p43-erfunden",  # noqa: S106 - an invented word, no credential exists here
+    )
+
+    def fehler_zu(rumpf: dict[str, Any]) -> ToolError | None:
+        def antwort(_: httpx.Request) -> httpx.Response:
+            return httpx.Response(412, json=rumpf, headers={"Content-Type": "application/json"})
+
+        async def lauf() -> ToolError | None:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(antwort)) as client:
+                try:
+                    await notes_client.get_note(client, creds, "4303")
+                except ToolError as fehler:
+                    return fehler
+            return None
+
+        return asyncio.run(lauf())
+
+    # The measured case: a 412 whose body is the full note, the way the server answers.
+    fehler = fehler_zu(_notenrumpf(kanarie))
+    if fehler is None:
+        raise m.Abbruch("412-ohne-toolerror")
+    in_message = kanarie in fehler.message
+    in_hint = kanarie in fehler.hint
+    protokoll.zeile(
+        f"NOTES-412-MELDUNG kanarie_in_message={m.ja_nein(in_message)} "
+        f"kanarie_in_hint={m.ja_nein(in_hint)} laenge={len(fehler.message)} "
+        f"typ={type(fehler).__name__} zeit={m.jetzt()} (der kuenstliche 412 mit voller "
+        "Notiz durch notes_client.get_note und ocs.parse_app_json, httpx.MockTransport, "
+        "in-process ohne Instanz; A5)"
+    )
+
+    # Positive control: a body that DOES carry a message field must surface in the error
+    # text, or the search above would prove nothing.
+    geplanzt = fehler_zu({"status": 412, "message": f"text {kanarie} text"})
+    erkannt = geplanzt is not None and kanarie in geplanzt.message
+    protokoll.zeile(
+        f"KONTROLLE NOTES-412-MELDUNG gepflanztes_message_feld "
+        f"kontrolle={'erkannt' if erkannt else 'versagt'} (derselbe Weg mit einem Rumpf, "
+        "dessen message-Feld die Kanarie traegt, muss sie in der Fehlermeldung zeigen)"
+    )
+    gut = not in_message and not in_hint and erkannt
+    protokoll.zeile(
+        f"MESSUNG A5-MELDUNG erwartung={'erfuellt' if gut else 'abweichend'} zeit={m.jetzt()} "
+        "(erwartet: die Kanarie landet heute weder in message noch in hint, weil "
+        "parse_app_json nur payload.message liest und eine Notiz kein solches Feld hat)"
+    )
+    return 0 if gut else 1
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = m.Parser(description="Measuring program of plan 43-03 on the frame of phase 43")
+    parser.add_argument("kommando", choices=("ifmatch", "negativ", "meldung"))
+    parser.add_argument("--instanz", choices=sorted(m.INSTANZEN), default="nc35")
+    parser.add_argument("--auth", choices=("appapi", "basic", "beide"), default="beide")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--vermerk", default="")
+    return parser
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    try:
+        m.binde_lauf(args.instanz)
+    except m.Abbruch as grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    if m.traegt_env_namen(args.out):
+        m.ausgabe("ABBRUCH grund=rohprotokoll-traegt-env-namen")
+        return 2
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, f"4303-{args.kommando}")
+    code = 2
+    try:
+        if args.kommando == "meldung":
+            protokoll.zeile(
+                f"# notes_ifmatch.py {args.kommando} start={m.jetzt()} env_instanz=keine "
+                "(in-process, ohne Instanz, ohne Env-Datei)"
+            )
+            if args.vermerk:
+                protokoll.zeile(f"VERMERK {args.vermerk}")
+            code = kommando_meldung(protokoll, geheimnisse)
+        else:
+            env = m.lade_env(args.instanz, geheimnisse)
+            protokoll.zeile(
+                f"# notes_ifmatch.py {args.kommando} instanz={args.instanz} "
+                f"start={m.jetzt()} env_instanz={args.instanz} "
+                f"env_werte={geheimnisse.anzahl()} env_formen={geheimnisse.formen()}"
+            )
+            if args.vermerk:
+                protokoll.zeile(f"VERMERK {args.vermerk}")
+            auths = ["appapi", "basic"] if args.auth == "beide" else [args.auth]
+            rahmen = m.Rahmen(m.INSTANZEN[args.instanz], env, geheimnisse, protokoll)
+            if args.kommando == "ifmatch":
+                code = kommando_ifmatch(rahmen, auths)
+            else:
+                code = kommando_negativ(rahmen, auths)
+    except m.Abbruch as grund:
+        protokoll.zeile(f"ABBRUCH grund={grund} kommando={args.kommando} zeit={m.jetzt()}")
+    except httpx.HTTPError as fehler:
+        typ = m.form(type(fehler).__name__, r"[A-Za-z0-9_]{1,80}")
+        protokoll.zeile(
+            f"ABBRUCH grund=http-fehler-{typ} kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit kommando={args.kommando} zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} "
+            f"kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(
+            f"ERGEBNIS kommando={args.kommando} exit=4 grund={protokoll.verworfen_grund} "
+            "(nichts ins Rohprotokoll geschrieben, Stufendatei geleert)"
+        )
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS kommando={args.kommando} exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert} "
+        f"ziel={m.form(args.out.name, r'[A-Za-z0-9_. -]{1,120}')}"
+    )
+    return ergebnis
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run one command the way the frame runs its own: every way out is checked."""
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
