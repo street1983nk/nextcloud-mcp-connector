@@ -572,3 +572,15 @@ DOCKER halt laufend=0 vorhanden=9 nc32=0 zeit=2026-12-23T06:02 (docker ps und do
 PLAN 43-02 halt grund=ram-gate-rot stand=vor-schritt-2-docker-pull (Task 1 Punkt 1 und 3 sind festgeschrieben in f70291b0, Punkt 4 liegt als raw/43-02-nc32.sh.txt; offen sind docker pull, die wiederholte Vorprüfung, der eine Aufbau, die Prüfung des Solls und die Tasks 2 und 3; A12 ist nicht berührt, der Aufbau ist nicht gescheitert, er hat nicht begonnen)
 SCAN 43-02 lauf=4 gesamt instanzen=nc35 dateien=40 rot=0 verfolgte_dateien=1820 werte=33 ausnahmen=11 ergebnis=gruen exit=0 (die Summenzeile des scans; Umfang sind alle 40 ungepushten Dateien unter .planning, git diff --name-only origin/main HEAD, 39 wie bei lauf=3 und dazu raw/43-02-nc32.sh.txt; Fassung e3e7d4bd, Summe vor und nach dem Lauf gleich; Positivkontrolle erkannt, Ausnahmen verwaist=keine; 43-RULES.md, raw/43-freigaben.txt und raw/43-ablauf.txt sind im Stand von b4020a32 geprüft, die Zeilen ab hier nicht)
 BEFUND 43-02-02 hook-ablehnung=1 grund=eigener-befehl-nannte-eine-env-datei-als-suchmuster ausgefuehrt=nein (der Ausführer wollte die Liste der vorgemerkten Dateien danach durchsuchen, der Hook gsd-secret-read-guard hat den ganzen Befehl abgelehnt; der Plan untersagt diese Form ohnehin; die Liste wurde statt dessen ganz gelesen; 43-RULES B verlangt vor jedem Commit genau eine solche Suche, sie ist mit diesem Hook nicht ausführbar)
+PLAN 43-02 fortsetzung main=33b581b4 datum=2026-12-23 (nach dem Halt am Speichertor; Aufbau, M-N8 beider Kanten und der Endzustand stehen in raw/43-02-instanzen.txt)
+BEFUND 43-02-05 berichtigt=kopf-ohne-verwertbare-version (die Zeile in raw/43-02-instanzen.txt sagt, der Kopf X-Sabre-Version fehle auf beiden Kanten; belegt ist nur, dass der Rahmen aus dem Kopf keine Version lesen konnte und deshalb die Lock-Datei nahm)
+VERIFY 43-02 task1=0 task2=0 task3=0 (die drei automatischen Befehle des Plans, wörtlich ausgeführt)
+GATE 43-02 unit exit=0 bestanden=10238 uebersprungen=35 warnungen=1 dauer_s=457
+GATE 43-02 budget exit=0 standard_tools=28 alle_tools=35 standard_bytes=19571 alle_bytes=26394 (unverändert zum Planstart)
+GATE 43-02 ruff exit=0 befunde=0
+GATE 43-02 format exit=0 dateien=467
+GATE 43-02 pyright exit=0 fehler=0 warnungen=0
+GATE 43-02 vulture exit=0 ausgabe=leer
+GATE 43-02 gesamt exit=0 marken=10273 bestanden=10238 uebersprungen=35 rot=0 collect=10273 dateien=206
+DIFFBEWEIS 43-02 fremd=0 produktcode=0 (git diff 232d6bcf HEAD: src, tests, scripts, docs, compose.exapp.yml, compose.nc35.yml, pyproject.toml und uv.lock unverändert; 43-RULES.md ist im Bereich, geändert allein durch 33b581b4 der Hauptsitzung)
+DOCKER ende eigene=0 laufend=0 zeit=2026-12-23T06:45 (docker ps nach den Gates; zwölf Container vorhanden und beendet, davon drei mit nc32-mcp-)
