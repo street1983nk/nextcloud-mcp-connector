@@ -29,3 +29,20 @@ BEFUND 43-02-03 rechte-der-lesefreigabe nc32=SGD phase30_nc35=SGDN (oc:permissio
 DOCKER stop instanz=nc32 container=nc32-mcp-caddy:0,nc32-mcp-harp:0,nc32-mcp-nc:0 andere_instanz=0 zeit=2026-12-23T06:27:43 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
 DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T06:27:43 (docker ps)
 GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T06:27:43
+RAM frei_kib=4963512 ergebnis=ok schwelle=4194304 gewartet=0 zeit=2026-12-23T06:27:52 stelle=vor-docker-start-nc32
+DOCKER start instanz=nc32 container=nc32-mcp-nc:0,nc32-mcp-harp:0,nc32-mcp-caddy:0 gesund=ja zeit=2026-12-23T06:28:00 (docker start in dieser Reihenfolge, kein zweites docker compose; status.php über den Proxy antwortet 200)
+# messrahmen.py m-n8 instanz=nc32 start=2026-12-23T06:28:07 env_instanz=nc32 env_werte=9 env_formen=40
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=ja env_werte=9 env_formen=40 pflicht_und_tokens=registriert kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+RAM frei_kib=4848816 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-23T06:28:07
+DOCKER fremd=0 laufend=3 eigene=3 zeit=2026-12-23T06:28:07 (docker ps, fremde Container nur gezählt und nicht angefasst)
+NC-VERSION nc32 ist=32.0.15.1 notes=5.0.2 notes_aktiv=ja notes_abgeschaltet=nein (occ status und occ app:list im Nextcloud-Container)
+NOTES-VERSION nc=32 notes=5.0.2 api_versions=0.2,1.3,1.4 generation_1=ja auth=basic weg=direkt status=200 capabilities=gelesen notes_capability=5.0.2 notes_gleich_occ=ja server=32.0.15 zeit=2026-12-23T06:28:09 (notes aus occ app:list, api_versions und server aus den Capabilities)
+SABRE nc=32 version=4.7.0 quelle=composer.lock (Kopf X-Sabre-Version einer DAV-Antwort, sonst 3rdparty/composer.lock im Container)
+VERSION-KONTROLLE nc32 erwartet=32.0.15 gemessen=32.0.15 gleich=ja (Serverversion aus den Capabilities und aus occ status gegen die Angabe der Doku)
+MESSUNG M-N8 instanz=nc32 auth=basic erwartung=erfuellt zeit=2026-12-23T06:28:09 (erwartet nach RESEARCH 10 M-N8: Notes aktiv, eine api_version der Generation 1 oder keine, die sabre-Version lesbar)
+GEHEIMNISPRUEFUNG lauf=m-n8 zeilen=10 blockiert=0 werte=9 formen=40 zeit=2026-12-23T06:28:09
+# messrahmen.py stop instanz=nc32 start=2026-12-23T06:28:16 env_instanz=keine env_werte=0 env_formen=0
+DOCKER stop instanz=nc32 container=nc32-mcp-caddy:0,nc32-mcp-harp:0,nc32-mcp-nc:0 andere_instanz=0 zeit=2026-12-23T06:28:18 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
+DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T06:28:18 (docker ps)
+GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T06:28:18
