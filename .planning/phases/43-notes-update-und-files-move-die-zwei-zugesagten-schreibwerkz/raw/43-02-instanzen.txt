@@ -1,0 +1,31 @@
+# Rohprotokoll 43-02: Aufbau der Nextcloud 32 als Messinstanz und Versionslage beider Kanten (M-N8, sabre-Teil von M-F10), 2026-12-23
+VORPRUEFUNG 43-02 container_nc32=0 volumes_nc32=0 netz_nc32=0 subnetz_172.31.42.0/24=frei port_8083=frei lauf=2 zeit=2026-12-23T06:25 (Wiederholung unmittelbar vor dem Aufbau, nur gelesen; der erste Lauf und der Halt am Speichertor stehen in raw/43-ablauf.txt)
+RAM frei_kib=8815184 ergebnis=ok schwelle=4194304 gewartet=0 zeit=2026-12-23T06:24:24 stelle=vor-docker-pull
+NC32 schritt=image ergebnis=ok tag=32.0.15-apache pull_exit=0 image_id=sha256:ceade7140fd2 (höchstes Tag der Form 32.x.y-apache bei Docker Hub; der Abruf hat ein neueres Image unter demselben Tag geholt als das lokal vorhandene)
+RAM frei_kib=6371572 ergebnis=ok schwelle=4194304 gewartet=0 zeit=2026-12-23T06:26:08 stelle=vor-dem-aufbau
+LAUF 43-02 befehl=nc32.sh skript_sha256=391a5d2be10754bafe60ef77ecb378b33c61a8e7cef10dfd1e9e8a2e37d7bb81 start=2026-12-23T06:26:08 ende=2026-12-23T06:26:57 exit=0 (docker compose -f compose.nc32.yml up -d --wait ist darin genau einmal gelaufen; es folgen die Zeilen des Skripts, wörtlich)
+NC32 schritt=hochfahren ergebnis=ok dauer_s=31
+NC32 schritt=installiert ergebnis=ok dauer_s=1
+NC32 notes=5.0.2 quelle=occ-app-list
+NC32 schritt=notes ergebnis=ok dauer_s=6
+NC32 schritt=konten ergebnis=ok dauer_s=3
+NC32 schritt=app-passwoerter ergebnis=ok dauer_s=5
+NC32 freigabe ordner=/spike30-share-ro mkcol_status=201
+NC32 freigabe ordner=/spike30-share-ro permissions=1 status=200
+NC32 freigabe ordner=/spike30-share-rw mkcol_status=201
+NC32 freigabe ordner=/spike30-share-rw permissions=15 status=200
+NC32 freigabe rechte_aus_sicht_von=spike30a ro=SGD rw=SGDNVCK
+NC32 schritt=freigaben ergebnis=ok dauer_s=2
+MESSNUTZER nc=32 angelegt=2 freigabe_rw=ja freigabe_ro=ja
+NC32 env-datei namen=5 geschrieben=ja
+NC32 schritt=env-datei ergebnis=ok dauer_s=0
+NC32 aufbau=fertig notes=5.0.2
+SOLL nc32 port=127.0.0.1:8083 netz=nc-mcp-nc32-net container=3 gleich=ja (docker port und docker inspect; Nextcloud und HaRP veröffentlichen keinen Port, jeder der drei Container hängt nur in diesem einen Netz)
+VOLUMES fremd_vorher=60 fremd_nachher=60 gleich=ja (sortierte Namenslisten ohne nc-mcp-nc32_ bytegleich; neu sind genau nc-mcp-nc32_nc32-harp-certs und nc-mcp-nc32_nextcloud-nc32-data)
+TOPOLOGIEN andere_container_vorher=9 nachher=9 gleich=ja (Namen und Zustand ohne nc32-mcp- bytegleich, alle neun beendet)
+NC32 bereit=ja image=nextcloud:32.0.15-apache notes=5.0.2
+BEFUND 43-02-03 rechte-der-lesefreigabe nc32=SGD phase30_nc35=SGDN (oc:permissions der Freigabe /spike30-share-ro aus Sicht des Empfängers; auf der 32 fehlt der Buchstabe N, den die 35.0.0 in Phase 30 im selben Fall nannte, raw/nc35-mkcol.txt dort; die Freigabe mit Schreibrecht nennt auf beiden SGDNVCK; ob das am Verschieben etwas ändert, ist ungemessen und Sache von 43-09)
+# messrahmen.py stop instanz=nc32 start=2026-12-23T06:27:41 env_instanz=keine env_werte=0 env_formen=0
+DOCKER stop instanz=nc32 container=nc32-mcp-caddy:0,nc32-mcp-harp:0,nc32-mcp-nc:0 andere_instanz=0 zeit=2026-12-23T06:27:43 (nur docker stop, kein down, kein rm; eigene Container einer anderen Instanz nur gezählt)
+DOCKER zwischen eigene=0 laufend=0 zeit=2026-12-23T06:27:43 (docker ps)
+GEHEIMNISPRUEFUNG lauf=stop zeilen=3 blockiert=0 werte=0 formen=0 zeit=2026-12-23T06:27:43
