@@ -288,23 +288,24 @@ Plans:
   5. Fuer jedes der beiden Werkzeuge liegt ein Live-Beweis gegen eine echte Instanz mit Rohmessungen vor, nach dem Muster der Phasen 27 und 28, inklusive Gegenprobe. Ohne diese Messung gilt nichts als belegt.
 **Owner-Entscheidung (24.12.2026)**: files_move verschiebt nur, kein Umbenennen (D-43-04); PR 95 hat keinen Zielnamen-Parameter. Umbenennen kommt als eigenes Werkzeug files_rename in einer eigenen Phase nach 43 (BACKLOG BL-23).
 **Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
-**Plans**: 24 plans (18 aktiv; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt)
+**Plans**: 25 plans (18 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt)
 
 Plans:
 - [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
 - [x] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
 - [x] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
 - [x] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
-- [ ] 43-05-PLAN.md: M-N6 und M-N7: was ein PUT mit category anrichtet (Beleg fuer D-43-03), readonly, Sperre und Kontingent
+- 43-05-PLAN.md: Teil 1 erledigt (M-N6, D-43-03 bestätigt), angehalten, Rest in 43-25 (24.12.2026)
+- [ ] 43-07-PLAN.md: Rahmen-Erweiterung: Destination, Date, SCHALTER, Wege für Freigabe (shareWith), Sperre (files_lock) und Standardkontingent, Negativtests, unabhängige Prüfung, Laufreigabe
+- [ ] 43-25-PLAN.md: Rest von 43-05: M-N7 mit erweitertem Rahmen (NC35 readonly, Sperre mit Sperrdauer, Kontingent), BEFUND A9-NOTES, SUMMARY für 43-05
 - [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
-- [ ] 43-07-PLAN.md: Rahmen-Erweiterung: Kopf Destination (D-43-07, Ergänzung) und Antwortkopf Date, Negativtests, unabhängige Prüfung, Laufreigabe
-- [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC32, Kontingent auch auf NC34, Statusmatrix, abort_files_move(), Befund mit Halt
+- [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC32, Kontingent auch auf NC34, Statusmatrix, abort_files_move(), Befund mit Halt; M-F5b nicht messbar
 - 43-08-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-09-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-10-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 nicht mehr tragend (24.12.2026)
 - [ ] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
-- [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung
+- [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung, erst mit gemessener Sperrdauer (A9)
 - [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
 - [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit, samt TOTAL_SWITCHED_ON
 - [ ] 43-16-PLAN.md: NUPD-02: das Versprechen in clients/notes.py ersetzen, Bedrohungsmodell und Privacy nachziehen
