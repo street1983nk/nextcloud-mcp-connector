@@ -1,0 +1,139 @@
+"""Evaluation of plan 43-04 Task 2: answer assumption A3 from the raw lines of M-N5.
+
+Reads only raw/43-04-notes-sekunde.txt (no env file, no instance, no request) and prints
+the evaluation lines; the executor appends them with anhaengen_rohprotokoll.py. Two rules
+for "the same second" are counted side by side:
+
+* the rule of the plan: the Date headers of the two PUT answers name the same second,
+  read with the rule of tools/files._http_second;
+* the rule of the hash: both answers carry the same ``modified``. ``modified`` is the
+  file time and stands in the Notes ETag (RESEARCH 1.3), and the Date header can lie one
+  second beside it, so only this rule isolates the content as the one thing that changed.
+
+The state of A3 is one of exactly three (plan 43-04 Task 2): ``vorsicht`` when pairs fell
+into one second and the ETag moved in every one of them, ``pflicht`` when it stayed equal
+in at least one, ``unbelegt`` when no pair fell into one second. The function is run once
+on a planted set of lines first, so that a classification that cannot say ``pflicht`` is
+seen (positive control).
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ZIEL = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/"
+    "43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw/"
+    "43-04-notes-sekunde.txt"
+)
+_FELD = re.compile(r"([a-z0-9_-]+)=(\S+)")
+
+
+def felder(zeile: str) -> dict[str, str]:
+    return dict(_FELD.findall(zeile))
+
+
+def zaehle(zeilen: list[str], marke: str) -> dict[str, dict[str, int]]:
+    """Per instance: pairs, pairs in one second by Date and by modified, ETag equal."""
+    ergebnis: dict[str, dict[str, int]] = {}
+    for zeile in zeilen:
+        if not zeile.startswith(f"NOTES-SEKUNDE {marke}="):
+            continue
+        f = felder(zeile)
+        z = ergebnis.setdefault(
+            f["nc"],
+            {
+                "paare": 0,
+                "date": 0,
+                "date_gleich": 0,
+                "mod": 0,
+                "mod_gleich": 0,
+                "mod_anders": 0,
+                "mod_anders_gleich": 0,
+            },
+        )
+        gleich = f["etag1"] == f["etag2"] and f["etag1"] not in ("keiner", "unlesbar")
+        z["paare"] += 1
+        if f["gleiche_sekunde"] == "ja":
+            z["date"] += 1
+            z["date_gleich"] += int(gleich)
+        if f["modified"] == f["modified2"] and f["modified"] != "keiner":
+            z["mod"] += 1
+            z["mod_gleich"] += int(gleich)
+        else:
+            z["mod_anders"] += 1
+            z["mod_anders_gleich"] += int(gleich)
+    return ergebnis
+
+
+def lage_a3(haupt: dict[str, dict[str, int]]) -> tuple[str, int, int]:
+    """One of the three admitted states, with the numbers under the rule of the plan."""
+    gleiche = sum(z["date"] for z in haupt.values())
+    davon = sum(z["date_gleich"] for z in haupt.values())
+    if gleiche == 0:
+        return "unbelegt", gleiche, davon
+    return ("vorsicht" if davon == 0 else "pflicht"), gleiche, davon
+
+
+def main() -> int:
+    # Positive control of the classification on planted lines.
+    gepflanzt = [
+        (
+            "NOTES-SEKUNDE lauf=1 nc=99 date=x modified=5 etag1=aaaa etag2=aaaa gewechselt=nein "
+            "gleiche_sekunde=ja modified2=5"
+        ),
+        (
+            "NOTES-SEKUNDE lauf=2 nc=99 date=x modified=6 etag1=bbbb etag2=cccc gewechselt=ja "
+            "gleiche_sekunde=ja modified2=6"
+        ),
+    ]
+    ohne = [gepflanzt[1]]
+    leer: list[str] = []
+    k1 = lage_a3(zaehle(gepflanzt, "lauf"))[0]
+    k2 = lage_a3(zaehle(ohne, "lauf"))[0]
+    k3 = lage_a3(zaehle(leer, "lauf"))[0]
+    erkannt = (k1, k2, k3) == ("pflicht", "vorsicht", "unbelegt")
+    print(
+        f"AUSWERTUNG A3 kontrolle={'erkannt' if erkannt else 'versagt'} "
+        f"gepflanzt_etag_gleich={k1} ohne={k2} leer={k3} (dieselbe Funktion auf drei "
+        "gepflanzten Zeilenmengen muss alle drei Lagen unterscheiden)"
+    )
+    if not erkannt:
+        return 1
+
+    zeilen = [z.rstrip("\r") for z in ZIEL.read_text(encoding="utf-8").split("\n")]
+    haupt = zaehle(zeilen, "lauf")
+    kontrolle = zaehle(zeilen, "kontrolle-lauf")
+    for nc in sorted(haupt):
+        z = haupt[nc]
+        k = kontrolle.get(nc, {})
+        print(
+            f"AUSWERTUNG NOTES-SEKUNDE nc={nc} paare={z['paare']} date_gleiche_sekunde={z['date']} "
+            f"davon_etag_gleich={z['date_gleich']} modified_gleich={z['mod']} "
+            f"davon_etag_gleich_modified={z['mod_gleich']} modified_anders={z['mod_anders']} "
+            f"kontrolle_paare={k.get('paare', 0)} kontrolle_modified_gleich={k.get('mod', 0)} "
+            f"kontrolle_davon_etag_gleich={k.get('mod_gleich', 0)} "
+            f"kontrolle_modified_anders={k.get('mod_anders', 0)} "
+            f"kontrolle_modified_anders_etag_gleich={k.get('mod_anders_gleich', 0)} (aus den "
+            "Rohzeilen gezählt: Date-Regel des Plans und die Regel des Hashs, gleiches modified)"
+        )
+    lage, gleiche, davon = lage_a3(haupt)
+    mod = sum(z["mod"] for z in haupt.values())
+    mod_davon = sum(z["mod_gleich"] for z in haupt.values())
+    instanzen = ",".join(sorted(haupt))
+    if lage == "unbelegt":
+        print(f"BEFUND A3 gleiche_sekunde=0 folge=unbelegt instanzen={instanzen}")
+    else:
+        wechselt = "ja" if lage == "vorsicht" else "nein"
+        print(
+            f"BEFUND A3 etag_wechselt_in_gleicher_sekunde={wechselt} gleiche_sekunde={gleiche} "
+            f"davon_etag_gleich={davon} folge={lage} instanzen={instanzen} "
+            f"modified_gleich={mod} davon_etag_gleich_modified={mod_davon}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

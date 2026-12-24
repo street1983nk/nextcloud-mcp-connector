@@ -1,0 +1,585 @@
+"""Measuring program of plan 43-04: M-N5, does the Notes ETag move within one second?
+
+It runs on the measuring frame of phase 43 (messrahmen.py in the same directory) and only
+through it: the env file of the instance is read by the frame's loader, every request goes
+through ``aufruf`` on the direct way, every child process is one of the frame's fixed
+commands, and every line leaves the process through the frame's checked protocol only
+(D-43-07, third version with the register amendment).
+
+One command, ``sekunde``, per login way:
+
+* ``--durchgaenge`` runs (at least 20, raised to 60 when none fell into one second): a
+  fresh throwaway note, one read (ETag, ``modified``, ``Date``), then two PUTs with
+  DIFFERENT content as fast as possible, the second with the ETag the first one answered.
+  Whether both fell into the same second is decided from the ``Date`` headers of the two
+  answers alone, with the rule of ``tools/files._http_second``; no clock of this process
+  takes part.
+* the positive control: the same sequence with two PUTs of the SAME content. In the same
+  second the ETag must stay equal, or the hash does not hang on the content and the run is
+  void. Pairs that did not fall into one second are counted apart: there the ETag may move
+  because ``modified`` is part of the hash (RESEARCH 1.3).
+* the ABA observation: A, then B, then A again within one second; whether the ETag returns
+  to the one after the first A. That is the price of every content hash, not a new risk.
+
+The frame keeps only a fixed list of response headers (``_BEHALTEN``); ``date`` is not in
+it. This program adds ``date`` to that list in its own process, after asserting the list
+is the one the reviewed frame carries. No request, no command and no check of the frame
+changes by it; the value only reaches a line through the frame's checked protocol.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import datetime as dt
+import email.utils
+import re
+import secrets
+import sys
+from pathlib import Path
+from typing import Any
+
+import httpx
+import messrahmen as m
+
+#: The list of kept response headers in the reviewed frame versions e3e7d4bd and de03c728.
+_BEHALTEN_SOLL = (
+    "etag",
+    "content-encoding",
+    "content-type",
+    "content-length",
+    "vary",
+    "via",
+    "server",
+)
+
+#: How many control and ABA attempts at most, and how many hits in one second suffice.
+_KONTROLLE_HOECHSTENS = 20
+_KONTROLLE_GENUG = 3
+_ABA_HOECHSTENS = 20
+_ABA_GENUG = 2
+_MINDESTENS = 20
+_ERHOEHT = 60
+
+
+def behalte_date() -> bool:
+    """Add ``date`` to the kept response headers, only on the known reviewed list."""
+    if tuple(m._BEHALTEN) != _BEHALTEN_SOLL:
+        return False
+    m._BEHALTEN = (*_BEHALTEN_SOLL, "date")
+    return True
+
+
+def http_sekunde(wert: object) -> int | None:
+    """The rule of ``tools/files._http_second``: an HTTP date as whole Unix seconds."""
+    if not isinstance(wert, str) or not wert.strip():
+        return None
+    try:
+        geparst = email.utils.parsedate_to_datetime(wert)
+    except (TypeError, ValueError, IndexError):
+        return None
+    if geparst.tzinfo is None:
+        geparst = geparst.replace(tzinfo=dt.UTC)
+    return int(geparst.timestamp())
+
+
+def sekunde_text(sekunde: int | None) -> str:
+    if sekunde is None:
+        return "keine"
+    return dt.datetime.fromtimestamp(sekunde, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _nc(instanz: m.Instanz) -> str:
+    return instanz.name.removeprefix("nc")
+
+
+def _etag(rumpf: Any) -> str:
+    wert = rumpf.get("etag") if isinstance(rumpf, dict) else None
+    return wert if isinstance(wert, str) else ""
+
+
+def _modified(rumpf: Any) -> str:
+    wert = rumpf.get("modified") if isinstance(rumpf, dict) else None
+    return str(wert) if isinstance(wert, int) and not isinstance(wert, bool) else "keiner"
+
+
+@dataclasses.dataclass
+class Schreiben:
+    """What one PUT answered: status, server second, etag and modified from the body."""
+
+    status: int
+    sekunde: int | None
+    etag: str
+    modified: str
+
+
+@dataclasses.dataclass
+class Notiz:
+    nummer: int
+    pfad: str
+    titel: str
+    kategorie: str
+
+
+def vorspann(rahmen: m.Rahmen, auths: list[str]) -> str:
+    """The lead-in of plan 43-03, unchanged: checks first, then the notes folder."""
+    env = rahmen.env
+    instanz = rahmen.instanz
+    m.brauche(env, "NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    if "appapi" in auths:
+        m.brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")
+    m.pruefe_ziel(instanz, env)
+    if not m.kontrolle_geheimnis(rahmen.protokoll, rahmen):
+        raise m.Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not m.kontrolle_ausgaenge(rahmen.protokoll):
+        raise m.Abbruch("ausgaenge-kontrolle-versagt")
+    if not m.ram_gate(rahmen.protokoll):
+        raise m.Abbruch("ram-gate-rot")
+    fremd, _ = m.docker_lage(rahmen.protokoll)
+    if fremd:
+        raise m.Abbruch("fremder-container-laeuft")
+    m.nc_version(rahmen)
+    if "appapi" in auths:
+        m.exapp_image(rahmen)
+    einstellungen = m.aufruf(rahmen, "direkt", "basic", "GET", f"{m.NOTES_API}/settings")
+    daten = einstellungen.json()
+    ordner = daten.get("notesPath") if isinstance(daten, dict) else None
+    if einstellungen.status != 200 or not isinstance(ordner, str):
+        raise m.Abbruch(f"notes-einstellungen-status-{einstellungen.status}")
+    if not re.fullmatch(r"[A-Za-z0-9 ._/-]{1,60}", ordner):
+        raise m.Abbruch("notes-ordner-unlesbar")
+    return ordner
+
+
+def kontrolle_date(rahmen: m.Rahmen, ordner: str) -> bool:
+    """Positive control of the header extension: a read answers with a readable Date."""
+    antwort = m.aufruf(rahmen, "direkt", "basic", "GET", f"{m.NOTES_API}/settings")
+    werte = antwort.kopf.get("date", [])
+    sekunde = http_sekunde(werte[0]) if len(werte) == 1 else None
+    kaputt = http_sekunde("kein datum")
+    gut = sekunde is not None and kaputt is None
+    rahmen.protokoll.zeile(
+        f"KONTROLLE NOTES-SEKUNDE date-kopf nc={_nc(rahmen.instanz)} "
+        f"kontrolle={'erkannt' if gut else 'versagt'} date_koepfe={len(werte)} "
+        f"lesbar={m.ja_nein(sekunde is not None)} unlesbar_erkannt={m.ja_nein(kaputt is None)} "
+        f"ordner={ordner} (der Date-Kopf erreicht die Messung, und die Regel von "
+        "files._http_second liest ihn; ein unlesbarer Wert ergibt keine Sekunde)"
+    )
+    return gut
+
+
+def neue_notiz(rahmen: m.Rahmen, auth: str, inhalt: str) -> Notiz:
+    stempel = dt.datetime.now().strftime("%Y%m%d%H%M%S")
+    zufall = secrets.token_hex(3)
+    titel = f"{m.PRAEFIX}{stempel}-{zufall}"
+    kategorie = f"{m.PRAEFIX}{zufall}"
+    angelegt = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "POST",
+        f"{m.NOTES_API}/notes",
+        rumpf={"title": titel, "content": inhalt, "category": kategorie},
+    )
+    notiz = angelegt.json()
+    if (
+        angelegt.status != 200
+        or not isinstance(notiz, dict)
+        or not isinstance(notiz.get("id"), int)
+    ):
+        raise m.Abbruch(f"notiz-anlegen-status-{angelegt.status}")
+    nummer = int(notiz["id"])
+    return Notiz(nummer, f"{m.NOTES_API}/notes/{nummer}", titel, kategorie)
+
+
+def schreibe(rahmen: m.Rahmen, auth: str, notiz: Notiz, validator: str, inhalt: str) -> Schreiben:
+    antwort = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "PUT",
+        notiz.pfad,
+        kopf={"If-Match": validator},
+        rumpf={"content": inhalt},
+    )
+    werte = antwort.kopf.get("date", [])
+    sekunde = http_sekunde(werte[0]) if len(werte) == 1 else None
+    rumpf = antwort.json()
+    return Schreiben(antwort.status, sekunde, _etag(rumpf), _modified(rumpf))
+
+
+def lies(rahmen: m.Rahmen, auth: str, notiz: Notiz) -> tuple[int, str, str, int | None]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", notiz.pfad)
+    koepfe = antwort.kopf.get("etag", [])
+    werte = antwort.kopf.get("date", [])
+    sekunde = http_sekunde(werte[0]) if len(werte) == 1 else None
+    rumpf = antwort.json()
+    kopf = koepfe[0] if len(koepfe) == 1 else ""
+    if kopf and not m.etag_gleich(kopf, _etag(rumpf)):
+        raise m.Abbruch("etag-kopf-ungleich-rumpf")
+    return antwort.status, kopf, _modified(rumpf), sekunde
+
+
+def merke_inhalte(rahmen: m.Rahmen, marke: str, *inhalte: str) -> None:
+    for nummer, inhalt in enumerate(inhalte, start=1):
+        rahmen.geheimnisse.merke(f"NOTIZINHALT-{marke}-{nummer}", inhalt, inhalt=True)
+
+
+@dataclasses.dataclass
+class Zaehler:
+    laeufe: int = 0
+    gleiche_sekunde: int = 0
+    davon_etag_gleich: int = 0
+    andere_sekunde: int = 0
+    andere_davon_etag_gleich: int = 0
+    status_fehler: int = 0
+    modified_gleich: int = 0
+    modified_davon_etag_gleich: int = 0
+    modified_ungleich: int = 0
+    modified_ungleich_davon_etag_gleich: int = 0
+
+
+def ein_paar(
+    rahmen: m.Rahmen, auth: str, ordner: str, marke: str, nummer: int, gleich: bool
+) -> tuple[Schreiben, Schreiben, str, int | None, str]:
+    """Fresh note, one read, two PUTs as fast as possible; cleaned up in every case."""
+    start = f"{m.PRAEFIX}start-{secrets.token_hex(8)}\n"
+    inhalt1 = f"{m.PRAEFIX}{marke}-a-{secrets.token_hex(8)}\n"
+    inhalt2 = inhalt1 if gleich else f"{m.PRAEFIX}{marke}-b-{secrets.token_hex(8)}\n"
+    merke_inhalte(rahmen, f"{marke}-{auth}-{nummer}", start, inhalt1, inhalt2)
+    notiz = neue_notiz(rahmen, auth, start)
+    try:
+        status0, kopf0, modified0, sekunde0 = lies(rahmen, auth, notiz)
+        if status0 != 200 or not kopf0:
+            raise m.Abbruch(f"notiz-lesen-status-{status0}")
+        erstes = schreibe(rahmen, auth, notiz, kopf0, inhalt1)
+        zweites = schreibe(rahmen, auth, notiz, f'"{erstes.etag}"', inhalt2)
+    finally:
+        sauber = m.aufraeumen(rahmen, notiz.nummer, notiz.titel, notiz.kategorie, ordner)
+    if not sauber:
+        raise m.Abbruch("aufraeumen-rot")
+    return erstes, zweites, modified0, sekunde0, kopf0
+
+
+def zaehle(zaehler: Zaehler, erstes: Schreiben, zweites: Schreiben) -> tuple[bool, bool]:
+    gleiche = erstes.sekunde is not None and erstes.sekunde == zweites.sekunde
+    etag_gleich = bool(erstes.etag) and erstes.etag == zweites.etag
+    zaehler.laeufe += 1
+    if erstes.status != 200 or zweites.status != 200 or not erstes.etag or not zweites.etag:
+        zaehler.status_fehler += 1
+    gleiches_modified = erstes.modified != "keiner" and erstes.modified == zweites.modified
+    if gleiches_modified:
+        zaehler.modified_gleich += 1
+        zaehler.modified_davon_etag_gleich += int(etag_gleich)
+    else:
+        zaehler.modified_ungleich += 1
+        zaehler.modified_ungleich_davon_etag_gleich += int(etag_gleich)
+    if gleiche:
+        zaehler.gleiche_sekunde += 1
+        zaehler.davon_etag_gleich += int(etag_gleich)
+    else:
+        zaehler.andere_sekunde += 1
+        zaehler.andere_davon_etag_gleich += int(etag_gleich)
+    return gleiche, etag_gleich
+
+
+def messe_auth(
+    rahmen: m.Rahmen, auth: str, ordner: str, durchgaenge: int
+) -> tuple[Zaehler, Zaehler, dict[str, int], bool]:
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    haupt = Zaehler()
+    ziel = durchgaenge
+    nummer = 0
+    while nummer < ziel:
+        nummer += 1
+        erstes, zweites, modified0, _sekunde0, kopf0 = ein_paar(
+            rahmen, auth, ordner, "lauf", nummer, gleich=False
+        )
+        gleiche, etag_gleich = zaehle(haupt, erstes, zweites)
+        protokoll.zeile(
+            f"NOTES-SEKUNDE lauf={nummer} nc={nc} date={sekunde_text(erstes.sekunde)} "
+            f"modified={erstes.modified} etag1={m.kurz(erstes.etag)} etag2={m.kurz(zweites.etag)} "
+            f"gewechselt={m.ja_nein(not etag_gleich)} gleiche_sekunde={m.ja_nein(gleiche)} "
+            f"auth={auth} date2={sekunde_text(zweites.sekunde)} modified2={zweites.modified} "
+            f"modified0={modified0} etag0={m.kurz(kopf0)} status={erstes.status},{zweites.status} "
+            "inhalt=verschieden"
+        )
+        if nummer == ziel and ziel < _ERHOEHT and haupt.gleiche_sekunde == 0:
+            protokoll.zeile(
+                f"VERMERK NOTES-SEKUNDE nc={nc} auth={auth} erhoeht_auf={_ERHOEHT} (nach "
+                f"{ziel} Durchgängen fiel keiner in dieselbe Sekunde, Plan 43-04 Task 1)"
+            )
+            ziel = _ERHOEHT
+
+    kontrolle = Zaehler()
+    nummer = 0
+    while nummer < _KONTROLLE_HOECHSTENS and kontrolle.gleiche_sekunde < _KONTROLLE_GENUG:
+        nummer += 1
+        erstes, zweites, _m0, _s0, _k0 = ein_paar(
+            rahmen, auth, ordner, "kontrolle", nummer, gleich=True
+        )
+        gleiche, etag_gleich = zaehle(kontrolle, erstes, zweites)
+        protokoll.zeile(
+            f"NOTES-SEKUNDE kontrolle-lauf={nummer} nc={nc} auth={auth} "
+            f"date={sekunde_text(erstes.sekunde)} date2={sekunde_text(zweites.sekunde)} "
+            f"modified={erstes.modified} modified2={zweites.modified} "
+            f"etag1={m.kurz(erstes.etag)} etag2={m.kurz(zweites.etag)} "
+            f"etag_gleich={m.ja_nein(etag_gleich)} gleiche_sekunde={m.ja_nein(gleiche)} "
+            f"status={erstes.status},{zweites.status} inhalt=gleich"
+        )
+
+    aba = {
+        "versuche": 0,
+        "in_einer_sekunde": 0,
+        "davon_gleich": 0,
+        "sonst_gleich": 0,
+        "modified_gleich": 0,
+        "modified_davon_gleich": 0,
+        "modified_ungleich_davon_gleich": 0,
+    }
+    nummer = 0
+    while nummer < _ABA_HOECHSTENS and aba["modified_gleich"] < _ABA_GENUG:
+        nummer += 1
+        aba["versuche"] += 1
+        start = f"{m.PRAEFIX}start-{secrets.token_hex(8)}\n"
+        inhalt_a = f"{m.PRAEFIX}aba-a-{secrets.token_hex(8)}\n"
+        inhalt_b = f"{m.PRAEFIX}aba-b-{secrets.token_hex(8)}\n"
+        merke_inhalte(rahmen, f"aba-{auth}-{nummer}", start, inhalt_a, inhalt_b)
+        notiz = neue_notiz(rahmen, auth, start)
+        try:
+            status0, kopf0, _m0, _s0 = lies(rahmen, auth, notiz)
+            if status0 != 200 or not kopf0:
+                raise m.Abbruch(f"notiz-lesen-status-{status0}")
+            eins = schreibe(rahmen, auth, notiz, kopf0, inhalt_a)
+            zwei = schreibe(rahmen, auth, notiz, f'"{eins.etag}"', inhalt_b)
+            drei = schreibe(rahmen, auth, notiz, f'"{zwei.etag}"', inhalt_a)
+        finally:
+            sauber = m.aufraeumen(rahmen, notiz.nummer, notiz.titel, notiz.kategorie, ordner)
+        if not sauber:
+            raise m.Abbruch("aufraeumen-rot")
+        einer = eins.sekunde is not None and eins.sekunde == drei.sekunde
+        zurueck = bool(eins.etag) and eins.etag == drei.etag
+        mod_gleich = eins.modified != "keiner" and eins.modified == drei.modified
+        if mod_gleich:
+            aba["modified_gleich"] += 1
+            aba["modified_davon_gleich"] += int(zurueck)
+        else:
+            aba["modified_ungleich_davon_gleich"] += int(zurueck)
+        if einer:
+            aba["in_einer_sekunde"] += 1
+            aba["davon_gleich"] += int(zurueck)
+        else:
+            aba["sonst_gleich"] += int(zurueck)
+        protokoll.zeile(
+            f"NOTES-SEKUNDE aba-lauf={nummer} nc={nc} auth={auth} "
+            f"date={sekunde_text(eins.sekunde)} date3={sekunde_text(drei.sekunde)} "
+            f"etag_a={m.kurz(eins.etag)} etag_b={m.kurz(zwei.etag)} etag_a2={m.kurz(drei.etag)} "
+            f"zurueck_auf_start={m.ja_nein(zurueck)} in_einer_sekunde={m.ja_nein(einer)} "
+            f"status={eins.status},{zwei.status},{drei.status} "
+            f"modified_a={eins.modified} modified_b={zwei.modified} modified_a2={drei.modified} "
+            f"modified_gleich={m.ja_nein(mod_gleich)}"
+        )
+    gueltig = (
+        kontrolle.gleiche_sekunde >= 1
+        and kontrolle.davon_etag_gleich == kontrolle.gleiche_sekunde
+        and kontrolle.modified_gleich >= 1
+        and kontrolle.modified_davon_etag_gleich == kontrolle.modified_gleich
+    )
+    return haupt, kontrolle, aba, gueltig
+
+
+def kommando_sekunde(rahmen: m.Rahmen, auths: list[str], durchgaenge: int) -> int:
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    ordner = vorspann(rahmen, auths)
+    if not kontrolle_date(rahmen, ordner):
+        raise m.Abbruch("date-kopf-kontrolle-versagt")
+    ergebnisse: dict[str, dict[str, str]] = {}
+    gesamt = Zaehler()
+    erwartung = True
+    for auth in auths:
+        haupt, kontrolle, aba, gueltig = messe_auth(rahmen, auth, ordner, durchgaenge)
+        for feld in dataclasses.fields(Zaehler):
+            setattr(gesamt, feld.name, getattr(gesamt, feld.name) + getattr(haupt, feld.name))
+        protokoll.zeile(
+            f"NOTES-SEKUNDE SUMME nc={nc} laeufe={haupt.laeufe} "
+            f"gleiche_sekunde={haupt.gleiche_sekunde} davon_etag_gleich={haupt.davon_etag_gleich} "
+            f"auth={auth} andere_sekunde={haupt.andere_sekunde} "
+            f"andere_davon_etag_gleich={haupt.andere_davon_etag_gleich} "
+            f"status_fehler={haupt.status_fehler} modified_gleich={haupt.modified_gleich} "
+            f"modified_davon_etag_gleich={haupt.modified_davon_etag_gleich} "
+            f"modified_ungleich={haupt.modified_ungleich}"
+        )
+        protokoll.zeile(
+            f"NOTES-SEKUNDE kontrolle=gleicher-inhalt etag_gleich={m.ja_nein(gueltig)} nc={nc} "
+            f"auth={auth} versuche={kontrolle.laeufe} gleiche_sekunde={kontrolle.gleiche_sekunde} "
+            f"davon_etag_gleich={kontrolle.davon_etag_gleich} "
+            f"andere_sekunde={kontrolle.andere_sekunde} "
+            f"andere_davon_etag_gleich={kontrolle.andere_davon_etag_gleich} "
+            f"status_fehler={kontrolle.status_fehler} "
+            f"modified_gleich={kontrolle.modified_gleich} "
+            f"modified_davon_etag_gleich={kontrolle.modified_davon_etag_gleich} "
+            f"modified_ungleich={kontrolle.modified_ungleich} "
+            f"modified_ungleich_davon_etag_gleich={kontrolle.modified_ungleich_davon_etag_gleich} "
+            "(gewertet werden die Paare in derselben Sekunde nach Date und nach gleichem "
+            "modified; bei anderem modified darf der ETag wandern, weil modified im Hash steht)"
+        )
+        aba_text = (
+            m.ja_nein(aba["modified_davon_gleich"] == aba["modified_gleich"])
+            if aba["modified_gleich"]
+            else "nein"
+        )
+        protokoll.zeile(
+            f"NOTES-SEKUNDE aba etag_gleich_wie_start={aba_text} nc={nc} auth={auth} "
+            f"versuche={aba['versuche']} in_einer_sekunde={aba['in_einer_sekunde']} "
+            f"davon_gleich={aba['davon_gleich']} sonst_gleich={aba['sonst_gleich']} "
+            f"modified_gleich={aba['modified_gleich']} "
+            f"modified_davon_gleich={aba['modified_davon_gleich']} "
+            f"modified_ungleich_davon_gleich={aba['modified_ungleich_davon_gleich']} "
+            "(A, dann B, dann wieder A; gewertet werden die Folgen, deren erster und dritter "
+            "Schreibvorgang dasselbe modified trugen, denn modified steht im Hash und der "
+            "Date-Kopf kann eine Sekunde neben der Dateizeit liegen)"
+        )
+        ergebnisse[auth] = {
+            "wechsel_in_gleicher_sekunde": m.ja_nein(
+                haupt.gleiche_sekunde > 0 and haupt.davon_etag_gleich == 0
+            ),
+            "wechsel_bei_gleichem_modified": m.ja_nein(
+                haupt.modified_gleich > 0 and haupt.modified_davon_etag_gleich == 0
+            ),
+            "kontrolle": m.ja_nein(gueltig),
+            "aba": aba_text,
+            "status_fehler": str(haupt.status_fehler + kontrolle.status_fehler),
+        }
+        erwartung = erwartung and gueltig and haupt.status_fehler == 0
+        erwartung = erwartung and kontrolle.status_fehler == 0
+        erwartung = erwartung and haupt.gleiche_sekunde > 0 and haupt.davon_etag_gleich == 0
+        erwartung = erwartung and haupt.modified_gleich > 0
+        erwartung = erwartung and haupt.modified_davon_etag_gleich == 0
+
+    if len(auths) > 1:
+        protokoll.zeile(
+            f"NOTES-SEKUNDE SUMME nc={nc} laeufe={gesamt.laeufe} "
+            f"gleiche_sekunde={gesamt.gleiche_sekunde} "
+            f"davon_etag_gleich={gesamt.davon_etag_gleich} "
+            f"auth={','.join(auths)} andere_sekunde={gesamt.andere_sekunde} "
+            f"andere_davon_etag_gleich={gesamt.andere_davon_etag_gleich} "
+            f"status_fehler={gesamt.status_fehler} modified_gleich={gesamt.modified_gleich} "
+            f"modified_davon_etag_gleich={gesamt.modified_davon_etag_gleich} "
+            f"modified_ungleich={gesamt.modified_ungleich} (Summe über beide Anmeldewege)"
+        )
+    if set(auths) == {"appapi", "basic"}:
+        felder = (
+            "wechsel_in_gleicher_sekunde",
+            "wechsel_bei_gleichem_modified",
+            "kontrolle",
+            "aba",
+            "status_fehler",
+        )
+        gleich = all(ergebnisse["appapi"][f] == ergebnisse["basic"][f] for f in felder)
+        paare = " ".join(f"{f}={ergebnisse['appapi'][f]}/{ergebnisse['basic'][f]}" for f in felder)
+        protokoll.zeile(
+            f"NOTES-SEKUNDE GLEICH appapi_basic={m.ja_nein(gleich)} nc={nc} {paare} "
+            "(je Feld appapi/basic; die Zahl der Treffer in einer Sekunde ist Zufall und wird "
+            "nicht verglichen)"
+        )
+        erwartung = erwartung and gleich
+    protokoll.zeile(
+        f"MESSUNG M-N5 instanz={rahmen.instanz.name} auth={','.join(auths)} weg=direkt "
+        f"erwartung={'erfuellt' if erwartung else 'abweichend'} zeit={m.jetzt()} "
+        "(erwartet nach RESEARCH 1.3: in derselben Sekunde wechselt der ETag bei anderem "
+        "Inhalt immer und bleibt bei gleichem Inhalt gleich)"
+    )
+    return 0 if erwartung else 1
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = m.Parser(description="Measuring program of plan 43-04 on the frame of phase 43")
+    parser.add_argument("kommando", choices=("sekunde",))
+    parser.add_argument("--instanz", choices=sorted(m.INSTANZEN), default="nc35")
+    parser.add_argument("--auth", choices=("appapi", "basic", "beide"), default="beide")
+    parser.add_argument("--durchgaenge", type=int, default=_MINDESTENS)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--vermerk", default="")
+    return parser
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    if args.durchgaenge < _MINDESTENS or args.durchgaenge > _ERHOEHT:
+        m.ausgabe("ABBRUCH grund=durchgaenge-ausserhalb-20-bis-60")
+        return 2
+    try:
+        m.binde_lauf(args.instanz)
+    except m.Abbruch as grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    if m.traegt_env_namen(args.out):
+        m.ausgabe("ABBRUCH grund=rohprotokoll-traegt-env-namen")
+        return 2
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, f"4304-{args.kommando}")
+    code = 2
+    try:
+        env = m.lade_env(args.instanz, geheimnisse)
+        protokoll.zeile(
+            f"# notes_sekunde.py {args.kommando} instanz={args.instanz} start={m.jetzt()} "
+            f"env_instanz={args.instanz} env_werte={geheimnisse.anzahl()} "
+            f"env_formen={geheimnisse.formen()} durchgaenge={args.durchgaenge} fassung=2"
+        )
+        if args.vermerk:
+            protokoll.zeile(f"VERMERK {args.vermerk}")
+        erweitert = behalte_date()
+        protokoll.zeile(
+            f"VERMERK NOTES-SEKUNDE behalten_erweitert={m.ja_nein(erweitert)} kopf=date "
+            "(der Rahmen behält nur eine feste Liste von Antwortköpfen; dieses Programm "
+            "ergänzt im eigenen Prozess den Kopf Date, nachdem es die Liste als die der "
+            "geprüften Fassung erkannt hat; keine Anfrage, kein Befehl und keine Prüfung "
+            "des Rahmens ändert sich)"
+        )
+        if not erweitert:
+            raise m.Abbruch("behalten-liste-unbekannt")
+        auths = ["appapi", "basic"] if args.auth == "beide" else [args.auth]
+        rahmen = m.Rahmen(m.INSTANZEN[args.instanz], env, geheimnisse, protokoll)
+        code = kommando_sekunde(rahmen, auths, args.durchgaenge)
+    except m.Abbruch as grund:
+        protokoll.zeile(f"ABBRUCH grund={grund} kommando={args.kommando} zeit={m.jetzt()}")
+    except httpx.HTTPError as fehler:
+        typ = m.form(type(fehler).__name__, r"[A-Za-z0-9_]{1,80}")
+        protokoll.zeile(
+            f"ABBRUCH grund=http-fehler-{typ} kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit kommando={args.kommando} zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} "
+            f"kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(
+            f"ERGEBNIS kommando={args.kommando} exit=4 grund={protokoll.verworfen_grund} "
+            "(nichts ins Rohprotokoll geschrieben, Stufendatei geleert)"
+        )
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS kommando={args.kommando} exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert} "
+        f"ziel={m.form(args.out.name, r'[A-Za-z0-9_. -]{1,120}')}"
+    )
+    return ergebnis
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command the way the frame runs its own: every way out is checked."""
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
