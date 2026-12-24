@@ -288,30 +288,33 @@ Plans:
   5. Fuer jedes der beiden Werkzeuge liegt ein Live-Beweis gegen eine echte Instanz mit Rohmessungen vor, nach dem Muster der Phasen 27 und 28, inklusive Gegenprobe. Ohne diese Messung gilt nichts als belegt.
 **Owner-Entscheidung (24.12.2026)**: files_move verschiebt nur, kein Umbenennen (D-43-04); PR 95 hat keinen Zielnamen-Parameter. Umbenennen kommt als eigenes Werkzeug files_rename in einer eigenen Phase nach 43 (BACKLOG BL-23).
 **Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
-**Plans**: 21 plans (15 aktiv; 43-08 bis 43-11 in 43-07 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt)
+**Plans**: 24 plans (18 aktiv; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt)
 
 Plans:
 - [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
 - [x] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
 - [x] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
-- [ ] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
+- [x] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
 - [ ] 43-05-PLAN.md: M-N6 und M-N7: was ein PUT mit category anrichtet (Beleg fuer D-43-03), readonly, Sperre und Kontingent
 - [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
-- [ ] 43-07-PLAN.md: files_move nachträglich messen: Destination-Kopf im Rahmen, M-F1 bis M-F7 und M-F10 auf NC32 und NC35, Statusmatrix, Befund mit Halt
-- 43-08-PLAN.md: entfallen, aufgegangen in 43-07 (24.12.2026)
-- 43-09-PLAN.md: entfallen, aufgegangen in 43-07 (24.12.2026)
-- 43-10-PLAN.md: entfallen, aufgegangen in 43-07 (24.12.2026)
-- 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 in 43-07 (24.12.2026)
+- [ ] 43-07-PLAN.md: Rahmen-Erweiterung: Kopf Destination (D-43-07, Ergänzung) und Antwortkopf Date, Negativtests, unabhängige Prüfung, Laufreigabe
+- [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC32, Kontingent auch auf NC34, Statusmatrix, abort_files_move(), Befund mit Halt
+- 43-08-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
+- 43-09-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
+- 43-10-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
+- 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 nicht mehr tragend (24.12.2026)
 - [ ] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
 - [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung
 - [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
-- [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit
+- [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit, samt TOTAL_SWITCHED_ON
 - [ ] 43-16-PLAN.md: NUPD-02: das Versprechen in clients/notes.py ersetzen, Bedrohungsmodell und Privacy nachziehen
 - 43-17-PLAN.md: entfallen, erledigt durch PR 95 (4284eab2)
 - 43-18-PLAN.md: entfallen, erledigt durch PR 95 (4284eab2)
 - [ ] 43-19-PLAN.md: Notes-Hälfte: Schalter-Weitergabe in der ExApp, Kanarie auf 33, Kette mit 14 Fundstellen, Werkzeugzahl 34/37
-- [ ] 43-21-PLAN.md: Restarbeiten PR 95: Tests isolieren, Store-Texte DE/EN/FR mit Pin, Dank an jlipworth (läuft vor 43-20)
-- [ ] 43-20-PLAN.md: Live-Beweis beider Werkzeuge (files_move auf NC32/NC35 samt HaRP), Kanarie-Lauf, Bedrohungsmodell, Doku in DE, EN und FR, Abschlussgates und Uebergabe
+- [ ] 43-21-PLAN.md: Tests unabhängig von jedem Schreibschalter (4 Knoten und 21 Vertragstests), CI-Pflichtschritt für den files_move-Live-Test
+- [ ] 43-24-PLAN.md: Store-Texte DE/EN/FR samt Pin und Dank an jlipworth (Entwurf vor Freigabe)
+- [ ] 43-23-PLAN.md: N23 und N24 schließen, Produktcode-Läufe an eine Instanz binden, Kanarie ohne Shell-Env, unabhängige Prüfung als Abnahme
+- [ ] 43-20-PLAN.md: Live-Beweis beider Werkzeuge (files_move auf NC32/NC35 samt HaRP), Kanarie-Lauf, Bedrohungsmodell, Doku in DE, EN und FR, Abschlussgates und Uebergabe, über das Laufprogramm aus 43-23
 
 ---
 *Roadmap created: 2026-08-14 (granularity: coarse, mode: mvp); v1.0 abgeschlossen: 2026-08-20; v1.1 abgeschlossen: 2026-08-20 (Phase 7 deferred); v1.2 abgeschlossen: 2026-08-25 (Release 0.1.8 live); v1.3 abgeschlossen: 2026-08-26 (Release 0.1.9 live); v1.4 abgeschlossen: 2026-08-28 (Release 0.1.10 live); v1.5 abgeschlossen: 2026-08-31 (Release 0.1.11, openDesk-Spike, Audit-Log; Abschluss nachgetragen 2026-09-18); v1.6 aufgesetzt: 2026-09-18 (Phasen 20-24, 15 Requirements, granularity coarse); v1.6 abgeschlossen: 2026-09-26 (Token-Exchange-Pfad komplett, 15/15 Requirements, kein Release); v1.7 aufgesetzt: 2026-09-26 (Phasen 25-29, 14 Requirements, granularity coarse); v1.7 abgeschlossen: 2026-10-01 (kein-ki-Filter komplett, 14/14 Requirements, kein Release; Release 0.4.0 nach PR #14); v1.8 Roadmap geschrieben: 2026-11-11 (Phasen 30-34, 34 Requirements, granularity coarse; Owner-Entscheide E1 bis E14); v1.8 abgeschlossen: 2026-11-14 (Ordner anlegen und Tasks-Bundle, 33/33 Requirements, TMOD-07 Out of Scope; Release 0.8.0 live); v1.9 aufgesetzt: 2026-11-27 (Phasen 36-39, 24 Requirements); v1.9 abgeschlossen: 2026-12-11 (Release 0.10.0 live, 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt); v1.10 aufgesetzt: 2026-12-12 (Phasen 40-42, 13 Requirements, granularity coarse)*
