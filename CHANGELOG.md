@@ -19,6 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tool that makes this check now answers "Nextcloud rejected the app password" with the way to
   a new one.
 
+- `files_read_as_markdown` reads a workbook in which a number cell holds no number, for example
+  `NaN` or `#N/A`. The cell shows the text it holds. Until now one such cell made the whole
+  workbook unreadable.
+
 ## [0.10.1] - 2026-12-17
 
 ### Added

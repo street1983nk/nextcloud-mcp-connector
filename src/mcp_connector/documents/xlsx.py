@@ -9,7 +9,10 @@ openpyxl pad every row to that width. The converter resets it and reads at most
 """
 
 import datetime
+import importlib
 import io
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from ..errors import REASON_GUARD_TRIPPED, ToolError
@@ -77,7 +80,44 @@ def _sheet_markdown(sheet: Any) -> list[str]:
     return out
 
 
+@contextmanager
+def _any_number_text() -> Iterator[None]:
+    """Let openpyxl read a number cell that holds no number, like ``NaN`` or ``#N/A``, as text.
+
+    openpyxl raises on the first such cell, which would make the whole workbook unreadable,
+    and it has no setting for this. So the parser of its read-only mode is replaced while one
+    workbook is read.
+    """
+    # Any: the type stubs of openpyxl leave this attribute out.
+    _read_only: Any = importlib.import_module("openpyxl.worksheet._read_only")
+    original = _read_only.WorkSheetParser
+
+    class Parser(original):
+        def parse_cell(self, element: Any) -> Any:
+            column = self.col_counter
+            try:
+                return super().parse_cell(element)
+            except ValueError:
+                if element.get("t", "n") != "n":
+                    raise
+                # The failed attempt has already counted a cell without an address.
+                self.col_counter = column
+                element.set("t", "str")
+                return super().parse_cell(element)
+
+    _read_only.WorkSheetParser = Parser
+    try:
+        yield
+    finally:
+        _read_only.WorkSheetParser = original
+
+
 def to_markdown(data: bytes) -> str:
+    with _any_number_text():
+        return _convert(data)
+
+
+def _convert(data: bytes) -> str:
     import openpyxl
 
     workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)

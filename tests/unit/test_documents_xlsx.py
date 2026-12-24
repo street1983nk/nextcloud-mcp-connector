@@ -154,3 +154,50 @@ def test_the_output_stops_at_the_cap_with_a_note(monkeypatch: pytest.MonkeyPatch
     assert note == "(output truncated at 40 characters)"
     assert len(body.rstrip("\n")) <= 40
     assert "## Appendix" not in text
+
+
+def _with_stored_number(stored: str, number_format: str = "General") -> bytes:
+    """A workbook whose cell B2 is a number cell that holds ``stored``."""
+    workbook = openpyxl.Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(["Item", "Amount"])
+    sheet.append(["Servers", 12345])
+    sheet.append(["Switches", 7])
+    sheet["B2"].number_format = number_format
+    saved = io.BytesIO()
+    workbook.save(saved)
+    changed = io.BytesIO()
+    with zipfile.ZipFile(saved) as before, zipfile.ZipFile(changed, "w") as after:
+        for name in before.namelist():
+            data = before.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert data.count(b"<v>12345</v>") == 1
+                data = data.replace(b"<v>12345</v>", f"<v>{stored}</v>".encode())
+            after.writestr(name, data)
+    return changed.getvalue()
+
+
+@pytest.mark.parametrize("stored", ["NaN", "INF", "#N/A", "1.#QNAN"])
+@pytest.mark.parametrize("number_format", ["General", "yyyy-mm-dd"])
+def test_a_number_cell_without_a_number_keeps_its_text_and_the_rest_is_read(
+    stored: str, number_format: str
+) -> None:
+    """One such cell used to make the whole workbook unreadable."""
+    text = xlsx_conv.to_markdown(_with_stored_number(stored, number_format))
+
+    assert f"| Servers | {stored} |" in text
+    assert "| Switches | 7 |" in text
+
+
+def test_a_number_cell_without_a_number_or_an_address_moves_no_other_cell() -> None:
+    data = _with_stored_number("NaN")
+    changed = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as before, zipfile.ZipFile(changed, "w") as after:
+        for name in before.namelist():
+            part = before.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                part = re.sub(rb'<c r="[A-Z]+\d+"', b"<c", part)
+            after.writestr(name, part)
+
+    assert "| Servers | NaN |" in xlsx_conv.to_markdown(changed.getvalue())

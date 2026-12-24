@@ -20,6 +20,10 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Tools rieten, es in einer Minute erneut zu versuchen. Jedes Tool mit dieser Prüfung antwortet
   jetzt, dass Nextcloud das App-Passwort abgelehnt hat, und nennt den Weg zu einem neuen.
 
+- `files_read_as_markdown` liest eine Arbeitsmappe, in der eine Zahlenzelle keine Zahl enthält,
+  zum Beispiel `NaN` oder `#N/A`. Die Zelle zeigt den Text, den sie enthält. Bisher machte
+  eine solche Zelle die ganze Arbeitsmappe unlesbar.
+
 ## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt
