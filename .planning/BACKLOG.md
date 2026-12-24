@@ -855,3 +855,33 @@ Drosselgrenzen wieder nachmessen, Punkt 2 mitnehmen, falls die ExApp je ohne Pro
 gemacht wird.
 
 **Status:** OPEN
+
+## BL-23: files_rename als eigenes Werkzeug, eigene Phase nach Phase 43
+
+**Owner-Entscheid 24.12.2026** ("Ok" auf die Frage, ob files_rename als eigene Phase nach
+Phase 43 vorgemerkt wird; Leitlinie des Owners: "Aufwand ist egal wichtig ist der User und
+datenschutz"). files_move bleibt reines Verschieben (D-43-04, entschieden am 24.12.2026).
+
+**Was:** ein eigenes Schreibwerkzeug `files_rename`, ab Werk aus, eigener Schalter (Name in der
+Phase festlegen, Muster `NC_MCP_FILES_MOVE`), damit der Admin Verschieben und Umbenennen
+einzeln freigibt. Zuerst nur Dateien, keine Ordner (ein umbenannter Ordner ändert die Pfade
+aller enthaltenen Dateien).
+
+**Grenzen, jede mit Negativtest:**
+- nur innerhalb desselben Ordners, kein Pfadtrenner im neuen Namen, kein `..`
+- Endung bleibt gleich (kein .pdf zu .txt)
+- kein führender Punkt (keine versteckte Datei), keine von Nextcloud verbotenen Namen oder
+  Zeichen, Längengrenze
+- nie überschreiben: kein Overwrite, belegter Name bricht ohne MOVE ab
+- Validator/If-Match wie bei files_move, ein Satz für alle Ablehnungsursachen
+- jede Umbenennung im Audit-Protokoll; Vertragstor test_no_destructive_calls.py mit
+  Begründung der neuen MOVE-Heimat
+
+**Warum für den User:** häufige Bitte ("Rechnung nach Datum und Kunde benennen"); ohne das
+Werkzeug nur über Neu-Hochladen mit Dublette. Freigaben, Versionen, Kommentare und Tags
+bleiben in Nextcloud beim Umbenennen erhalten (hängen an der Datei-ID), vor dem Bau messen.
+
+**Wann:** nach Abschluss von Phase 43 (notes_update ist zugesagt und überfällig, nicht
+verzögern). Vor der Planung Messungen auf NC32 und NC35 wie in Phase 43.
+
+**Status:** OPEN
