@@ -17,6 +17,7 @@ import respx
 from lxml import etree
 
 from mcp_connector import config
+from mcp_connector.errors import ToolError
 from mcp_connector.nextcloud import NcClients, exclusion
 from mcp_connector.nextcloud.clients import dav, systemtags
 from mcp_connector.nextcloud.clients import xml as davxml
@@ -452,7 +453,7 @@ async def test_the_capability_is_never_asked_even_when_it_says_systemtags_is_off
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("status", [500, 401, 403, 301])
+@pytest.mark.parametrize("status", [500, 403, 301])
 async def test_a_report_status_other_than_207_or_412_is_unverifiable(
     clients: NcClients, status: int
 ) -> None:
@@ -624,7 +625,7 @@ async def test_an_encoded_slash_or_a_double_slash_in_a_tagged_href_is_unverifiab
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("status", [500, 401, 404])
+@pytest.mark.parametrize("status", [500, 404])
 async def test_a_listing_status_other_than_207_is_unverifiable(
     clients: NcClients, status: int
 ) -> None:
@@ -638,6 +639,32 @@ async def test_a_listing_status_other_than_207_is_unverifiable(
     assert listing.call_count == 1
     assert report.call_count == 0
     assert exclusion._tag_ids == {}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("cached", [False, True])
+async def test_a_rejected_app_password_is_an_error_for_everyone_who_asks(
+    clients: NcClients, cached: bool
+) -> None:
+    """Not "try again in a minute": the password has to be replaced, so the answer says so."""
+    if cached:
+        prefill("64")
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        listing = mock.route(method="PROPFIND", url=TAGS).mock(return_value=httpx.Response(401))
+        report = mock.route(method="REPORT", url=HOME).mock(return_value=httpx.Response(401))
+
+        guard = exclusion.ExclusionGuard()
+        answers = await asyncio.gather(
+            guard.scope(clients), guard.scope(clients), return_exceptions=True
+        )
+        with pytest.raises(ToolError, match="rejected the app password"):
+            await guard.scope(clients)
+
+    for answer in answers:
+        assert isinstance(answer, ToolError)
+        assert answer.message == "Nextcloud rejected the app password."
+    # Nextcloud counts failed sign-ins, so one tool call asks once.
+    assert listing.call_count + report.call_count == 1
 
 
 @pytest.mark.anyio
