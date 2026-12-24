@@ -1,0 +1,1024 @@
+"""Measuring program of plan 43-05: M-N6 and M-N7 of RESEARCH section 10.
+
+It runs on the measuring frame of phase 43 (messrahmen.py in the same directory) and only
+through it: the env file of the instance is read by the frame's loader, every request goes
+through ``aufruf`` on the direct way, every child process is one of the frame's fixed
+commands, and every line leaves the process through the frame's checked protocol only
+(D-43-07 with its amendments). The frame is used as it stands: this program changes no
+attribute of it, ``_BEHALTEN`` included.
+
+Two commands, each per login way:
+
+* ``nebenwirkung`` (M-N6): what a PUT with ``category`` or ``title`` does to the file tree
+  below the notes folder, read by PROPFIND before and after; the counter check with a
+  second file in the old folder; the recursive case with a sub category; the attachment
+  folder; the PUT with nothing but ``content`` (A4); and a title that collides.
+* ``fehlerfaelle`` (M-N7): a note in a share without write permission (403), with the
+  share with write permission as positive control; the lock and the quota only where the
+  frame offers a way to bring them about, otherwise a line that says why they stay
+  unmeasured. Nothing is faked: an unmeasured case is never written as a status.
+
+Every note, file and folder this program makes carries the prefix ``p43-``; it deletes only
+what it made, after reading the prefix back.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import hashlib
+import json
+import secrets
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+from typing import Any
+
+import httpx
+import messrahmen as m
+from lxml import etree
+
+_DAV = "{DAV:}"
+_SHARES = "/ocs/v2.php/apps/files_sharing/api/v1/shares"
+_FREIGABE_RO = "spike30-share-ro"
+_FREIGABE_RW = "spike30-share-rw"
+_BAUM_HOECHSTENS = 200
+
+
+def _nc(instanz: m.Instanz) -> str:
+    return instanz.name.removeprefix("nc")
+
+
+def _kurzhash(daten: bytes) -> str:
+    return hashlib.sha256(daten).hexdigest()[:12]
+
+
+def _segment(text: str) -> str:
+    return urllib.parse.quote(text, safe="")
+
+
+def _dav(ordner: str, relativ: str = "") -> str:
+    teile = [_segment(teil) for teil in f"{ordner}/{relativ}".split("/") if teil]
+    ende = "/" if relativ == "" or relativ.endswith("/") else ""
+    return f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}/" + "/".join(teile) + ende
+
+
+def _relativ(href: str, ordner: str) -> str | None:
+    """A href of a multistatus as a path below ``ordner``; the user id never leaves here."""
+    pfad = urllib.parse.unquote(href)
+    marke = "/remote.php/dav/files/"
+    stelle = pfad.find(marke)
+    if stelle < 0:
+        return None
+    teile = pfad[stelle + len(marke) :].split("/", 1)
+    if len(teile) != 2:
+        return None
+    innen = teile[1]
+    kopf = ordner.strip("/") + "/"
+    if innen == kopf:
+        return ""
+    if not innen.startswith(kopf):
+        return None
+    return innen[len(kopf) :]
+
+
+def eintraege(rumpf: bytes, ordner: str) -> list[str]:
+    """The hrefs of a multistatus, parsed without entities, network, DTD or huge trees."""
+    leser = etree.XMLParser(
+        resolve_entities=False,
+        no_network=True,
+        huge_tree=False,
+        load_dtd=False,
+        dtd_validation=False,
+        recover=False,
+    )
+    try:
+        wurzel = etree.fromstring(rumpf, parser=leser)
+    except etree.XMLSyntaxError:
+        raise m.Abbruch("propfind-antwort-unlesbar") from None
+    info = wurzel.getroottree().docinfo
+    if info.internalDTD is not None or info.externalDTD is not None:
+        raise m.Abbruch("propfind-antwort-mit-dtd")
+    gefunden: list[str] = []
+    for antwort in wurzel.iter(f"{_DAV}response"):
+        href = antwort.find(f"{_DAV}href")
+        if href is None or not href.text:
+            continue
+        relativ = _relativ(href.text, ordner)
+        if relativ is None:
+            raise m.Abbruch("propfind-href-ausserhalb")
+        gefunden.append(relativ)
+    return gefunden
+
+
+def baum(rahmen: m.Rahmen, auth: str, ordner: str, konto: int = 1) -> list[str]:
+    """Every path below the folder, folders with a trailing slash, by PROPFIND Depth 1."""
+    offen = [""]
+    gesehen: list[str] = []
+    anfragen = 0
+    while offen:
+        relativ = offen.pop()
+        anfragen += 1
+        if anfragen > _BAUM_HOECHSTENS:
+            raise m.Abbruch("baum-zu-gross")
+        antwort = m.aufruf(
+            rahmen,
+            "direkt",
+            auth,
+            "PROPFIND",
+            _dav(ordner, relativ),
+            konto=konto,
+            kopf={"Depth": "1"},
+        )
+        if antwort.status != 207:
+            raise m.Abbruch(f"propfind-status-{antwort.status}")
+        for kind in eintraege(antwort.rumpf, ordner):
+            if kind == relativ:
+                continue
+            gesehen.append(kind)
+            if kind.endswith("/"):
+                offen.append(kind)
+    return sorted(gesehen)
+
+
+def baum_text(pfade: list[str]) -> str:
+    return f"{len(pfade)}:{_kurzhash(chr(10).join(pfade).encode('utf-8'))}"
+
+
+def ja(wert: bool) -> str:
+    return m.ja_nein(wert)
+
+
+@dataclasses.dataclass
+class Notiz:
+    nummer: int
+    titel: str
+    kategorie: str
+
+
+def merke(rahmen: m.Rahmen, marke: str, inhalt: str) -> str:
+    rahmen.geheimnisse.merke(f"NOTIZINHALT-{marke}", inhalt, inhalt=True)
+    return inhalt
+
+
+def neuer_inhalt(rahmen: m.Rahmen, marke: str) -> str:
+    # Random hex first: the frame also holds the first 12 characters of every content, so a
+    # content must not begin like a file name of this run (fassung 2, plan 43-05).
+    return merke(rahmen, marke, f"{m.PRAEFIX}{secrets.token_hex(8)}-{marke}\n")
+
+
+def neue_notiz(rahmen: m.Rahmen, auth: str, titel: str, kategorie: str, inhalt: str) -> Notiz:
+    angelegt = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "POST",
+        f"{m.NOTES_API}/notes",
+        rumpf={"title": titel, "content": inhalt, "category": kategorie},
+    )
+    daten = angelegt.json()
+    if (
+        angelegt.status != 200
+        or not isinstance(daten, dict)
+        or not isinstance(daten.get("id"), int)
+    ):
+        raise m.Abbruch(f"notiz-anlegen-status-{angelegt.status}")
+    if daten.get("title") != titel or daten.get("category") != kategorie:
+        raise m.Abbruch("notiz-anlegen-titel-oder-kategorie-anders")
+    return Notiz(int(daten["id"]), titel, kategorie)
+
+
+def lies(rahmen: m.Rahmen, auth: str, nummer: int, konto: int = 1) -> tuple[int, str, Any]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", f"{m.NOTES_API}/notes/{nummer}", konto=konto)
+    koepfe = antwort.kopf.get("etag", [])
+    return antwort.status, (koepfe[0] if len(koepfe) == 1 else ""), antwort.json()
+
+
+def schreibe(
+    rahmen: m.Rahmen, auth: str, nummer: int, rumpf: dict[str, Any], konto: int = 1
+) -> tuple[int, Any]:
+    status, kopf, _ = lies(rahmen, auth, nummer, konto)
+    if status != 200 or not kopf:
+        raise m.Abbruch(f"notiz-lesen-status-{status}")
+    antwort = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "PUT",
+        f"{m.NOTES_API}/notes/{nummer}",
+        konto=konto,
+        kopf={"If-Match": kopf},
+        rumpf=rumpf,
+    )
+    return antwort.status, antwort.json()
+
+
+def vorspann(rahmen: m.Rahmen, auths: list[str], zweites_konto: bool) -> tuple[str, str]:
+    """The lead-in of plans 43-03 and 43-04, unchanged: checks first, then the settings."""
+    env = rahmen.env
+    m.brauche(env, "NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    if zweites_konto:
+        m.brauche(env, "NC_MCP_TEST_USER2", "NC_MCP_TEST_APP_PASSWORD2")
+    if "appapi" in auths:
+        m.brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")
+    m.pruefe_ziel(rahmen.instanz, env)
+    if not m.kontrolle_geheimnis(rahmen.protokoll, rahmen):
+        raise m.Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not m.kontrolle_ausgaenge(rahmen.protokoll):
+        raise m.Abbruch("ausgaenge-kontrolle-versagt")
+    if not m.ram_gate(rahmen.protokoll):
+        raise m.Abbruch("ram-gate-rot")
+    fremd, _ = m.docker_lage(rahmen.protokoll)
+    if fremd:
+        raise m.Abbruch("fremder-container-laeuft")
+    m.nc_version(rahmen)
+    if "appapi" in auths:
+        m.exapp_image(rahmen)
+    einstellungen = m.aufruf(rahmen, "direkt", "basic", "GET", f"{m.NOTES_API}/settings")
+    daten = einstellungen.json()
+    ordner = daten.get("notesPath") if isinstance(daten, dict) else None
+    endung = daten.get("fileSuffix") if isinstance(daten, dict) else None
+    if einstellungen.status != 200 or not isinstance(ordner, str) or not isinstance(endung, str):
+        raise m.Abbruch(f"notes-einstellungen-status-{einstellungen.status}")
+    ordner = m.form(ordner, r"[A-Za-z0-9 ._/-]{1,60}", "")
+    endung = m.form(endung, r"\.[a-z]{1,8}", "")
+    if not ordner or not endung:
+        raise m.Abbruch("notes-ordner-oder-endung-unlesbar")
+    rahmen.protokoll.zeile(
+        f"NOTES-EINSTELLUNGEN nc={_nc(rahmen.instanz)} notesPath={_segment(ordner)} "
+        f"fileSuffix={endung} (GET {m.NOTES_API}/settings als Konto 1)"
+    )
+    return ordner, endung
+
+
+def finde(pfade: list[str], name: str) -> list[str]:
+    return [pfad for pfad in pfade if pfad == name or pfad.endswith("/" + name)]
+
+
+# --- M-N6 ----------------------------------------------------------------------------------------
+
+
+def fall_einzig(rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str) -> dict[str, str]:
+    """The note is the only file of its category; a PUT moves it to a new category."""
+    nc = _nc(rahmen.instanz)
+    alt = f"{m.PRAEFIX}{z}-alt"
+    neu = f"{m.PRAEFIX}neu-{z}"
+    titel = f"{m.PRAEFIX}{z}-einzig"
+    notiz = neue_notiz(rahmen, auth, titel, alt, neuer_inhalt(rahmen, f"einzig-{auth}-{z}"))
+    kategorie = alt
+    vorher: list[str] = []
+    nachher: list[str] = []
+    status = 0
+    try:
+        vorher = baum(rahmen, auth, ordner)
+        datei = f"{titel}{endung}"
+        alt_pfad = f"{alt}/{datei}"
+        neu_pfad = f"{neu}/{datei}"
+        status, daten = schreibe(
+            rahmen,
+            auth,
+            notiz.nummer,
+            {"content": neuer_inhalt(rahmen, f"einzig2-{auth}-{z}"), "category": neu},
+        )
+        if isinstance(daten, dict) and daten.get("category") == neu:
+            kategorie = neu
+        nachher = baum(rahmen, auth, ordner)
+    finally:
+        sauber = m.aufraeumen(rahmen, notiz.nummer, titel, kategorie, ordner)
+    ergebnis = {
+        "alter_ordner_danach": "vorhanden" if f"{alt}/" in nachher else "geloescht",
+        "datei_verschoben": ja(neu_pfad in nachher and alt_pfad not in nachher),
+        "neuer_ordner_angelegt": ja(f"{neu}/" not in vorher and f"{neu}/" in nachher),
+    }
+    weg = sorted(set(vorher) - set(nachher))
+    hinzu = sorted(set(nachher) - set(vorher))
+    rahmen.protokoll.zeile(
+        f"NOTES-KATEGORIE nc={nc} alt={_segment(ordner)}/{alt_pfad} neu={_segment(ordner)}/{neu_pfad} "
+        f"alter_ordner_danach={ergebnis['alter_ordner_danach']} "
+        f"datei_verschoben={ergebnis['datei_verschoben']} "
+        f"neuer_ordner_angelegt={ergebnis['neuer_ordner_angelegt']} auth={auth} status={status} "
+        f"alter_ordner_vorher={ja(f'{alt}/' in vorher)} datei_vorher_am_alten_ort={ja(alt_pfad in vorher)} "
+        f"baum_vorher={baum_text(vorher)} baum_nachher={baum_text(nachher)} "
+        f"entfernt={','.join(weg) or 'keine'} hinzu={','.join(hinzu) or 'keine'} "
+        f"aufgeraeumt={ja(sauber)} (PUT mit content und category auf die einzige Datei der "
+        "Kategorie; Dateibaum unterhalb des Notizenordners per PROPFIND Depth 1 je Ordner, als "
+        "Pfadzahl und Hash der sortierten Pfade, entfernt und hinzu nennen nur Pfade mit p43-)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def fall_gegenprobe(
+    rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str
+) -> dict[str, str]:
+    """The same with a second note in the old folder: the folder must stay."""
+    nc = _nc(rahmen.instanz)
+    alt = f"{m.PRAEFIX}{z}-zwei"
+    neu = f"{m.PRAEFIX}neu-{z}-zwei"
+    titel_a = f"{m.PRAEFIX}{z}-zwei-a"
+    titel_b = f"{m.PRAEFIX}{z}-zwei-b"
+    erste = neue_notiz(rahmen, auth, titel_a, alt, neuer_inhalt(rahmen, f"zwei-a-{auth}-{z}"))
+    kategorie_a = alt
+    vorher: list[str] = []
+    nachher: list[str] = []
+    status = 0
+    try:
+        zweite = neue_notiz(rahmen, auth, titel_b, alt, neuer_inhalt(rahmen, f"zwei-b-{auth}-{z}"))
+        try:
+            vorher = baum(rahmen, auth, ordner)
+            status, daten = schreibe(
+                rahmen,
+                auth,
+                erste.nummer,
+                {"content": neuer_inhalt(rahmen, f"zwei-a2-{auth}-{z}"), "category": neu},
+            )
+            if isinstance(daten, dict) and daten.get("category") == neu:
+                kategorie_a = neu
+            nachher = baum(rahmen, auth, ordner)
+        finally:
+            sauber_b = m.aufraeumen(rahmen, zweite.nummer, titel_b, alt, ordner)
+    finally:
+        sauber_a = m.aufraeumen(rahmen, erste.nummer, titel_a, kategorie_a, ordner)
+    datei_a = f"{titel_a}{endung}"
+    ergebnis = {
+        "alter_ordner_danach": "vorhanden" if f"{alt}/" in nachher else "geloescht",
+        "datei_verschoben": ja(f"{neu}/{datei_a}" in nachher and f"{alt}/{datei_a}" not in nachher),
+        "zweite_datei_bleibt": ja(f"{alt}/{titel_b}{endung}" in nachher),
+    }
+    rahmen.protokoll.zeile(
+        f"NOTES-KATEGORIE gegenprobe nc={nc} zweite_datei=ja "
+        f"alter_ordner_danach={ergebnis['alter_ordner_danach']} "
+        f"datei_verschoben={ergebnis['datei_verschoben']} "
+        f"zweite_datei_bleibt={ergebnis['zweite_datei_bleibt']} auth={auth} status={status} "
+        f"alt={_segment(ordner)}/{alt} neu={_segment(ordner)}/{neu} "
+        f"baum_vorher={baum_text(vorher)} baum_nachher={baum_text(nachher)} "
+        f"aufgeraeumt={ja(sauber_a and sauber_b)} (zwei Notizen in derselben Kategorie, nur die "
+        "erste bekommt eine neue Kategorie; der alte Ordner bleibt, wenn die Leere der Auslöser ist)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def fall_rekursiv(rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str) -> dict[str, str]:
+    """A sub category: the empty parent goes too, up to the notes folder."""
+    nc = _nc(rahmen.instanz)
+    ober = f"{m.PRAEFIX}{z}-ober"
+    unter = f"{m.PRAEFIX}{z}-unter"
+    alt = f"{ober}/{unter}"
+    neu = f"{m.PRAEFIX}neu-{z}-rek"
+    titel = f"{m.PRAEFIX}{z}-rek"
+    notiz = neue_notiz(rahmen, auth, titel, alt, neuer_inhalt(rahmen, f"rek-{auth}-{z}"))
+    kategorie = alt
+    vorher: list[str] = []
+    nachher: list[str] = []
+    status = 0
+    try:
+        vorher = baum(rahmen, auth, ordner)
+        status, daten = schreibe(
+            rahmen,
+            auth,
+            notiz.nummer,
+            {"content": neuer_inhalt(rahmen, f"rek2-{auth}-{z}"), "category": neu},
+        )
+        if isinstance(daten, dict) and daten.get("category") == neu:
+            kategorie = neu
+        nachher = baum(rahmen, auth, ordner)
+    finally:
+        sauber = m.aufraeumen(rahmen, notiz.nummer, titel, kategorie, ordner)
+    ergebnis = {
+        "unterordner_danach": "vorhanden" if f"{alt}/" in nachher else "geloescht",
+        "oberordner_danach": "vorhanden" if f"{ober}/" in nachher else "geloescht",
+        "datei_verschoben": ja(f"{neu}/{titel}{endung}" in nachher),
+    }
+    rahmen.protokoll.zeile(
+        f"NOTES-KATEGORIE rekursiv nc={nc} alt={_segment(ordner)}/{alt} neu={_segment(ordner)}/{neu} "
+        f"unterordner_vorher={ja(f'{alt}/' in vorher)} oberordner_vorher={ja(f'{ober}/' in vorher)} "
+        f"unterordner_danach={ergebnis['unterordner_danach']} "
+        f"oberordner_danach={ergebnis['oberordner_danach']} "
+        f"datei_verschoben={ergebnis['datei_verschoben']} auth={auth} status={status} "
+        f"baum_vorher={baum_text(vorher)} baum_nachher={baum_text(nachher)} "
+        f"aufgeraeumt={ja(sauber)} (Unterkategorie mit Schrägstrich; deleteEmptyFolder steigt "
+        "nach RESEARCH 1.7 bis zum Notizenordner auf)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def loesche_eigenen_ordner(
+    rahmen: m.Rahmen, auth: str, ordner: str, relativ: str
+) -> tuple[bool, int, int]:
+    """Delete a folder this run made, only if every segment below the notes folder is ours."""
+    teile = [teil for teil in relativ.split("/") if teil]
+    if not teile or not teile[0].startswith(m.PRAEFIX):
+        return False, 0, 0
+    pfad = _dav(ordner, relativ)
+    vorher = m.aufruf(rahmen, "direkt", auth, "PROPFIND", pfad, kopf={"Depth": "0"}).status
+    if vorher == 404:
+        return True, 0, 404
+    status = m.aufruf(rahmen, "direkt", auth, "DELETE", pfad).status
+    danach = m.aufruf(rahmen, "direkt", auth, "PROPFIND", pfad, kopf={"Depth": "0"}).status
+    return status == 204 and danach == 404, status, danach
+
+
+def fall_anhang(rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str) -> dict[str, str]:
+    """The attachment folder of the note moves with it, and the old folder goes."""
+    nc = _nc(rahmen.instanz)
+    alt = f"{m.PRAEFIX}{z}-anh"
+    neu = f"{m.PRAEFIX}neu-{z}-anh"
+    titel = f"{m.PRAEFIX}{z}-anh"
+    notiz = neue_notiz(rahmen, auth, titel, alt, neuer_inhalt(rahmen, f"anh-{auth}-{z}"))
+    kategorie = alt
+    anhang = f".attachments.{notiz.nummer}"
+    mkcol = 0
+    vorher: list[str] = []
+    nachher: list[str] = []
+    status = 0
+    try:
+        mkcol = m.aufruf(rahmen, "direkt", auth, "MKCOL", _dav(ordner, f"{alt}/{anhang}/")).status
+        vorher = baum(rahmen, auth, ordner)
+        status, daten = schreibe(
+            rahmen,
+            auth,
+            notiz.nummer,
+            {"content": neuer_inhalt(rahmen, f"anh2-{auth}-{z}"), "category": neu},
+        )
+        if isinstance(daten, dict) and daten.get("category") == neu:
+            kategorie = neu
+        nachher = baum(rahmen, auth, ordner)
+    finally:
+        sauber = m.aufraeumen(rahmen, notiz.nummer, titel, kategorie, ordner)
+        rest_alt = loesche_eigenen_ordner(rahmen, auth, ordner, f"{alt}/")
+        rest_neu = loesche_eigenen_ordner(rahmen, auth, ordner, f"{neu}/")
+    ergebnis = {
+        "anhang_mitgezogen": ja(
+            f"{neu}/{anhang}/" in nachher and f"{alt}/{anhang}/" not in nachher
+        ),
+        "alter_ordner_danach": "vorhanden" if f"{alt}/" in nachher else "geloescht",
+        "datei_verschoben": ja(f"{neu}/{titel}{endung}" in nachher),
+    }
+    rahmen.protokoll.zeile(
+        f"NOTES-KATEGORIE anhang nc={nc} alt={_segment(ordner)}/{alt} neu={_segment(ordner)}/{neu} "
+        f"mkcol_anhang={mkcol} anhang_vorher={ja(f'{alt}/{anhang}/' in vorher)} "
+        f"anhang_mitgezogen={ergebnis['anhang_mitgezogen']} "
+        f"alter_ordner_danach={ergebnis['alter_ordner_danach']} "
+        f"datei_verschoben={ergebnis['datei_verschoben']} auth={auth} status={status} "
+        f"baum_vorher={baum_text(vorher)} baum_nachher={baum_text(nachher)} "
+        f"aufgeraeumt={ja(sauber)} (der Anhangsordner .attachments.<id> ist per MKCOL angelegt, "
+        "wie ihn die Notes-App selbst benennt)"
+    )
+    rahmen.protokoll.zeile(
+        f"CLEANUP ordner={_segment(ordner)}/{alt},{_segment(ordner)}/{neu} anhang=1 "
+        f"geloescht={ja(rest_alt[0] and rest_neu[0])} praefix_geprueft=ja "
+        f"status_loeschen={rest_alt[1]},{rest_neu[1]} ordner_danach={rest_alt[2]},{rest_neu[2]} "
+        f"zeit={m.jetzt()} (nur die zwei eigenen Kategorieordner mit Präfix p43- nach der Notiz; "
+        "0 heißt: schon vorher nicht mehr vorhanden, kein DELETE gesendet)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def fall_nur_content(
+    rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str
+) -> dict[str, str]:
+    """A4: a PUT with nothing but content leaves title, category and path alone."""
+    nc = _nc(rahmen.instanz)
+    kategorie = f"{m.PRAEFIX}{z}-inhalt"
+    titel = f"{m.PRAEFIX}{z}-inhalt"
+    notiz = neue_notiz(rahmen, auth, titel, kategorie, neuer_inhalt(rahmen, f"inh-{auth}-{z}"))
+    vorher: list[str] = []
+    nachher: list[str] = []
+    status = status0 = status1 = 0
+    daten: Any = None
+    daten0: Any = None
+    daten1: Any = None
+    try:
+        vorher = baum(rahmen, auth, ordner)
+        status0, _, daten0 = lies(rahmen, auth, notiz.nummer)
+        status, daten = schreibe(
+            rahmen, auth, notiz.nummer, {"content": neuer_inhalt(rahmen, f"inh2-{auth}-{z}")}
+        )
+        status1, _, daten1 = lies(rahmen, auth, notiz.nummer)
+        nachher = baum(rahmen, auth, ordner)
+    finally:
+        sauber = m.aufraeumen(rahmen, notiz.nummer, titel, kategorie, ordner)
+    datei = f"{titel}{endung}"
+    pfad_vorher = finde(vorher, datei)
+    pfad_nachher = finde(nachher, datei)
+    titel_gleich = (
+        isinstance(daten0, dict)
+        and isinstance(daten1, dict)
+        and daten0.get("title") == titel == daten1.get("title")
+        and isinstance(daten, dict)
+        and daten.get("title") == titel
+    )
+    kategorie_gleich = (
+        isinstance(daten0, dict)
+        and isinstance(daten1, dict)
+        and daten0.get("category") == kategorie == daten1.get("category")
+    )
+    gleich = len(pfad_vorher) == 1 and pfad_vorher == pfad_nachher
+    ergebnis = {
+        "gleich": ja(gleich),
+        "titel_gleich": ja(titel_gleich),
+        "kategorie_gleich": ja(kategorie_gleich),
+        "baum_gleich": ja(vorher == nachher),
+    }
+    vorher_text = f"{_segment(ordner)}/{pfad_vorher[0]}" if len(pfad_vorher) == 1 else "keiner"
+    nachher_text = f"{_segment(ordner)}/{pfad_nachher[0]}" if len(pfad_nachher) == 1 else "keiner"
+    rahmen.protokoll.zeile(
+        f"NOTES-NUR-CONTENT nc={nc} pfad_vorher={vorher_text} pfad_nachher={nachher_text} "
+        f"gleich={ergebnis['gleich']} titel_gleich={ergebnis['titel_gleich']} "
+        f"kategorie_gleich={ergebnis['kategorie_gleich']} baum_gleich={ergebnis['baum_gleich']} "
+        f"auth={auth} status={status} lesen={status0},{status1} "
+        f"baum_vorher={baum_text(vorher)} baum_nachher={baum_text(nachher)} aufgeraeumt={ja(sauber)} "
+        "(PUT mit ausschließlich content und If-Match; Pfad aus dem PROPFIND-Baum, Titel und "
+        "Kategorie aus GET vorher, der PUT-Antwort und GET nachher)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def fall_titel(rahmen: m.Rahmen, auth: str, ordner: str, endung: str, z: str) -> dict[str, str]:
+    """generateFileName: a title that exists in the same category is not stored as sent."""
+    nc = _nc(rahmen.instanz)
+    kategorie = f"{m.PRAEFIX}{z}-titel"
+    titel_a = f"{m.PRAEFIX}{z}-titel-a"
+    titel_b = f"{m.PRAEFIX}{z}-titel-b"
+    erste = neue_notiz(rahmen, auth, titel_a, kategorie, neuer_inhalt(rahmen, f"tit-a-{auth}-{z}"))
+    gespeichert = titel_b
+    nachher: list[str] = []
+    status = 0
+    try:
+        zweite = neue_notiz(
+            rahmen, auth, titel_b, kategorie, neuer_inhalt(rahmen, f"tit-b-{auth}-{z}")
+        )
+        try:
+            status, daten = schreibe(rahmen, auth, zweite.nummer, {"title": titel_a})
+            if isinstance(daten, dict) and isinstance(daten.get("title"), str):
+                gespeichert = daten["title"]
+            nachher = baum(rahmen, auth, ordner)
+        finally:
+            sauber_b = m.aufraeumen(rahmen, zweite.nummer, gespeichert, kategorie, ordner)
+    finally:
+        sauber_a = m.aufraeumen(rahmen, erste.nummer, titel_a, kategorie, ordner)
+    umbenannt = f"{kategorie}/{gespeichert}{endung}" in nachher and (
+        f"{kategorie}/{titel_b}{endung}" not in nachher
+    )
+    ergebnis = {"gleich": ja(gespeichert == titel_a), "umbenannt": ja(umbenannt)}
+    rahmen.protokoll.zeile(
+        f"NOTES-TITEL gesendet={_segment(titel_a)} gespeichert={_segment(gespeichert)} "
+        f"gleich={ergebnis['gleich']} nc={nc} auth={auth} status={status} "
+        f"datei_umbenannt={ergebnis['umbenannt']} aufgeraeumt={ja(sauber_a and sauber_b)} "
+        "(PUT nur mit title auf die zweite Notiz, mit dem Titel der ersten in derselben Kategorie; "
+        "Titel URL-kodiert, damit ein Leerzeichen die Zeile nicht teilt)"
+    )
+    ergebnis["status"] = str(status)
+    return ergebnis
+
+
+def kommando_nebenwirkung(rahmen: m.Rahmen, auths: list[str]) -> int:
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    ordner, endung = vorspann(rahmen, auths, zweites_konto=False)
+    ergebnisse: dict[str, dict[str, str]] = {}
+    for auth in auths:
+        werte: dict[str, str] = {}
+        for name, fall in (
+            ("einzig", fall_einzig),
+            ("gegenprobe", fall_gegenprobe),
+            ("rekursiv", fall_rekursiv),
+            ("anhang", fall_anhang),
+            ("nur_content", fall_nur_content),
+            ("titel", fall_titel),
+        ):
+            z = secrets.token_hex(3)
+            for schluessel, wert in fall(rahmen, auth, ordner, endung, z).items():
+                werte[f"{name}.{schluessel}"] = wert
+        ergebnisse[auth] = werte
+    erwartet = {
+        "einzig.alter_ordner_danach": "geloescht",
+        "einzig.datei_verschoben": "ja",
+        "einzig.neuer_ordner_angelegt": "ja",
+        "einzig.status": "200",
+        "gegenprobe.alter_ordner_danach": "vorhanden",
+        "gegenprobe.datei_verschoben": "ja",
+        "gegenprobe.zweite_datei_bleibt": "ja",
+        "nur_content.gleich": "ja",
+        "nur_content.titel_gleich": "ja",
+        "nur_content.kategorie_gleich": "ja",
+        "nur_content.status": "200",
+    }
+    erfuellt = all(
+        werte.get(schluessel) == soll
+        for werte in ergebnisse.values()
+        for schluessel, soll in erwartet.items()
+    )
+    if set(auths) == {"appapi", "basic"}:
+        schluessel = sorted(ergebnisse["appapi"])
+        gleich = all(ergebnisse["appapi"][s] == ergebnisse["basic"].get(s) for s in schluessel)
+        abweichend = [
+            s for s in schluessel if ergebnisse["appapi"][s] != ergebnisse["basic"].get(s)
+        ]
+        protokoll.zeile(
+            f"NOTES-NEBENWIRKUNG GLEICH appapi_basic={ja(gleich)} nc={nc} felder={len(schluessel)} "
+            f"abweichend={','.join(abweichend) or 'keine'} (alle Ja-Nein-Felder, Ordnerzustände "
+            "und Statuszahlen der sechs Fälle je Anmeldeweg verglichen)"
+        )
+        erfuellt = erfuellt and gleich
+    protokoll.zeile(
+        f"MESSUNG M-N6 instanz={rahmen.instanz.name} auth={','.join(auths)} weg=direkt "
+        f"erwartung={'erfuellt' if erfuellt else 'abweichend'} zeit={m.jetzt()} (erwartet nach "
+        "RESEARCH 1.7: category verschiebt, legt an und löscht den leer gewordenen Ordner, "
+        "content allein lässt Pfad, Titel und Kategorie unberührt)"
+    )
+    return 0 if erfuellt else 1
+
+
+# --- M-N7 ----------------------------------------------------------------------------------------
+
+
+def freigaben_mit_mir(rahmen: m.Rahmen, auth: str, konto: int) -> tuple[int, dict[str, int]]:
+    antwort = m.aufruf(
+        rahmen, "direkt", auth, "GET", f"{_SHARES}?shared_with_me=true&format=json", konto=konto
+    )
+    daten = antwort.json()
+    ocs = daten.get("ocs") if isinstance(daten, dict) else None
+    liste = ocs.get("data") if isinstance(ocs, dict) else None
+    ziele: dict[str, int] = {}
+    for eintrag in liste if isinstance(liste, list) else []:
+        if not isinstance(eintrag, dict):
+            continue
+        ziel = eintrag.get("file_target")
+        rechte = eintrag.get("permissions")
+        if (
+            isinstance(ziel, str)
+            and isinstance(rechte, int)
+            and ziel.strip("/")
+            in (
+                _FREIGABE_RO,
+                _FREIGABE_RW,
+            )
+        ):
+            ziele[ziel.strip("/")] = rechte
+    return antwort.status, ziele
+
+
+def datei_pfad(freigabe: str, name: str) -> str:
+    return f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}/{freigabe}/{name}"
+
+
+def eigentuemer_liest(rahmen: m.Rahmen, auth: str, konto: int, pfad: str) -> tuple[int, str]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", pfad, konto=konto)
+    return antwort.status, _kurzhash(antwort.rumpf) if antwort.status == 200 else "keiner"
+
+
+def setze_notizordner(rahmen: m.Rahmen, auth: str, konto: int, wert: str) -> tuple[int, str]:
+    antwort = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "PUT",
+        f"{m.NOTES_API}/settings",
+        konto=konto,
+        rumpf={"notesPath": wert},
+    )
+    gelesen = m.aufruf(rahmen, "direkt", auth, "GET", f"{m.NOTES_API}/settings", konto=konto)
+    daten = gelesen.json()
+    ist = daten.get("notesPath") if isinstance(daten, dict) else None
+    return antwort.status, ist if isinstance(ist, str) else ""
+
+
+def notiz_in_liste(rahmen: m.Rahmen, auth: str, konto: int, titel: str) -> tuple[int, bool | None]:
+    antwort = m.aufruf(
+        rahmen, "direkt", auth, "GET", f"{m.NOTES_API}/notes?exclude=content", konto=konto
+    )
+    daten = antwort.json()
+    treffer = [
+        eintrag
+        for eintrag in (daten if isinstance(daten, list) else [])
+        if isinstance(eintrag, dict) and eintrag.get("title") == titel
+    ]
+    if antwort.status != 200 or len(treffer) != 1 or not isinstance(treffer[0].get("id"), int):
+        raise m.Abbruch(f"freigabe-notiz-nicht-gefunden-status-{antwort.status}")
+    nur_lesen = treffer[0].get("readonly")
+    return int(treffer[0]["id"]), nur_lesen if isinstance(nur_lesen, bool) else None
+
+
+def files_lock_lage(rahmen: m.Rahmen) -> tuple[bool, bool]:
+    code, aus = m.occ(rahmen.instanz, "app:list", "--output=json")
+    try:
+        apps = json.loads(aus.splitlines()[-1])
+        aktiv = "files_lock" in apps.get("enabled", {})
+        vorhanden = aktiv or "files_lock" in apps.get("disabled", {})
+    except (ValueError, IndexError, AttributeError):
+        raise m.Abbruch(f"occ-app-list-unlesbar exit={code}") from None
+    return aktiv, vorhanden
+
+
+def fehlerfaelle_auth(rahmen: m.Rahmen, auth: str, sperre_moeglich: bool) -> dict[str, str]:
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    sicht: dict[int, dict[str, int]] = {}
+    status_liste: dict[int, int] = {}
+    for konto in (1, 2):
+        status_liste[konto], sicht[konto] = freigaben_mit_mir(rahmen, auth, konto)
+    empfaenger = [k for k in (1, 2) if set(sicht[k]) == {_FREIGABE_RO, _FREIGABE_RW}]
+    protokoll.zeile(
+        f"NOTES-FREIGABEN nc={nc} auth={auth} status={status_liste[1]},{status_liste[2]} "
+        f"konto1_sieht={len(sicht[1])} konto2_sieht={len(sicht[2])} "
+        f"empfaenger={','.join(f'konto{k}' for k in empfaenger) or 'keiner'} "
+        f"rechte_ro={sicht[empfaenger[0]].get(_FREIGABE_RO, 0) if len(empfaenger) == 1 else 0} "
+        f"rechte_rw={sicht[empfaenger[0]].get(_FREIGABE_RW, 0) if len(empfaenger) == 1 else 0} "
+        f"(GET {_SHARES}?shared_with_me=true je Konto; gezählt werden nur die zwei Freigaben "
+        f"{_FREIGABE_RO} und {_FREIGABE_RW} aus 43-02 und Phase 30)"
+    )
+    if len(empfaenger) != 1:
+        raise m.Abbruch("freigaben-empfaenger-nicht-eindeutig")
+    leser = empfaenger[0]
+    eigner = 3 - leser
+    z = secrets.token_hex(3)
+    namen = {
+        "ro": (_FREIGABE_RO, f"{m.PRAEFIX}ro-{z}"),
+        "rw": (_FREIGABE_RW, f"{m.PRAEFIX}rw-{z}"),
+        "nachbar": (_FREIGABE_RW, f"{m.PRAEFIX}nachbar-{z}"),
+    }
+    ergebnis: dict[str, str] = {}
+    angelegt: dict[str, int] = {}
+    einstellung_alt = ""
+    zurueck = ("nicht-noetig", "")
+    try:
+        for schluessel, (freigabe, name) in namen.items():
+            inhalt = neuer_inhalt(rahmen, f"{schluessel}-{auth}-{z}")
+            angelegt[schluessel] = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                datei_pfad(freigabe, name + ".md"),
+                konto=eigner,
+                rumpf=inhalt,
+            ).status
+        if any(status not in (201, 204) for status in angelegt.values()):
+            raise m.Abbruch("freigabe-datei-anlegen-fehlgeschlagen")
+        gelesen = m.aufruf(rahmen, "direkt", auth, "GET", f"{m.NOTES_API}/settings", konto=leser)
+        daten = gelesen.json()
+        alt = daten.get("notesPath") if isinstance(daten, dict) else None
+        if gelesen.status != 200 or not isinstance(alt, str) or not alt:
+            raise m.Abbruch("einstellung-notespath-unlesbar")
+        einstellung_alt = alt
+        zurueck = ("offen", "")
+
+        # (a) readonly: the reader points his notes folder at the share without write permission.
+        status_setzen, ist = setze_notizordner(rahmen, auth, leser, _FREIGABE_RO)
+        ro_pfad = datei_pfad(*namen["ro"]) + ".md"
+        _, hash_vorher = eigentuemer_liest(rahmen, auth, eigner, ro_pfad)
+        ro_id, ro_flag = notiz_in_liste(rahmen, auth, leser, namen["ro"][1])
+        status_ro, _ = schreibe(
+            rahmen, auth, ro_id, {"content": neuer_inhalt(rahmen, f"ro2-{auth}-{z}")}, konto=leser
+        )
+        lesen_nach, hash_nachher = eigentuemer_liest(rahmen, auth, eigner, ro_pfad)
+        unveraendert = hash_vorher != "keiner" and hash_vorher == hash_nachher
+        protokoll.zeile(
+            f"NOTES-READONLY nc={nc} status={status_ro} beim_eigentuemer_unveraendert={ja(unveraendert)} "
+            f"auth={auth} readonly_im_rumpf={ja(ro_flag is True)} notespath_gesetzt={status_setzen}:"
+            f"{ja(ist == _FREIGABE_RO)} lesen_eigentuemer={lesen_nach} hash_vorher={hash_vorher} "
+            f"hash_nachher={hash_nachher} rechte=ocs:{sicht[leser][_FREIGABE_RO]} (Datei vom "
+            f"Eigentümer konto{eigner} per WebDAV in die Freigabe gelegt, Empfänger konto{leser} "
+            "liest sie über die Notes-API, nachdem er notesPath auf die Freigabe gesetzt hat; "
+            "Hash über die Bytes, die der Eigentümer per GET liest; oc:permissions ist ohne "
+            "XML-Rumpf nicht lesbar, deshalb die Rechtezahl der OCS-Freigabe)"
+        )
+        ergebnis["readonly.status"] = str(status_ro)
+        ergebnis["readonly.unveraendert"] = ja(unveraendert)
+        ergebnis["readonly.flag"] = ja(ro_flag is True)
+
+        # Positive control: the same on the share with write permission.
+        status_setzen, ist = setze_notizordner(rahmen, auth, leser, _FREIGABE_RW)
+        rw_pfad = datei_pfad(*namen["rw"]) + ".md"
+        _, rw_vorher = eigentuemer_liest(rahmen, auth, eigner, rw_pfad)
+        rw_id, rw_flag = notiz_in_liste(rahmen, auth, leser, namen["rw"][1])
+        neu_rw = neuer_inhalt(rahmen, f"rw2-{auth}-{z}")
+        status_rw, _ = schreibe(rahmen, auth, rw_id, {"content": neu_rw}, konto=leser)
+        _, rw_nachher = eigentuemer_liest(rahmen, auth, eigner, rw_pfad)
+        angekommen = rw_nachher == _kurzhash(neu_rw.encode("utf-8"))
+        protokoll.zeile(
+            f"NOTES-READONLY kontrolle=mit-schreibrecht status={status_rw} nc={nc} auth={auth} "
+            f"beim_eigentuemer_geschrieben={ja(angekommen)} readonly_im_rumpf={ja(rw_flag is True)} "
+            f"notespath_gesetzt={status_setzen}:{ja(ist == _FREIGABE_RW)} hash_vorher={rw_vorher} "
+            f"hash_nachher={rw_nachher} rechte=ocs:{sicht[leser][_FREIGABE_RW]} (derselbe Ablauf "
+            "in der Freigabe mit Schreibrecht; der Eigentümer liest danach genau die gesendeten Bytes)"
+        )
+        ergebnis["kontrolle.status"] = str(status_rw)
+        ergebnis["kontrolle.geschrieben"] = ja(angekommen)
+
+        # (b) lock: only with a way the frame offers. files_lock locks a file for one user.
+        if sperre_moeglich:
+            nb_id, _ = notiz_in_liste(rahmen, auth, leser, namen["nachbar"][1])
+            sperre = m.aufruf(
+                rahmen,
+                "direkt",
+                auth,
+                "PUT",
+                f"/ocs/v2.php/apps/files_lock/lock/{rw_id}?format=json",
+                konto=eigner,
+            ).status
+            try:
+                beginn = time.monotonic()
+                status_sp, _ = schreibe(
+                    rahmen, auth, rw_id, {"content": neuer_inhalt(rahmen, f"sp-{auth}-{z}")}, leser
+                )
+                dauer = time.monotonic() - beginn
+                beginn = time.monotonic()
+                status_nb, _ = schreibe(
+                    rahmen, auth, nb_id, {"content": neuer_inhalt(rahmen, f"nb-{auth}-{z}")}, leser
+                )
+                dauer_nb = time.monotonic() - beginn
+            finally:
+                frei = m.aufruf(
+                    rahmen,
+                    "direkt",
+                    auth,
+                    "DELETE",
+                    f"/ocs/v2.php/apps/files_lock/lock/{rw_id}?format=json",
+                    konto=eigner,
+                ).status
+            protokoll.zeile(
+                f"NOTES-SPERRE nc={nc} status={status_sp} dauer_s={dauer:.1f} auth={auth} "
+                f"sperre_status={sperre} entsperrt_status={frei} (files_lock des Eigentümers, "
+                "Wanduhr um GET und PUT des Empfängers)"
+            )
+            protokoll.zeile(
+                f"NOTES-SPERRE nachbar status={status_nb} dauer_s={dauer_nb:.1f} nc={nc} auth={auth}"
+            )
+            ergebnis["sperre.status"] = str(status_sp)
+            ergebnis["nachbar.status"] = str(status_nb)
+        else:
+            protokoll.zeile(
+                f"NOTES-SPERRE nc={nc} ungemessen auth={auth} grund=kein-weg-im-rahmen (eine "
+                "Sperre durch einen parallelen Prozess braucht einen Befehl, der im "
+                "Nextcloud-Container eine Dateisperre hält, oder die App files_lock; der Rahmen "
+                "hat keine solche Befehlsform, und files_lock ist auf dieser Instanz nicht aktiv; "
+                "aufruf sendet einen Rumpf als Ganzes, ein langsamer Upload ist darüber nicht "
+                "baubar)"
+            )
+            ergebnis["sperre.status"] = "ungemessen"
+    finally:
+        if zurueck[0] == "offen":
+            status_zurueck, ist = setze_notizordner(rahmen, auth, leser, einstellung_alt)
+            zurueck = (str(status_zurueck), ist)
+            protokoll.zeile(
+                f"EINSTELLUNG notesPath konto{leser} nc={nc} auth={auth} "
+                f"wiederhergestellt={ja(ist == einstellung_alt)} status={status_zurueck} "
+                f"wert={_segment(ist) if ist else 'keiner'} (zurück auf den Wert vor der Messung)"
+            )
+        geloescht: list[str] = []
+        sauber = True
+        for schluessel, (freigabe, name) in namen.items():
+            if schluessel not in angelegt or not name.startswith(m.PRAEFIX):
+                continue
+            pfad = datei_pfad(freigabe, name + ".md")
+            status = m.aufruf(rahmen, "direkt", auth, "DELETE", pfad, konto=eigner).status
+            danach = m.aufruf(
+                rahmen, "direkt", auth, "PROPFIND", pfad, konto=eigner, kopf={"Depth": "0"}
+            ).status
+            geloescht.append(f"{status}:{danach}")
+            sauber = sauber and status == 204 and danach == 404
+        protokoll.zeile(
+            f"CLEANUP ordner={_FREIGABE_RO},{_FREIGABE_RW} dateien={len(geloescht)} "
+            f"geloescht={ja(sauber and len(geloescht) == len(angelegt))} praefix_geprueft=ja "
+            f"status={','.join(geloescht) or 'keine'} nc={nc} auth={auth} zeit={m.jetzt()} (nur "
+            "die eigenen Dateien mit Präfix p43-, gelöscht vom Eigentümer per WebDAV, danach "
+            "PROPFIND 404)"
+        )
+    ergebnis["einstellung.zurueck"] = ja(zurueck[1] == einstellung_alt and bool(einstellung_alt))
+    return ergebnis
+
+
+def kommando_fehlerfaelle(rahmen: m.Rahmen, auths: list[str]) -> int:
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen.instanz)
+    vorspann(rahmen, auths, zweites_konto=True)
+    aktiv, vorhanden = files_lock_lage(rahmen)
+    protokoll.zeile(
+        f"APP files_lock nc={nc} aktiv={ja(aktiv)} vorhanden={ja(vorhanden)} (occ app:list im "
+        "Nextcloud-Container, Befehlsform occ-app-list des Rahmens)"
+    )
+    ergebnisse: dict[str, dict[str, str]] = {}
+    for auth in auths:
+        ergebnisse[auth] = fehlerfaelle_auth(rahmen, auth, aktiv)
+    protokoll.zeile(
+        f"NOTES-KONTINGENT nc={nc} ungemessen grund=kein-weg-im-rahmen (ein volles Kontingent "
+        "setzt ein Administrator, etwa mit occ user:setting <konto> files quota; der Rahmen hat "
+        "dafür keine Befehlsform, und eine solche Form trüge die Kontokennung als offenen Platz "
+        "in argv, was D-43-07 (d) ausschließt; keines der zwei Messkonten ist Administrator)"
+    )
+    erfuellt = all(
+        werte.get("readonly.status") == "403"
+        and werte.get("readonly.unveraendert") == "ja"
+        and werte.get("kontrolle.status") == "200"
+        and werte.get("kontrolle.geschrieben") == "ja"
+        and werte.get("einstellung.zurueck") == "ja"
+        for werte in ergebnisse.values()
+    )
+    if set(auths) == {"appapi", "basic"}:
+        schluessel = sorted(ergebnisse["appapi"])
+        gleich = all(ergebnisse["appapi"][s] == ergebnisse["basic"].get(s) for s in schluessel)
+        protokoll.zeile(
+            f"NOTES-FEHLERFAELLE GLEICH-TEIL appapi_basic={ja(gleich)} nc={nc} "
+            f"umfang=readonly,kontrolle,einstellung sperre={ergebnisse['appapi'].get('sperre.status')}"
+            f"/{ergebnisse['basic'].get('sperre.status')} kontingent=ungemessen "
+            f"felder={len(schluessel)} (Teilgleichheit: verglichen ist, was gemessen wurde; "
+            "Sperre und Kontingent sind ohne Weg im Rahmen nicht Teil des Vergleichs)"
+        )
+        erfuellt = erfuellt and gleich
+    protokoll.zeile(
+        f"MESSUNG M-N7 instanz={rahmen.instanz.name} auth={','.join(auths)} weg=direkt "
+        f"teil_readonly={'erfuellt' if erfuellt else 'abweichend'} sperre=siehe-NOTES-SPERRE "
+        f"kontingent=ungemessen zeit={m.jetzt()} (erwartet nach RESEARCH 1.4: 403 ohne "
+        "Schreibrecht, 200 mit)"
+    )
+    return 0 if erfuellt else 1
+
+
+# --- command line --------------------------------------------------------------------------------
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = m.Parser(description="Measuring program of plan 43-05 on the frame of phase 43")
+    parser.add_argument("kommando", choices=("nebenwirkung", "fehlerfaelle"))
+    parser.add_argument("--instanz", choices=sorted(m.INSTANZEN), default="nc35")
+    parser.add_argument("--auth", choices=("appapi", "basic", "beide"), default="beide")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--vermerk", default="")
+    return parser
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    try:
+        m.binde_lauf(args.instanz)
+    except m.Abbruch as grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    if m.traegt_env_namen(args.out):
+        m.ausgabe("ABBRUCH grund=rohprotokoll-traegt-env-namen")
+        return 2
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, f"4305-{args.kommando}")
+    code = 2
+    try:
+        env = m.lade_env(args.instanz, geheimnisse)
+        protokoll.zeile(
+            f"# notes_nebenwirkung.py {args.kommando} instanz={args.instanz} start={m.jetzt()} "
+            f"env_instanz={args.instanz} env_werte={geheimnisse.anzahl()} "
+            f"env_formen={geheimnisse.formen()} fassung=2"
+        )
+        if args.vermerk:
+            protokoll.zeile(f"VERMERK {args.vermerk}")
+        auths = ["appapi", "basic"] if args.auth == "beide" else [args.auth]
+        rahmen = m.Rahmen(m.INSTANZEN[args.instanz], env, geheimnisse, protokoll)
+        if args.kommando == "nebenwirkung":
+            code = kommando_nebenwirkung(rahmen, auths)
+        else:
+            code = kommando_fehlerfaelle(rahmen, auths)
+    except m.Abbruch as grund:
+        protokoll.zeile(f"ABBRUCH grund={grund} kommando={args.kommando} zeit={m.jetzt()}")
+    except httpx.HTTPError as fehler:
+        typ = m.form(type(fehler).__name__, r"[A-Za-z0-9_]{1,80}")
+        protokoll.zeile(
+            f"ABBRUCH grund=http-fehler-{typ} kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit kommando={args.kommando} zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} "
+            f"kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(
+            f"ERGEBNIS kommando={args.kommando} exit=4 grund={protokoll.verworfen_grund} "
+            "(nichts ins Rohprotokoll geschrieben, Stufendatei geleert)"
+        )
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS kommando={args.kommando} exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert} "
+        f"ziel={m.form(args.out.name, r'[A-Za-z0-9_. -]{1,120}')}"
+    )
+    return ergebnis
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command the way the frame runs its own: every way out is checked."""
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
