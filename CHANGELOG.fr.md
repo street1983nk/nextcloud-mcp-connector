@@ -15,6 +15,13 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ### Corrigé
 
+- Un mot de passe d'application erroné ou révoqué est de nouveau nommé. Les outils demandent
+  d'abord l'étiquette `kein-ki`, et une connexion refusée à cette étape passait pour « la
+  vérification de l'étiquette n'a pas pu aboutir » : `files_search` et `files_list` renvoyaient
+  une liste vide, et d'autres outils conseillaient de réessayer dans une minute. Chaque outil
+  qui fait cette vérification répond maintenant que Nextcloud a refusé le mot de passe
+  d'application et indique comment en créer un nouveau.
+
 - `files_read_as_markdown` lit un classeur dont une cellule numérique ne contient pas de nombre,
   par exemple `NaN` ou `#N/A`. La cellule montre le texte qu'elle contient. Jusqu'ici, une seule
   cellule de ce type rendait tout le classeur illisible.

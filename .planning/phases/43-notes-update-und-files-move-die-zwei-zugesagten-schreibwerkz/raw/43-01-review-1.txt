@@ -1,0 +1,109 @@
+# Unabhängige Durchsicht von messrahmen.py, 22.12.2026 (Stand: 1256 Zeilen, sha256 der LF-Fassung 8c620dfd...fe62)
+
+Gesamturteil des Prüfers: So darf das Programm NICHT mit einer Env-Datei laufen. Kein Abfluss im fehlerfreien Lauf
+belegt, aber vier Punkte der Regel D-43-07 sind nicht erfüllt. Nach H1 bis H4 und M1 bis M3: ja.
+Zeilennummern beziehen sich auf den Stand oben. Geprüft gegen httpx 0.29.0 in der .venv des Repos.
+
+## HOCH
+
+H1 Freier Pfad für die Env-Datei.
+  Z. 1178 parser.add_argument("--env-file", type=Path, action="append", default=[]); Z. 202 lade_env_datei(pfad, ...);
+  Verbraucher Z. 1208 bis 1209 und Z. 1107 bis 1108 (scan). Jede NAME=wert-Datei wird geladen, mehrere zugleich, auch
+  die einer anderen Instanz. Im Repo liegt z. B. .env.spike-opendesk, die nicht erlaubt ist.
+  Schließen: --env-file streichen. Feste Tabelle neben INSTANZEN (Z. 135 bis 141): nc35 zu .env.nc35, nc34 zu
+  .env.exapp, nc32 zu .env.nc32, test zu .env.test. Basisordner als Konstante im Programm, nicht --repo (Z. 1186) und
+  nicht Path.cwd(). Lader-Signatur lade_env(instanz_name, geheimnisse). Docstring Z. 18, 23, 30 bis 32 anpassen.
+
+H2 Kein Fänger für unbehandelte Ausnahmen, roher Traceback möglich, teils mit Wertfragment.
+  Z. 1231/1234 fangen nur Abbruch und httpx.HTTPError; Z. 1256 sys.exit(main()); kein sys.excepthook.
+  Ausnahmetexte mit Wertstück: Z. 210 read_text (UnicodeDecodeError nennt Byte und Position); Z. 677 bis 679
+  client.request (httpx.InvalidURL erbt von Exception, wird nicht gefangen, Text nennt Port oder Host aus NC_MCP_URL);
+  Z. 664 bis 665 (UnicodeEncodeError bei Nicht-ASCII in APP_ID/APP_VERSION); Z. 648 int(daten["status"]) (ValueError
+  mit Text aus der Containerausgabe, außerhalb des try von Z. 643).
+  Weitere rohe Tracebacks ohne Wert: Z. 225, 251, 273, 292, 297, 318, 649 bis 653, 797 bis 798, 994, 1123, 1138,
+  KeyboardInterrupt. aufraeumen Z. 1081 fängt nur (httpx.HTTPError, Abbruch). Folge: protokoll.uebernehmen() Z. 1239
+  läuft dann nicht.
+  Schließen: ein Fänger um den ganzen Rumpf von main einschließlich Z. 1191, 1203, 1239 und des scan-Zweigs. Ausgabe
+  nur Typname plus Funktionsname und Zeilennummer des innersten Rahmens, durch pruefe, nie str(fehler). Zusätzlich
+  sys.excepthook mit derselben Zeile.
+
+H3 Ziel der Anmeldung ist nicht an die Instanz gebunden.
+  Z. 675 basis = rahmen.env["NC_MCP_URL"].rstrip("/"): keine Allowlist, kein Loopback-Test, kein Abgleich mit
+  instanz.port (Z. 460 nutzt dagegen fest http://127.0.0.1:{instanz.port}). Zeigt NC_MCP_URL woandershin, gehen
+  App-Passwort und base64(nutzer:APP_SECRET) dorthin, samt POST und DELETE.
+  Z. 676 und Z. 459 httpx.Client(timeout=60.0): trust_env ist standardmäßig True, auf Windows wird auch der
+  Systemproxy der Registry gelesen. Heute ProxyEnable=0, das ist nur eine Momentaufnahme.
+  Produktionsweg Z. 630 bis 641: job["passwort"] geht per stdin in EXAPP_CONTAINER. Derselbe Containername gilt für
+  alle Instanzen (Z. 107, 132). Sein NEXTCLOUD_URL wird Z. 826 gelesen und nur protokolliert, nie geprüft.
+  Schließen: Basis fest aus instanz.port. NC_MCP_URL nur vergleichen, bei Abweichung Abbruch mit festem Text.
+  trust_env=False und follow_redirects=False ausdrücklich an Z. 459 und 676. Je Instanz erwarteter NEXTCLOUD_URL-Wert
+  des Containers als Konstante, Abgleich vor dem ersten docker exec -i, sonst Abbruch.
+
+H4 scan kann grün melden, obwohl ein Geheimnis in der Datei steht.
+  (a) Z. 1109 bis 1116 registrieren nur das AppAPI-Token; der Basic-Kopf base64(nutzer:passwort) fehlt im scan.
+  (b) Z. 172 self._werte[name] = wert plus Z. 1107 bis 1108: spätere Datei überschreibt frühere unter gleichem Namen;
+      gleiches bei doppelten Namen in einer Datei (Z. 223).
+  (c) Z. 1164 return 0 if geheim_gesamt == 0 and erkannt else 1: ohne Env-Datei oder mit 0 Werten ist alles grün.
+  (d) Z. 1138 decode("utf-8", errors="replace"): eine UTF-16-Datei (PowerShell-Umleitung) hat NUL zwischen den
+      Zeichen, kein Wert wird gefunden.
+  (e) Z. 1143 nimmt KOPFNAME-APPAPI aus geheim heraus, Z. 1164 wertet ihn nicht.
+  Schließen: Werte je Datei getrennt halten (Schlüssel instanz:name), Basic-Token für beide Konten registrieren, rot
+  bei 0 Werten oder fehlenden Pflichtnamen, rot bei NUL-Byte oder UTF-16-BOM, rot bei Kopfname-Treffer.
+
+## MITTEL
+
+M1 Z. 225 os.environ[name] = wert: nichts liest die Werte dort. Der einzige Unterprozess (Z. 318) setzt Z. 326
+   env=GRUND_UMGEBUNG (Schnappschuss von Z. 99). Aber httpx liest os.environ, und jedes Programm, das den Lader
+   importiert und selbst einen Unterprozess startet, vererbt alle Werte. Schließen: Z. 225 ersatzlos streichen.
+M2 Abgeleitete Formen unvollständig und spät: Z. 660 und Z. 671 bis 674 registrieren die Token erst beim ersten
+   Aufruf; auf dem Produktionsweg kehrt aufruf in Z. 647 zurück, bevor Z. 655 bis 674 erreicht sind, bei
+   --weg produktion wird das AppAPI-Token also nie registriert. Nicht geprüft werden: JSON-maskierte Form (so geht das
+   Passwort in Z. 639 auf den Draht), prozentkodierte Form (Nutzername im Pfad Z. 1052), Hex, base64 des Werts allein.
+   Z. 266 bis 267 normalisiert Leerraum VOR pruefe: ein Wert mit Doppelleerzeichen oder Tab wird danach nicht gefunden.
+   Schließen: direkt nach dem Laden für jedes Konto Basic- und AppAPI-Token registrieren, dazu json.dumps(wert),
+   quote(wert), quote_plus(wert), Hex. Prüfung auf Rohtext UND normalisierten Text.
+M3 Positivkontrolle belegt weniger, als sie meldet: Z. 759 bis 761 prüft wert in f"probe {wert} probe" (immer wahr).
+   Sie läuft vor dem ersten aufruf (Z. 882), abgeleitete Token sind dann nicht registriert. Bei 0 Werten grün. Ihr
+   Ergebnis stoppt den Lauf nicht (geheim_gut wirkt erst Z. 1037). Ohne Kontrolle: zweiter Durchgang, sag,
+   Ausnahmeweg. scan-Kontrolle Z. 1155 bis 1158 prüft nur treffer auf einer Zeichenkette, nicht das Lesen einer Datei.
+   Schließen: Kontrolle nach der Token-Registrierung, mit gepflanztem Basic- und AppAPI-Token, Abbruch bei versagt
+   VOR der ersten Anfrage, eine gepflanzte Zeile durch den zweiten Durchgang, im scan ein UTF-16-Muster, das rot wird.
+M4 Direkte print-Ausgaben umgehen die Prüfung: Z. 1146 bis 1153, Z. 1159 bis 1163, Z. 1196. Inhalt heute ohne Wert,
+   die Regel verlangt die Prüfung für jede Zeile. Schließen: alle über eine Funktion wie sag (Z. 304).
+M5 Z. 1096 _GEHEIMER_NAME ohne re.IGNORECASE: app_password gälte nicht als Geheimnisname und könnte Z. 1131
+   öffentlich werden. Schließen: re.IGNORECASE.
+M6 Datenklassen mit automatischem repr halten Werte: Z. 588 bis 596 Rahmen (Feld env), Z. 570 bis 579 Antwort (Feld
+   rumpf, kann Notizinhalt tragen). Z. 183 def wert(self, name) gibt Werte heraus, entgegen Docstring Z. 187.
+   Schließen: dataclasses.field(repr=False) für env, rumpf, geheimnisse.
+M7 Z. 289 bis 290 if self.pruefe(zeile): return 4: die Stufendatei (Z. 250) mit der beanstandeten Zeile bleibt
+   liegen. Schließen: bei Rückgabe 4 die Stufendatei mit leerem Inhalt überschreiben.
+
+## HINWEISE
+
+- Z. 835 nextcloud_url_im_container, Z. 948 ziel=/client=, Z. 831 image_id, Z. 800 version/notes: Zeichenketten aus
+  Docker und Container gehen nur durch die Geheimnisprüfung, ohne Formprüfung. Formprüfung per Regex ergänzen.
+- Z. 214 bis 222: Inline-Kommentare bleiben Teil des Werts, anders als in der Shell.
+- Kurze Werte: heute fail-closed (Werte mit 1 bis 3 Zeichen blockieren fast jede Zeile, Exit 3). Keine Mindestlänge
+  einführen.
+- Weiterleitungen: httpx entfernt bei fremdem Ziel nur Authorization, AUTHORIZATION-APP-API bliebe. Heute unkritisch,
+  weil follow_redirects standardmäßig False ist; deshalb ausdrücklich setzen (H3).
+- Z. 846 bis 853: der Rahmen liest exapp_impersonation.log aus dem Nextcloud-Container zurück; verwendet werden nur
+  Zählungen.
+
+## Als sauber bestätigt (bleibt so)
+
+- Einziger Unterprozess-Aufruf Z. 318 mit env=GRUND_UMGEBUNG; kein Env-Wert in einer argv-Liste.
+- Alle raise Abbruch (Z. 208, 219, 233, 343, 375, 420 bis 473, 646, 791, 796, 806, 819, 874 bis 910): nur feste
+  Wörter, Zahlen, Instanzname, Variablennamen. Z. 1236 nennt nur type(fehler).__name__.
+- Kein Rumpf erreicht eine Zeile: nur notesPath, id, Vergleiche, ETag auf 8 Zeichen, kanarie_im_rumpf ja/nein.
+- Kein Zugangswert in einer URL, kein repr von Anfrage oder Antwort, kein raise_for_status.
+- Containercode Z. 533 bis 565: schreibt keine Datei, loggt nicht, gibt kein Geheimnis zurück; Container-stderr wird
+  verworfen.
+- Laufzeitprüfung (Z. 186 bis 196) kennt keine Ausnahme "öffentlich"; die Einstufung gilt nur im scan.
+
+## Vom Prüfer nicht geprüft
+
+Inhalt der Env-Dateien; Laufzeitverhalten (nichts ausgeführt); httpx-Version im ExApp-Image; ob Docker Desktop oder
+HaRP stdin-Inhalte oder Kopfzeilen mitschreiben; tatsächlicher NEXTCLOUD_URL-Wert im ExApp-Container; Proxy-Zustand
+ist eine Momentaufnahme. Auffällig aus den Beispieldateien: APP_SECRET steht in keiner, .env.test nutzt NC_MCP_USER
+statt NC_MCP_TEST_USER.

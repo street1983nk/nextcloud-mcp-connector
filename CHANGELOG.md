@@ -13,6 +13,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A wrong or revoked app password is named again. The tools ask for the `kein-ki` tag first,
+  and a sign-in refused there was read as "the tag check could not be answered": `files_search`
+  and `files_list` returned an empty list, and other tools advised to retry in a minute. Every
+  tool that makes this check now answers "Nextcloud rejected the app password" with the way to
+  a new one.
+
 - `files_read_as_markdown` reads a workbook in which a number cell holds no number, for example
   `NaN` or `#N/A`. The cell shows the text it holds. Until now one such cell made the whole
   workbook unreadable.

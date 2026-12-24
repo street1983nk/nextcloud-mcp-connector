@@ -1,0 +1,142 @@
+"""The abort criterion of the Notes strand as a function, not prose (plan 43-03, task 3).
+
+``abort_notes_if_match()`` reads the raw lines of ``raw/43-03-notes-ifmatch.txt`` and does
+NOT fire only when all four conditions of RESEARCH.md section 10 hold on every measured
+edge (instance times login way): M-N2 answered 200, the etag afterwards is a different one,
+the content read back is the sent one, and M-N3 answered exactly 412. Every other state
+fires, a missing or unreadable line included (fail closed).
+
+Before the real evaluation the function is fired once at a planted counterexample: the same
+line set with every stale PUT turned into a 200. Only when it fires there is the judgement
+below worth anything (``ABBRUCH kontrolle=erkannt``). Both results are appended to the raw
+protocol as whole CRLF lines; this program writes fixed words and counts only, never a
+value, and it refuses U+2013 and U+2014 like every appender of this phase.
+
+Exit codes: 0 the criterion does not fire, 1 it fires (the strand halts, MEAS-01), 2 the
+control failed or the protocol is unreadable.
+
+Pattern for ``abort_files_move()`` in plan 43-07, after docs/spike-tasks.md.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+RAW = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/"
+    "43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw/"
+    "43-03-notes-ifmatch.txt"
+)
+
+_AKTUELL = re.compile(
+    r"^NOTES-IF-MATCH aktuell nc=(?P<nc>[0-9]+) auth=(?P<auth>appapi|basic) "
+    r"status=(?P<status>[0-9]+) etag_vorher=(?P<vorher>[^ ]+) "
+    r"etag_nachher=(?P<nachher>[^ ]+) inhalt_neu=(?P<inhalt>ja|nein)"
+)
+_VERALTET = re.compile(
+    r"^NOTES-IF-MATCH veraltet nc=(?P<nc>[0-9]+) auth=(?P<auth>appapi|basic) "
+    r"status=(?P<status>[0-9]+)"
+)
+
+
+def abort_notes_if_match(zeilen: list[str]) -> tuple[bool, str]:
+    """Whether the Notes strand must halt; returns (fires, short reason).
+
+    Does not fire only when every measured edge satisfies all four conditions. An edge is
+    the pair of one ``aktuell`` and one ``veraltet`` line with the same ``nc`` and ``auth``;
+    an edge with one half missing, a duplicate with another verdict, an unreadable etag or
+    no measured edge at all fires the criterion.
+    """
+    aktuell: dict[tuple[str, str], list[dict[str, str]]] = {}
+    veraltet: dict[tuple[str, str], list[str]] = {}
+    for zeile in zeilen:
+        treffer = _AKTUELL.match(zeile)
+        if treffer:
+            kante = (treffer.group("nc"), treffer.group("auth"))
+            aktuell.setdefault(kante, []).append(treffer.groupdict())
+        treffer = _VERALTET.match(zeile)
+        if treffer:
+            kante = (treffer.group("nc"), treffer.group("auth"))
+            veraltet.setdefault(kante, []).append(treffer.group("status"))
+
+    if not aktuell:
+        return True, "keine-aktuell-zeile-gefunden"
+    if set(aktuell) != set(veraltet):
+        return True, "kanten-ohne-gegenstueck"
+    for (nc, auth), eintraege in sorted(aktuell.items()):
+        kante = f"nc{nc}-{auth}"
+        for eintrag in eintraege:
+            if eintrag["status"] != "200":
+                return True, f"m-n2-status-{eintrag['status']}-auf-{kante}"
+            lesbar = re.compile(r"[0-9A-Za-z_-]{1,8}")
+            if not lesbar.fullmatch(eintrag["vorher"]) or not lesbar.fullmatch(eintrag["nachher"]):
+                return True, f"etag-unlesbar-auf-{kante}"
+            if eintrag["vorher"] == eintrag["nachher"]:
+                return True, f"etag-nicht-gewechselt-auf-{kante}"
+            if eintrag["inhalt"] != "ja":
+                return True, f"inhalt-nicht-der-gesendete-auf-{kante}"
+        for status in veraltet[(nc, auth)]:
+            if status != "412":
+                return True, f"m-n3-status-{status}-statt-412-auf-{kante}"
+    return False, "m-n2-200-etag-gewechselt-inhalt-gesendet-m-n3-412-auf-allen-kanten"
+
+
+def _gepflanzt(zeilen: list[str]) -> list[str]:
+    """The planted counterexample: every stale PUT claims 200 instead of 412."""
+    return [
+        zeile.replace(" status=412 ", " status=200 ", 1)
+        if zeile.startswith("NOTES-IF-MATCH veraltet ")
+        else zeile
+        for zeile in zeilen
+    ]
+
+
+def _anhaengen(neu: list[str]) -> bool:
+    text = "\n".join(neu)
+    if "\u2013" in text or "\u2014" in text:
+        print("FEHLER: Gedankenstrich im Anhang")
+        return False
+    alt = RAW.read_bytes()
+    if not alt.endswith(b"\r\n"):
+        print("FEHLER: Ziel endet nicht auf CRLF")
+        return False
+    with RAW.open("ab") as handle:
+        handle.write(b"".join(zeile.encode("utf-8") + b"\r\n" for zeile in neu))
+    return True
+
+
+def main() -> int:
+    zeilen = [zeile.rstrip("\r") for zeile in RAW.read_text(encoding="utf-8").split("\n")]
+
+    kontrolle, kontrollgrund = abort_notes_if_match(_gepflanzt(zeilen))
+    if not kontrolle:
+        _anhaengen(
+            [
+                (
+                    "ABBRUCH kontrolle=versagt (die gepflanzte Zeilenmenge mit status=200 auf "
+                    "jeder veraltet-Zeile hat die Funktion nicht ausgeloest)"
+                )
+            ]
+        )
+        print("ERGEBNIS kontrolle=versagt exit=2")
+        return 2
+
+    ausgeloest, grund = abort_notes_if_match(zeilen)
+    neu = [
+        (
+            "ABBRUCH kontrolle=erkannt (gepflanzte Zeilenmenge: jede veraltet-Zeile auf "
+            f"status=200 gesetzt, abort_notes_if_match() loest aus mit grund={kontrollgrund})"
+        ),
+        f"ABBRUCH notes_if_match={'ja' if ausgeloest else 'nein'} grund={grund}",
+    ]
+    if not _anhaengen(neu):
+        return 2
+    wort = "ja" if ausgeloest else "nein"
+    print(f"ERGEBNIS notes_if_match={wort} grund={grund} exit={int(ausgeloest)}")
+    return 1 if ausgeloest else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

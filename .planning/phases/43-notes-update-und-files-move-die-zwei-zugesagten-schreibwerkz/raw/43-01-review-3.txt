@@ -1,0 +1,235 @@
+# Nachprüfung 3 des Messrahmens der Phase 43 (nur N1 und N2)
+
+Stand: 22.12.2026. Unabhängige Stelle. Gelesen und gemessen, kein Code im Ordner p43 geändert. Das Messprogramm wurde nicht direkt gestartet, mit keinem Kommando und keinem Schalter, `mutationen.py` wurde nicht gestartet. Keine Datei, deren Name mit `.env` beginnt, wurde gelesen oder in einem Shell-Befehl genannt. Kein Netzaufruf an eine Instanz, kein git-Schreibbefehl, kein uv sync. Eine eigene Abweichung von der Grenze "kein Docker" steht offen in Abschnitt 10.
+
+## 0. Gegenstand
+
+| Datei | Zeilen | sha256 | Ergebnis |
+|---|---|---|---|
+| `messrahmen.py` | 2699 | `6752a6177b42bebd3c0f0fceb5fa6b97e5f25e26cc38a44cd1fffb5239781e42` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `test_messrahmen.py` | 3229 | `cfcf0f898e8d98b8ffd4ec7e7cc9fe88a639927656b47b8ba90e0331c84c289e` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `mutationen.py` | 2211 | `4d4b951e1146308acb251759e660100604a38830024a79c6787d9b8bc448befd` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `messrahmen.stand-review2.py` | (Vergleich) | | nur mit diff gelesen, nie ausgeführt, nie importiert |
+
+Ordner: `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43`. Die drei Textkopien unter `raw/` (`43-01-messrahmen.py.txt`, `43-01-test-messrahmen.py.txt`, `43-01-mutationen.py.txt`) tragen ohne CR dieselben drei Prüfsummen.
+
+Regel: `43-RULES.md` Zeile 15 (D-43-07, dritte Fassung) und Zeile 123 (Laden der Env-Dateien). Vorgänger: `raw/43-01-review-2.txt` Abschnitt 3 (N1, N2). Selbstauskunft: `raw/43-ablauf.txt` Zeilen 184 bis 193, 209 und 218 bis 220.
+
+Umfang: `messrahmen.py` ganz gelesen (alle 2699 Zeilen), dazu der diff gegen `messrahmen.stand-review2.py`. Geprüft und bewertet sind nur N1, N2 und was ihre Schließung neu eingeführt hat. N3 bis N9 sind gelesen, aber nicht bewertet.
+
+## 1. Gesamturteil
+
+**Ja: `m-n1 --instanz nc35` darf mit der echten Env-Datei laufen.**
+
+N1 ist geschlossen und fail-closed. N2 ist in der Form geschlossen, in der die zweite Nachprüfung es beschrieben hat. Kein Fund der Stufen KRITISCH oder HOCH. Neu sind ein Fund der Stufe MITTEL (N10) und fünf Hinweise (N11 bis N15). Für keinen davon gibt es im Ablauf von `m-n1` einen Weg bis zu einer Senke.
+
+Bedingungen:
+
+1. Der Owner nimmt die Ausnahme `_FESTE_ARGUMENTE` ausdrücklich an. Sie weicht vom Wortlaut von D-43-07 (d) ab ("nicht als Argument eines Unterprozesses"). Mein Urteil dazu in Abschnitt 3: eng genug, kein Weg für ein Geheimnis oder einen anderen Env-Wert. Die Annahme gehört als Satz in D-43-07 oder Abschnitt G.
+2. Gestartet wird genau die Datei mit der Prüfsumme `6752a617...`, Ausgabe in eine Datei unter `<scratch>/p43`, gelesen wird nur diese geprüfte Fassung (Abschnitt G).
+3. Ein ABBRUCH im ersten Lauf wird nicht durch Lockerung behoben. Die neue Argumentsperre kann den Lauf ohne jede Anfrage beenden (N15).
+4. N10 und N11 werden geschlossen, bevor ein zweites Messprogramm den Lader importiert oder Code außerhalb von `aufruf` die Funktion `lauf` ruft.
+
+Unverändert gilt aus der zweiten Nachprüfung: jede Aussage über die Form von Docker-Ausgaben ist nur gegen Attrappen belegt. Weicht die echte Ausgabe ab, bricht der Rahmen ab und sendet nichts.
+
+## 2. N1: Status geschlossen
+
+Fund alt: die Prüfung lebte nur so lange wie das Sammelobjekt des Aufrufers (schwache Menge), und die Teilzeile am Prozessende wurde gegen nichts geprüft.
+
+Beleg im neuen Code:
+
+- Z. 571: `_ENV_GEHEIMNISSE = Geheimnisse()` (modulweit, starker Verweis, gehört keinem Aufrufer).
+- Z. 577: `_ENV_SOLL = 0`
+- Z. 589: `return _ENV_GEHEIMNISSE.anzahl() != _ENV_SOLL` (`pruefung_blind`)
+- Z. 595 bis 597: `vorher = _ENV_GEHEIMNISSE.anzahl()`, `registriere(instanz_name, eintraege, _ENV_GEHEIMNISSE)`, `_ENV_SOLL += _ENV_GEHEIMNISSE.anzahl() - vorher`
+- Z. 602 bis 603: `andere = [g for g in list(_ALLE_GEHEIMNISSE) if g is not _ENV_GEHEIMNISSE]`, `return [_ENV_GEHEIMNISSE, *andere]`
+- Z. 612 bis 613: `if pruefung_blind():` `return [BLIND]` (jede Prüfung, auch mit `nur_geheim=True`)
+- Z. 1130 bis 1131: `if pruefung_blind():` `raise Abbruch("geheimnispruefung-blind")` (vor jedem Kindprozess)
+- Lader: Z. 934 `sichere_prozess()` als erste Anweisung, Z. 946 `daten = pfad.read_bytes()`, Z. 952 `_halte_fest(instanz_name, eintraege)`, Z. 953 `registriere(instanz_name, eintraege, geheimnisse)`, Z. 957 `env = Umgebung(instanz_name, wirksam)`.
+- Prozessende: Z. 787 `atexit.register(_schliesse_stroeme)`, Z. 703 `self._ziel.write(sicherer_text(rest.rstrip("\r")) + "\n")`. `sicherer_text` fragt über `alle_treffer` die Sammlung des Moduls, die zu diesem Zeitpunkt noch lebt.
+- Lauf: Z. 1919 `fest_gut = all(_ENV_GEHEIMNISSE.hat(name) for name in gesucht)`, Z. 1976 `"pruefung": ("sehend", "blind", not pruefung_blind()),`, Abbruch vor RAM-Gate, Docker und Anfrage in Z. 2107 bis 2110.
+
+Die Wege, die ich gesucht habe:
+
+| Weg | Ergebnis | Art des Belegs |
+|---|---|---|
+| Sammlung des Aufrufers weg, Umgebung lebt | Werte bleiben gesperrt auf stdout, stderr, in `ausgabe`, als Argument und als Eingabe | ausgeführt (Testlauf, echter Kindprozess) |
+| Teilzeile am Prozessende | kommt als `AUSGABE zurueckgehalten` heraus | ausgeführt (Testlauf, echter Kindprozess) |
+| Zeitpunkt des Festhaltens | Ströme und Haken sitzen vor dem Lesen (Z. 934 vor Z. 946). Zwischen Z. 946 und dem Ende von Z. 952 läuft nur eigener Code ohne Ausgabe, eine Ausnahme dort trägt feste Wörter und eine Zeilennummer. Die `Umgebung` entsteht erst in Z. 957, also nach dem Festhalten. | hergeleitet |
+| Ausnahme mitten im Festhalten | KeyboardInterrupt beim fünften Wert: Halt 4, Soll 0, Prüfung blind, kein Kindprozess, keine Anfrage, kein Wert in einer Ausgabe. Ein zweites Laden im selben Prozess heilt das nicht (Halt 24, Soll 20, weiter blind). | ausgeführt (PROBE-D) |
+| Zweites Laden, mehrere Instanzen, geänderte Datei | nc35 (24, 24), nc35 erneut (24, 24), dazu nc34 (48, 48), geänderte Datei (51, 51), nicht blind, alter und neuer Wert und das neue Token gesperrt | ausgeführt (PROBE-E) |
+| Halt vergessen oder getauscht | jede Zeile zurückgehalten, `lauf` abgelehnt, nichts gestartet | ausgeführt (Testlauf, echter Kindprozess) |
+| Andere Schreibwege als die geprüften Ströme | Im Rahmen schreibt nur `ausgabe` (Z. 651) auf die Konsole und nur `Protokoll` und die scan-Kontrolle in Dateien, alle über `alle_treffer`. Ein Kindprozess läuft mit `capture_output=True`. Wer `sys.__stdout__` oder die Deskriptoren 1 und 2 direkt beschreibt, kommt vorbei, im Rahmen tut das nichts. | hergeleitet, unverändert zur zweiten Nachprüfung |
+
+Reste, die N1 nicht wieder öffnen: N13 (Blindheit wird an der Anzahl erkannt) und N14 (Kanarie und gepflanzte Werte stehen nicht im Halt des Moduls).
+
+## 3. N2: Status geschlossen wie beschrieben, mit einer angrenzenden Lücke (N10)
+
+Fund alt: die Ausnahme der stdin-Sperre hing am Containernamen (`befehl[:4]`), ohne Zielprüfung, und in argv waren nur Werte unter Geheimnisnamen gesperrt.
+
+Beleg im neuen Code:
+
+- Z. 1114: `_EXAPP_FREIGABE: str | None = None`
+- Z. 1129: `freigabe, _EXAPP_FREIGABE = _EXAPP_FREIGABE, None` (jeder Aufruf der Sperre verbraucht die Freigabe, vor jeder anderen Prüfung)
+- Z. 1132 bis 1136: `for teil in befehl:`, `if alle_treffer(teil, nur_geheim=True):` `raise Abbruch("unterprozess-argument-traegt-geheimnis")`, `if teil not in _FESTE_ARGUMENTE and alle_treffer(teil):` `raise Abbruch("unterprozess-argument-traegt-env-wert")`
+- Z. 1139 bis 1142: `if tuple(befehl) == EXAPP_BEFEHL:`, `if freigabe is None:` `raise Abbruch("exapp-eingabe-ohne-zielpruefung")`, `return`
+- Z. 1143 bis 1146: jede andere Eingabe wird gegen Geheimnisse und gegen alle Env-Werte geprüft.
+- Z. 1430 bis 1438: `EXAPP_BEFEHL` als Tupel aus sieben Konstanten.
+- Z. 1626: `_EXAPP_FREIGABE = instanz.name` als letzte Anweisung von `pruefe_exapp_ziel`, einzige Zuweisung eines Werts.
+- Z. 1686 `pruefe_exapp_ziel(instanz)` und Z. 1708 `code, aus, _ = lauf(list(EXAPP_BEFEHL), eingabe=json.dumps(job), zeit=120)`: dazwischen kein Kindprozess, nur `klartext`, `replace` und der Bau des Auftrags.
+- Einziger Start eines Kindprozesses im Rahmen bleibt Z. 1155 in `lauf`, hinter Z. 1151 `pruefe_unterprozess(befehl, eingabe)`.
+
+Vergleich der Befehlsliste: Liste und Tupel gelten gleich (`tuple(befehl)`). Ein zusätzliches Element, auch ein leeres, ein kürzerer Befehl, ein anderer Interpreter und `-u root` davor fallen aus der Ausnahme (Testlauf und PROBE-B3, ausgeführt). Ein Element vom Typ bytes und eine Eingabe vom Typ bytes enden in einem TypeError, es startet nichts (PROBE-B3, ausgeführt).
+
+Zielprüfung mit Ausnahme: jede Abweichung wirft, die Freigabe wird dann nicht gesetzt. Eine ältere Freigabe verbraucht der erste Docker-Aufruf der Prüfung (Z. 1614). Eine Ausnahme davon ist N11.
+
+Wettlauf: der Rahmen startet keinen Thread, die Haken starten keinen Kindprozess. Zwischen Z. 1686 und Z. 1708 kann nichts die Freigabe verbrauchen oder nutzen. Der Abstand zwischen `docker inspect` und `docker exec` bleibt ein Fenster, in dem jemand von Hand Netze umhängen könnte, dagegen prüft das Programm im Container sein Ziel selbst (Z. 1392 bis 1395). Hergeleitet, nicht ausgeführt.
+
+### Urteil zur Ausnahme `_FESTE_ARGUMENTE`
+
+- Z. 1445: `_FESTE_ARGUMENTE = frozenset({EXAPP_CONTAINER, EXAPP_APP_ID, EXAPP_PROGRAMM})`
+- Z. 1135: `if teil not in _FESTE_ARGUMENTE and alle_treffer(teil):`
+
+**Die Ausnahme ist eng genug. Über sie gelangt weder ein Geheimnis noch ein anderer Env-Wert in einen Kindprozess.** Gründe:
+
+1. Sie greift nur bei Gleichheit des ganzen Arguments mit einer von drei Konstanten der Datei. Kein Präfix, kein Teilstring, kein Muster. Was der Kindprozess dann bekommt, legt allein der Quelltext fest, die Env-Datei trägt nichts dazu bei.
+2. Die Prüfung auf Werte unter Geheimnisnamen in Z. 1133 bis 1134 steht davor und kennt die Ausnahme nicht. Ausgeführt (PROBE-F2): steht unter `NC_MCP_TEST_APP_PASSWORD` das Wort der App-Kennung, werden der Containername, die App-Kennung und die feste Liste selbst abgelehnt, es startet nichts.
+3. Dasselbe Wort in einem anderen Argument bleibt gesperrt: `nc_app_mcp_connector-2`, `xmcp_connector`, der Programmtext mit einem Zeichen mehr (Testlauf), ein Pfad mit dem Wort darin (PROBE-F).
+4. Die Menge ist ein `frozenset` und wird einmal beim Laden gebaut.
+
+Die Grenze der Ausnahme, damit sie niemand größer liest, als sie ist (PROBE-F, ausgeführt): die Sperre kann die Herkunft eines Arguments nicht sehen. Gleicht ein Wert ohne Geheimnisnamen genau einer der drei Konstanten, geht er als ganzes Argument an jeder Stelle durch, auch wenn ein Programm ihn aus der `Umgebung` genommen hat (`docker exec -u <wert>`). Sichtbar wird dabei nur die Konstante selbst. Für `APP_ID` ist das genau der gewollte Fall: ihr Wert steht wörtlich in argv, als Teil des Containernamens in jedem Aufruf gegen die ExApp und als eigenes Argument in Z. 1357. Das ist die Abweichung vom Wortlaut der Regel. Sie ist nicht vermeidbar, solange der Containername die App-Kennung enthält, und sie gibt nichts preis, was nicht im Quelltext steht.
+
+Die Ausnahme gilt an jeder Stelle jedes Befehls, nicht nur dort, wo der Rahmen die Konstanten heute einsetzt. Das öffnet keinen Weg für einen Wert. Im Ablauf von `m-n1` wird `EXAPP_APP_ID` als Argument gar nicht gebraucht (nur `endzustand`, Z. 1357).
+
+## 4. Neue Funde
+
+### MITTEL
+
+**N10. Die Argumentsperre prüft die Elemente von `befehl`, ohne zu verlangen, dass `befehl` eine Liste ist.**
+- Z. 1132: `for teil in befehl:`
+- Z. 1155 bis 1156: `fertig = subprocess.run(` `befehl,`
+- Weg: ein Befehl als Zeichenkette. Die Schleife sieht dann einzelne Zeichen, kein Zeichen ist ein Treffer, und `subprocess.run` nimmt unter Windows eine Zeichenkette auch ohne Shell. Ausgeführt (PROBE-A): `lauf(["git", "hash-object", "x" + wert])` wird für ein Geheimnis und für eine Kennung abgelehnt, `lauf("git hash-object x" + wert)` geht für beide durch, die Attrappe verzeichnet zwei Starts mit dem Geheimnis im Befehl.
+- Der Fehler stand schon im Stand der zweiten Nachprüfung (dort Z. 1010). Er widerlegt aber den Satz der Selbstauskunft, in argv sei jeder Wert gesperrt.
+- Kein Weg im Ablauf von m-n1 gefunden: alle vier Aufrufstellen von `lauf` übergeben eine Liste (Z. 1174, Z. 1206, Z. 1708, Z. 2422).
+- Änderung: am Anfang von `pruefe_unterprozess` ablehnen, was keine Liste und kein Tupel aus `str` ist, dazu eine Kontrolle und eine Mutation.
+
+### HINWEIS
+
+**N11. Die Freigabe ist an nichts gebunden außer an "der nächste Kindprozess".**
+- Z. 1612 bis 1613: `if instanz.exapp_ziel is None or instanz.netz is None:` mit dem Abbruch steht vor dem ersten Docker-Aufruf und nimmt eine ältere Freigabe nicht weg.
+- Weg (PROBE-B, ausgeführt): Zielprüfung nc35 bestanden, danach Zielprüfung nc32 abgelehnt, die Freigabe steht weiter auf `nc35`, der Aufruf der festen Liste mit Anmeldung geht durch.
+- Dazu (PROBE-B2, ausgeführt): drei HTTP-Anfragen zwischen Prüfung und Aufruf verbrauchen nichts. Es gibt keine Zeitgrenze und keinen Vergleich der Instanz, die Sperre fragt nur `freigabe is None`.
+- Kein Weg im Ablauf von m-n1 gefunden: `aufruf` ruft die Prüfung und den Aufruf unmittelbar nacheinander, eine gescheiterte Prüfung verlässt `aufruf` als Ausnahme. Die Freigabe aus Z. 2119 verbraucht der Docker-Aufruf in Z. 1508.
+- Änderung: `_EXAPP_FREIGABE = None` als erste Anweisung von `pruefe_exapp_ziel`.
+
+**N12. Ein Wert über zwei Argumente oder mit Umbruch in der Eingabe eines fremden Befehls wird nicht erkannt.**
+- Ausgeführt (PROBE-G): das Geheimnis ganz wird abgelehnt, an Stelle 20 geteilt wird abgelehnt (die ersten 12 Zeichen stehen im ersten Teil), an Stelle 6 auf zwei Argumente geteilt geht durch. Auf stdin eines fremden Befehls geht derselbe Wert mit einem Zeilenumbruch an Stelle 6 durch.
+- Das ist dieselbe Grenze, die die Selbstauskunft für die Ströme nennt (EIGEN-OFFEN erstens), dort aber nicht für Argumente und Eingaben.
+- Kein Weg im Ablauf von m-n1 gefunden: kein Aufrufer teilt einen Wert, `klartext` liest nur `aufruf`.
+
+**N13. Blind heißt: die Anzahl stimmt nicht.**
+- Z. 589 vergleicht `anzahl()` mit dem Soll. Ein Verlust, der die Anzahl lässt, wird nicht bemerkt: ein vergessener und ein fremder hinzugefügter Wert, oder geleerte Einträge bei unveränderten Namen (`anzahl` zählt `_werte`, gesucht wird in `_eintraege`). Hergeleitet, nicht ausgeführt.
+- Kein Weg im Ablauf von m-n1 gefunden: in die Sammlung des Moduls schreibt nur `_halte_fest`, `vergiss` und `vergiss_praefix` laufen nur auf der Sammlung des Laufs (Z. 1903 bis 1904).
+- Der Satz im Kopf Z. 100 bis 101 (`if that hold is lost, nothing passes at all`) verspricht mehr als eine Zählung.
+
+**N14. Die Kanarie des Notizinhalts und gepflanzte Kontrollwerte stehen nur in der Sammlung des Laufs.**
+- Z. 2139: `rahmen.geheimnisse.merke("NOTIZINHALT-KANARIE", kanarie)`
+- Für diese Werte gilt der alte Zustand von N1 weiter, eine Teilzeile am Prozessende würde nicht gegen sie geprüft. Die Selbstauskunft nennt das (EIGEN-OFFEN fünftens). Es sind keine Env-Werte.
+- Kein Weg im Ablauf von m-n1 gefunden: kein Schreiber erzeugt eine Teilzeile, und die Sammlung lebt über ganz `haupt`.
+
+**N15. Neue Stellen, an denen der erste echte Lauf ohne Anfrage enden kann, und ein Exit-Code, der anders ist als behauptet.**
+- Die Argumentsperre lehnt jedes Argument ab, in dem ein nicht leerer Env-Wert, seine ersten 12 Zeichen oder eine abgeleitete Form steht. Im Ablauf von `m-n1` sind das unter anderem `www-data`, `php`, `occ`, `status`, `nc35-nc`, `nc35-caddy`, `nc-mcp-nc35-net`, `80/tcp`, `400`, `/var/www/html/data/exapp_impersonation.log`, `/app/.venv/bin/python`, die Formatvorlagen, die Image-Kennung und die Namen der Mitglieder des Netzes. Ein kurzer Wert ohne Geheimnisnamen, der in einem davon vorkommt, beendet den Lauf mit `unterprozess-argument-traegt-env-wert`. Ein Wert unter einem Geheimnisnamen oder unter einem unbekannten Namen, der im Containernamen oder im Programmtext vorkommt, beendet ihn mit `unterprozess-argument-traegt-geheimnis`. Ob das eintritt, hängt am Inhalt der Env-Datei, den ich nicht kenne.
+- Wird die Prüfung blind, bevor eine Zeile gestuft ist, endet der Lauf mit Exit 3, nicht 4, und ein leeres Rohprotokoll bekommt die feste Kopfzeile (56 Bytes). Auf stdout steht nur `AUSGABE zurueckgehalten`, ohne Grund. Ausgeführt (PROBE-C, PROBE-D). Kein Wert verlässt dabei den Prozess.
+- Keine dieser Stellen darf durch Lockerung behoben werden.
+
+## 5. Tests als Belege
+
+Alle über den echten Code des Rahmens. Attrappen stehen nur für Draht und Unterprozess. "Kind" heißt: der Interpreter des Testlaufs mit der Treiberdatei, von außen an stdout, stderr und Exit-Code beobachtet, darin ist `subprocess.run` durch einen Zähler ersetzt.
+
+| Test (Zeile) | Was er wirklich zeigt |
+|---|---|
+| `test_n1_sammlung_weg_umgebung_lebt_und_kein_wert_verlaesst_den_prozess` (2478, Treiber 897 bis 914) | Kind. Der schwache Verweis auf die Sammlung des Aufrufers liefert nichts mehr, die Umgebung lebt. Geheimnis, Token und Kennung erscheinen weder auf stdout noch auf stderr, auch nicht in zwei Schreibvorgängen, `ausgabe` hält zurück, `lauf` lehnt Argument, fremde Eingabe, feste Liste ohne Freigabe und einen anderen Befehl im ExApp-Container ab, der Zähler steht auf 0. Belegt Weg 1 von N1 und N2 von außen. |
+| `test_n1_teilzeile_mit_wert_wird_am_prozessende_zurueckgehalten` (2505, Treiber 915 bis 928) | Kind. Die Sammlung lebt nur in einer Funktion, die Teilzeile bleibt offen, der Prozess endet. Heraus kommt je Strom eine zurückgehaltene Zeile. Belegt Weg 2 von N1. |
+| `test_n1_verlorener_halt_laesst_keine_zeile_und_keinen_kindprozess_durch` (2521, Treiber 929 bis 940) | Kind. Halt per `vergiss_praefix` geleert oder ausgetauscht: auch saubere Zeilen werden zurückgehalten, `lauf` lehnt mit dem eigenen Wort ab, Exit 50. Zeigt fail-closed für diese zwei Arten des Verlusts, nicht für einen Verlust bei gleicher Anzahl (N13). |
+| `test_n1_blinde_pruefung_haelt_protokoll_ausgabe_und_kindprozess_an` (2533) | Im Testprozess. Blindheit nach einer gestuften Zeile: Zeile, Ausgabe und `docker ps` abgelehnt, Übernahme 4, kein Rohprotokoll. Den Fall ohne gestufte Zeile zeigt er nicht (N15). |
+| `test_n1_werte_einer_env_datei_haelt_das_modul_selbst` (2557) | Im Testprozess. Nach dem Wegfall der Sammlung sind alle Werte der Liste VERBOTEN Treffer, Halt gleich Soll gleich 24, dazu am Quelltext: nur `lade_env` ruft `_halte_fest` und baut eine `Umgebung`, in dieser Reihenfolge. |
+| `test_n1_kontrolle_im_lauf_verlangt_die_werte_im_halt_des_moduls` (2601) | Im Testprozess. `_halte_fest` ist durch eine leere Funktion ersetzt, also eine gewollte Störung, kein vorgegebenes Ergebnis: `m-n1` endet mit 2, ohne Kindprozess und ohne Anfrage. Belegt das Tor im Lauf. |
+| `test_t1_m_n1_verlangt_im_lauf_pflichtnamen_und_token` (2616) | Trockenlauf gegen die Attrappen: die Kontrollzeile trägt `festgehalten=ja`, `pflicht_und_tokens=registriert` und die drei Felder der Kindprozess-Sperre. |
+| `test_n2_anderer_befehl_im_exapp_container_bekommt_keinen_wert_auf_stdin` (2650) | Im Testprozess, echte Sperre. Sieben Befehle, die nicht die feste Liste sind, jeweils unmittelbar nach einer bestandenen Zielprüfung, mit Geheimnis und mit Kennung in der Eingabe: alle abgelehnt, die Attrappe verzeichnet keinen Aufruf mit Eingabe. Die bestandene Zielprüfung hängt an der Docker-Form der Attrappe, die Ablehnung nicht. |
+| `test_n2_kein_wert_der_env_datei_ist_argument_eines_kindprozesses` (2692) | Im Testprozess. Neun Werte ohne Geheimnisnamen, auch die Adresse, die Version, die eingebettete App-Kennung, base64 der Kennung und der Kopfname, je in zwei Argumentformen und als fremde Eingabe: abgelehnt, kein Aufruf. Nur Listen, keine Zeichenkette (N10). |
+| `test_n2_nur_ganze_konstanten_des_programms_bleiben_als_argument_erlaubt` (2710) | Im Testprozess. Die Menge ist genau die drei Konstanten, jede trägt nach Inhalt einen Treffer, keine einen geheimen. Als ganzes Argument erlaubt, mit einem Zeichen mehr abgelehnt, mit einem Geheimnis darin abgelehnt. Belegt, was der Name sagt. |
+| `test_n2_erlaubte_liste_ohne_zielpruefung_unmittelbar_davor_wird_abgelehnt` (2735) | Im Testprozess. Nie geprüft, Kindprozess dazwischen, gescheiterte Prüfung am letzten und am ersten Vergleich: abgelehnt. Geprüft und sofort gerufen: läuft genau einmal. Dazu am Quelltext die einzige Zuweisung als letzte Anweisung. Er zeigt, dass eine gescheiterte Prüfung keine Freigabe erzeugt, nicht, dass sie eine ältere wegnimmt (N11). |
+
+Mutationen (`mutationen.py` Z. 1579 bis 1736, Ergebnis Z. 354 bis 463, nur gelesen, nicht wiederholt):
+
+- `n1-nur-lebende-sammlungen` stellt den Zustand vor N1 wirklich her: `pruefung_blind` liefert immer falsch, gefragt werden nur lebende Sammlungen ohne die des Moduls. Roter Grund ist das Leck selbst: `assert '3f9c1e7ab25...' not in 'SAMMLUNG we...'`, der Wert steht in der Ausgabe des Kindprozesses, bei der Teilzeile ebenso. Das stimmt auch für `n1-halt-wird-nicht-befragt` und `n1-lader-haelt-nicht-fest`.
+- `n1-blind-wird-nicht-bemerkt`: Exit 51 statt 50 und `pruefung_blind` falsch. Richtiger Grund.
+- `n2-eingabe-ungeprueft`, `n2-eingabe-nur-geheimnisse`, `n2-argument-nur-geheimnisse`, `n2-erlaubte-liste-ohne-freigabe`, `n2-freigabe-bleibt-stehen`, `n2-freigabe-vor-den-vergleichen`: roter Grund in den N2-Kontrollen ist `Failed: DID NOT RAISE Abbruch`, also der Befehl mit dem Wert ging durch die Sperre. Richtiger Grund.
+- `n2-ausnahme-am-containernamen` ist nicht ganz der Zustand vor N2: die Mutation hängt die Ausnahme wieder an die ersten vier Elemente, behält aber die Bedingung der Freigabe. In den sechs Fällen von `test_n2_anderer_befehl...` ist der Grund das Leck (`DID NOT RAISE`, die Freigabe ist dort erteilt). In den drei Fällen von `test_n1_sammlung_weg...` ist der Grund nur das andere Wort der Ablehnung, der Befehl bleibt dort abgelehnt. Hergeleitet aus dem Text der Mutation und der roten Zeile 397.
+- Zählung in `mutationen-ergebnis.txt`: Kopfzeile mit den zwei Prüfsummen dieses Stands, 178 Zeilen MUTATION, 431 Zeilen ROT, Schlusszeile `ABDECKUNG tests=252 rot_gesehen=252 ohne_rot=0 mutationen=178 abweichungen=0 rahmen_unveraendert=ja`. Die Angabe "18 der 252" für `n1-nur-lebende-sammlungen` steht so in `nachhaertung-einzelmutationen.txt`.
+- Keine Kontrolle und keine Mutation gibt es für N10, N11 und den Fall Exit 3 aus N15.
+
+## 6. Sicherheit des Testlaufs, vor dem Lauf am Code geprüft
+
+- Testdatei Z. 527 bis 566: autouse-Fixture für jeden Test. Z. 542 lenkt `ENV_BASIS` auf einen temporären Ordner, Z. 546 bis 549 setzen die vier Zustände des Moduls zurück, Z. 550 ersetzt `httpx._client.HTTPTransport`, Z. 551 ersetzt `subprocess.run`.
+- Z. 85 bis 86: zweiter Stolperdraht, gleich nach dem Laden zeigt `ENV_BASIS` auf einen Ordner, den es nicht gibt (geprüft: er existiert nicht).
+- Echte Kindprozesse startet nur `treibe` (Z. 945 bis 962): der Interpreter des Testlaufs mit der Treiberdatei im temporären Ordner. Der Treiber lädt nur aus einem Ordner mit Markendatei (Z. 844 bis 846), ersetzt `subprocess.run` durch einen Zähler (Z. 856) und ruft kein httpx.
+- Aufrufe von `main` ohne `--scratch` (Z. 612, 811, 997, 1000) enden in argparse oder in einem ersetzten Kommando, vor jedem Schreiben.
+- Kein `monkeypatch.undo`, kein zweites Laden des Prüflings im Testprozess, der echte Repo-Pfad steht nur in Vergleichen (Z. 677, Z. 3207).
+
+Urteil: kein Test fasst eine echte Env-Datei, das Netz oder Docker an. Die Env-Dateien der Tests tragen erfundene Werte und liegen in temporären Ordnern.
+
+## 7. Eigener Testlauf
+
+Befehl, im Ordner `C:/Users/Student/nextcloud-mcp-connector`, wörtlich wie vorgegeben:
+
+`env -u MESSRAHMEN_PRUEFLING PYTHONDONTWRITEBYTECODE=1 timeout 900 uv run --no-sync pytest -p no:xdist -p no:cacheprovider -q "C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43/test_messrahmen.py"`
+
+Ergebnis: **252 passed, 1 warning in 13.38s, Exit-Code 0.** Die Warnung kommt aus dem anyio-Plugin. Ausgabe in `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review3/pytest-review3.txt`, Exit-Code getrennt in `pytest-review3.exit`, Zeiten in `pytest-review3.zeit` im selben Ordner.
+
+## 8. Eigene Proben
+
+Datei `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review3/test_review3_proben.py`, elf Fälle, gestartet mit demselben Befehl. Sie bindet die autouse-Fixture `welt` der Testdatei ein, nutzt also dieselbe Umlenkung, dieselben Attrappen und nur die erfundenen Werte. **11 passed, Exit-Code 0** (`proben-pytest.txt`, `proben-pytest.exit`). Die Ergebniszeilen stehen in `proben-ergebnis.txt`:
+
+- `PROBE-A liste_geheimnis=abgelehnt:unterprozess-argument-traegt-geheimnis liste_kennung=abgelehnt:unterprozess-argument-traegt-env-wert zeichenkette_geheimnis=durchgelassen zeichenkette_kennung=durchgelassen gestartet=2 geheimnis_im_gestarteten_befehl=True`
+- `PROBE-B erste_pruefung=nc35-bestanden zweite_pruefung=abgelehnt:produktionsweg-fuer-nc32-ohne-belegtes-ziel freigabe_danach=nc35 aufruf_mit_anmeldung=durchgelassen mit_eingabe_gestartet=1`
+- `PROBE-B2 anfragen_dazwischen=3 kindprozesse_dazwischen=0 aufruf=durchgelassen`
+- `PROBE-B3 tupel=durchgelassen element_bytes=ausnahme:TypeError leeres_zusatzelement=abgelehnt:unterprozess-eingabe-traegt-geheimnis eingabe_bytes_fremder_befehl=ausnahme:TypeError`
+- `PROBE-C blind=ja gestuft=0 abschliessen=3 rohprotokoll_bytes=56 nur_kopfzeile=True`
+- `PROBE-D exit=3 blind_danach=True halt=4 soll=0 kindprozesse=0 anfragen=0 rohprotokoll_bytes=56 stdout_zeilen=['AUSGABE zurueckgehalten'] werte_in_ausgaben=0 nach_zweitem_laden_blind=True halt2=24 soll2=20`
+- `PROBE-E nach_nc35=(24, 24) nach_nc35_erneut=(24, 24) nach_nc34=(48, 48) nach_geaenderter_datei=(51, 51) blind=False alter_wert_gesperrt=True neuer_wert_gesperrt=True neues_token_gesperrt=True`
+- `PROBE-F env_wert_gleich_app_kennung als_ganzes_argument=durchgelassen eingebettet=abgelehnt:unterprozess-argument-traegt-env-wert im_pfad=abgelehnt:unterprozess-argument-traegt-env-wert`
+- `PROBE-F2 geheimnis_gleich_app_kennung containername=abgelehnt:unterprozess-argument-traegt-geheimnis app_kennung=abgelehnt:unterprozess-argument-traegt-geheimnis feste_liste=abgelehnt:unterprozess-argument-traegt-geheimnis gestartet=0`
+- `PROBE-G ganz=abgelehnt:unterprozess-argument-traegt-geheimnis geteilt_an_stelle_6=durchgelassen geteilt_an_stelle_20=abgelehnt:unterprozess-argument-traegt-geheimnis eingabe_mit_umbruch_an_stelle_6=durchgelassen`
+
+"durchgelassen" und "gestartet" heißen hier: an die Attrappe für `subprocess.run` übergeben. Kein echter Prozess außer dem Interpreter des Testlaufs ist gestartet worden.
+
+Im Ordner p43 ist durch beide Läufe keine Datei entstanden oder geändert: das Verzeichnislisting mit vollen Zeitstempeln vor und nach den Läufen ist gleich (`p43-listing-vorher.txt`, `p43-listing-nachher.txt`), die zwei Dateien unter `__pycache__` tragen weiter ihre Zeitstempel von 11:58 und 11:59.
+
+## 9. Wo die Selbstauskunft im Block NACHHAERTUNG nicht stimmt
+
+1. Zeile 190 ("in argv ist jeder Wert der Env-Datei gesperrt") und Zeile 219 ("kein Argument eines Kindprozesses darf einen Wert der Env-Datei tragen"): gilt nur für einen Befehl als Liste und nur für einen Wert in einem Stück. Eine Zeichenkette als Befehl geht durch (N10, ausgeführt), ein über zwei Argumente geteilter Wert auch (N12, ausgeführt).
+2. Zeile 218 ("eine blinde Prüfung, dann endet der Lauf mit Exit 4 und schreibt nichts"): stimmt nur, wenn schon eine Zeile gestuft ist. Davor Exit 3 und die Kopfzeile im leeren Rohprotokoll (N15, ausgeführt).
+3. Zeile 190 ("nur als erster Kindprozess nach einer bestandenen Zielprüfung") und Zeile 220, drittens ("sie bindet durch die unmittelbare Folge von Prüfung und Aufruf"): die Folge ist nur gegenüber Kindprozessen unmittelbar. Eine gescheiterte Zielprüfung ohne Kindprozess und beliebig viele Anfragen dazwischen lassen die Freigabe stehen (N11, ausgeführt).
+4. `mutationen.py` Z. 1643 ("The state before N2"): die Mutation behält die Freigabe, siehe Abschnitt 5.
+5. Zeile 220, erstens: die Grenze der zeilenweisen Prüfung ist nur für die Ströme genannt, sie gilt ebenso für die Eingabe eines fremden Befehls (N12).
+6. Kopf des Rahmens Z. 100 bis 101: der Verlust wird an der Anzahl erkannt, nicht an den Werten (N13).
+
+Alles andere, was die Zeilen 184 bis 193 zu N1 und N2 behaupten, habe ich im Code an den genannten Zeilen gefunden: Z. 571, 583, 592, 606, 952, 1114, 1117, 1430, 1445, 1626, 2107, dazu die Zahlen 252, 178 und 18.
+
+## 10. Nicht geprüft, und eigene Zugriffe
+
+Nicht geprüft:
+
+- Inhalt der Env-Dateien. Ob ein kurzer Wert die Argumentsperre im ersten Lauf auslöst (N15), ist offen.
+- Verhalten gegen echtes Docker und eine echte Instanz, jede Ausgabeform von Docker.
+- Der Mutationslauf selbst. `erwartet_rot` ist die Vorgabe des Änderers, ich habe Text und Ergebnis gelesen, nicht wiederholt.
+- N3 bis N9, T1 und BEFUND 43-01-06 über das Lesen hinaus.
+- Verhalten mit Threads in einem importierenden Programm (Freigabe und Teilzeile ohne Sperre). Der Rahmen startet keinen Thread.
+- Ob `subprocess.run` mit einer Zeichenkette auf diesem Wirt wirklich startet, habe ich nicht mit einem echten Kindprozess belegt, nur dass die Sperre den Aufruf an `subprocess.run` weitergibt.
+
+Gelesen: `messrahmen.py` ganz, diff gegen `messrahmen.stand-review2.py` und dessen alte Stellen zu N1 und N2, `test_messrahmen.py` Z. 1 bis 680, 800 bis 995, 1228 bis 1248, 2333 bis 2812, 3100 bis 3229 und die Gliederung, `mutationen.py` Z. 1 bis 120 und 1570 bis 1745, `mutationen-ergebnis.txt` Kopf, Ende und Z. 354 bis 463, `nachhaertung-einzelmutationen.txt` Anfang, `43-RULES.md` Z. 10 bis 20 und 115 bis 128, `raw/43-01-review-2.txt`, `raw/43-ablauf.txt` Z. 184 bis 234. Lesende git-Befehle im Repo: `git status --porcelain`, `git rev-parse --short HEAD`.
+
+Geschrieben: diese Datei. Im Ordner `p43-review3` neben p43: `pytest-review3.txt`, `pytest-review3.exit`, `pytest-review3.zeit`, `test_review3_proben.py`, `proben-pytest.txt`, `proben-pytest.exit`, `proben-ergebnis.txt`, zwei Verzeichnislistings. Nichts im Ordner p43, nichts committet.
+
+**Eigene Abweichung von einer Grenze:** beim Anlegen des Prüfordners hing an meinem Listenbefehl versehentlich ein `docker ps --format '{{.Names}}'`. Der Befehl lief einmal, nur lesend, seine Ausgabe war leer, es wurde kein Container gestartet, gestoppt oder verändert. Die Vorgabe hieß "kein Docker", das war ein Verstoß von mir. Ich habe ihn nicht wiederholt.

@@ -573,6 +573,26 @@ async def test_search_unverifiable_answers_empty_with_one_degraded_entry() -> No
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda clients: files_tools.search(clients, "budget"),
+        lambda clients: files_tools.list_dir(clients, "/Docs"),
+        lambda clients: files_tools.read(clients, "/Docs/budget.md"),
+    ],
+    ids=["search", "list", "read"],
+)
+async def test_a_wrong_app_password_is_named_and_never_an_empty_answer(
+    call: Callable[[NcClients], Awaitable[dict[str, Any]]],
+) -> None:
+    with respx.mock(assert_all_mocked=True) as mock:
+        mock.route().mock(return_value=httpx.Response(401))
+        with pytest.raises(ToolError) as caught:
+            await call(_clients())
+    assert caught.value.message == "Nextcloud rejected the app password."
+
+
+@pytest.mark.anyio
 async def test_search_untagged_is_json_equal_and_sends_one_search() -> None:
     with pytest.MonkeyPatch.context() as patch:
         guard_routes.patch_untagged(patch)

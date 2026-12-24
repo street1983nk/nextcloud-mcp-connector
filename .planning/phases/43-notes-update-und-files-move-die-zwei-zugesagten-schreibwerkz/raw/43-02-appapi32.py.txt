@@ -1,0 +1,587 @@
+"""Register AppAPI on the Nextcloud 32 instance, exactly once (decision D-43-09).
+
+Own code of phase 43. It does one job and stops at the first thing it did not expect:
+on the running nc32 instance it registers the daemon ``manual_install`` (kind
+``manual-install``) and the app ``mcp_connector``, with a freshly generated secret that is
+never printed, switches the two guards ``auth.bruteforce.protection.enabled`` and
+``ratelimit.protection.enabled`` to ``false`` (D-43-09 c, finding 43-02-07), and appends
+the three names ``APP_ID``, ``APP_SECRET`` and ``APP_VERSION`` to the connection file of
+the instance itself (D-43-09 a). While the registration runs, this same process answers
+the two callbacks of AppAPI on ``127.0.0.1:23001``: ``GET /heartbeat`` with
+``{"status": "ok"}`` and ``POST /init`` with 404, which AppAPI v32.0.0 takes as "no
+initialization step" and sets the progress to 100 itself
+(``AppAPIService::dispatchExAppInitInternal``). The port is closed when this program ends.
+
+Status 2026-12-23: this program has never run against an instance or against Docker. What
+it does has run in ``test_appapi32.py`` next to this file and nowhere else, against
+stand-ins for Docker and occ and against its own real listener on a loopback port, and
+under the mutations of ``mutationen_appapi32.py``. Its first real run waits for the
+independent reading and the release of D-43-09 f (``raw/43-freigaben.txt``, line
+``FREIGABE appapi-nc32``).
+
+What this program never does (D-43-09 d): it creates no container, no network and no
+volume, and it removes nothing. Its Docker commands are ``docker ps`` and ``docker exec``
+into the one Nextcloud container of nc32, all written below as fixed command forms. A
+precondition that does not hold, and every step that is not green, is a stop with one
+line, never a retry. The way back is written in D-43-09 e and runs only after a new
+release; this program does not implement it.
+
+How the secret travels: it is created here (``secrets.token_hex(32)``), registered with
+the secret check of the measuring frame before anything else happens, and it leaves this
+process in exactly two ways, both of them the job of D-43-09 a: inside the JSON that goes
+to ``occ app_api:app:register`` on standard input (never as an argument, WR-06 of the
+bootstrap script), and as the line ``APP_SECRET=...`` appended to ``.env.nc32``. Every
+line this program writes to its protocol or to the shell runs through the frame's check;
+a line that carries the secret or any env value is blocked. The ``/init`` callback of
+AppAPI carries login headers built from the secret; the listener reads nothing of a
+request but the method and the path, and logs none of it.
+
+Why this file imports the measuring frame (D-43-07 a): the one read of ``.env.nc32``
+before and after the append goes through the frame's loader, which seals every value for
+the lifetime of the process and never prints one; the protocol and the guarded streams
+are the frame's too. The frame next to this file must be the reviewed version; the run
+script compares its checksum before the start, as every run of the frame does.
+
+Usage (always through uv, from the repository directory):
+
+    uv run --no-sync python appapi32.py --out <raw file> [--nur-vorpruefung]
+
+Protocol markers (ASCII keywords, German prose, 43-RULES H):
+
+    APPAPI32 start ... / APPAPI32 vorpruefung ... / APPAPI32 daemon ... /
+    APPAPI32 rueckfragen ... / APPAPI32 app ... / APPAPI32 bremse ... /
+    APPAPI32 verbindungsdatei ... / APPAPI32 ende ergebnis=ok
+    ABBRUCH grund=<...> kommando=appapi32
+
+Exit codes as in the frame: 0 done, 2 stopped, 3 a line was blocked, 4 the check went
+blind or the protocol could not be written as a whole.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import secrets
+import socket
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import messrahmen as m
+
+INSTANZ_NAME = "nc32"
+DAEMON = "manual_install"
+#: The host AppAPI builds the heartbeat URL from. No port here: AppAPI up to stable32
+#: appends the app port itself (measured in phase 32, ``raw/32-01-bootstrap.txt`` there).
+DAEMON_HOST = "host.docker.internal"
+#: The nextcloud_url the daemon hands to its apps; the same value the bootstrap script
+#: registers on nc34 and nc35. No process of nc32 ever uses it: there is no ExApp process.
+DAEMON_ZIEL = "http://caddy"
+#: Where this process answers the callbacks of AppAPI (D-43-09 a).
+PORT = 23001
+BREMSEN = ("auth.bruteforce.protection.enabled", "ratelimit.protection.enabled")
+_VERSION_FORM = r"[0-9A-Za-z.+-]{1,20}"
+_NAME_FORM = r"[A-Za-z0-9 ._-]{1,60}"
+
+_NC = m.INSTANZEN[INSTANZ_NAME].nc
+_OCC = ("docker", "exec", "-u", "www-data", _NC, "php", "occ")
+#: The payload carries the secret, so it goes in through standard input and never as an
+#: argument of the docker client (the pattern of ``scripts/bootstrap_exapp.sh``, WR-06).
+_REGISTRIEREN = (
+    'JSON="$(cat)"; exec php occ app_api:app:register "$1" "$2" '
+    '--json-info "$JSON" --force-scopes --wait-finish'
+)
+
+#: Every command this program may start, finished at import time: every part is a literal
+#: of this file or a constant of the frame's instance table, no part comes from an env
+#: file, from an argument or from any answer. Exactly one command reads standard input.
+BEFEHLE: dict[str, tuple[str, ...]] = {
+    "docker-ps": ("docker", "ps", "--format", "{{.Names}}"),
+    "occ-status": (*_OCC, "status", "--output=json"),
+    "occ-app-list": (*_OCC, "app:list", "--output=json"),
+    "daemon-liste": (*_OCC, "app_api:daemon:list"),
+    "app-liste": (*_OCC, "app_api:app:list"),
+    "daemon-eintragen": (
+        *_OCC,
+        "app_api:daemon:register",
+        DAEMON,
+        "Manual install",
+        "manual-install",
+        "http",
+        DAEMON_HOST,
+        DAEMON_ZIEL,
+    ),
+    "app-eintragen": (
+        "docker",
+        "exec",
+        "-i",
+        "-u",
+        "www-data",
+        _NC,
+        "sh",
+        "-c",
+        _REGISTRIEREN,
+        "sh",
+        m.EXAPP_APP_ID,
+        DAEMON,
+    ),
+    "bremse-rateversuche-aus": (
+        *_OCC,
+        "config:system:set",
+        BREMSEN[0],
+        "--value=false",
+        "--type=boolean",
+    ),
+    "bremse-ratengrenze-aus": (
+        *_OCC,
+        "config:system:set",
+        BREMSEN[1],
+        "--value=false",
+        "--type=boolean",
+    ),
+    "bremse-rateversuche-lesen": (*_OCC, "config:system:get", BREMSEN[0]),
+    "bremse-ratengrenze-lesen": (*_OCC, "config:system:get", BREMSEN[1]),
+}
+MIT_EINGABE = "app-eintragen"
+
+
+def pruefe_feste_befehle() -> None:
+    """No part of a fixed command equals a value under a secret name (frame pattern)."""
+    if m.pruefung_blind():
+        raise m.Abbruch("geheimnispruefung-blind")
+    teile = {teil for befehl in BEFEHLE.values() for teil in befehl}
+    if any(m.alle_treffer(teil, nur_geheim=True) for teil in sorted(teile)):
+        raise m.Abbruch("geheimnis-steht-in-einem-festen-befehl")
+
+
+def lauf(name: str, eingabe: str | None = None, zeit: int = 120) -> tuple[int, str]:
+    """Start one command of the fixed table, by its name and by nothing else.
+
+    No caller hands in argv, so no argument can carry a value. Standard input exists for
+    the one registering command; every other child runs without one. The environment is
+    the one from before any env file (the frame's ``GRUND_UMGEBUNG``), never ``os.environ``
+    of a process that might have been changed.
+    """
+    if name not in BEFEHLE:
+        raise m.Abbruch("appapi32-befehl-unbekannt")
+    if (eingabe is not None) != (name == MIT_EINGABE):
+        raise m.Abbruch("appapi32-eingabe-nur-fuer-die-eine-form")
+    if eingabe is not None and type(eingabe) is not str:
+        raise m.Abbruch("appapi32-eingabe-kein-text")
+    if m.pruefung_blind():
+        raise m.Abbruch("geheimnispruefung-blind")
+    try:
+        fertig = subprocess.run(  # noqa: S603
+            list(BEFEHLE[name]),
+            input=eingabe,
+            stdin=None if eingabe is not None else subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=zeit,
+            env=m.GRUND_UMGEBUNG,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, ""
+    except FileNotFoundError:
+        return 127, ""
+    return fertig.returncode, fertig.stdout
+
+
+# --- the two callbacks of AppAPI -------------------------------------------------------------
+
+
+class _Rueckfragen(BaseHTTPRequestHandler):
+    """Answers AppAPI while the registration runs. Nothing of a request is kept or logged.
+
+    The ``/init`` request carries the login headers AppAPI builds from the fresh secret;
+    this handler reads the method and the path and nothing else, and it writes no line
+    anywhere (``log_message`` is switched off). 404 on ``/init`` is the measured contract:
+    AppAPI v32.0.0 sets the progress to 100 itself when the app has no init step
+    (``AppAPIService::dispatchExAppInitInternal``).
+    """
+
+    schloss = threading.Lock()
+    zaehler = {"heartbeat": 0, "init": 0, "andere": 0}
+
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        return
+
+    def _zaehle(self, was: str) -> None:
+        with self.schloss:
+            self.zaehler[was] += 1
+
+    def _antwort(self, status: int, rumpf: bytes = b"") -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(rumpf)))
+        self.end_headers()
+        if rumpf:
+            self.wfile.write(rumpf)
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path == "/heartbeat":
+            self._zaehle("heartbeat")
+            self._antwort(200, b'{"status": "ok"}')
+            return
+        self._zaehle("andere")
+        self._antwort(404)
+
+    def do_POST(self) -> None:  # noqa: N802
+        if self.path == "/init":
+            self._zaehle("init")
+            self._antwort(404)
+            return
+        self._zaehle("andere")
+        self._antwort(404)
+
+    def do_PUT(self) -> None:  # noqa: N802
+        self._zaehle("andere")
+        self._antwort(404)
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        self._zaehle("andere")
+        self._antwort(404)
+
+
+def starte_rueckfragen() -> ThreadingHTTPServer:
+    with _Rueckfragen.schloss:
+        for name in _Rueckfragen.zaehler:
+            _Rueckfragen.zaehler[name] = 0
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), _Rueckfragen)
+    faden = threading.Thread(target=server.serve_forever, daemon=True)
+    faden.start()
+    return server
+
+
+# --- the checks before anything runs ----------------------------------------------------------
+
+
+def app_angaben() -> tuple[str, str]:
+    """Version and name of the app from ``appinfo/info.xml``, each in its own shape."""
+    pfad = m.ENV_BASIS / "appinfo" / "info.xml"
+    try:
+        text = pfad.read_text(encoding="utf-8")
+    except OSError:
+        raise m.Abbruch("info-xml-nicht-lesbar") from None
+    version = re.search(r"<version>([^<]{1,40})</version>", text)
+    if version is None or not re.fullmatch(_VERSION_FORM, version.group(1)):
+        raise m.Abbruch("info-xml-version-unlesbar")
+    name = re.search(r"<name>([^<]{1,80})</name>", text)
+    if name is None or not re.fullmatch(_NAME_FORM, name.group(1)):
+        raise m.Abbruch("info-xml-name-unlesbar")
+    return version.group(1), name.group(1)
+
+
+def pruefe_container(protokoll: m.Protokoll) -> None:
+    """The three containers of nc32 run, the one ExApp container does not (D-43-09)."""
+    code, aus = lauf("docker-ps")
+    if code != 0:
+        raise m.Abbruch(f"docker-ps-exit-{code}")
+    laufend = [zeile.strip() for zeile in aus.splitlines() if zeile.strip()]
+    instanz = m.INSTANZEN[INSTANZ_NAME]
+    fehlend = [name for name in (instanz.nc, instanz.harp, instanz.caddy) if name not in laufend]
+    if fehlend:
+        raise m.Abbruch("nc32-container-laeuft-nicht anzahl=" + str(len(fehlend)))
+    if m.EXAPP_CONTAINER in laufend:
+        raise m.Abbruch("exapp-container-von-nc35-laeuft")
+    fremd = len([name for name in laufend if not m.ist_eigen(name)])
+    protokoll.zeile(
+        f"APPAPI32 vorpruefung container laufen=3 exapp_laeuft=nein fremd={fremd} "
+        f"zeit={m.jetzt()} (docker ps, fremde Container nur gezählt und nicht angefasst)"
+    )
+
+
+def pruefe_server(protokoll: m.Protokoll) -> None:
+    """The instance is an installed Nextcloud 32: this program touches no other major."""
+    code, aus = lauf("occ-status")
+    try:
+        status = json.loads(aus.splitlines()[-1])
+        installiert = status["installed"] is True
+        version = m.form(status.get("versionstring"), _VERSION_FORM)
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        raise m.Abbruch(f"occ-status-unlesbar exit={code}") from None
+    if not installiert or not version.startswith("32."):
+        raise m.Abbruch("instanz-ist-keine-installierte-32")
+    protokoll.zeile(f"APPAPI32 vorpruefung server version={version} installiert=ja")
+
+
+def pruefe_app_api(protokoll: m.Protokoll) -> str:
+    """AppAPI is active on the instance; its version is the later ``AA-VERSION``."""
+    code, aus = lauf("occ-app-list")
+    try:
+        apps = json.loads(aus.splitlines()[-1])
+        version = apps.get("enabled", {}).get("app_api")
+        notes = apps.get("enabled", {}).get("notes")
+    except (ValueError, IndexError, AttributeError):
+        raise m.Abbruch(f"occ-app-list-unlesbar exit={code}") from None
+    if not (isinstance(version, str) and re.fullmatch(_VERSION_FORM, version)):
+        raise m.Abbruch("app-api-version-unlesbar-oder-app-inaktiv")
+    protokoll.zeile(
+        f"APPAPI32 vorpruefung app-api version={version} "
+        f"notes={m.form(notes, _VERSION_FORM) if notes else 'fehlt'}"
+    )
+    return version
+
+
+def _nennt(aus: str, wort: str) -> bool:
+    """Whether one line of an occ listing names ``wort`` as a word of its own."""
+    return bool(re.search(rf"(^|[\s:(]){re.escape(wort)}($|[\s:)])", aus, re.MULTILINE))
+
+
+def pruefe_noch_nicht_eingetragen() -> None:
+    """One time means one time: a daemon or an app that is already there is a stop."""
+    code, aus = lauf("daemon-liste")
+    if code != 0:
+        raise m.Abbruch(f"daemon-liste-exit-{code}")
+    if _nennt(aus, DAEMON):
+        raise m.Abbruch("daemon-schon-eingetragen")
+    code, aus = lauf("app-liste")
+    if code != 0:
+        raise m.Abbruch(f"app-liste-exit-{code}")
+    if _nennt(aus, m.EXAPP_APP_ID):
+        raise m.Abbruch("app-schon-eingetragen")
+
+
+def pruefe_verbindungsdatei(env: m.Umgebung) -> None:
+    """The three names are not in the file yet; appending twice would shadow a secret."""
+    vorhanden = [name for name in ("APP_ID", "APP_SECRET", "APP_VERSION") if env.hat(name)]
+    if vorhanden:
+        raise m.Abbruch("verbindungsdatei-traegt-schon-namen anzahl=" + str(len(vorhanden)))
+
+
+def pruefe_port_frei() -> None:
+    """The loopback port of the callbacks answers nobody else before this program binds."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.bind(("127.0.0.1", PORT))
+    except OSError:
+        raise m.Abbruch(f"port-{PORT}-belegt") from None
+    finally:
+        probe.close()
+
+
+def lese_bremsen(protokoll: m.Protokoll) -> None:
+    """What the two guards say before anything changes; read only, in its own shape."""
+    werte: list[str] = []
+    for name in ("bremse-rateversuche-lesen", "bremse-ratengrenze-lesen"):
+        code, aus = lauf(name)
+        wert = m.form(aus.strip(), r"true|false|1|0", "nicht-gesetzt") if code == 0 else (
+            "nicht-gesetzt"
+        )
+        werte.append(wert)
+    protokoll.zeile(
+        f"APPAPI32 vorpruefung bremse {BREMSEN[0]}={werte[0]} {BREMSEN[1]}={werte[1]} "
+        "(config:system:get, nur gelesen; nicht-gesetzt heißt Vorgabe an)"
+    )
+
+
+# --- the one-time job --------------------------------------------------------------------------
+
+
+def trage_daemon_ein(protokoll: m.Protokoll) -> None:
+    code, _ = lauf("daemon-eintragen")
+    if code != 0:
+        raise m.Abbruch(f"daemon-eintragen-exit-{code}")
+    code, aus = lauf("daemon-liste")
+    if code != 0 or not _nennt(aus, DAEMON):
+        raise m.Abbruch("daemon-nach-eintrag-nicht-in-der-liste")
+    protokoll.zeile(f"APPAPI32 daemon eingetragen name={DAEMON} exit=0 liste=gefunden")
+
+
+def trage_app_ein(protokoll: m.Protokoll, version: str, name: str, secret: str) -> None:
+    """Register the app while this process answers on the loopback port, then verify."""
+    auftrag = json.dumps(
+        {
+            "id": m.EXAPP_APP_ID,
+            "name": name,
+            "version": version,
+            "daemon_config_name": DAEMON,
+            "secret": secret,
+            "port": PORT,
+        }
+    )
+    server = starte_rueckfragen()
+    try:
+        code, _ = lauf("app-eintragen", eingabe=auftrag, zeit=300)
+    finally:
+        server.shutdown()
+        server.server_close()
+    with _Rueckfragen.schloss:
+        herz, init, andere = (
+            _Rueckfragen.zaehler["heartbeat"],
+            _Rueckfragen.zaehler["init"],
+            _Rueckfragen.zaehler["andere"],
+        )
+    protokoll.zeile(
+        f"APPAPI32 rueckfragen heartbeat={herz} init={init} andere={andere} "
+        "port_geschlossen=ja (der Port lebt nur, solange die Eintragung läuft)"
+    )
+    if code != 0:
+        raise m.Abbruch(f"app-eintragen-exit-{code}")
+    code, aus = lauf("app-liste")
+    if code != 0 or not _nennt(aus, m.EXAPP_APP_ID) or "[enabled]" not in aus:
+        raise m.Abbruch("app-nach-eintrag-nicht-enabled")
+    # The id and the version are not written here: both become held env values once the
+    # connection file carries the three names, and the second pass of the protocol would
+    # then discard every line of this run that named one of them.
+    protokoll.zeile(
+        f"APPAPI32 app eingetragen id=app-id-der-tabelle daemon={DAEMON} exit=0 liste=enabled"
+    )
+
+
+def schalte_bremsen_aus(protokoll: m.Protokoll) -> None:
+    """D-43-09 c: both guards off, as the bootstrap script sets them on nc34 and nc35."""
+    for setzen, lesen, name in (
+        ("bremse-rateversuche-aus", "bremse-rateversuche-lesen", BREMSEN[0]),
+        ("bremse-ratengrenze-aus", "bremse-ratengrenze-lesen", BREMSEN[1]),
+    ):
+        code, _ = lauf(setzen)
+        if code != 0:
+            raise m.Abbruch(f"bremse-setzen-exit-{code}")
+        code, aus = lauf(lesen)
+        if code != 0 or aus.strip() != "false":
+            raise m.Abbruch(f"bremse-nachgelesen-nicht-false name={name}")
+    protokoll.zeile(
+        f"APPAPI32 bremse {BREMSEN[0]}=false {BREMSEN[1]}=false "
+        "(gesetzt und nachgelesen; D-43-09 c, BEFUND 43-02-07)"
+    )
+
+
+def ergaenze_verbindungsdatei(protokoll: m.Protokoll, version: str, secret: str) -> None:
+    """Append the three names to ``.env.nc32``, in the line ending the file already has.
+
+    The file itself is read by the frame's loader and by nothing else; what this function
+    looks at are its last two bytes, to keep the line ending and to put a separator in
+    front when the file does not end in one. The verification afterwards is the loader
+    again: it must find the three names and exactly the written values.
+    """
+    pfad = m.ENV_BASIS / m.ENV_DATEIEN[INSTANZ_NAME]
+    try:
+        with pfad.open("rb") as handle:
+            handle.seek(0, 2)
+            laenge = handle.tell()
+            handle.seek(max(0, laenge - 2))
+            schwanz = handle.read(2)
+    except OSError:
+        raise m.Abbruch("verbindungsdatei-nicht-lesbar") from None
+    ende = b"\r\n" if schwanz == b"\r\n" else b"\n"
+    zeilen = (
+        b"APP_ID=" + m.EXAPP_APP_ID.encode("ascii") + ende,
+        b"APP_SECRET=" + secret.encode("ascii") + ende,
+        b"APP_VERSION=" + version.encode("ascii") + ende,
+    )
+    vorspann = b"" if laenge == 0 or schwanz.endswith(b"\n") else ende
+    try:
+        with pfad.open("ab") as handle:
+            handle.write(vorspann + b"".join(zeilen))
+    except OSError:
+        raise m.Abbruch("verbindungsdatei-nicht-schreibbar") from None
+    nachgelesen = m.lade_env(INSTANZ_NAME, m.Geheimnisse())
+    gleich = (
+        nachgelesen.gleich("APP_ID", m.EXAPP_APP_ID)
+        and nachgelesen.gleich("APP_SECRET", secret)
+        and nachgelesen.gleich("APP_VERSION", version)
+    )
+    if not gleich:
+        raise m.Abbruch("verbindungsdatei-nachgelesen-ungleich")
+    protokoll.zeile(
+        "APPAPI32 verbindungsdatei namen=APP_ID,APP_SECRET,APP_VERSION ergaenzt=ja "
+        "nachgelesen=gleich (angehängt im Zeilenende der Datei, gelesen nur über den Lader)"
+    )
+
+
+# --- the run -----------------------------------------------------------------------------------
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__, add_help=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--nur-vorpruefung", action="store_true")
+    return parser
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    try:
+        m.binde_lauf(INSTANZ_NAME)
+    except m.Abbruch as grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    if m.traegt_env_namen(args.out):
+        m.ausgabe("ABBRUCH grund=rohprotokoll-traegt-env-namen")
+        return 2
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, "appapi32")
+    code = 2
+    try:
+        code = fuehre_aus(args, geheimnisse, protokoll)
+    except m.Abbruch as grund:
+        protokoll.zeile(f"ABBRUCH grund={grund} kommando=appapi32 zeit={m.jetzt()}")
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit kommando=appapi32 zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} "
+            f"kommando=appapi32 zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(
+            f"ERGEBNIS kommando=appapi32 exit=4 grund={protokoll.verworfen_grund} "
+            "(nichts ins Rohprotokoll geschrieben, Stufendatei geleert)"
+        )
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS kommando=appapi32 exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert} ziel={m.form(args.out.name, r'[A-Za-z0-9_. -]{1,120}')}"
+    )
+    return ergebnis
+
+
+def fuehre_aus(args: argparse.Namespace, geheimnisse: m.Geheimnisse, protokoll: m.Protokoll) -> int:
+    protokoll.zeile(f"APPAPI32 start instanz={INSTANZ_NAME} zeit={m.jetzt()} (D-43-09)")
+    version, name = app_angaben()
+    env = m.lade_env(INSTANZ_NAME, geheimnisse)
+    pruefe_feste_befehle()
+    pruefe_verbindungsdatei(env)
+    pruefe_container(protokoll)
+    pruefe_server(protokoll)
+    pruefe_app_api(protokoll)
+    pruefe_noch_nicht_eingetragen()
+    pruefe_port_frei()
+    lese_bremsen(protokoll)
+    # The app version is not written into a line: it becomes a held env value once the
+    # file carries APP_VERSION, and the second pass would then discard the line.
+    protokoll.zeile(
+        f"APPAPI32 vorpruefung daemon=frei app=frei port_{PORT}=frei "
+        "verbindungsdatei=ohne-die-drei-namen ergebnis=ok"
+    )
+    if args.nur_vorpruefung:
+        protokoll.zeile("APPAPI32 ende ergebnis=ok umfang=nur-vorpruefung")
+        return 0
+    secret = secrets.token_hex(32)
+    geheimnisse.merke("APP_SECRET_NC32_NEU", secret)
+    pruefe_feste_befehle()
+    trage_daemon_ein(protokoll)
+    trage_app_ein(protokoll, version, name, secret)
+    schalte_bremsen_aus(protokoll)
+    ergaenze_verbindungsdatei(protokoll, version, secret)
+    protokoll.zeile(f"APPAPI32 ende ergebnis=ok zeit={m.jetzt()}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

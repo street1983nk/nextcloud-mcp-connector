@@ -25,10 +25,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 42 of 42 (Release 0.10.1), in Ausfuehrung
-Plan: 42-13 komplett, damit alle 13 Plaene der Phase 42 fertig
-Status: Phase 42 abgeschlossen, 13 von 13 Plaenen; 0.10.1 im Store, Belegkette vollstaendig, Sicherheitsvertrag 46/46 geschlossen
-Last activity: 2026-12-17 -- 42-13 komplett (5 Antworten gepostet, 207 Bilder geloescht, dritter Auditlauf SECURED, Phase 42 darf abgehakt werden)
+Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
+Plan: 43-03 komplett (43-01, 43-02, 43-03 fertig; naechster runnable 43-04)
+Status: AppAPI auf nc32 registriert und unabhaengig geprueft (D-43-09, review-1 freigabefaehig); M-N1 bis M-N4 gemessen, alle vier Kanten appapi_basic=ja; Strang ruht nach Owner-Weisung 23.12. (erst PII), 43-04 ff. danach
+Last activity: 2026-12-23 -- 43-03 komplett (Notes If-Match auf nc32+nc35 je appapi+basic, 412-Rumpf mit Kanarie belegt, abort_notes_if_match loest nicht aus; scan lauf=11 gruen)
 
 Progress: [███░░░░░░░] 33%
 
@@ -377,7 +377,7 @@ Recent decisions affecting current work:
 - [Phase 02-exapp-shell]: mode bleibt ein str-Feld mit benannten Konstanten statt eines Literal-Typs; sonst waere der Ablehnungszweig fuer einen dritten Modus im Test nur mit type: ignore erreichbar, und ein untestbarer Zweig schuetzt nichts
 - [Phase 02-exapp-shell]: Der ExApp-Zweig steht vor dem Passthrough-Zweig und liest den Authorization-Header nie; HaRP reicht einen mitgeschickten Basic-Header durch, ein zweiter akzeptierter Kanal waere genau der stille Fallback, den D-27 verbietet (T-02-11)
 - [Phase 02-exapp-shell]: Das Quelltext-Gate gegen hart verdrahtetes BasicAuth liest das gesamte clients-Paket statt einer Dateiliste; ein siebtes Client-Modul faellt damit ohne Testaenderung unter dasselbe Verbot (T-02-15)
-- [Phase 02-exapp-shell]: AUTH-05 bleibt Pending, obwohl der vierte Credential-Modus steht; der Weg von AUTHORIZATION-APP-API bis in jede Anfrage ist unit-belegt, der Negativbeweis mit zwei Konten gegen eine laufende Nextcloud gehoert zu Plan 02-05
+- [Phase 02-exapp-shell]: AUTH-05 bleibt Pending, obwohl der vierte Credential-Modus steht; der Weg vom AppAPI-Kopf bis in jede Anfrage ist unit-belegt, der Negativbeweis mit zwei Konten gegen eine laufende Nextcloud gehoert zu Plan 02-05
 - [Phase 02-exapp-shell]: uv sync laeuft im Image mit --no-editable, damit die Laufzeitstufe nur die virtuelle Umgebung traegt und keine zweite Kopie von src; nc-mcp-exapp liegt danach als fertiges Skript in /app/.venv/bin
 - [Phase 02-exapp-shell]: /frpc.toml wird im Image als leere Datei mit Eigentuemer 10001 angelegt, statt Schreibrechte auf / zu vergeben: start.sh bleibt damit woertlich das HaRP-Original, und ein unprivilegierter Prozess darf eine eigene Datei kuerzen
 - [Phase 02-exapp-shell]: Das Volume-Ziel /nc_app_mcp_connector_data entsteht im Image mit Eigentuemer 10001, weil ein frisches Docker-Volume Eigentuemer und Modus des ueberdeckten Verzeichnisses erbt (DockerActions::buildDefaultExAppVolume)
@@ -395,7 +395,7 @@ Recent decisions affecting current work:
 - [Phase 02-exapp-shell]: Ein unbekannter Bearer ueber HaRP auf der USER-Route /mcp wird 403 (sauberes 4xx, kein 5xx) beantwortet; damit kann ein spaeter PUBLIC gestelltes /mcp unbekannte Tokens an den eigenen Token-Verifier weiterreichen statt in einen 401 zu kippen (Open Question 4)
 - [Phase 02-exapp-shell]: Die exapp-Topologie musste fuer die Messung neu aufgebaut werden (down -v, frischer Hex64-HP_SHARED_KEY): die in den Volumes von 02-04 gespeicherte HaRP-Daemon-Registrierung nutzte den alten Nicht-Hex-Schluessel, den der nach 02-04 eingezogene require_hex64-Gate (CR-02) ablehnt; nur das nc-mcp-exapp-Projekt betroffen, nc-mcp-test blieb unberuehrt
 - [Phase 02-exapp-shell]: AUTH-05 ist abgehakt (DAV-Spike D-30, Fall A): alle sechs API-Familien (WebDAV, CalDAV, CardDAV, OCS, Notes, Deck) laufen unter AppAPI-Impersonation gegen NC 34.0.2 / AppAPI 34.0.0, die Identitaet ist serverseitig belegt (cloud/user liefert genau alice bzw. bob, exapp_impersonation.log protokolliert jeden Request); keine Provider-Aufteilung, kein App-Passwort-Rueckfall, Annahme A1 bestaetigt
-- [Phase 02-exapp-shell]: Der Negativfall ist der Kern von AUTH-05: bob erreicht alices Datei auch bei bekanntem Pfad nicht (404, nie 200); der Confused-Deputy-Beweis zeigt, dass ein zusaetzlicher gueltiger Authorization-Basic-Header fuer alice die bob-Impersonation NICHT ueberschreibt (cloud/user bleibt bob), weil die Identitaet allein aus AUTHORIZATION-APP-API stammt
+- [Phase 02-exapp-shell]: Der Negativfall ist der Kern von AUTH-05: bob erreicht alices Datei auch bei bekanntem Pfad nicht (404, nie 200); der Confused-Deputy-Beweis zeigt, dass ein zusaetzlicher gueltiger Authorization-Basic-Header fuer alice die bob-Impersonation NICHT ueberschreibt (cloud/user bleibt bob), weil die Identitaet allein aus dem AppAPI-Kopf stammt
 - [Phase 02-exapp-shell]: Zwei Kontrollpruefungen machen die Matrix beweiskraeftig: der messende Prozess traegt kein NC_MCP_APP_PASSWORD und keinen NC_MCP_STATIC_BEARER, und ein falsches APP_SECRET (64 Nullen) wird mit 401 abgewiesen; die Create-only-Grenze (If-None-Match: *) haelt unter Impersonation (zweites PUT 412)
 - [Phase 02-exapp-shell]: AUTH-05 ist ueber die volle Kette bestaetigt (MCP-Client, HaRP, ExApp, Impersonation, Nextcloud-ACLs); bob findet nichts von alice ueber files_search, notes_search, unified_search und files_read, alice findet ihre eigenen Inhalte im selben Lauf (test_permission_fidelity_exapp.py, 9 gruen); die Middleware-Grenze haelt live (anonymes /mcp = 403, Heartbeat von aussen = 502)
 - [Phase 02-exapp-shell]: Ein per occ user:add angelegter Nutzer hat ein leeres Files-Home ohne suchbaren Root; eine WebDAV-SEARCH antwortet dann 500 statt leer; ensure_files_home legt eine neutrale Datei an und scannt sie (wie ein Erst-Login-Skeleton), danach ist die SEARCH ein sauberes leeres Ergebnis
@@ -846,6 +846,7 @@ Recent decisions affecting current work:
 - [Phase 32]: 32-05b: tests/conftest.py setzt unter NC_MCP_REQUIRE_LIVE=1 keinen Skip-Marker mehr (W3); die Kanarie nutzt den Stamm als Titel und Suchwort, nie den Marker; Aufgabenliste der Welt als zweite Sammlung, Kalender der Welt bleibt VEVENT
 
 ### Roadmap Evolution
+- Phase 43 added: notes_update und files_move, die zwei zugesagten Schreibwerkzeuge (Owner-Entscheid 22.12.2026 "beide bauen, volle Phase"; eine Phase mit zwei Werkzeugstraengen, 16 bis 20 Plaene erwartet, zwei Mess-Spikes zuerst)
 
 - Phase 35 added (2026-11-19): Release 0.9.0 Profile Fields, Einzelphase ohne Milestone nach Merge von PR #49 (main 66ffa30d, CI grün)
 - v1.10 Roadmap (2026-12-12): Phasen 40 bis 42. Phase 38 (v1.9, zurückgestellt) bleibt mit Nummer und Ordner stehen, ihr Review-Material geht in Phase 40 auf; Phase 41 hängt an Phase 40, weil ETAG-01 auf dem gemergten `files_update` aufsetzt

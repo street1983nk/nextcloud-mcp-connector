@@ -1,0 +1,178 @@
+# Nachprüfung 2 des Messrahmens der Phase 43
+
+Stand: 22.12.2026. Unabhängige Stelle, nur gelesen. Das Messprogramm wurde nicht ausgeführt, auch nicht mit `--kontrolle`. Keine Datei, deren Name mit `.env` beginnt, wurde gelesen (außer `*.example` in der ersten Durchsicht). Kein Docker, kein git-Schreibbefehl.
+
+## 0. Gegenstand
+
+| Datei | Zeilen | sha256 (Anfang) | Soll | Ergebnis |
+|---|---|---|---|---|
+| `messrahmen.py` | 2378 | `52539e9777fc` | `52539e97` | stimmt |
+| `test_messrahmen.py` | 2306 | `0bdeac75611f` | `0bdeac75` | stimmt |
+| `messrahmen.vorher.py` | (Vergleich) | `8c620dfd2c2b` | | nicht ausgeführt |
+| `mutationen-ergebnis.txt` | 354 | `c14f03ea4ac2` | | Kopfzeile nennt dieselben zwei Hashes |
+
+Ordner: `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43`. Beide Dateien vollständig gelesen (alle 2378 und alle 2306 Zeilen). Nach meinem Testlauf sind beide Hashes unverändert.
+
+Regel: `43-RULES.md` Zeile 15 (D-43-07, dritte Fassung) und Zeile 123 (Laden der Env-Dateien).
+
+## 1. Gesamturteil
+
+**Ja: `m-n1 --instanz nc35` darf mit der echten Env-Datei laufen.**
+
+Kein offener Fund der Stufen KRITISCH oder HOCH. Alle vier HOCH-Funde und alle sieben MITTEL-Funde der ersten Durchsicht sind im Code geschlossen. Neu sind zwei Funde der Stufe MITTEL (N1, N2) und sieben Hinweise. Für keinen davon habe ich im Ablauf von `m-n1` einen Weg bis zu einer Senke gefunden. N1 und N2 sollten geschlossen sein, bevor ein zweites Messprogramm den Lader importiert (D-43-07 a erlaubt das).
+
+Drei Dinge muss der Aufrufer wissen:
+
+1. Entgegen der Selbstauskunft lädt nicht nur `m-n1` eine Env-Datei. Auch `scan` lädt (Zeile 2204 bis 2205), ohne Angabe die Datei von `--instanz`, also `.env.nc35`. Jeder scan-Lauf ist ein Lauf mit Env-Datei.
+2. Der erste echte Lauf kann ohne jede Anfrage in einem ABBRUCH enden. Das ist die sichere Richtung, kein Fehler der Sperren. Gründe siehe N8.
+3. Alle Aussagen über Docker-Ausgaben (`docker port`, `docker inspect` mit Netzvorlage) sind nur gegen Attrappen belegt. Weicht die echte Ausgabe ab, bricht der Rahmen ab und sendet nichts.
+
+## 2. Alte Funde am neuen Code
+
+| Fund | Status | Beleg im neuen Code |
+|---|---|---|
+| H1 freier Pfad | geschlossen | Z. 152 `ENV_BASIS = Path("C:/Users/Student/nextcloud-mcp-connector")`, Z. 156 bis 163 `ENV_DATEIEN` als `MappingProxyType`, Z. 846 `def lade_env(instanz_name: str, geheimnisse: Geheimnisse) -> Umgebung:`, Z. 855 `if not isinstance(instanz_name, str) or instanz_name not in ENV_DATEIEN:`, Z. 858 zweite Namensprüfung, Z. 862 Symlink abgelehnt. Parser Z. 2258 bis 2272 ohne `--env-file` und ohne `--repo`. Nachbarfall: N3. |
+| H2 kein Fänger | geschlossen | Z. 2367 bis 2374 `main` mit `except BaseException`, Z. 2339 bis 2344 in `haupt`, Z. 713 bis 716 Haken für Ausnahme, Hintergrund, Thread, Warnung, Z. 717 `logging.disable(logging.CRITICAL)`. Ausgabe nur Z. 647 `return f"typ={name} ort={form(funktion, r'[A-Za-z0-9_<>]{1,80}')}:{zeile}"`. Einzelstellen: Z. 798 bis 801 (kaputte Bytes der Env-Datei, fester Text, `from None`), Z. 1486 bis 1489 (`httpx.InvalidURL`), Z. 1394 bis 1404 (Containerantwort). Nachbarfall: N1. |
+| H3 Ziel nicht gebunden | geschlossen | Direkt: Z. 253 Basis nur aus der Tabelle, Z. 1343 NC_MCP_URL nur noch verglichen, Z. 1357 `if aus.split() != [f"127.0.0.1:{instanz.port}"]:`, Z. 1490 bis 1496 Adresse nach dem Bau erneut verglichen, Z. 1133 `return httpx.Client(timeout=zeit, trust_env=False, follow_redirects=False)`. Produktion: Z. 1375 und Z. 1380 vor jedem Aufruf (Z. 1441), im Container Z. 1262 und Z. 1283. Restfälle: N4. |
+| H4 scan fälschlich grün | geschlossen | (a) Z. 837 bis 843 Token je Nutzer und je Geheimnis. (b) Z. 836 Ablage unter `<instanz>:<NAME>`, Z. 450 bis 454 nichts wird überschrieben (`#2`). (c) Z. 2201, Z. 2206 bis 2208, Z. 875 Pflichtnamen. (d) Z. 2069 bis 2082, rot über Z. 2058. (e) Z. 2058 `return bool(self.geheim) or self.kopfname > 0 or self.kodierung != "utf8"`. Nachbarfälle: N5, N3. |
+| M1 os.environ | geschlossen | Einziger Zugriff im Wirtscode ist Z. 130 (lesend). |
+| M2 abgeleitete Formen | geschlossen | Z. 367 bis 397 neun Formen plus Kleinschreibung der Prozentform, Z. 819 bis 843 Registrierung direkt nach dem Laden (Z. 870), Z. 498 Suche im rohen und im gefalteten Text, Z. 922 Prüfung vor dem Falten. |
+| M3 Kontrolle | geschlossen | Z. 1810 bis 1811 Abbruch vor RAM-Gate, Docker und Anfrage. Z. 1592 bis 1600 pflanzt über `registriere`, also über die Funktion des Laders. Z. 1601 bis 1620 jede Form durch `Protokoll.zeile`. Z. 1657 bis 1660 Pflichtnamen und zwei Token des Messkontos. Die tautologische Env-Probe ist entfernt. Rest: N6. |
+| M4 direkte Ausgaben | geschlossen | Kein `print(` im Wirtscode. Einzige Schreibstelle Z. 575 in `ausgabe`. argparse Z. 2249 bis 2255. |
+| M5 Schreibweise | geschlossen | Z. 348 bis 351 mit `re.IGNORECASE` und weiteren Wörtern. Unbekannte Namen gelten als geheim (Z. 835). |
+| M6 repr | geschlossen | Z. 1310 bis 1314, Z. 1328 bis 1331 `repr=False`. Z. 734 bis 735, Z. 414 bis 415, Z. 434 bis 435. `Geheimnisse.wert()` gibt es nicht mehr. `klartext` wird nur in `aufruf` gelesen (Z. 1445, 1460, 1474, 1479, 1480, 1485). |
+| M7 Stufendatei | geschlossen | Z. 938 bis 942 `verwerfen`, aufgerufen in Z. 976, 981, 986, 995. |
+| Hinweis Zeichenketten aus Docker | geschlossen | Z. 335 bis 341 `form`, benutzt in Z. 1118, 1710, 1722, 1749, 1752, 1754, 1761 bis 1763, 1886, 1887. |
+| Hinweis Inline-Kommentar | geschlossen | Z. 772 bis 789, Abbruch Z. 814 mit Zeilennummer. |
+| Hinweis kurze Werte | geschlossen | Z. 444 `if not wert:`, weiter keine Mindestlänge. |
+| Hinweis Weiterleitung | geschlossen | Z. 1133 und Z. 1283 ausdrücklich. |
+| Hinweis blockiert_wegen | unverändert, unkritisch | Z. 967 bis 968. Unbekannte Namen erscheinen als `UNBEKANNT-<n>` (Z. 833). |
+
+## 3. Neue Funde
+
+### MITTEL
+
+**N1. Die Prüfung lebt nur so lange wie das Sammelobjekt, nicht so lange wie die Werte.**
+- Z. 531: `_ALLE_GEHEIMNISSE: weakref.WeakSet[Geheimnisse] = weakref.WeakSet()`
+- Z. 728: `__slots__ = ("_instanz", "_werte")` (die `Umgebung` hält keinen Verweis auf ihre Sammlung)
+- Z. 539: `for geheimnisse in list(_ALLE_GEHEIMNISSE):`
+- Weg 1: Ein importierendes Programm, dessen `Geheimnisse`-Objekt aus dem Geltungsbereich fällt, während die `Umgebung` weiterlebt, hat danach blinde Ströme, ein blindes `ausgabe` und eine blinde Unterprozess-Sperre.
+- Weg 2: Z. 687 bis 690 lassen beim Prozessende eine zurückgehaltene Teilzeile heraus. Zu diesem Zeitpunkt ist `haupt` zurückgekehrt und die Sammlung freigegeben, die Teilzeile wird gegen nichts geprüft.
+- Im Ablauf von `m-n1` nicht belegt: die Sammlung lebt über ganz `haupt` (Z. 2322 bis 2357), und kein Schreiber erzeugt eine Teilzeile. Aus dem Code hergeleitet, nicht ausgeführt.
+- Änderung: Sammlungen, die einen Env-Wert erhalten haben, in `registriere` in einer modulweiten starken Liste halten. Die schwache Menge nur für Kontrollsammlungen.
+
+**N2. Die Ausnahme der stdin-Sperre ist am Containernamen festgemacht, nicht am Aufruf.**
+- Z. 1013: `in_die_exapp = befehl[:4] == ["docker", "exec", "-i", EXAPP_CONTAINER]`
+- Jeder Befehl im ExApp-Container darf jedes Geheimnis auf stdin bekommen, auch APP_SECRET, auch ohne vorheriges `pruefe_exapp_ziel`. In dieser Datei nutzt das nur `aufruf` (Z. 1461 bis 1470) nach Z. 1441.
+- Z. 1011: `if alle_treffer(teil, nur_geheim=True):` sperrt in argv nur Geheimnisnamen. Nutzerkennung und andere Werte der Env-Datei wären in argv erlaubt, die Regel sagt "kein Wert". Heute trägt kein argv einen solchen Wert.
+- Änderung: Die Ausnahme nur für genau die Liste `["docker","exec","-i",EXAPP_CONTAINER,"/app/.venv/bin/python","-c",EXAPP_PROGRAMM]` zulassen und die Zielprüfung in die Sperre ziehen.
+
+### HINWEIS
+
+**N3.** `--out` (Z. 2267) und die scan-Dateien (Z. 2261) nehmen weiter jeden Pfad, auch einen mit Namen `.env*`. Z. 979 läse die Datei und hinge Protokollzeilen an, Z. 2107 läse sie für den scan. Es verlässt kein Wert den Prozess (nur Namen und Zähler). Die Ausnahme für `.env*` in Z. 2123 bis 2125 gilt nur für von git verfolgte Dateien. Änderung: Namen mit `.env` am Anfang (außer `.example`) für beide ablehnen.
+
+**N4.** Die Bindung prüft auf dem direkten Weg nur den Port des Caddy (Z. 1354 bis 1358), nicht seine Netze. Auf dem Produktionsweg prüft sie das eine Netz des ExApp-Containers (Z. 1380), nicht dass im Netz nur ein Container den Namen `caddy` trägt. Beides wäre nur nach Handeingriff (`docker network connect`) falsch. Änderung: `docker inspect` des Caddy muss genau `[instanz.netz]` liefern.
+
+**N5.** Z. 2089: `# Once more over the whole text: a value a line break runs through.` Das hält nicht: Z. 363 faltet den Umbruch zu einem Leerzeichen, der Wert steht dann nicht zusammen. Gefunden wird er nur über die ersten 12 Zeichen, also wenn der Umbruch hinter Zeichen 12 liegt. Änderung: zusätzlich mit ganz entferntem Leerraum suchen.
+
+**N6.** Die Kontrolle prüft `sicherer_text` (Z. 1634 bis 1637) und `ausnahme_ort` (Z. 1638 bis 1642), nicht dass `sys.stdout` und `sys.stderr` wirklich `_GepruefterStrom` sind und die Haken sitzen. Die Tests belegen das von außen (Kindprozess), die Kontrolle im echten Lauf nicht. Die scan-Kontrolle nutzt eine eigene Sammlung (Z. 2141), sie belegt den Leseweg, nicht die Sammlung des Laufs. Diese ist über Z. 2206 und Z. 875 abgesichert.
+
+**N7.** Docstring Z. 40 bis 41 sagt `no other command loads one`, Z. 2204 bis 2205 laden im scan. Text berichtigen.
+
+**N8.** Fail-closed-Stellen, die den ersten echten Lauf stoppen können, ohne dass etwas gesendet wird:
+- Z. 1343: NC_MCP_URL muss genau `http://127.0.0.1:8082` sein, `http://localhost:8082` wird abgelehnt (`nc-mcp-url-weicht-ab`).
+- Z. 875: APP_SECRET ist Pflicht. In `.env.exapp.example` steht dieser Name nicht.
+- Z. 814: eine Zeile, die eine Shell anders läse, stoppt mit Zeilennummer.
+- Z. 1628: ein sehr kurzer Env-Wert, der in der sauberen Probezeile vorkommt, lässt die Kontrolle versagen.
+Keine dieser Stellen darf durch Lockerung behoben werden.
+
+**N9.** Die Umlenkung des Basisordners im Testlauf hängt allein an der autouse-Fixture (Testdatei Z. 472) und im Kindtreiber an Z. 764. Einen zweiten Stolperdraht gibt es nicht. Änderung in der Testdatei: direkt nach Z. 73 `m.ENV_BASIS` auf einen nicht vorhandenen Ordner setzen.
+
+## 4. Die neuen Zeilen im Einzelnen (Punkt 2)
+
+**Geprüfte Ströme (Z. 579 bis 631).**
+- Vorbei kommt nur, wer `sys.__stdout__`, `sys.__stderr__` oder die Deskriptoren 1 und 2 direkt beschreibt. Im Rahmen tut das nichts. Kindprozesse laufen mit `capture_output=True` (Z. 1027).
+- Teilzeile ohne Zeilenende: wird gehalten (Z. 594 bis 595), zwei Schreibvorgänge werden vor der Prüfung zusammengefügt. Am Prozessende kommt sie geprüft heraus, mit der Einschränkung N1.
+- Bytes: Z. 593 `text = str(text)` macht daraus die repr-Form, ein ASCII-Wert wird darin gefunden. `sys.stdout.buffer` und `writelines` gibt es nicht, ein solcher Schreiber scheitert.
+- Sehr lange Zeile: keine Grenze, nur Speicher und Zeit, kein Durchlass.
+- Fehler in der Prüfung: Die Ausnahme geht an den Schreiber, die Zeile ist verworfen, nichts wird ungeprüft ausgegeben. In `ausgabe` schluckt Z. 574 OSError und ValueError, die Zeile entfällt.
+- Jede Zeile mit Steuerzeichen oder fremder Schrift wird ganz ersetzt (Z. 553).
+- Ohne Sperre: `_rest` hat kein Lock. Zwei Threads könnten Text mischen. Der Rahmen startet keinen Thread.
+
+**Fänger (Z. 634 bis 647, Z. 2310 bis 2374).** Ausgegeben werden Typname, Funktionsname und Zeilennummer, beide Namen durch `form`. Der Funktionsname stammt aus `co_name` des Codes, er kann keinen Wert tragen. Der Ausnahmetext wird nie gelesen.
+
+**Containerprogramm (Z. 1256 bis 1294).** Hinein: Anmeldeart, Nutzerkennung, Methode, Pfad, Kopfzeilen, Rumpf, erwartetes Ziel, bei basic das App-Passwort. Zurück: Status, Basis, Kopfnamen, sieben Kopfwerte, Rumpf als base64, httpx-Version, oder `{"fehler": ...}` mit festem Wort. Bei abweichendem Ziel oder Pfad ohne Schrägstrich sendet es nichts (Z. 1262 bis 1267). Bei einer Ausnahme geht der Traceback auf den Fehlerstrom des Containers, den jeder Aufrufer verwirft (Z. 1461 `code, aus, _`). Der Wirt liest die Antwort streng (Z. 1384 bis 1407) und verlangt die erwartete Basis (Z. 1405).
+
+**Laufzeitsperre (Z. 1003 bis 1015).** Wirkt vor dem einzigen `subprocess.run` (Z. 1020, Z. 1024). Die Ausnahme ist nicht eng genug gefasst, siehe N2.
+
+## 5. Bindung der Anmeldung an die Instanz (Punkt 3)
+
+Selbst gelesen: `compose.nc35.yml` Z. 40 bis 49 (Dienst `caddy`, Container `nc35-caddy`, Port `127.0.0.1:8082:80`, feste Adresse 172.30.42.10), Z. 81 (`NC_INSTANCE_URL: "http://caddy"`), Z. 136 bis 141 (Netz `nc-mcp-nc35-net`). `compose.exapp.yml` Z. 20 bis 39, Z. 30 (`"127.0.0.1:${NC_EXAPP_PORT:-8081}:80"`), Z. 110, Z. 174 bis 182 (Netz `nc-mcp-exapp-net`). `scripts/bootstrap_exapp.sh` Z. 142 (`NC_DAEMON_URL="http://caddy"`), Z. 151 bis 163 (Zweig nc35 setzt Netz, HaRP, Port, lässt die URL), Z. 1137 bis 1143 (Registrierung mit `"${NC_DAEMON_URL}"` und `--net "${NETWORK_NAME}"`). `docs/nc35-evidence.md` Z. 143 bis 149 beschreibt genau die Kreuzung, die die Netzprüfung fängt.
+
+Urteil: **Die Bindung trägt für nc35.** Der Wertvergleich allein bindet tatsächlich nicht, die Netzprüfung mit genau einem Netz schließt die belegte Kreuzung (ExApp-Container im falschen Netz). In `nc-mcp-nc35-net` trägt nur der Dienst `caddy` der nc35-Topologie diesen Namen, der zweite Caddy-Container heißt als Dienst `test-issuer`.
+
+An einen fremden Host kann das Passwort nicht gehen: direkt ist das Ziel fest 127.0.0.1 und Port der Tabelle, ohne Proxy, ohne Weiterleitung, und Docker muss den Port dem Caddy der Instanz zuschreiben. Im Container bleibt die Anfrage im einen Docker-Netz.
+
+An die falsche Instanz nur nach Handeingriff: ein zweiter Container mit dem Namen `caddy` im Netz, oder der Caddy der Instanz zusätzlich in einem fremden Netz (N4). Für nc34 sind Port und Netzname per Umgebungsvariable verstellbar (`NC_EXAPP_PORT`, `NC_EXAPP_NETWORK`). Dann bricht der Rahmen ab, er sendet nicht.
+
+## 6. Tests als Belege (Punkt 4)
+
+Stichproben, alle über den echten Code des Rahmens mit Attrappen nur für Draht und Unterprozess:
+
+| Fund | Test (Zeile) | Belegt er, was er sagt? |
+|---|---|---|
+| H1 | `test_h1_kein_parameter_nimmt_einen_env_pfad` (522) | Ja. Echtes `main`, dazu die genaue Menge der Parser-Ziele und die Signatur des Laders. |
+| H1 | `test_h1_basisordner_ist_eine_konstante_des_programms` (580) | Ja, mit einer Grenze: weil die Fixture die Konstante ersetzt, belegt erst die AST-Prüfung Z. 595 bis 601 den echten Wert. |
+| H2 | `test_h2_nebenweg_eines_importierenden_programms_traegt_keinen_text` (820), `test_h2_beide_standardstroeme_pruefen_jede_zeile` (837) | Ja. Echter Kindprozess, von außen beobachtet, Wert über zwei Schreibvorgänge geteilt. |
+| H3 | `test_h3_fremdes_netz_bricht_vor_dem_exec_mit_passwort_ab` (1162), `test_eigen_port_...` (1178) | Ja für den Vergleich. Die Attrappe legt aber das Format der Docker-Ausgabe fest (Testdatei Z. 384, Z. 418). Gegen echtes Docker unbelegt. |
+| H4 | `test_h4_scan_wird_rot` (1287), `..._utf16_...` (1373), `..._nul_byte_...` (1392) | Ja. Echte Dateien, echtes `main`. |
+| M3 | `test_m3_kontrolle_versagt_wenn_die_pruefung_nichts_findet` (1619), `..._abgeleitete_form_fehlt` (1636), `..._bricht_vor_der_ersten_anfrage_ab...` (1664) | Ja. Der dritte ersetzt die Kontrolle selbst und belegt damit nur das Tor, was sein Name auch sagt. |
+
+Eine Lücke (T1): Kein Test verlangt im Lauf von `m-n1` die Angabe `pflicht_und_tokens=registriert`. Der Trockenlauf prüft nur `kontrolle=erkannt` (Testdatei Z. 2200). Ein Rückfall auf `kontrolle_geheimnis(protokoll)` ohne `rahmen` in Z. 1810 bliebe grün. Der Code ist heute richtig.
+
+N1 ist durch keinen Test gedeckt: die Fixture ersetzt `_ALLE_GEHEIMNISSE` je Test (Z. 473).
+
+`mutationen-ergebnis.txt` passt zur Behauptung: 134 Zeilen MUTATION, alle `ergebnis=wie-behauptet`, keine mit `rot=0`, 218 Zeilen ROT, Summe `rot` 218 gleich Summe `erwartet_rot` 218, `fehler` 0, 160 verschiedene rote Tests, 88 Testfunktionen gleich 88 Namen der Testdatei, Schlusszeile `ABDECKUNG tests=160 rot_gesehen=160 ohne_rot=0 mutationen=134 abweichungen=0 rahmen_unveraendert=ja`. Das ist die Datei des Härters. Den Mutationslauf habe ich nicht wiederholt, `erwartet_rot` ist seine eigene Vorgabe.
+
+## 7. Sicherheit des Testlaufs (Punkt 5)
+
+**Ja, kein Test fasst eine echte Env-Datei, das Netz oder Docker an.** Belege aus der Testdatei:
+- Z. 458 bis 490: autouse-Fixture für jeden Test. Z. 472 `monkeypatch.setattr(m, "ENV_BASIS", basis)` (temporärer Ordner), Z. 474 ersetzt `httpx._client.HTTPTransport` (in httpx 0.29.0 `_client.py` Z. 731 und 750 die Baustelle jedes Transports), Z. 475 ersetzt `subprocess.run`.
+- Echte Kindprozesse startet nur `treibe` (Z. 801 bis 816): der Interpreter des Testlaufs mit einer festen Treiberdatei, Arbeitsordner temporär. Der Treiber setzt Z. 764 `modul.ENV_BASIS = Path(basis)` vor Z. 766 `lade_env`, ruft weder Docker noch httpx.
+- Kein `monkeypatch.undo`, kein zweites Laden des Moduls, kein Vorkommen des echten Repo-Pfads außer im AST-Vergleich Z. 601.
+- Beim Import des Moduls (Z. 73) läuft kein Lader.
+- Schreibziele liegen im temporären Ordner. Aufrufe von `main` ohne `--scratch` enden vor jedem Schreiben (Z. 536 argparse, Z. 735 ersetztes Kommando).
+
+Einschränkung: Es gibt keinen eigenen Schutz, der einen Test ohne Umlenkung scheitern ließe (N9). Bei einem Fehler in der Fixture startet der Test gar nicht.
+
+## 8. Eigener Testlauf (Punkt 6)
+
+Befehl, im Ordner `C:/Users/Student/nextcloud-mcp-connector`:
+
+`env -u MESSRAHMEN_PRUEFLING PYTHONDONTWRITEBYTECODE=1 timeout 900 uv run --no-sync pytest -p no:xdist -p no:cacheprovider -q <testdatei>`
+
+Zwei Zusätze gegenüber dem vorgegebenen Befehl, beide nur gegen Nebenwirkungen: `-p no:cacheprovider` (sonst legt pytest `.pytest_cache` unter `C:/Users/Student` an) und `PYTHONDONTWRITEBYTECODE=1` (keine neuen `.pyc` im Ordner p43).
+
+Ergebnis: **160 passed, 1 warning in 4.08s, Exit-Code 0.** Die Warnung kommt aus dem anyio-Plugin, nicht aus den Tests. Der Lauf des Härters meldet dasselbe (160 passed in 4.13s).
+
+Ausgabe: `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review/pytest-nachpruefung.txt`, Exit-Code in `pytest-nachpruefung.exit` daneben. Im Ordner p43 ist durch den Lauf keine Datei entstanden (Zeitstempel geprüft).
+
+## 9. Wo die Selbstauskunft des Härters nicht stimmt
+
+- "nur das Kommando m-n1 lädt eine Env-Datei": falsch, scan lädt auch (Z. 2204 bis 2205).
+- "scan nimmt .env* außer *.example aus": gilt nur für verfolgte Dateien (Z. 2123 bis 2125), nicht für die zu prüfenden Dateien (N3).
+- Kommentar Z. 2089 verspricht mehr als der Code hält (N5).
+Alle übrigen genannten Punkte habe ich im Code gefunden.
+
+## 10. Nicht geprüft
+
+- Inhalt der Env-Dateien: Schreibweise von NC_MCP_URL, Vorhandensein von APP_SECRET, kurze Werte.
+- Verhalten gegen echtes Docker und eine echte Instanz: Format von `docker port` und `docker inspect`, Namensauflösung von `caddy` im Container, httpx-Version im ExApp-Image.
+- Ob Docker Desktop oder HaRP stdin-Inhalte oder Kopfzeilen mitschreiben.
+- Der Mutationslauf selbst und `mutationen.py` als Ganzes.
+- N1 ist hergeleitet, nicht durch Ausführung belegt.
+
+## 11. Eigene Zugriffe
+
+Gelesen: beide Dateien ganz, Kopf und Ende von `mutationen-ergebnis.txt` samt Zählung, einige Zeilen von `mutationen.py`, die Aufzeichnung des Härter-Laufs, die genannten Stellen der zwei Compose-Dateien, des Bootstrap-Skripts und von `docs/nc35-evidence.md`, httpx-Quelltext in der `.venv`.
+Geschrieben: diese Datei, die zwei Dateien des Testlaufs unter `p43-review`. Für einen Namensvergleich zwei Hilfsdateien unter `/tmp` angelegt und sofort wieder gelöscht.

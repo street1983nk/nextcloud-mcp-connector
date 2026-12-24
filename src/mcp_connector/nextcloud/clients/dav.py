@@ -1370,6 +1370,17 @@ def _check_write(response: httpx.Response, path: str) -> None:
     )
 
 
+def app_password_rejected() -> ToolError:
+    """The error of a 401. Public for the exclusion guard, whose requests come first."""
+    return ToolError(
+        message="Nextcloud rejected the app password.",
+        hint=(
+            "Generate a new app password in Nextcloud under Settings, Security, "
+            "Devices and sessions, then restart the MCP server."
+        ),
+    )
+
+
 def _check(response: httpx.Response, path: str) -> None:
     """Translate a Nextcloud status into message plus hint. No retry, ever."""
     status = response.status_code
@@ -1381,13 +1392,7 @@ def _check(response: httpx.Response, path: str) -> None:
             hint=config.REDIRECT_HINT,
         )
     if status == 401:
-        raise ToolError(
-            message="Nextcloud rejected the app password.",
-            hint=(
-                "Generate a new app password in Nextcloud under Settings, Security, "
-                "Devices and sessions, then restart the MCP server."
-            ),
-        )
+        raise app_password_rejected()
     if status == 403:
         raise ToolError(
             message=f"No permission to read {path}.",

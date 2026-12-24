@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Literal
 import httpx
 
 from ..errors import ToolError
-from .clients import systemtags
+from .clients import dav, systemtags
 
 if TYPE_CHECKING:
     # Annotations only: ``NcClients`` carries a guard of this module as a field, so a
@@ -92,7 +92,16 @@ type State = Literal["untagged", "active", "unverifiable"]
 
 #: Internal reason codes of the ``unverifiable`` state. They are not error reasons of the
 #: tool contract (``errors.REASONS`` stays frozen); phase 27 decides what the model reads.
-type Why = Literal["timeout", "unreachable", "status", "stale_twice", "unparsable", "foreign_href"]
+#: ``credentials`` never gets that far: :meth:`ExclusionGuard.scope` raises for it.
+type Why = Literal[
+    "timeout",
+    "unreachable",
+    "status",
+    "credentials",
+    "stale_twice",
+    "unparsable",
+    "foreign_href",
+]
 
 #: (base_url, user, account) -> (stored_at, one id per distinct spelling). Positive only.
 _tag_ids: dict[tuple[str, str, str], tuple[float, tuple[str, ...]]] = {}
@@ -207,6 +216,11 @@ def _unverifiable(reason: Why) -> TagScope:
     return TagScope("unverifiable", reason=reason)
 
 
+def _refused(statuses: set[int]) -> TagScope:
+    """Nextcloud answered with an error. A 401 is told apart, because waiting cannot fix it."""
+    return _unverifiable("credentials" if 401 in statuses else "status")
+
+
 async def load_scope(clients: "NcClients") -> TagScope:
     """Ask Nextcloud what is tagged ``kein-ki`` for this user and return it as a value.
 
@@ -236,7 +250,7 @@ async def _fresh_ids(clients: "NcClients", key: tuple[str, str, str]) -> tuple[s
     """List the tags and return one id per spelling, or the state the listing already decides."""
     listing = await systemtags.list_tags(clients.client, clients.creds)
     if listing.status != 207:
-        return _unverifiable("status")
+        return _refused({listing.status})
     ids = exclude_tag_ids(listing.tags)
     if not ids:
         return UNTAGGED
@@ -259,7 +273,7 @@ async def _flight(clients: "NcClients") -> TagScope:
     if statuses == {207}:
         return _active(first)
     if not statuses <= {207, 412}:
-        return _unverifiable("status")
+        return _refused(statuses)
 
     # At least one id went stale: forget the ids, list exactly once more, ask again.
     _drop_ids(key)
@@ -274,7 +288,7 @@ async def _flight(clients: "NcClients") -> TagScope:
         # Stale right after a fresh listing; keep nothing that is known to be stale.
         _drop_ids(key)
         return _unverifiable("stale_twice")
-    return _unverifiable("status")
+    return _refused(statuses)
 
 
 async def _report_all(clients: "NcClients", ids: tuple[str, ...]) -> list[systemtags.TaggedSet]:
@@ -327,7 +341,9 @@ class ExclusionGuard:
     ``field(default_factory=ExclusionGuard)`` onto ``NcClients``.
 
     An ``unverifiable`` scope is stored like any other: whoever waited shares the failure,
-    not the cost. A cancelled flight stores nothing, so the next caller starts a new one;
+    not the cost. A rejected app password raises instead, for each of them: the tools answer
+    ``unverifiable`` with "retry in a minute", and an empty list would look like no files.
+    A cancelled flight stores nothing, so the next caller starts a new one;
     that only doubles the cost and stays fail-closed.
 
     One instance serves exactly one ``(base_url, user, account)``: the first call binds the guard to
@@ -357,7 +373,7 @@ class ExclusionGuard:
         known = self._scope
         if known is not None:
             # The fast path takes no lock; nothing is awaited between check and return.
-            return known
+            return _signed_in(known)
         async with self._lock:
             # Re-check under the lock: whoever waited takes the outcome of the flight that
             # just finished instead of starting a second one (single-flight).
@@ -365,4 +381,11 @@ class ExclusionGuard:
             if known is None:
                 known = await load_scope(clients)
                 self._scope = known
-            return known
+            return _signed_in(known)
+
+
+def _signed_in(scope: TagScope) -> TagScope:
+    """``scope`` itself, or the error of a rejected app password."""
+    if scope.reason == "credentials":
+        raise dav.app_password_rejected()
+    return scope

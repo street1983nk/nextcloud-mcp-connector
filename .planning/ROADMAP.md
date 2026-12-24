@@ -155,6 +155,7 @@ Kein Milestone-Audit (wie v1.5 bis v1.8): Aussagen aus den Phase-Verifikationen,
 - [x] **Phase 40: PR #54 Anhang-Ersatz, Review und Merge** - `files_update` ersetzt eine vorhandene Datei bekannten Typs aus einem ChatGPT-Anhang, hinter `NC_MCP_FILES_UPDATE_ATTACHMENT`, nach vollem Review gemergt
 - [ ] **Phase 41: Melder-Themen und kleine Befunde** - Server-Instructions halten den Assistenten auf den Tools (#84), Lesetools antworten mit `text` (#59), ETag-Mitigation für `files_update`, drei kleine Befunde aus Phase 39
 - [ ] **Phase 42: Release 0.10.1** - Doku und Faktencheck DE/EN/FR, Volltest, Tag, Store-Submit, Nachweise, danach Antworten an die Melder
+- [ ] **Phase 43: notes_update und files_move, die zwei zugesagten Schreibwerkzeuge**
 
 ## Phase Details
 
@@ -273,6 +274,43 @@ v1.9 ist abgeschlossen (0.10.0 im Store, 2026-12-11). Der naechste Zyklus starte
 
 Plans:
 - [x] 35-01 bis 35-10 (Faktencheck, Store-Texte, Version und CHANGELOG, Volltest NC34 und NC35, Sicherheit und Push, Tag, Signatur und Store-Abgabe, Nachweise, Tool-Texte #53); Zusatzschritte 35-11 und 35-12 per Owner-Freigabe
+
+### Phase 43: notes_update und files_move, die zwei zugesagten Schreibwerkzeuge
+**Goal**: Die beiden letzten offenen Zusagen an Melder sind eingeloest, und zwar so, dass keine der bestehenden Sicherheitsaussagen dabei stillschweigend kippt: eine bestehende Notiz laesst sich nur mit gueltigem ETag aendern, eine Datei nur verschieben, wenn sie seit dem Lesen unveraendert ist und das Ziel frei ist. Beide Werkzeuge sind opt-in und per Vorgabe aus.
+**Depends on**: Phase 42
+**Requirements**: MEAS-01, NUPD-01, NUPD-02, FMOV-01, FMOV-02
+**Success Criteria** (what must be TRUE):
+  0. Vor jeder Zeile Produktcode ist gemessen, was beide Zusagen voraussetzen: ob die Notes-REST-API v1 einen ETag liefert und `If-Match` auf `PUT /notes/{id}` auswertet, und ob Files-DAV auf `MOVE` mit `If-Match` dieselben Antworten gibt wie CalDAV. Beide Messungen liegen als Spike-Doku mit Rohmessungen vor; faellt eine aus, wird die betroffene Zusage dem Melder gegenueber korrigiert statt umgebaut.
+  1. Das Versprechen in `nextcloud/clients/notes.py`, es gebe absichtlich keine Update-Funktion (TOOL-09, T-01-41), ist nicht ueberschrieben, sondern ersetzt: der neue Wortlaut sagt, was jetzt gilt und was weiterhin nicht geht (kein Loeschen), und das Bedrohungsmodell traegt den neuen Eintrag samt Gegenmassnahme.
+  2. `notes_update` aendert eine Notiz nur mit genau einem starken ETag, weist den Fall "gleiche Sekunde" ab wie `files_update`, und `notes_read` liefert den ETag ueberhaupt erst aus, ohne dass dadurch ein Inhaltsfeld in den Audit-Eintrag geraet.
+  3. `files_move` verschiebt nur bei unveraenderter Quelle, verlangt einen vorhandenen und schreibbaren Zielordner, ueberschreibt nie (`Overwrite: F`, nur 201 gilt als Erfolg) und antwortet bei veralteter Quelle, belegtem Ziel, getaggter Quelle und getaggtem Ziel mit demselben Satz, damit die Antwort kein Existenz-Orakel wird. Die dritte Ausnahme im Vertragstor `tests/contract/test_no_destructive_calls.py` traegt eine schriftliche Begruendung.
+  4. Beide Werkzeuge haben je einen Admin-Schalter nach dem Muster von `files_update`, in allen vier Listen eingetragen, mit Schaltertest; die Werkzeugzahl ist gemessen und in allen drei READMEs an jeder Stelle gleich; jedes Werkzeug bleibt unter `MAX_TOOL_BYTES`; der Kanarie-Lauf kennt die neue Zahl.
+  5. Fuer jedes der beiden Werkzeuge liegt ein Live-Beweis gegen eine echte Instanz mit Rohmessungen vor, nach dem Muster der Phasen 27 und 28, inklusive Gegenprobe. Ohne diese Messung gilt nichts als belegt.
+**Offene Owner-Entscheidung in dieser Phase**: Darf `files_move` auch umbenennen, also Ziel im selben Ordner mit neuem Namen? Die Zusage in #52 spricht nur vom Verschieben, und das Vertragstor verbietet Umbenennen bisher ausdruecklich.
+**Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
+**Plans**: 20 plans
+
+Plans:
+- [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
+- [x] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
+- [x] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
+- [ ] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
+- [ ] 43-05-PLAN.md: M-N6 und M-N7: was ein PUT mit category anrichtet (Beleg fuer D-43-03), readonly, Sperre und Kontingent
+- [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
+- [ ] 43-07-PLAN.md: M-F1 und M-F2: Verschieben mit aktuellem und veraltetem Validator; abort_files_move() als Funktion
+- [ ] 43-08-PLAN.md: M-F3 und M-F4: belegtes Ziel mit und ohne Overwrite-Kopf, fehlender Zielordner, Statusmatrix
+- [ ] 43-09-PLAN.md: M-F5 und M-F6: Ziel ohne Schreibrecht, fremdes Ziel, Sperre auf Quelle und Ziel
+- [ ] 43-10-PLAN.md: M-F7 und M-F10: Kontingent auf beiden Kanten (A10), Formen des Zielkopfs und die Depth-Frage
+- [ ] 43-11-PLAN.md: M-F8 (Ordner ohne ETag) und der Entscheidungspunkt D-43-04 zum Umbenennen, bedingt M-F9
+- [ ] 43-12-PLAN.md: Spike-Doku Teil B mit Statusmatrix, Annahmen A6 bis A13, Abnahme als Tor zum Produktcode
+- [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung
+- [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
+- [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit
+- [ ] 43-16-PLAN.md: NUPD-02: das Versprechen in clients/notes.py ersetzen, Bedrohungsmodell und Privacy nachziehen
+- [ ] 43-17-PLAN.md: files_move in der Transportschicht und die dritte Heimat im Vertragstor mit Begruendung
+- [ ] 43-18-PLAN.md: files_move in der Werkzeugschicht: Vorpruefung beider Seiten, ein Satz fuer sechs Ursachen, Namensvergleich
+- [ ] 43-19-PLAN.md: Schalter NC_MCP_FILES_MOVE, Kanarie auf 33, Bundles, Budget und die Werkzeugzahl in jeder Doku-Fundstelle
+- [ ] 43-20-PLAN.md: Live-Beweis beider Werkzeuge, Kanarie-Lauf, Doku in DE, EN und FR, Abschlussgates und Uebergabe
 
 ---
 *Roadmap created: 2026-08-14 (granularity: coarse, mode: mvp); v1.0 abgeschlossen: 2026-08-20; v1.1 abgeschlossen: 2026-08-20 (Phase 7 deferred); v1.2 abgeschlossen: 2026-08-25 (Release 0.1.8 live); v1.3 abgeschlossen: 2026-08-26 (Release 0.1.9 live); v1.4 abgeschlossen: 2026-08-28 (Release 0.1.10 live); v1.5 abgeschlossen: 2026-08-31 (Release 0.1.11, openDesk-Spike, Audit-Log; Abschluss nachgetragen 2026-09-18); v1.6 aufgesetzt: 2026-09-18 (Phasen 20-24, 15 Requirements, granularity coarse); v1.6 abgeschlossen: 2026-09-26 (Token-Exchange-Pfad komplett, 15/15 Requirements, kein Release); v1.7 aufgesetzt: 2026-09-26 (Phasen 25-29, 14 Requirements, granularity coarse); v1.7 abgeschlossen: 2026-10-01 (kein-ki-Filter komplett, 14/14 Requirements, kein Release; Release 0.4.0 nach PR #14); v1.8 Roadmap geschrieben: 2026-11-11 (Phasen 30-34, 34 Requirements, granularity coarse; Owner-Entscheide E1 bis E14); v1.8 abgeschlossen: 2026-11-14 (Ordner anlegen und Tasks-Bundle, 33/33 Requirements, TMOD-07 Out of Scope; Release 0.8.0 live); v1.9 aufgesetzt: 2026-11-27 (Phasen 36-39, 24 Requirements); v1.9 abgeschlossen: 2026-12-11 (Release 0.10.0 live, 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt); v1.10 aufgesetzt: 2026-12-12 (Phasen 40-42, 13 Requirements, granularity coarse)*

@@ -1,0 +1,271 @@
+PRUEFBERICHT 43-02-review-1
+Unabhängige Prüfstelle, 2026-12-23. Nur gelesen und statisch geprüft (Kopien im Scratch,
+ast-Parse, LF-normalisierte Diffs). Kein Lauf gegen eine Instanz, kein Docker, kein Netz
+(nur lokale Dateioperationen). Nichts am Repo geändert.
+
+Geprüfte Fassungen (sha256 über LF-normalisierten Inhalt, stimmen mit raw/43-ablauf.txt überein):
+  43-01-messrahmen.py.txt            e3e7d4bd0625...  (Basis, freigegeben)
+  43-02-messrahmen.py.txt            de03c728bf9a...  (Prüfling, 4234 Zeilen)
+  43-02-appapi32.py.txt              3842c92bf4e4...  (Prüfling, 587 Zeilen)
+  43-02-test-messrahmen.py.txt       50374aefe430...
+  43-02-mutationen.py.txt            c5b831825138...
+  43-02-test-appapi32.py.txt         a945b8b176f5...
+  43-02-mutationen-appapi32.py.txt   6c5d498f9eb9...
+Maßstab gelesen: 43-RULES.md (D-43-07 samt Ergänzungen, D-43-08, D-43-09, Abschnitte E/F/G),
+43-02-PLAN.md, 43-02-SUMMARY.md, raw/43-ablauf.txt, raw/43-freigaben.txt,
+scripts/bootstrap_exapp.sh (WR-06-Stellen). Alle sechs Dateien parsen fehlerfrei (ast).
+
+================================================================================
+1. DIFF MESSRAHMEN e3e7d4bd -> de03c728: BESTANDEN
+================================================================================
+Der Diff ist vollständig gelesen: 63 Diff-Zeilen, genau fünf Hunks, alle fünf dienen
+ausschließlich dem Zweck "Instanz ohne ExApp-Container" (D-43-09, E20):
+  a) Kopfkommentar Z. 32-42: Beschreibung der neuen Fassung (nur Text).
+  b) Z. 113: Doku der neuen Protokollzeilenform EXAPP-IMAGE container=keiner (nur Text).
+  c) Z. 2728-2732 (in aufruf, direkter Weg, auth=appapi): Wache
+     `if not rahmen.aa_version: raise Abbruch("aa-version-leer")` VOR dem Füllen der
+     Kopfzeilen. Abbruch statt leerer Wert, wie E20 verlangt.
+  d) Z. 3266-3276 (exapp_image): Weiche `if rahmen.instanz.exapp_ziel is None:
+     exapp_image_ohne_container(rahmen); return` vor jedem docker-Befehl, plus Docstring.
+  e) Z. 3316-3341: neue Funktion exapp_image_ohne_container: liest die app_api-Version per
+     `occ app:list --output=json` IM NEXTCLOUD-CONTAINER DER EIGENEN INSTANZ (bestehende
+     Befehlsform "occ-app-list", Z. 2424, kein neuer Befehl), prüft sie streng
+     (fullmatch [0-9A-Za-z.+-]{1,20}, sonst Abbruch), setzt rahmen.aa_version und schreibt
+     die Zeile EXAPP-IMAGE instanz=<name> container=keiner quelle=occ-app-list.
+Kein weiterer Hunk. Instanzentabelle, Befehlstabelle, Lader, Geheimnisprüfung: unverändert.
+
+War die alte Fassung auf nc32 wirklich falsch (Notwendigkeitsprüfung E20): JA, bestätigt.
+In e3e7d4bd läuft exapp_image ohne Weiche: auf nc32 hätte es `docker inspect
+nc_app_mcp_connector` (Z. 3277-3282 neu / entsprechend alt) und `docker exec ... printenv`
+gegen den Container von nc35 gefahren. Ergebnis: die Zeile `EXAPP-IMAGE instanz=nc32`
+hätte image_id und Erstellzeit des nc35-Containers getragen (falsche Protokollzeile), und
+weil der Container nach den Regeln gestoppt sein muss, wäre printenv rot und
+rahmen.aa_version = "" gewesen; die alte aufruf-Fassung hätte den Kopf `AA-VERSION: ""`
+ohne Wache auf den Draht gegeben (Diff zeigt: die Wache ist reine Addition). Die neue
+Fassung ist also notwendig, nicht kosmetisch.
+
+Fachliche Stütze der neuen Quelle: AA-VERSION ist laut AppAPI v32.0.0
+(AppAPICommonService::buildAppAPIAuthHeaders, im Docstring zitiert, deckungsgleich mit
+43-02-SUMMARY "Eine Anfrage ... die Kopfzeile AA-VERSION sieht sie nicht an") die Version
+der App app_api der Instanz selbst; occ app:list derselben Instanz ist dafür die richtige,
+containerfreie Quelle. Plausibel und mit dem Phasenbefund konsistent; gegen die echte
+Instanz erst im freigegebenen Erstlauf belegbar (D-43-09 f), das benennt die Fassung selbst.
+
+================================================================================
+2. PRUEFPUNKTE
+================================================================================
+
+(a) Geheimnisbehandlung in appapi32: BESTANDEN mit BEFUND R1 (niedrig, bekannt akzeptiertes Residuum)
+- Erzeugung Z. 571 (secrets.token_hex(32)), SOFORT danach Z. 572
+  geheimnisse.merke("APP_SECRET_NC32_NEU", ...): ab da blockt die Rahmenprüfung jede
+  Ausgabe-, Protokoll- und Stufenzeile, die den Wert oder seine ersten 12 Zeichen trägt.
+- Abflüsse systematisch gesucht (ast: alle I/O-Aufrufe der Datei sind subprocess.run Z. 176,
+  socket Z. 359/255, info.xml-read Z. 268, wfile.write Z. 224, env-Datei open rb/ab
+  Z. 465/480; sonst nichts):
+  argv des Hosts: nein, die Befehlstabelle BEFEHLE (Z. 101-146) ist zur Importzeit fertig,
+    lauf() nimmt nur einen Tabellennamen entgegen (Z. 159-168), pruefe_feste_befehle
+    (Z. 150-156) prüft jeden Tabellenteil gegen Geheimnisnamen, zweimal (vor und nach der
+    Secret-Erzeugung, Z. 554/573).
+  Umgebungsvariablen: nein, Kindprozesse laufen mit m.GRUND_UMGEBUNG (Z. 185), nichts wird
+    in os.environ geschrieben.
+  Protokoll-/Fehlerzeilen: nein, alle Abbruch-Texte sind feste Worte plus Zahlen; die
+    App-Kennung und die App-Version werden nach dem Eintrag bewusst NICHT protokolliert
+    (Z. 430-434, 559-560), weil sie zu gehaltenen Env-Werten werden.
+  Zwischendateien: nein, nur Rahmen-Protokoll/Stufendatei (geprüfte Ströme) und der
+    Anhang an .env.nc32 (erlaubter Kanal).
+  Horcher: liest von einer Anfrage nur Methode und Pfad, log_message abgeschaltet
+    (Z. 206-215); der /init-Anmeldekopf erreicht keine Ausgabe (Test belegt mit Kanarie).
+- Die zwei erlaubten Kanäle sind exakt die zwei vorhandenen: Standard-Eingabe des einen
+  Registrierbefehls (Z. 405, input=auftrag) und die Zeile APP_SECRET=... in .env.nc32
+  (Z. 475-481), mit Nachlesen über den Lader (Z. 484-491).
+- BEFUND R1 (niedrig): Prozessliste IM CONTAINER. Der feste Shell-Text _REGISTRIEREN
+  (43-02-appapi32.py.txt Z. 92-95) macht aus der Standard-Eingabe `JSON="$(cat)"` und übergibt
+  sie als `--json-info "$JSON"` an `php occ`: für die Dauer der Registrierung (zeit=300)
+  steht das Geheimnis im argv von php occ im nc32-Container, dort über /proc/<pid>/cmdline
+  für jeden Containerbenutzer lesbar. Das ist wortgleich das Residuum, das
+  scripts/bootstrap_exapp.sh selbst dokumentiert und der Owner akzeptiert hat (Z. 1134-1136:
+  "The remaining argv inside the container is the same residual risk WR-06 already
+  documents and accepts for the json-info payload"; Snippet Z. 1246 identisch). Trägt also
+  nicht gegen die Freigabe (Wegwerfinstanz, Loopback, akzeptiertes Muster), ABER: der
+  Kopfkommentar von appapi32.py behauptet "it leaves this process in exactly two ways" und
+  nennt das Container-argv-Residuum nur indirekt über den WR-06-Verweis. Empfehlung: ein
+  Satz im Kopfkommentar, der das Residuum ausspricht (wie bootstrap_exapp.sh es tut).
+
+(b) Einmaligkeit und Halt-Verhalten: BESTANDEN
+- Jeder rote Vorprüfschritt ist ein Abbruch mit einer Zeile, nirgends eine Schleife, kein
+  zweiter Versuch (einziger Wiederholungsmechanismus der Datei: keiner; geprüft über alle
+  Funktionen). Reihenfolge in fuehre_aus (Z. 553-582): info.xml, Lader, feste Befehle,
+  Verbindungsdatei frei, Container (3 eigene laufen, nc35-ExApp läuft NICHT, Z. 289-291),
+  Server ist installierte 32, AppAPI aktiv, Daemon frei, App frei, Port frei, Bremsen nur
+  gelesen; erst danach, hinter --nur-vorpruefung, der schreibende Teil.
+- Abbruch MITTEN im Lauf: Daemon eingetragen, App nicht -> Wiederanlauf hält deterministisch
+  an pruefe_noch_nicht_eingetragen ("daemon-schon-eingetragen", Z. 336-346), bevor irgendetwas
+  geschrieben wird; der Zustand ist über daemon-liste/app-liste und die Verbindungsdatei
+  erkennbar; der definierte Rückweg steht in D-43-09 e (neue Freigabe nötig) und wird vom
+  Programm bewusst nicht implementiert. App eingetragen, Datei nicht geschrieben -> das
+  Geheimnis ist unwiederbringlich nur im beendeten Prozess gewesen; das ist sicher (nichts
+  geleakt) und erkennbar (App enabled, Datei ohne die drei Namen), Messen geht erst nach
+  Rückweg und neuem Lauf. Sauber definiert, kein stiller Ausweichweg.
+- Port-Halt: pruefe_port_frei (Z. 357-365); zwischen Probe und echtem Bind liegt ein
+  TOCTOU-Fenster, ein dann fehlschlagender Bind endet als kontrollierter ABBRUCH
+  (unerwartete-ausnahme) nach bereits eingetragenem Daemon -> Wiederanlauf verweigert. Halt,
+  nicht Wiederholung: in Ordnung.
+- Nit (sehr niedrig): pruefe_server/pruefe_app_api werten den Exit-Code nur indirekt (über
+  Parse-Fehler); ein occ mit Exit!=0, aber gültigem JSON ginge durch. Praktisch irrelevant,
+  weil docker exec bei roten Zuständen keine solche Ausgabe liefert.
+
+(c) Befehlstabelle: BESTANDEN mit BEFUND R2 (niedrig)
+- Alle Befehle sind Tupel aus Literalen der Datei plus zwei Rahmenkonstanten
+  (m.INSTANZEN["nc32"].nc, m.EXAPP_APP_ID); kein Teil stammt aus argv, Env oder einer
+  Antwort; genau eine Form (app-eintragen) nimmt eine Eingabe, erzwungen in lauf()
+  (Z. 169-172) und per Test/Mutation belegt. Der einzige sh -c-Text ist das feste Literal
+  _REGISTRIEREN; seine offenen Plätze "$1"/"$2" werden mit den Konstanten EXAPP_APP_ID und
+  DAEMON gefüllt, nie mit Nutzereingaben. Keine Shell-Komposition mit variablen Teilen.
+- BEFUND R2 (niedrig): .env.nc32 wird an EINER Stelle am Lader vorbei gelesen:
+  ergaenze_verbindungsdatei liest die letzten zwei Bytes der Datei (Z. 465-469), um das
+  Zeilenende zu erhalten. Kein Byte davon verlässt den Prozess, verglichen wird nur gegen
+  b"\r\n"/b"\n", der Docstring legt es offen, und der Anhang selbst (open "ab") ist als
+  Schreibweg ohnehin außerhalb des Laders nötig. Dennoch ist der Satz "die Datei wird nur
+  über den Lader gelesen" damit wörtlich nicht erfüllt. Einstufung: niedrig, keine
+  Freigabehürde; als bewusste, benannte Ausnahme in Ordnung.
+
+(d) Der Horcher: BESTANDEN
+- Bind ausschließlich ("127.0.0.1", PORT) (Z. 255), nie 0.0.0.0; der Port lebt nur zwischen
+  starte_rueckfragen und dem finally in trage_app_ein (shutdown + server_close, Z. 411-413),
+  auch im Fehlerfall; die Threads sind daemon=True, ein hängender shutdown kann den
+  Prozessaustritt nicht überleben. Tests belegen den geschlossenen Port nach grünem UND
+  nach rotem Lauf (socket.create_connection erwartet OSError).
+- Verraten wird nichts: feste Antworten ({"status":"ok"}, 404), log_message aus, von der
+  Anfrage werden nur Methode und Pfad angesehen, Zähler statt Inhalte. Nits ohne Gewicht:
+  der Standard-Server-Header (BaseHTTP/Python-Version) geht an den Loopback-Anfrager; der
+  Rumpf von POST /init wird nicht gelesen (bei Keep-Alive theoretisch ein Folge-Parse als
+  "andere", der Vertrag heartbeat=200/init=404 bleibt davon unberührt).
+
+(e) Tests und Mutationen: BESTANDEN, mit ehrlich zu nennenden Grenzen
+- test_appapi32 (20 Tests): misst nicht nur Happy Path. Der Ganzlauf-Test prüft neben den
+  Protokollzeilen den Draht (Handschlag gegen den ECHTEN Horcher des Programms auf einem
+  freien Loopback-Port), den geschlossenen Port, die exakten sechs Jobfelder, dass das
+  Secret in KEINEM argv, KEINER Ausgabe und KEINER Scratch-Datei steht (inkl. erste 12
+  Zeichen und Kanarie-Kopf). Jede Vorprüfung hat einen eigenen Halt-Test mit dem Nachweis
+  "nichts registriert, nichts geschrieben"; rote Schritte (Daemon-Exit, App-Exit, Bremse
+  nicht false) halten nachweislich ohne Wiederholung; Zeilenenden der Verbindungsdatei in
+  drei Varianten.
+- mutationen_appapi32 (22 Mutationen): Läufer arbeitet auf einer Kopie, verlangt exakt ein
+  Vorkommen je Ersetzung, erwartet die benannten Tests rot und zwingt Abdeckung: JEDER Test
+  der Datei muss von mindestens einer Mutation rot gesehen worden sein (ohne_rot=0), sonst
+  Exit 1. Stichproben scharf: a18 schreibt das Secret in eine Protokollzeile (ohne merke)
+  -> der Leck-Test MUSS rot werden; a21 registriert zweimal -> der Eine-Eingabe-Test wird
+  rot; a2 entfernt die nc35-Wache; a11 vertauscht Bremsen/App-Reihenfolge. Jede gelesene
+  Mutation trifft genau die Eigenschaft, die ihr Test misst.
+- test_messrahmen/mutationen (Rahmen): Diff gegen die 43-01-Fassungen ist REIN ADDITIV
+  (Tests: +126 Zeilen E20-Block, zwei Zähler 23->24 bzw. occ-Aufrufstellen um die neue
+  Funktion ergänzt, eine bestehende Kontrolle bekommt aa_version gesetzt, damit sie die
+  neue Wache passiert, ihr Messgegenstand unverändert; Mutationen: +83 Zeilen, nichts
+  entfernt). Keine Kontrolle wurde gelockert oder gestrichen. Die E20-Tests messen hart:
+  beide Messkommandos auf nc32 prüfen ALLE Kindprozess-argv darauf, dass
+  nc_app_mcp_connector NIE genannt wird und kein docker image inspect lief, und ALLE
+  AppAPI-Anfragen auf dem Draht tragen aa-version=32.0.0; fünf Unlesbar-Varianten
+  (inaktiv, leer, böse Form, keine Zeichenkette, zu lang) enden im Halt mit leerem Draht;
+  die aufruf-Wache ist einzeln gemessen (basic geht, appapi sendet NICHTS). Die fünf
+  E20-Mutationen (Weiche weg, Prüfung weg, Wache weg, Zeile ohne container=keiner,
+  Version aus dem fremden Container) machen genau diese Tests rot; besonders
+  "e20-version-aus-fremdem-container" ist exakt das Fehlbild, vor dem E20 warnt.
+- GRENZEN (keine Befunde, aber Bedingung der Lesart): Alles läuft gegen Attrappen für
+  docker/occ/AppAPI; die Attrappen kodieren ANNAHMEN über echte Ausgabeformate
+  (app_api:daemon:list-Zeilen, "[enabled]" in app:list, config:system:get druckt "false")
+  und über die Erreichbarkeit von host.docker.internal -> 127.0.0.1:23001 aus dem Container
+  (nur in Phase 32 auf anderer Topologie gemessen). Die Testdateien sagen das selbst. In
+  jeder dieser Annahmen führt eine Abweichung der echten Instanz zum HALT, nicht zu stillem
+  Grün, mit einer Ausnahme: erkennt _nennt das echte Listenformat nicht, würde ein ZWEITER
+  Lauf die Einmaligkeitsprüfung passieren und einen zweiten Registrierversuch starten, der
+  dann an occ selbst scheitert (laut, Exit != 0, Halt). Da der erste echte Lauf ohnehin
+  einzeln freizugeben ist (D-43-09 f) und ein zweiter Lauf keine Routine ist, trägt das
+  nicht gegen die Freigabe, gehört aber in das Protokoll des Erstlaufs (daemon-liste- und
+  app-liste-Rohform einmal ansehen).
+
+(f) E20-Weiche im Rahmen: BESTANDEN (keine Umgehung im E20-Umfang), mit HINWEIS R4
+- Auf nc32 (exapp_ziel=None, Tabelle Z. 396-404) führt JEDER Weg zur Identität über
+  exapp_image_ohne_container: exapp_image verzweigt vor dem ersten docker-Befehl; der alte
+  Zweig (docker inspect/printenv auf nc_app_mcp_connector) ist für nc32 unerreichbar.
+- Die Wache aa-version-leer sitzt an der EINZIGEN Stelle des Hostprozesses, die den Kopf
+  AA-VERSION baut (aufruf, direkter Weg, Z. 2737); rahmen.aa_version startet leer (Z. 2467)
+  und wird nur in den zwei exapp_image-Zweigen gesetzt. Ein Messprogramm, das exapp_image
+  überspringt, läuft in die Wache (Abbruch statt leerer Kopf): fail-closed, genau E20.
+  Nebenwirkung über nc32 hinaus, im Sinn von E20: auch auf nc35 geht eine AppAPI-Anfrage
+  mit leerem aa_version (printenv rot) jetzt nicht mehr hinaus.
+- Produktionsweg auf nc32: dreifach zu (Tabellenwert None; kommando-Vorprüfung Z. 3380;
+  pruefe_exapp_ziel Z. 2605 wirft vor jedem docker-Befehl).
+- HINWEIS R4 (niedrig, VORBESTEHEND, außerhalb des minimalen Diffs): der zweite
+  Kopf-Bauplatz liegt im Container-Programm des Produktionswegs (Z. 2284:
+  os.environ.get("AA_VERSION", "")); fehlte dem echten ExApp-Container AA_VERSION, ginge
+  dort ein leerer Kopf hinaus, die neue Wache greift nur auf dem direkten Weg. Auf nc32
+  unerreichbar (kein Produktionsweg), E20 ist für nc32 vollständig erfüllt; auf nc35 ist es
+  eine unveränderte Restlücke aus e3e7d4bd (der reale Container trägt AA_VERSION durch den
+  Deploy). Kein Fehler dieser Fassung; für eine spätere Fassung notierenswert.
+
+(g) Berührung des nc35-Containers in einem nc32-Lauf: BESTANDEN mit BEFUND R3 (niedrig, vorbestehend)
+- appapi32: nennt nc_app_mcp_connector in keinem Befehl; es erzwingt im Gegenteil per
+  Vorprüfung, dass er NICHT läuft (Z. 290-291), sonst Halt. Daten von nc35 werden nirgends
+  gelesen oder geschrieben; DAEMON_ZIEL "http://caddy" ist nur ein registrierter Textwert,
+  den auf nc32 nie ein Prozess auflöst (Docstring Z. 79-80, stimmig).
+- Rahmen, neue Fassung: die E20-Tests belegen für m-n1 und m-n8 auf nc32, dass KEIN
+  Kindprozess den Namen trägt.
+- BEFUND R3 (niedrig, identisch schon in der freigegebenen Basis e3e7d4bd, vom Diff nicht
+  berührt, durch den nc32-Betrieb aber erstmals praktisch relevant): Instanz.gehoert_dazu
+  (Z. 337-340) rechnet EXAPP_CONTAINER JEDER Instanz zu, und reihenfolge() (Z. 327-328)
+  enthält ihn auch für nc32. Folgen: kommando_start ist für nc32 ohnehin verweigert
+  (steuerung "compose", Z. 2140-2141), aber `stop --instanz nc32` (kommando_stop,
+  Z. 2197-2212) würde `docker stop nc_app_mcp_connector` absetzen, FALLS der Container in
+  dem Moment (regelwidrig) läuft; der eigene Docstring der Funktion ("no command of this
+  process takes its name") sagt das Gegenteil. Mildernd: stop ist zerstörungsfrei, und ein
+  laufender nc35-ExApp-Container neben einem nc32-Lauf ist genau der Zustand, den D-43-09
+  verbietet und den appapi32 und die Messkommandos als Halt behandeln. Kein
+  Freigabehindernis für diese Fassung (unverändertes Altverhalten, bewusst kleiner Diff);
+  Empfehlung für eine spätere Rahmenfassung: gehoert_dazu/reihenfolge nur für Instanzen
+  mit exapp_ziel um den ExApp-Container erweitern, plus eine Kontrolle dafür.
+
+================================================================================
+3. BEFUNDLISTE (zusammengefasst)
+================================================================================
+R1 niedrig  43-02-appapi32.py.txt Z. 92-95: Secret steht während der Registrierung im argv
+            von php occ IM Container (Prozessliste, Fenster bis 300 s). Deckungsgleich mit
+            dem in scripts/bootstrap_exapp.sh (Z. 1134-1136) dokumentierten und akzeptierten
+            WR-06-Residuum; der Kopfkommentar von appapi32 ("exactly two ways") sollte das
+            Residuum einen Satz lang selbst aussprechen.
+R2 niedrig  43-02-appapi32.py.txt Z. 465-469: 2-Byte-Tail-Lesung von .env.nc32 am Lader
+            vorbei (nur Zeilenendeerkennung, nichts verlässt den Prozess, im Docstring
+            offengelegt). Wörtliche Abweichung von "nur über den Lader"; als benannte
+            Ausnahme hinnehmbar.
+R3 niedrig  43-02-messrahmen.py.txt Z. 327-340, 2197-2212 (vorbestehend in e3e7d4bd):
+            gehoert_dazu/reihenfolge ordnen den nc35-ExApp-Container jeder Instanz zu;
+            `stop --instanz nc32` könnte ihn stoppen, falls er regelwidrig läuft, entgegen
+            dem Docstring von kommando_stop. Folgefassung, nicht dieser Diff.
+R4 niedrig  43-02-messrahmen.py.txt Z. 2284 (vorbestehend): der Produktionsweg-Runner im
+            Container kann AA-VERSION leer senden; auf nc32 unerreichbar, nc35-Restlücke.
+Nits ohne Nummer: Exit-Code von occ-status/app-list nur indirekt geprüft; Server-Header des
+Horchers; ungelesener POST-Rumpf des Horchers. Keine davon trägt.
+
+Grenzen der Beweise (kein Befund, aber Teil des Urteils): alle Belege der sechs Dateien
+stammen aus Läufen gegen Attrappen plus den echten Horcher; echte occ-/AppAPI-Formate,
+host.docker.internal-Erreichbarkeit und das Verhalten der echten AppAPI 32.0.0 sind damit
+NICHT belegt und nach D-43-09 f erst im einzeln freizugebenden Erstlauf belegbar. Alle
+geprüften Annahme-Abweichungen enden im Halt (fail-closed); die eine Ausnahme (Zweitlauf
+bei unerkanntem Listenformat) ist unter (e) benannt und endet laut, nicht still.
+
+================================================================================
+4. GESAMTURTEIL: FREIGABEFÄHIG
+================================================================================
+Begründung: Der Rahmen-Diff ist minimal, vollständig gelesen und dient in jedem Hunk
+nachweisbar nur D-43-09/E20; die alte Fassung wäre auf nc32 nachweislich falsch gewesen
+(fremde EXAPP-IMAGE-Zeile, leerer AA-VERSION-Kopf ohne Wache), die neue erzwingt beides
+hart (Abbruch statt leerer Wert, container=keiner statt Fremddaten), ohne Umgehungspfad im
+E20-Umfang. Das Registrierungsprogramm hält Geheimnis-, Einmaligkeits-, Tabellen- und
+Horcher-Anforderungen ein; die vier Befunde sind niedrig, zwei davon vorbestehend und vom
+Diff unberührt, einer das bereits owner-akzeptierte WR-06-Residuum. Tests und Mutationen
+sind scharf (Abdeckungszwang ohne_rot=0, Leck- und Draht-Messungen statt bloßer
+Zeilenvergleiche) und benennen ihre Attrappen-Grenzen selbst.
+Bedingungen, die ohnehin gelten und hier bekräftigt werden: (1) Erstlauf von appapi32 und
+erste Messung mit --auth appapi auf nc32 NUR mit den Freigaben nach D-43-09 f und mit
+genau den geprüften Prüfsummen de03c728 / 3842c92b; (2) im Erstlauf-Protokoll die Rohform
+von daemon-liste/app-liste einmal gegen _nennt ansehen (Grenze aus (e)); (3) die
+Empfehlungen zu R1 (ein Satz Doku) und R3 (Folgefassung) aufnehmen, keine davon blockiert.

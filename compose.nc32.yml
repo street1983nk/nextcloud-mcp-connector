@@ -1,0 +1,88 @@
+# The third HaRP topology: the Nextcloud 32 instance, the lower edge of the version window
+# of appinfo/info.xml. Phase 43 measures notes_update and files_move against it.
+#
+#   export HP_SHARED_KEY="$(openssl rand -hex 32)"
+#   docker compose -f compose.nc32.yml up -d --wait
+#
+# It follows compose.nc35.yml, with these differences and nothing else:
+#
+#   1. The Nextcloud image is the official 32, pinned to one patch level.
+#   2. Its own project name, container names, network name, subnet, loopback port and
+#      volumes, so the 34 and 35 topologies next to it stay untouched. The names are the
+#      ones the measuring frame of phase 43 expects word for word; with any other name,
+#      port or network the frame stops and sends nothing.
+#   3. No test issuer and no GreenMail: nothing that is measured here needs them.
+#   4. No ExApp. HaRP belongs to the topology and deploy/Caddyfile names it as a target,
+#      but no deploy daemon is registered with it.
+#   5. The health check of the Nextcloud carries a start period. The first start copies the
+#      whole server into an empty volume and installs it, and a slow disk must not turn that
+#      into an unhealthy container; the check itself is the one of compose.nc35.yml.
+#
+# The credentials are throwaway: the instance listens on loopback only and carries no data.
+name: nc-mcp-nc32
+
+services:
+  caddy:
+    image: caddy:2
+    container_name: nc32-mcp-caddy
+    ports:
+      - "127.0.0.1:8083:80"
+    volumes:
+      - C:\Users\Student\nextcloud-mcp-connector\deploy\Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        ipv4_address: 172.31.42.10
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nextcloud:
+    image: nextcloud:32.0.15-apache
+    container_name: nc32-mcp-nc
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: nc32-messung-admin-pw
+      NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1 caddy"
+      OVERWRITEHOST: "127.0.0.1:8083"
+      OVERWRITEPROTOCOL: http
+      OVERWRITECLIURL: "http://127.0.0.1:8083"
+      TRUSTED_PROXIES: "172.31.42.10"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://localhost/status.php') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 300s
+    volumes:
+      - nextcloud-nc32-data:/var/www/html
+    restart: unless-stopped
+
+  appapi-harp:
+    image: ghcr.io/nextcloud/nextcloud-appapi-harp:release
+    container_name: nc32-mcp-harp
+    environment:
+      HP_SHARED_KEY: "${HP_SHARED_KEY:?export HP_SHARED_KEY with 64 hex characters first}"
+      NC_INSTANCE_URL: "http://caddy"
+      HP_TRUSTED_PROXY_IPS: "172.31.42.10"
+      HP_LOG_LEVEL: "info"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - nc32-harp-certs:/certs
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  default:
+    name: nc-mcp-nc32-net
+    ipam:
+      config:
+        - subnet: 172.31.42.0/24
+          ip_range: 172.31.42.128/25
+
+volumes:
+  nextcloud-nc32-data:
+  nc32-harp-certs:

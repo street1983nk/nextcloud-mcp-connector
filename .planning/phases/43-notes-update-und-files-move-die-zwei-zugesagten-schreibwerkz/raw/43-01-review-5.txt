@@ -1,0 +1,239 @@
+# Nachprüfung 5 des Messrahmens der Phase 43 (dritte Härtungsrunde, m-n8, nc32, scan-Ausnahmen)
+
+Stand: 23.12.2026. Unabhängige Stelle. Gelesen und gemessen, kein Code im Ordner p43 geändert. Das Messprogramm wurde nicht direkt gestartet, mit keinem Kommando und keinem Schalter, `mutationen.py` wurde nicht gestartet, der scan wurde nicht gestartet. Kein Docker-Befehl in irgendeiner Form. Keine Datei, deren Name mit `.env` beginnt, wurde gelesen oder in einem Shell-Befehl genannt. Kein Netzaufruf an eine Instanz, kein git-Befehl, kein uv sync, kein python -c. Diese Datei nennt den Namen des AppAPI-Kopfes nirgends wörtlich.
+
+## 0. Gegenstand
+
+| Datei | Zeilen | sha256 | Ergebnis |
+|---|---|---|---|
+| `messrahmen.py` | 4179 | `e3e7d4bd06258741754108ba37cde89bba4c6e3b2d4427f2d5371325bfc0cc82` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `test_messrahmen.py` | 6322 | `be5ddc87275c762f7506b2a13d124bc5a7ef61bf9db2796f97866b790603ebd1` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `mutationen.py` | 4167 | `dee5f4c46b19d4803cfd4a1cca7c37693ad990850c98649b25193ad6b62d726d` | stimmt mit dem Soll, vor und nach meinen Läufen |
+| `raw/43-scan-ausnahmen.txt` | 21 | `61733f621ae1473ab4197605bc20d6036fbbf60ca3b827074771dba27bfc1611` | elf Einträge, gelesen |
+| `messrahmen.stand-review4.py` | (Vergleich) | `9734b120...` | nur mit diff gelesen, nie ausgeführt, nie importiert |
+
+Ordner: `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43`. Selbstauskunft: `raw/43-ablauf.txt` Zeilen 374 bis 463 (Block NACHHAERTUNG-3), dazu die Zeilen 293 bis 373 zu M-N1 und zum scan. Regel: `43-RULES.md` Zeile 15 mit der Ergänzung zu (d) und Abschnitt G mit dem Absatz zum scan. Plan: `43-02-PLAN.md`.
+
+Die drei vorgeschlagenen Regelsätze stehen nicht im Block: Zeile 447 sagt, sie stünden im Bericht an die Hauptsitzung, und den habe ich nicht. Abschnitt 9 schreibt sie deshalb neu, in der Fassung, die der Code deckt.
+
+## 1. Gesamturteil
+
+**(a) Ja: `m-n8 --instanz nc35` darf mit genau dieser Fassung (`e3e7d4bd...`) und der echten Env-Datei laufen. Ja auch für `m-n8 --instanz nc32`, sobald die Instanz steht und das Soll der Tabelle trifft.** Dasselbe gilt für `m-n1`. Kein Fund der Stufen KRITISCH, HOCH oder MITTEL. Neu sind sechs Hinweise (N23 bis N28), für keinen gibt es im Ablauf von m-n1, m-n8 und scan einen Weg.
+
+Bedingungen zu (a):
+
+1. Genau diese Datei, Ausgabe in eine Datei unter `<scratch>/p43`, gelesen wird nur die geprüfte Fassung.
+2. Ein ABBRUCH wird nicht durch Lockerung behoben. Diese Fassung hat mehr Stellen, die ohne Anfrage enden, als die, mit der M-N1 lief (Abschnitt 6).
+3. Für nc32: `--auth basic`, solange die Env-Datei dort keine drei Namen der ExApp trägt; ohne diese Angabe endet der Lauf vor jedem Befehl. Die Env-Datei von nc32 nennt als Adresse Loopback und Port 8083.
+4. Für nc32: der Aufbau aus `43-02-PLAN.md` (dieselbe Compose-Datei unter anderem Projektnamen) kann das Soll nicht treffen, die Datei legt Containernamen und Netznamen fest (gelesen: `compose.exapp.yml` Z. 25, 59, 97, 141, 165, 179). Das entscheidet die Hauptsitzung. Trifft der Aufbau das Soll nicht, bricht der Rahmen ab und sendet nichts (ausgeführt, Abschnitt 4). Wird die Tabelle danach berichtigt, ist das eine neue Fassung.
+5. Messprogramme ab 43-03 senden nur über `aufruf`, bis N23 geschlossen ist.
+
+**(b) Ja: `scan` darf mit dieser Fassung und der Ausnahmeliste laufen.** Bedingungen:
+
+1. Die Liste ist die mit der Prüfsumme oben. Die elf Einträge passen auf elf Zeilen in fünf Dateien, selbst gezählt (Abschnitt 5).
+2. Jede Datei, die seit der Liste in den Phasenordner gekommen ist oder kommt, nennt den Kopf nicht: diese Datei tut es nicht, die neuen Regelsätze aus Abschnitt 9 auch nicht. Sonst wird der scan rot, das ist dann richtig.
+3. Ein roter scan wird nicht durch einen neuen Eintrag behoben, bevor ein Mensch die Zeile gelesen hat (N28).
+4. Der scan lädt eine Env-Datei, er ist ein Lauf nach D-43-07.
+
+## 2. Frage 1: die Hinweise der vierten Nachprüfung
+
+| Fund | Status | Fundstelle | Beleg |
+|---|---|---|---|
+| N16 Herkunft statt Gestalt | geschlossen | Z. 1506, Z. 1558 bis 1579, Z. 1582 bis 1612, Z. 1994 bis 1997 | PROBE-N16: alle sieben umgeformten Werte abgelehnt (`unterprozess-befehl-in-keiner-form`), vor und nach einer Antwort von `docker ps`. Ein genannter eigener Container geht durch, ein genannter fremder und einer einer anderen Instanz nicht. Die Antwort einer anderen Form trägt nichts ein. |
+| N21 Bindung an die Instanz | geschlossen | Z. 1482 bis 1492, Z. 1564 bis 1578, Z. 2562, Z. 2595 bis 2596 | PROBE-N21: Start, occ, Port und Netz einer anderen Instanz abgelehnt, zweite Bindung abgelehnt, Zielprüfung für eine andere Instanz abgelehnt. |
+| N17 Freigabe | geschlossen | Z. 1431 bis 1456, Z. 1915 bis 1920, Z. 2099, Z. 2116, Z. 2705 bis 2708 | PROBE-N17: meine zwei Wege sind zu. Ein vorher gebauter Client sendet, danach ist der Aufruf abgelehnt. Nach einer Unterbrechung steht die Freigabe zwar noch, ein Aufruf ohne den Gegenstand ist abgelehnt, mit ihm nach 4 Sekunden einmal erlaubt, ein zweites Mal abgelehnt, nach 6 Sekunden abgelehnt (`exapp-freigabe-abgelaufen`), ein nachgebauter Gegenstand abgelehnt. |
+| N19 blind und SystemExit | geschlossen | Z. 4164 bis 4167 | PROBE-N19: blind, SystemExit(7) im Lauf, Ausgang 4, kein Rohprotokoll, keine Zeile. Gilt für ein importierendes Programm nur, wenn es über `gesichert` läuft. |
+| N20 Fall 2, abgelehnte Zeile | geschlossen, mit einem Rest | Z. 724, Z. 765 bis 775, Z. 1227 bis 1230, Z. 1248 bis 1258, Z. 1906, Z. 2119 | PROBE-N20: die Werte davor sind gehalten (Halt 26 gleich Soll 26, nicht blind), eine Zeile mit dem Wert wird zurückgehalten, der Prozess ist gesperrt: Kindprozess, Anfrage und erneutes Laden abgelehnt. Rest: N26. |
+| N22 Quelltext-Kontrolle | nicht ganz geschlossen | Testdatei Z. 6064 bis 6158 | Meine vier Umwege von damals werden gesehen (Testlauf). Fünf andere nicht: N24. |
+
+Zu den Zusatzfragen bei N16:
+
+- Ein zweiter Schreibweg im Rahmen: keiner. Nur `_merke_antwort` schreibt ins Register, nur `lauf` ruft es, hinter dem einen Start und nur bei Exit 0 (gelesen, dazu die Quelltext-Kontrolle im Testlauf). Das Register ist eine Menge des Moduls: ein importierendes Programm, das von Hand einträgt, kommt durch (PROBE-N16, so gebaut, kein Fehler der Sperre).
+- Eine Antwort, die ein Env-Wert beeinflusst: die drei Antworten sind die Namen laufender Container, die Mitglieder des Netzes der Instanz und die Image-Kennung des ExApp-Containers. Keine davon entsteht aus der Env-Datei des Rahmens, der Rahmen legt keinen Container an. Trüge ein Container einen Env-Wert im Namen, hielte die zweite Schicht ihn wörtlich auf, umgeformt nicht. Das nennt die Selbstauskunft, und eine eigene Kontrolle hält es fest.
+
+## 3. Frage 2: die drei neuen Abflusssperren
+
+**Direkte Anfragen** (Z. 1699 bis 1814, Haken Z. 2104 und Z. 2108 bis 2121). Geprüft wird zweimal: in `aufruf` vor Zielprüfung und Lesen (Z. 2681), und in jedem Client des Rahmens vor dem Senden. Das Ziel ist gebunden: `(ziel.scheme, ziel.host, ziel.port, ziel.userinfo)` muss `("http", "127.0.0.1", instanz.port, b"")` sein (Z. 1796 bis 1802), ohne Bindung wird nichts gesendet. Ausgeführt (Testlauf, PROBE-A7): Passwort im Pfad, im Abfrageteil, im Kopf, im Rumpf abgelehnt, Kennung in Kopf und Rumpf abgelehnt, alle gesendeten Anfragen gingen an Loopback und Port 8082.
+
+Die zwei benannten Ausnahmen und der Kopf Host:
+
+- **Kennung im Pfad.** In `aufruf` eng: der Aufrufer darf die Kennung nicht selbst schreiben (Z. 1772 mit `konto_im_pfad=False`), nur der Platzhalter wird gefüllt (Z. 2712). Auf dem Draht weiter als der Satz der Selbstauskunft: dort gilt die Kennung jedes Kontos, im Pfad und im Abfrageteil, auch in abgeleiteter Form (Z. 1692 bis 1696, Z. 1813). Ausgeführt: Kennung des zweiten Kontos, Kennung im Abfrageteil und als Hex im Pfad werden gesendet. Ein Geheimnis kommt über diese Ausnahme nicht hinaus: sie gilt nur für Variablen, deren Name auf das Kontowort endet und kein Geheimniswort trägt.
+- **Messinhalt im Rumpf.** Eng. Das Merkmal steht am Eintrag (Z. 505, Z. 611), die Werte der Env-Datei hält das Modul ohne dieses Merkmal. Ausgeführt: meldet ein Aufrufer einen Env-Wert als Inhalt an, bleibt der Rumpf abgelehnt; Inhalt und ein Geheimnis im selben Rumpf abgelehnt; der Inhalt im Pfad abgelehnt.
+- **Kopf Host und Anmeldefelder.** Beide werden nach dem Namen übersprungen, ihr Inhalt wird nicht angesehen (Z. 1683 bis 1688, Z. 1737). Über `aufruf` ist das eng: ein Aufrufer darf keines der Felder nennen (ausgeführt). Mit einem Client des Rahmens an `aufruf` vorbei nicht: N23.
+
+Antwort auf die Frage: über die Ausnahmen gelangt im Ablauf von m-n1, m-n8 und scan kein Geheimnis und kein anderer Env-Wert in eine Anfrage, in ein Zugriffsprotokoll oder an einen fremden Host. An einen fremden Host gelangt auch außerhalb dieses Ablaufs nichts, das Ziel ist gebunden, es gibt keinen Proxy und keine Weiterleitung. In ein Zugriffsprotokoll der Instanz kann die Kennung eines Kontos gelangen (das ist gewollt) und, nur über N23, ein Wert im Kopf Host.
+
+**Ströme über Zeilengrenzen** (Z. 865, Z. 889 bis 898). Ausgeführt (PROBE-B7): Umbruch an Stelle 6, mit Einzug, in drei Stücken, an Stelle 11 und in der letzten Teilzeile: je eine Zeile zurückgehalten, die ersten zwölf Zeichen kommen nicht zusammen hinaus. Rest: N27.
+
+**Schema des Auftrags auf stdin** (Z. 1817 bis 1874, Aufruf Z. 1921 bis 1923). Ausgeführt (PROBE-C7): fremdes Feld, fehlendes Feld, Geheimnis in Konto, Pfad, Kopf oder Rumpf, Anmeldefeld oder Host im Kopf, anderes Ziel, kein Objekt, kein JSON: abgelehnt. Angenommen werden freier Text und die Kennung des zweiten Kontos im Feld des Kontos und jedes Geheimnis im Feld des Passworts. Das zweite ist die Anmeldung selbst, das erste ist kein Env-Wert.
+
+## 4. Frage 3: m-n8, sabre, nc32
+
+Was m-n8 tut (Z. 3149 bis 3245, gelesen und im Trockenlauf gesehen, PROBE-MN8):
+
+- **lädt:** die Env-Datei seiner Instanz (Z. 4052 bis 4053), danach die zwei Kontrollen des Laufs.
+- **startet:** RAM-Messung, `docker ps`, occ status und occ app:list im Nextcloud-Container, mit AppAPI zusätzlich die fünf Befehle zum ExApp-Image, je Anfrage Port und Netze des Proxys, und für sabre ein `php -r` im Nextcloud-Container, falls kein Kopf die Version nennt. Keine Eingabe an irgendeinen Kindprozess.
+- **sendet:** nur auf dem direkten Weg: die Capabilities unter jeder verlangten Anmeldung und ein PROPFIND auf die Wurzel des Kontos mit Platzhalter. Kein Produktionsweg.
+- **schreibt:** NC-VERSION, NOTES-VERSION je Anmeldung, NOTES-VERSION GLEICH, SABRE, mit `--erwartet-version` VERSION-KONTROLLE, und MESSUNG M-N8. Fremde Antworten erreichen eine Zeile nur in ihrer Form.
+
+Die Form `sabre-composer-lock` (Z. 2315 bis 2319, Z. 2407 bis 2410): acht Teile, sieben Literale und der eine Platz `nc`. Das PHP-Stück liest die Lock-Datei im Container und gibt nur die Version eines Pakets aus. Verwendet wird die Ausgabe nur in der Gestalt einer Versionsnummer (Z. 3143 bis 3146). Kein Teil stammt aus einer Env-Datei.
+
+nc32 (Z. 383 bis 392, Z. 251): die Tabelle ist ein Soll, gegen keine Instanz und keine Compose-Datei belegt. Die Bindung trägt für nc32 so wie für den direkten Weg von nc35: die Env-Datei muss die Adresse der Tabelle nennen (Z. 2464 bis 2468), Docker muss sagen, dass der Proxy der Tabelle seinen Port 80 genau auf Loopback und 8083 legt (Z. 2479 bis 2483) und genau im einen Netz hängt (Z. 2525 bis 2528), und jede Anfrage wird vor dem Senden noch einmal gegen Loopback und 8083 gehalten. Einen Produktionsweg hat nc32 nicht. Dass der Lader nur drei Namen verlangt, öffnet nichts: m-n1 und jede Anmeldung über AppAPI verlangen die drei Namen der ExApp selbst und enden sonst vor jedem Befehl (Testlauf).
+
+Wenn der Aufbau das Soll nicht trifft, ausgeführt über das ganze Kommando (PROBE-NC32):
+
+| Aufbau | Exit | Abbruch | gesendet |
+|---|---|---|---|
+| trifft das Soll | 0 | keiner | 2, beide an Loopback 8083 |
+| anderer Port | 2 | `instanz-nc32-port-weicht-ab` | 0 |
+| Port auf allen Schnittstellen | 2 | `instanz-nc32-port-weicht-ab` | 0 |
+| Standardnetz des Projekts | 2 | `instanz-nc32-proxy-netz-weicht-ab` | 0 |
+| zweites Netz am Proxy | 2 | `instanz-nc32-proxy-netz-weicht-ab` | 0 |
+| Container heißen anders | 2 | `container-netze-nicht-lesbar exit=1` | 0 |
+| Env-Datei nennt anderen Port | 2 | `nc-mcp-url-weicht-ab instanz=nc32` | 0 |
+
+Das ist die verlangte Richtung: Abbruch, nichts gesendet. Alles gegen Attrappen, nichts gegen Docker.
+
+## 5. Frage 4: die Ausnahmen des scans
+
+Regel im Rahmen: Z. 3588 bis 3603 (Ort, Form, Wertform), Z. 3610 bis 3633 (Summe, bloße Nennung), Z. 3673 bis 3738 (Liste lesen und prüfen), Z. 3789 bis 3809 (Zählung), Z. 3992 (grün nur ohne rote Liste).
+
+**Kann ein echter Wert hinter einer gelisteten Nennung durchrutschen?** Ein Wert der geladenen Env-Dateien nicht, aus drei Gründen: die Prüfsumme deckt die ganze Zeile, also ist eine Zeile mit einem Wert mehr eine andere Zeile; ein Wert unter einem Geheimnisnamen oder unbekannten Namen macht die Datei rot, was auch immer benannt ist (Z. 3801, von der Ausnahme unberührt); und ein Env-Wert hinter der ersten Nennung nimmt der Zeile die Ausnahme (Z. 3631). Ausgeführt (PROBE-S9C): ein eigenes Geheimnis irgendwo auf der gelisteten Zeile und ein eigenes Token hinter einem Wort bleiben rot.
+
+**Was "wertförmig" heißt und was knapp daneben liegt** (Z. 3601 bis 3603): der Name, dann Anführungszeichen oder Leerraum, ein Doppelpunkt oder Gleichheitszeichen, wieder Anführungszeichen oder Leerraum, dann mindestens acht Zeichen aus den Alphabeten von base64. Ausgeführt (PROBE-S9): acht Zeichen ja, sieben nein. Nicht wertförmig sind auch: ein Token nur durch ein Leerzeichen getrennt, hinter einem Wort wie Bearer, hinter einem Pfeil, in einer Klammer, hinter einem Komma, mit einem Punkt davor, prozentkodiert mit kurzem Anfang, vor dem Namen, und in der nächsten Zeile. Ein fremdes Token, also eines, das der scan nicht geladen hat, bleibt in diesen Stellungen auf einer gelisteten Zeile unbemerkt (PROBE-S9C: grün). Siehe N28. Für die elf Zeilen der Liste trifft das nicht zu: hinter dem Namen stehen dort höchstens sieben Zeichen Text oder nichts (eigene Zählung).
+
+**Verwaist, außerhalb, nicht gelistet:** alle drei rot, ausgeführt im Testlauf (neun Fälle einer roten Liste, dazu der ungelistete Treffer in derselben Datei, in einer anderen Datei des Ordners und außerhalb). Eine Liste mit einer Zeile anderer Form, einem doppelten Eintrag oder einem Wert ist ein Abbruch. Zwei Randfälle, beide ohne Folge heute: Kommentarzeilen der Liste werden nicht geprüft, und ein Eintrag deckt jede Zeile derselben Datei mit derselben Summe.
+
+**Kann die Faltung zwei verschiedene Zeilen auf dieselbe Summe bringen?** Ja, und nur diese: Zeilen, die sich allein in Art und Menge des Leerraums unterscheiden. Ausgeführt (PROBE-S9B): Einzug und Zeilenende, Tabulator, doppelte Leerzeichen, geschütztes Leerzeichen und der Zeilentrenner U+2028 geben dieselbe Summe. Ein Wort mehr, ein angehängter Wert, ein breitenloses Leerzeichen, entfernter Leerraum zwischen zwei Wörtern und eine andere Großschreibung geben eine andere. Ein Wert ist kein Leerraum, er lässt sich so nicht verstecken.
+
+**Passen die elf Einträge zu den elf Zeilen?** Ja. Selbst gezählt mit einem eigenen Skript, ohne den Rahmen und ohne den scan, Summe auf anderem Weg gebildet: 34 Dateien im Phasenordner, 11 Einträge, alle verschieden, 5 Dateien und 11 Zeilen mit der Nennung, ungelistet 0, verwaist 0, wertförmig 0, die Liste nennt den Namen selbst nicht. Die Zeilen: `43-RULES.md` 121 und 123, die Textkopie des Rahmens 198 und 2275, `raw/43-01-review-1.txt` 88, die Textkopie der Testdatei 214, 1521, 1522, 2542 und 2827, `raw/43-ablauf.txt` 221. Das stimmt mit Zeile 459 der Selbstauskunft überein. Nicht belegt bleibt, was nur der scan selbst sagen kann: ob auf einer der elf Zeilen ein echter Env-Wert steht.
+
+## 6. Frage 5: was strenger ist, als ein erster echter Lauf verträgt
+
+Keine dieser Stellen ist ein Leck. Jede endet vor dem Senden oder vor dem Start.
+
+- **Kopfzeilen des Clients.** Im Trockenlauf von m-n1 und m-n8 standen außer Anmeldefeldern und Host diese Zeilen auf dem Draht (PROBE-LAUF, PROBE-MN8): `accept-encoding: gzip, deflate`, `accept: application/json`, `connection: keep-alive`, `content-length: <zahl>`, `content-type: application/json`, `depth: 0`, `ocs-apirequest: true`, `user-agent: python-httpx/0.29.0`. Ein Env-Wert, gleich unter welchem Namen, der in einer dieser Zeilen vorkommt, beendet den Lauf an der ersten Anfrage. Das Bootstrap-Skript schreibt zwei kurze Kennungen, eine Versionsnummer der App, Adressen, Marker mit Zufallsteil und Zufallswerte; keiner davon steht in einer dieser Zeilen (gelesen aus dem Skript, nicht aus der Env-Datei). Die Versionsnummer des Clients im Kopf ist die eine Stelle, die sich mit einer Aktualisierung ändert.
+- **Pfade.** Auf dem Draht: die Notes-API, zwei OCS-Pfade, der DAV-Pfad des Kontos. Die App-Kennung steht in keinem davon. Der Pfad mit der App-Kennung kommt nur im Kommando `start` vor, das keine Env-Datei lädt.
+- **Fünf Sekunden.** Die Zeit läuft erst ab dem Ende der Zielprüfung, nach ihren Docker-Befehlen (Z. 2609). Bis zum Vergleich in Z. 1919 liegen nur Zeilen des Rahmens. Kein Abbruch zu erwarten.
+- **Container einer anderen Topologie im Netz.** Nach `compose.nc35.yml` tragen alle fünf Dienste das Präfix der Instanz, M-N1 lief mit denselben Mitgliedern.
+- **Register.** Jeder Name wird im selben Lauf genannt, bevor er Argument wird (Mitglieder vor Rufnamen, Image-Kennung vor Image-Abfrage, `docker ps` vor stop).
+- **Lader.** Die Leseregeln sind unverändert, die Datei, mit der M-N1 lief, liest er wieder. Neu sind die Literale der sabre-Form; ein Geheimnis in der Form des Bootstrap-Skripts steht in keinem.
+
+Schätzung: mit einer Env-Datei, wie das Bootstrap-Skript sie schreibt, enden m-n1 und m-n8 an keiner dieser Stellen. Ausgeführt mit erfundenen Werten dieser Form: m-n1 Exit 0, 12 Anfragen, 4 Eingaben in den Container, keine blockierte Zeile; m-n8 auf nc35 Exit 0. Gegen die echte Datei ist nichts davon gemessen. Tritt es doch ein, ist es die sichere Richtung.
+
+## 7. Neue Funde, alle HINWEIS
+
+**N23. Auf dem Draht werden der Kopf Host und der Inhalt der Anmeldefelder nicht angesehen.**
+- Z. 1737: `if name.lower() in _ANMELDEKOEPFE or name.lower() in _ZIELKOEPFE:` `continue`
+- Weg (PROBE-A7, ausgeführt): eine Anfrage, die ein Programm mit einem Client des Rahmens selbst baut, wird gesendet mit den ersten zwanzig Zeichen eines Geheimnisses im Kopf Host, mit einem Geheimnis in einem Anmeldefeld der AppAPI, mit dem Passwort in einem anderen und mit fremdem Text im Basic-Feld. Alle an Loopback und den Port der Instanz, an keinen anderen Host.
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden: dort sendet nur `aufruf`, das diese Felder selbst füllt und vom Aufrufer ablehnt.
+- Änderung: Host muss Loopback und Port der Instanz sein; ein Anmeldefeld darf nur tragen, was der Halt als Token oder als Wert der zugehörigen Variablen kennt.
+
+**N24. Die Quelltext-Kontrolle sieht fünf Umwege zu einem Kindprozess nicht.**
+- Nur geparst, nie ausgeführt (PROBE-N22): ein Import einer Startfunktion aus dem Betriebssystem-Modul, zwei Fassungen; dasselbe Modul unter anderem Namen mit einem Start über spawn; das Modul als Feld eines anderen importierten Moduls mit spawn und mit exec. Gesehen werden die Gegenproben über system und der direkte Zugriff.
+- Grund: die Liste der verbotenen Feldnamen kennt system, popen und startfile, nicht spawn und exec; die Regel für das Betriebssystem-Modul greift nur beim bloßen Namen (Testdatei Z. 6106 bis 6111); ein Import aus diesem Modul und ein Import unter anderem Namen sind nicht rot (Z. 6082 bis 6089).
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden: der Rahmen enthält nichts davon (Importe Z. 162 bis 189 gelesen, keine Fundstelle für spawn oder exec). Die Lücke betrifft, was ein künftiger Änderer einbaut.
+
+**N25. Die Ausnahme für die Kennung gilt auf dem Draht weiter, als "nur über einen Platzhalter" sagt.**
+- Z. 1692 bis 1696 und Z. 1813. Ausgeführt (PROBE-A7): Kennung des zweiten Kontos im Pfad, Kennung im Abfrageteil, Kennung als Hex im Pfad gehen durch. Im Auftrag nimmt das Feld des Kontos freien Text (PROBE-C7).
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden. Kein Geheimnis betroffen.
+
+**N26. Von einer abgelehnten Zeile ist nicht jedes Stück gehalten, von einer Datei, die kein Text ist, nichts.**
+- Z. 1144 bis 1146. Ausgeführt (PROBE-N20B): steht hinter einem kurzen Wert ein Kommentar, erkennt die Prüfung die ganze Zeile, das erste Wort allein nicht; ab zwölf Zeichen erkennt sie es. Bei einer Datei mit NUL-Byte ist der Halt leer und der Prozess gesperrt.
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden: der Prozess ist gesperrt, eine Umgebung gibt es nicht, niemand hält einen dieser Werte.
+
+**N27. Ein Wert, den ein Umbruch teilt, geht ganz durch einen Strom, wenn an der Fuge etwas anderes als Leerraum steht.**
+- Ausgeführt (PROBE-B7): mit einem Vorsatz an jeder Zeile und mit einem Trennstrich am Zeilenende wird nichts zurückgehalten. Die Selbstauskunft nennt als Grenze "bis zu 11 Zeichen vom Anfang", das gilt nur für Leerraum an der Fuge.
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden: kein Schreiber des Rahmens bricht einen Wert um.
+
+**N28. Die zweite Schicht der scan-Ausnahme ist ein grobes Netz.**
+- Z. 3601 bis 3603. Ein Token, das der scan nicht geladen hat, bleibt auf einer gelisteten Zeile unbemerkt, wenn es nicht unmittelbar hinter Doppelpunkt oder Gleichheitszeichen steht oder kürzer als acht Zeichen ist (PROBE-S9, PROBE-S9C).
+- Kein Weg im Ablauf von m-n1, m-n8 und scan gefunden: die elf gelisteten Zeilen tragen nichts dergleichen. Es zählt beim nächsten Eintrag.
+
+Dazu zwei Beobachtungen ohne Nummer, beide Sache von Abschnitt E und nicht der Sperre: `stop` hält für jede Instanz auch den ExApp-Container an (Z. 325 bis 327), und die Zählung fremder Container rechnet die Container aller drei Topologien als eigene (Z. 2016 bis 2019).
+
+## 8. Frage 6: Tests und Mutationen, eigener Lauf, eigene Proben
+
+Sicherheit des Testlaufs, vor dem Lauf am Code geprüft: die autouse-Fixture lenkt den Basisordner um (Testdatei Z. 562), setzt jetzt neun Zustände des Moduls zurück (Z. 566 bis 575), ersetzt den Transport von httpx und `subprocess.run` (Z. 576 bis 577). Der Phasenordner des scans hängt am selben Basisordner. Der Treiber der Kindprozesse lädt nur aus einem Ordner mit Markendatei (Z. 871 bis 873) und ersetzt `subprocess.run` durch einen Zähler (Z. 888). Kein Test fasst eine echte Env-Datei, das Netz oder Docker an.
+
+Befehl, im Ordner `C:/Users/Student/nextcloud-mcp-connector`, wörtlich wie zuletzt:
+
+`env -u MESSRAHMEN_PRUEFLING PYTHONDONTWRITEBYTECODE=1 timeout 900 uv run --no-sync pytest -p no:xdist -p no:cacheprovider -q "C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43/test_messrahmen.py"`
+
+Ergebnis: **572 passed, 1 warning in 54.32s, Exit-Code 0.** Ausgabe in `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review5/pytest-review5.txt`, Exit-Code getrennt in `pytest-review5.exit`, Zeiten in `pytest-review5.zeit`.
+
+Zeigen die neuen Kontrollen, was ihr Name sagt? Gelesen sind die zu N16, N17, N22, zu den Anfragen, zum scan und zu m-n8:
+
+- N16 und N17: ja, über die echte Sperre, mit meinen Wegen von damals und einer gestellten Uhr. Die Grenze des Registers hält eine eigene Kontrolle fest.
+- Anfragen: 30 Fälle über `aufruf` auf beiden Wegen und 16 über einen Client des Rahmens. Keiner prüft den Kopf Host oder ein Anmeldefeld mit einem Wert bei direkt benutztem Client (N23).
+- scan: benannte, verwaiste, ausgelagerte und ungelistete Zeilen, dreizehn Zeilenformen zur bloßen Nennung. Die Stellungen aus N28 sind nicht dabei.
+- m-n8: Trockenlauf auf nc35 und nc32 mit den Klauseln des Plans im Wortlaut, sieben Fälle zum Soll von nc32.
+- N22: 27 Umwege als geparste Stücke, meine vier darunter. Die fünf aus N24 nicht.
+
+Mutationen (`mutationen.py` und `mutationen-ergebnis.txt` gelesen, nicht wiederholt): Kopfzeile mit den zwei Prüfsummen dieses Stands, 319 Zeilen MUTATION, alle `wie-behauptet`, 1412 Zeilen ROT, Schlusszeile `ABDECKUNG tests=572 rot_gesehen=572 ohne_rot=0 mutationen=319 abweichungen=0 rahmen_unveraendert=ja`.
+
+- `n2-zustand-vor-n2` ist jetzt richtig: sie setzt die alte Sperre im Wortlaut ein (Z. 1808 bis 1828, verglichen mit dem Stand der zweiten Nachprüfung). Sechs Fälle rot mit `DID NOT RAISE`, einer für die Kennung als Argument, drei nur durch das alte Abbruchwort; der Kommentar sagt das jetzt selbst.
+- `n16-n21-zustand-vor-der-herkunft`, `n17-zustand-vor-n17`, `n19-zustand-vor-n19`, `n20-zustand-vor-n20`, `a7-c7-zustand-vor-der-pruefung-der-anfragen`, `c7-zustand-vor-c7`, `b7-zustand-vor-b7`, `s9-zustand-vor-der-ausnahmeliste`: jede nimmt genau die neue Stelle zurück. Rote Gründe sind das Durchlassen selbst (`DID NOT RAISE`, der Wert in der Ausgabe, der alte Ausgang von SystemExit, der nicht erkannte Wert). Bei den Anfragen sind fünf von 71 Fällen aus einem Folgefehler rot.
+
+Eigene Proben, alle mit demselben Befehl gestartet, dieselbe Umlenkung über die autouse-Fixture der Testdatei, nur erfundene Werte, im Ordner `C:/Users/Student/AppData/Local/Temp/claude/s/691280432846/scratchpad/p43-review5`:
+
+- `test_review5_proben.py`: **20 passed, Exit-Code 0**, Ergebniszeilen in `proben-ergebnis.txt`.
+- `test_review5_scan.py`: **3 passed, Exit-Code 0**, Ergebniszeilen in `proben-scan-ergebnis.txt`.
+- `zaehle_ausnahmen.py`: eigene Zählung im Phasenordner ohne den Rahmen, Exit-Code 0, Ergebnis in `ausnahmen-zaehlung.txt`.
+
+Die tragenden Zeilen, gekürzt:
+
+- `PROBE-N16 ohne_nennung=abgelehnt:unterprozess-befehl-in-keiner-form abgelehnt=7/7 nach_docker_ps=... abgelehnt=7/7 genannter_eigener=durchgelassen genannter_fremder=abgelehnt:... genannter_einer_anderen_instanz=abgelehnt:... antwort_anderer_form_traegt_nichts_ein=True eintrag_von_hand_in_die_menge_des_moduls=durchgelassen`
+- `PROBE-N17 weg1_alter_client_sendet_dann_aufruf=abgelehnt:exapp-eingabe-ohne-zielpruefung weg2_freigabe_steht_nach_unterbrechung=True aufruf_ohne_den_gegenstand=abgelehnt:... mit_gegenstand_nach_4s=durchgelassen zweiter_aufruf_mit_demselben=abgelehnt:... mit_gegenstand_nach_6s=abgelehnt:exapp-freigabe-abgelaufen nachgebauter_gegenstand=abgelehnt:...`
+- `PROBE-N19 blind=True ausgang=4 rohprotokoll_da=False zeilen=[]`
+- `PROBE-N20 laden=abbruch:env-zeile-16-wert-nicht-woertlich-lesbar wert_davor_gehalten=True zeile_mit_wert_zurueckgehalten=True halt_soll_blind_gesperrt=(26, 26, False, True) kindprozess=abgelehnt:unterprozess-gesperrt-env-datei-abgelehnt anfrage=abgelehnt:anfrage-gesperrt-env-datei-abgelehnt erneutes_laden=abbruch:env-laden-gesperrt-nach-abgelehnter-datei`
+- `PROBE-N20B kurz:...,ganze_zeile_erkannt=True,erstes_wort_allein_erkannt=False lang:...,erstes_wort_allein_erkannt=True datei_mit_nul:laden=abbruch:env-datei-mit-nul-byte instanz=nc35,gehalten=0,gesperrt=True,wert_erkannt=False`
+- `PROBE-N22 from_os_import_system=NICHT-gesehen from_os_import_spawnv=NICHT-gesehen import_os_unter_anderem_namen_spawnv=NICHT-gesehen os_eines_anderen_moduls_spawnv=NICHT-gesehen contextlib_os_execv=NICHT-gesehen gegenprobe_os_system=gesehen gegenprobe_logging_os_system=gesehen gegenprobe_os_spawnv=gesehen`
+- `PROBE-A7 host_mit_geheimnis=gesendet host_fremd_ohne_wert=gesendet anmeldefeld_aa_version_mit_geheimnis=gesendet anmeldefeld_ex_app_id_mit_passwort=gesendet authorization_mit_fremdem_text=gesendet kennung_im_pfad=gesendet kennung_des_zweiten_kontos_im_pfad=gesendet kennung_im_abfrageteil=gesendet kennung_als_hex_im_pfad=gesendet kennung_im_kopf=abgelehnt:anfrage-kopf-traegt-env-wert kennung_im_rumpf=abgelehnt:anfrage-rumpf-traegt-env-wert passwort_im_pfad=abgelehnt:anfrage-pfad-traegt-geheimnis passwort_doppelt_kodiert_im_pfad=gesendet host_mit_wert_auf_dem_draht=1 ziele=[('127.0.0.1', 8082)] env_wert_als_inhalt_angemeldet=abgelehnt:anfrage-rumpf-traegt-geheimnis inhalt_im_rumpf=gesendet inhalt_im_pfad=abgelehnt:... inhalt_und_geheimnis_im_rumpf=abgelehnt:... ueber_aufruf=aufruf-kopf-nennt-ein-anmeldefeld,aufruf-kopf-nennt-ein-anmeldefeld,anfrage-kopf-traegt-env-wert`
+- `PROBE-B7 umbruch_an_stelle_6:zurueckgehalten=1 ... drei_stuecke:zurueckgehalten=1 ... letzte_teilzeile:zurueckgehalten=1 mit_vorsatz_je_zeile:zurueckgehalten=0 mit_trennzeichen_am_zeilenende:zurueckgehalten=0 sauber:zurueckgehalten=0`
+- `PROBE-LAUF m-n1 exit=0 abbruch=False erwartung_erfuellt=True anfragen=12 eingaben_in_den_container=4 blockiert=True` (das letzte Feld heißt: die Zeile ERGEBNIS nennt null blockierte Zeilen)
+- `PROBE-MN8 nc35 exit=0 abbruch=False ... anfragen=[('GET', '/ocs/v2.php/cloud/capabilities?format=json'), ('PROPFIND', '/remote.php/dav/files/<KONTO>/')] eingaben=0`
+- `PROBE-S9C fremdes_token_nach_bearer:exit=0,...,benannt=1,ergebnis=gruen fremdes_token_nach_pfeil:exit=0,...,ergebnis=gruen fremdes_token_wertfoermig:exit=1,...,ergebnis=rot eigenes_geheimnis_irgendwo:exit=1,geheim=1,...,ergebnis=rot eigenes_token_nach_bearer:exit=1,geheim=1,...,ergebnis=rot`
+- `ZAEHLUNG dateien_im_phasenordner=34 eintraege=11 eintraege_verschieden=11 form_falsch=0 dateien_mit_nennung=5 zeilen_mit_nennung=11 ungelistet=0 verwaist=0 liste_nennt_den_namen=False`
+
+"durchgelassen" und "gesendet" heißen: an die Attrappe für `subprocess.run` oder für den Draht übergeben. Kein echter Prozess außer dem Interpreter des Testlaufs, kein Netz. Im Ordner p43 ist nichts entstanden oder geändert, das Verzeichnislisting mit vollen Zeitstempeln vor und nach den Läufen ist gleich.
+
+## 9. Selbstauskunft und Regelsätze
+
+Wo der Block NACHHAERTUNG-3 nicht stimmt oder mehr sagt, als der Code hält:
+
+1. Zeile 393, die Quelltext-Kontrolle sei ein Verbot, jede andere Erwähnung sei rot: fünf Umwege sieht sie nicht (N24, ausgeführt).
+2. Zeile 395, "eine Anfrage trägt einen Wert einer Env-Datei in ihren Anmeldefeldern und sonst nirgends" und "nur der Rahmen füllt sie, ein Aufrufer darf keines nennen": gilt über `aufruf`. Mit einem Client des Rahmens direkt gehen der Kopf Host und jedes Anmeldefeld mit beliebigem Inhalt hinaus (N23, ausgeführt). Zeile 446, sechstens, nennt nur den eigenen Client und den entfernten Haken, nicht den unveränderten Client des Rahmens.
+3. Zeile 387, von einer abgelehnten Zeile werde alles gehalten, was ein Wert oder ein Stück davon sein kann, und dasselbe gelte für eine Datei, die kein Text ist: ein kurzes erstes Wort wird nicht gehalten, und von einer solchen Datei nichts (N26, ausgeführt). Gesperrt ist der Prozess in beiden Fällen.
+4. Zeile 400, die Grenze der Ströme sei "bis zu 11 Zeichen vom Anfang eines Werts": steht an der Fuge etwas anderes als Leerraum, geht der ganze Wert in zwei Zeilen hinaus (N27, ausgeführt).
+5. Zeile 395, die Kennung im Pfad "nur über den Platzhalter": das gilt in `aufruf`. Der Halbsatz "auf dem Draht nach dem Namen der Variablen" sagt es richtig, aber nicht, dass dort jedes Konto, der Abfrageteil und abgeleitete Formen gelten (N25).
+
+Alles andere habe ich an den genannten Zeilen gefunden: Z. 1506, 1558, 1582, 1485, 2185, 1432, 1447, 1919, 2108, 4153, 743, 1126, 724, 1752, 1785, 1719, 889, 865, 1822, 3698, 3610, 3620, 3601, 3149, 3128, 390, dazu 31 Formen, 23 Aufrufstellen, 572 Tests, 319 Mutationen und die elf Zeilen der Liste. Die Zeilen ERSTER-LAUF (442) und FUER-43-02 (444) sind ehrlich und vollständiger, als ich es erwartet hatte.
+
+Die drei Regelsätze in der Fassung, die der Code deckt:
+
+**D-43-07 (d), zum Register (ersetzt in der Ergänzung den Satz über die Gestalt eines Platzinhalts):** "Ein Prozess ist an genau eine Instanz gebunden. An einem offenen Platz eines Befehls steht nur ein Name aus der Tabelle dieser Instanz, der Basisordner des Programms, oder ein Text, den Docker in diesem Lauf selbst genannt hat und den der Rahmen dabei in sein Register eingetragen hat: ein laufender Container oder ein Mitglied des Netzes der Instanz mit ihrem Präfix, oder die Image-Kennung des ExApp-Containers. Ins Register schreibt nur der Rahmen, an einer Stelle, hinter dem Start eines Kindprozesses. Was Docker antwortet, prüft der Rahmen nicht: wer Docker oder die Containernamen des Wirts beherrscht, bestimmt den Inhalt des Registers. Jeder Platzinhalt wird weiter gegen jeden Env-Wert geprüft, wörtlich, nach den ersten 12 Zeichen und in den bekannten Formen; einen umgeformten Wert erkennt die Sperre nicht."
+
+**D-43-07 (d), zu Anfragen:** "Eine Anfrage geht nur an Loopback und den Port der Instanz des Laufs, ohne Proxy und ohne Weiterleitung. Messprogramme senden nur über `aufruf`. Dort trägt eine Anfrage einen Env-Wert allein in den Anmeldefeldern, die der Rahmen füllt (der Basic-Kopf und die vier Felder einer AppAPI-Anfrage), und die Kennung des Kontos im Pfad, wo der Aufrufer einen Platzhalter schreibt; Pfad, Abfrageteil, eigene Kopfzeilen und Rumpf des Aufrufers werden vorher gegen jeden gehaltenen Wert geprüft. Vor dem Senden prüft jeder Client des Rahmens noch einmal Pfad, Abfrageteil, Rumpf und alle Kopfzeilen außer den Anmeldefeldern und dem Kopf Host. Dabei gelten zwei Ausnahmen: im Pfad und im Abfrageteil die Kennung eines Kontos, im Rumpf, was eine Messung als ihren eigenen Inhalt angemeldet hat; ein Env-Wert wird dadurch nie zu Inhalt. Nicht angesehen wird der Inhalt der Anmeldefelder und des Kopfes Host: wer an `aufruf` vorbei mit einem Client des Rahmens sendet, kann dort einen Wert an die Instanz schicken, an keinen anderen Host. Einen umgeformten Wert erkennt die Prüfung nicht. Ein Strom hält einen Wert zurück, den ein Umbruch teilt, wenn an der Fuge nur Leerraum steht. Der Auftrag an das Programm im Container hat ein festes Schema, ein Geheimnis steht darin nur im Feld des Passworts."
+
+**Abschnitt G, zum scan:** "Der scan ist rot bei jeder Zeile, die den Namen des AppAPI-Kopfes trägt, außer sie ist in `raw/43-scan-ausnahmen.txt` benannt: Datei im Phasenordner, SHA-256 der Zeile nach Faltung des Leerraums, Grund. Die Prüfsumme deckt die ganze Zeile; jede Änderung außer am Leerraum macht den Eintrag verwaist und den scan rot. Rot sind auch ein Eintrag für eine Datei außerhalb des Phasenordners und jede nicht benannte Nennung. Eine benannte Zeile verliert die Ausnahme, wenn hinter der ersten Nennung ein geladener Env-Wert steht, oder wenn unmittelbar hinter einer Nennung, nach Doppelpunkt oder Gleichheitszeichen, mindestens acht Zeichen aus dem Alphabet von base64 folgen. Das zweite ist ein grobes Netz und erkennt ein fremdes Token in anderer Stellung nicht; deshalb wird eine Zeile erst benannt, nachdem ein Mensch sie gelesen hat, und Einträge macht nur die Hauptsitzung nach Freigabe des Owners. Ein Wert unter einem Geheimnisnamen oder unbekannten Namen ist immer rot, mit oder ohne Eintrag."
+
+Keiner der drei Sätze nennt den Kopf wörtlich, die Liste braucht für sie keinen weiteren Eintrag.
+
+## 10. Nicht geprüft, und eigene Zugriffe
+
+Nicht geprüft:
+
+- Inhalt der Env-Dateien. Die Schätzung in Abschnitt 6 stützt sich auf das Bootstrap-Skript und auf erfundene Werte gleicher Form.
+- Verhalten gegen echtes Docker und eine echte Instanz, jede Ausgabeform von Docker, die Lock-Datei im Container, die Capabilities einer 32.
+- Der scan selbst mit der Liste gegen echte Env-Werte.
+- Der Mutationslauf selbst.
+- Welches Programm der Wirt hinter den Namen `docker`, `git` und `powershell` startet.
+- Was der Proxy der Instanz in sein Zugriffsprotokoll schreibt.
+- Von der Testdatei sind die Kontrollen zu N19, N20, N21, zu den Strömen, zum Auftrag und zur Kontrolle im Lauf nur über ihre Namen, die Selbstauskunft und den Testlauf beurteilt, nicht Zeile für Zeile gelesen.
+
+Gelesen: `messrahmen.py` Z. 230 bis 394, 488 bis 1030, 1073 bis 1280, 1330 bis 1352, 1425 bis 2135, 2185 bis 2218, 2254 bis 2262, 2296 bis 2760, 2886 bis 3030, 3099 bis 3250, 3317 bis 3366, 3569 bis 3830, 3934 bis 4179 und die Liste der Diff-Abschnitte; `test_messrahmen.py` Z. 527 bis 580, 863 bis 888, 3112 bis 3160, 4703 bis 5002, 5144 bis 5352, 5514 bis 5680, 5779 bis 5836, 5917 bis 6229; `mutationen.py` die Bausteine und die Mutationen mit dem alten Zustand; `mutationen-ergebnis.txt` Kopf, Ende, Zählung und die roten Gründe dieser Mutationen; `raw/43-ablauf.txt` Z. 293 bis 463; `raw/43-scan-ausnahmen.txt`; `43-RULES.md` Z. 15 und Abschnitt G; `43-02-PLAN.md` in Auszügen; aus `compose.exapp.yml` Containernamen und Netz. Keine git-Befehle.
+
+Geschrieben: diese Datei. Im Ordner `p43-review5` neben p43: `pytest-review5.txt`, `pytest-review5.exit`, `pytest-review5.zeit`, `test_review5_proben.py`, `proben-pytest.txt`, `proben-pytest.exit`, `proben-ergebnis.txt`, `test_review5_scan.py`, `proben-scan-pytest.txt`, `proben-scan-pytest.exit`, `proben-scan-ergebnis.txt`, `zaehle_ausnahmen.py`, `ausnahmen-zaehlung.txt`, zwei Verzeichnislistings. Nichts im Ordner p43, nichts committet.
+
+Die Grenzen sind ohne Abweichung eingehalten.
