@@ -81,9 +81,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL = "profile_fields_browse"
 #: Counted at the code, not copied from the unit test: the ``@mcp.tool`` decorators at module
-#: level of the twelve ``server/reg_*.py`` files. The four indented ones (``files_update`` and
-#: the three modifying task tools) hang on switches of their own, which the servers of this
-#: file never see.
+#: level of the twelve ``server/reg_*.py`` files. The five indented ones (``files_update``,
+#: ``files_move`` and the three modifying task tools) hang on switches of their own, which the
+#: servers of this file never see.
 DEFAULT_TOOL_COUNT = 28
 ENV_EXPECT = "NC_MCP_EXPECT_PROFILE_FIELDS"
 REQUIRED = {
@@ -98,6 +98,7 @@ LIST_SWITCHES = (
     config.ENV_PROFILE_FIELDS_READ,
     config.ENV_DISABLED_TOOLS,
     config.ENV_FILES_UPDATE,
+    config.ENV_FILES_MOVE,
     config.ENV_TASKS_UPDATE,
 )
 API = "/ocs/v2.php/apps/profile_fields/api/v1"

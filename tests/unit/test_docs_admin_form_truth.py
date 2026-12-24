@@ -44,6 +44,7 @@ NUMBER_WORDS = {
     "twelve": 12,
     "thirteen": 13,
     "fourteen": 14,
+    "fifteen": 15,
 }
 WORD_FOR = {value: word for word, value in NUMBER_WORDS.items()}
 
@@ -56,6 +57,7 @@ SWITCH_WORDING = {
     "files_update": "text files",
     "files_update_attachment": "attachment",
     "attachment_hosts": "extra hosts",
+    "files_move": "move files",
     "tasks_update": "tasks",
     "profile_fields_read": "Profile Fields",
     "forms": "create forms",

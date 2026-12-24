@@ -117,6 +117,11 @@ CREATE_TOOLS = {
     "forms_create",
 }
 
+# The two file tools that need the ETag of an earlier read, each behind a switch of its own.
+# A second identical call names a stale ETag or an old path and is refused, so neither is
+# idempotent (issues 9 and 52).
+CONDITIONAL_FILE_TOOLS: frozenset[str] = frozenset({"files_update", "files_move"})
+
 # The one write that is a no-op the second time (E5, FOLD-03): the folder is there after the
 # first call, a second call with the same path answers created false and changes nothing. It
 # is a set of its own and not a member of CREATE_TOOLS, because that set promises
@@ -882,7 +887,7 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
     assert annotations.open_world_hint is False, (
         f"{name} talks to one known Nextcloud, never to the open web"
     )
-    if name == "files_update":
+    if name in CONDITIONAL_FILE_TOOLS:
         assert annotations.read_only_hint is False
         assert annotations.destructive_hint is True
         assert annotations.idempotent_hint is False
@@ -952,7 +957,7 @@ def test_every_tool_of_the_switched_on_surface_carries_honest_annotations() -> N
     assert surface_findings(surface, EXPECTED_TOOLS) == []
     assert set(surface) == EXPECTED_TOOLS | OPTIONAL_TOOLS.keys()
     assert OPTIONAL_TOOLS.keys() >= MODIFY_TOOLS, "a modifying tool always hangs on a switch"
-    assert not MODIFY_TOOLS & (CREATE_TOOLS | IDEMPOTENT_CREATE_TOOLS | {"files_update"}), (
+    assert not MODIFY_TOOLS & (CREATE_TOOLS | IDEMPOTENT_CREATE_TOOLS | CONDITIONAL_FILE_TOOLS), (
         "a tool belongs to one class only"
     )
 
@@ -1344,7 +1349,7 @@ def _readme_levels(readme: Path) -> dict[str, str]:
 def _expected_level(name: str) -> str:
     return (
         "conditional-update"
-        if name == "files_update"
+        if name in CONDITIONAL_FILE_TOOLS
         else "modify"
         if name in MODIFY_TOOLS
         else "create-only"
@@ -1594,6 +1599,9 @@ FILES_UPDATE_ATTACHMENT_SENTENCE = (
     "known type as a ChatGPT attachment, PDF and images checked by their first bytes only), "
     "and only with a matching ETag."
 )
+FILES_MOVE_SENTENCE = (
+    " A file can be moved into an existing folder with files_move, and only with a matching ETag."
+)
 TASKS_UPDATE_SENTENCE = (
     " Existing tasks can be completed, changed or moved with tasks_complete, tasks_update "
     "and tasks_move, and only with the ETag from tasks_read."
@@ -1663,6 +1671,28 @@ def test_the_instruction_names_the_modifying_task_tools_only_with_their_switch_o
             assert name in instruction
 
 
+@pytest.mark.parametrize("others", ["off", "on"])
+def test_the_instruction_names_files_move_only_with_its_switch_on(others: str) -> None:
+    """Issue 52: with the switch on, "never moved" would be untrue and leaves the text."""
+    switches = {
+        "NC_MCP_FILES_UPDATE": others,
+        "NC_MCP_FILES_UPDATE_ATTACHMENT": others,
+        "NC_MCP_TASKS_UPDATE": others,
+    }
+    never = " Files are never deleted, moved, renamed or unconditionally overwritten."
+    assert never in BASE_INSTRUCTION
+    base = BASE_INSTRUCTION.replace(
+        never, " Files are never deleted, renamed or unconditionally overwritten."
+    )
+    update = FILES_UPDATE_ATTACHMENT_SENTENCE if others == "on" else ""
+    tasks = TASKS_UPDATE_SENTENCE if others == "on" else ""
+
+    assert _instructions({**switches, "NC_MCP_FILES_MOVE": "on"}) == (
+        base + update + FILES_MOVE_SENTENCE + tasks
+    )
+    assert "files_move" not in _instructions({**switches, "NC_MCP_FILES_MOVE": "off"})
+
+
 _WIRE_INSTRUCTIONS = """
 import asyncio, json
 from mcp import Client
@@ -1679,6 +1709,7 @@ print(json.dumps(asyncio.run(main())))
 _INSTRUCTION_SWITCHES = (
     "NC_MCP_FILES_UPDATE",
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_FILES_MOVE",
     "NC_MCP_TASKS_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",

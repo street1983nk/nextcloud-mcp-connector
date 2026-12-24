@@ -33,7 +33,7 @@ This connector answers a different shape of the same problem:
 
 | | Built in Nextcloud node | This connector over MCP |
 |---|---|---|
-| Coverage | Files, folders, users | 28 tools by default: files, search, ChatGPT search and fetch, calendar, contacts, notes, tasks, Deck, Tables, Talk, read-only mail, a bundled context tool; opt-in switches add file and task edits, Forms and Profile Fields (35 with all of them on) |
+| Coverage | Files, folders, users | 28 tools by default: files, search, ChatGPT search and fetch, calendar, contacts, notes, tasks, Deck, Tables, Talk, read-only mail, a bundled context tool; opt-in switches add file and task edits, file moves, Forms and Profile Fields (36 with all of them on) |
 | Identity | One credential per node, shared by every run | One OAuth connection per person, every request runs under that account |
 | Credential in n8n | Nextcloud user plus app password, stored in n8n | No password anywhere: the sign in happens on Nextcloud's own pages |
 | Ending access | Delete the credential in n8n | Revoke in Nextcloud, Settings, Security, Devices and sessions, or on this app's connections page. Takes effect on the next request |
@@ -257,8 +257,8 @@ connectors: the authorization lives in Nextcloud. End it in Nextcloud.
 
 **7. The number of tools is not held by this page.**
 `tests/contract/test_tool_surface.py` holds it, and `scripts/check_tool_budget.py` measures the
-tool list in the standard state and with every switch on. The 28 and 35 above were measured
-with that script on 2026-12-16 for 0.10.1. A guide that promises a number is a guide that goes
+tool list in the standard state and with every switch on. The 28 and 36 above were measured
+with that script on 2026-12-24. A guide that promises a number is a guide that goes
 stale.
 
 ## 7. Instant file events without a community node

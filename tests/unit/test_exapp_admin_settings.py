@@ -150,7 +150,8 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
     and sits last, because it is about this app watching itself and not about who reaches it.
     The Forms switch of issue 61 is the eleventh, and the attachment switch of pull request 54,
     right after ``files_update`` because it hangs on it, makes twelve. The list of exact
-    extra attachment hosts (issues 88 and 89) follows that switch and makes thirteen.
+    extra attachment hosts (issues 88 and 89) follows that switch and makes thirteen, and
+    ``files_move`` (issue 52) closes the file family as the fourteenth.
     """
     route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
 
@@ -168,6 +169,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "files_update",
         "files_update_attachment",
         "attachment_hosts",
+        "files_move",
         "tasks_update",
         "profile_fields_read",
         "forms",
@@ -184,6 +186,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "checkbox",
         "checkbox",
         "text",
+        "checkbox",
         "checkbox",
         "checkbox",
         "checkbox",
@@ -390,6 +393,25 @@ async def test_the_files_update_attachment_field_is_a_checkbox_that_ships_off() 
 
 @pytest.mark.anyio
 @respx.mock
+async def test_the_files_move_field_is_a_checkbox_that_ships_off() -> None:
+    """Issue 52: moving a file is its own opt-in, and the form names the limits of it."""
+    route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
+
+    await admin_settings.register_admin_form(env=ENV)
+
+    fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
+    switch = next(field for field in fields if field["id"] == "files_move")
+    assert switch["type"] == "checkbox"
+    assert switch["default"] is False
+    assert switch["title"] == strings.ADMIN_FIELD_FILES_MOVE_LABEL
+    assert switch["description"] == strings.ADMIN_FIELD_FILES_MOVE_DESCRIPTION
+    for limit in ("ETag", "never overwritten", "keeps its name", "disable and enable this app"):
+        assert limit in switch["description"]
+    assert "sensitive" not in json.dumps(switch).lower()
+
+
+@pytest.mark.anyio
+@respx.mock
 async def test_the_tasks_update_field_is_a_checkbox_that_ships_off() -> None:
     """D-33-01: the switch of the modifying task tools is opt-in and ships disabled."""
     route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
@@ -506,6 +528,7 @@ def _manifest_display_name(variable: str) -> str:
         ("NC_MCP_FILES_UPDATE", "ADMIN_FIELD_FILES_UPDATE_LABEL"),
         ("NC_MCP_FILES_UPDATE_ATTACHMENT", "ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_LABEL"),
         ("NC_MCP_ATTACHMENT_HOSTS", "ADMIN_FIELD_ATTACHMENT_HOSTS_LABEL"),
+        ("NC_MCP_FILES_MOVE", "ADMIN_FIELD_FILES_MOVE_LABEL"),
         ("NC_MCP_TASKS_UPDATE", "ADMIN_FIELD_TASKS_UPDATE_LABEL"),
         ("NC_MCP_PROFILE_FIELDS_READ", "ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL"),
         ("NC_MCP_FORMS", "ADMIN_FIELD_FORMS_LABEL"),
@@ -624,7 +647,7 @@ async def test_no_field_of_the_form_offers_a_level_of_recording() -> None:
     await admin_settings.register_admin_form(env=ENV)
 
     fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
-    assert len(fields) == 13, "every field of the form is walked, not a subset of it"
+    assert len(fields) == 14, "every field of the form is walked, not a subset of it"
     for field in fields:
         assert LEVEL_WORD.search(json.dumps(field).lower()) is None, (
             f"{field['id']} offers a level of recording this app cannot deliver"

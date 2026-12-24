@@ -254,7 +254,10 @@ protection incident.
   content, and it deliberately adds no second way out.
 - No tool deletes anything, tasks included, and none re-shares. Nothing moves except
   `tasks_move`, which relocates one task with its subtasks into another own or
-  writable shared list when `NC_MCP_TASKS_UPDATE` is on. Uploads remain create-only.
+  writable shared list when `NC_MCP_TASKS_UPDATE` is on, and `files_move`, which
+  relocates one file under its own name into an existing folder when
+  `NC_MCP_FILES_MOVE` is on, only with a matching ETag and never over an existing file.
+  Uploads remain create-only.
   When `NC_MCP_FILES_UPDATE` is enabled, `files_update` can replace an
   existing UTF-8 text file only with a matching ETag. With
   `NC_MCP_FILES_UPDATE_ATTACHMENT` on as well, it can also replace a file such as a
@@ -290,12 +293,12 @@ checkable: there is no code path in this app that sends, drafts, moves, flags or
 deletes a mail, and a contract test asserts it against the source of the two mail
 modules on every run. An operator who wants the direct messaging channel closed sets
 `NC_MCP_TALK_SEND` to off; one who needs every way out closed also reviews what the
-connected accounts share, because creating a file or conditionally replacing
-its content in a shared container remains a path outwards. Disabling
+connected accounts share, because creating a file, conditionally replacing
+its content or moving it into a shared container remains a path outwards. Disabling
 `NC_MCP_FILES_UPDATE` closes the replacement path (disabling only
 `NC_MCP_FILES_UPDATE_ATTACHMENT` closes the replacement of binary files and keeps
-the text edits) and disabling
-`NC_MCP_TASKS_UPDATE` closes every change to an existing task, but neither closes
+the text edits), disabling `NC_MCP_FILES_MOVE` closes the moving of files and disabling
+`NC_MCP_TASKS_UPDATE` closes every change to an existing task, but none of them closes
 the create-only path.
 
 ## Deletion and user control

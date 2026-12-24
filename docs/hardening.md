@@ -69,14 +69,15 @@ instead is bound the damage:
 
 - no tool deletes anything, tasks included, and none renames or changes
   shares or permissions; nothing moves except `tasks_move`, which relocates
-  one task with its subtasks; `files_upload` remains create-only, and so
+  one task with its subtasks, and `files_move`, which relocates one file into
+  an existing folder and never over an existing file; `files_upload` remains create-only, and so
   does `contacts_create`, which only adds new contacts and writes into an
   address book others can see only when the call names it,
 - every change to something existing sits behind a switch that ships off and
   needs the ETag read just before: `NC_MCP_FILES_UPDATE` for `files_update`
-  (existing UTF-8 text files), `NC_MCP_TASKS_UPDATE` for `tasks_complete`,
-  `tasks_update` and `tasks_move`. Leave both off unless the assistant needs
-  them; a contract test fails on any other destructive call. Nextcloud keeps the ETag of a file
+  (existing UTF-8 text files), `NC_MCP_FILES_MOVE` for `files_move`,
+  `NC_MCP_TASKS_UPDATE` for `tasks_complete`, `tasks_update` and `tasks_move`.
+  Leave them off unless the assistant needs them; a contract test fails on any other destructive call. Nextcloud keeps the ETag of a file
   when a second write lands in the same second, even one of another size,
   and nothing else it reports tells the two writes apart. `files_update`
   therefore refuses, on the text and the attachment path, while the file's

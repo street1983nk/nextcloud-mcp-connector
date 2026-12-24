@@ -50,6 +50,7 @@ ENV_TALK_SEND = "NC_MCP_TALK_SEND"
 ENV_FILES_ROOT = "NC_MCP_FILES_ROOT"
 ENV_FILES_UPDATE = "NC_MCP_FILES_UPDATE"
 ENV_FILES_UPDATE_ATTACHMENT = "NC_MCP_FILES_UPDATE_ATTACHMENT"
+ENV_FILES_MOVE = "NC_MCP_FILES_MOVE"
 ENV_ATTACHMENT_HOSTS = "NC_MCP_ATTACHMENT_HOSTS"
 ENV_TASKS_UPDATE = "NC_MCP_TASKS_UPDATE"
 ENV_PROFILE_FIELDS_READ = "NC_MCP_PROFILE_FIELDS_READ"
@@ -735,6 +736,29 @@ def files_update_enabled(env: Mapping[str, str] | None = None) -> bool:
     logger.warning(
         "%s is neither on nor off, so files_update stays disabled (understood are %s and %s).",
         ENV_FILES_UPDATE,
+        ", ".join(sorted(_TRUE_VALUES)),
+        ", ".join(sorted(_FALSE_VALUES)),
+    )
+    return False
+
+
+def files_move_enabled(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the files_move tool is available at all (issue 52).
+
+    The direction of :func:`files_update_enabled`, and independent of that switch: unset,
+    blank and unrecognised all keep the tool unregistered.
+    """
+    source = os.environ if env is None else env
+    value = (source.get(ENV_FILES_MOVE) or "").strip().lower()
+    if not value:
+        return False
+    if value in _TRUE_VALUES:
+        return True
+    if value in _FALSE_VALUES:
+        return False
+    logger.warning(
+        "%s is neither on nor off, so files_move stays disabled (understood are %s and %s).",
+        ENV_FILES_MOVE,
         ", ".join(sorted(_TRUE_VALUES)),
         ", ".join(sorted(_FALSE_VALUES)),
     )

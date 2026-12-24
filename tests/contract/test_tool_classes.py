@@ -26,14 +26,15 @@ TOTAL = 28
 # (tasks_update), 31 since plan 33-08 (tasks_move), all three behind NC_MCP_TASKS_UPDATE.
 # 32 since 0.9.0 (profile_fields_browse behind NC_MCP_PROFILE_FIELDS_READ). 34 since issue 61
 # (forms_browse and forms_create behind NC_MCP_FORMS). 35 since phase 36, because
-# contacts_create joins the default and therefore every switched state.
-TOTAL_SWITCHED_ON = 35
+# contacts_create joins the default and therefore every switched state. 36 since issue 52
+# (files_move behind NC_MCP_FILES_MOVE).
+TOTAL_SWITCHED_ON = 36
 
 # The optional tools that carry a class entry: tasks_complete since plan 33-06, tasks_update
 # since plan 33-07, tasks_move since plan 33-08, profile_fields_browse since 0.9.0 and the
 # two Forms tools since issue 61 (all UNAFFECTED). files_update stays unclassified as before
-# phase 33. Named as a literal, so a new entry has to pass this door on purpose like a
-# standard tool.
+# phase 33, and files_move beside it. Named as a literal, so a new entry has to pass this door
+# on purpose like a standard tool.
 CLASSIFIED_OPTIONAL = frozenset(
     {
         "tasks_complete",

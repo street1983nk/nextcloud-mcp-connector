@@ -12,6 +12,18 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- `files_move` verschiebt eine Datei unter demselben Namen in einen anderen, schon vorhandenen
+  Ordner, nur mit dem ETag aus einem früheren Lesen. Eine seitdem geänderte Datei, ein im
+  Zielordner schon vergebener Name und ein fehlender Ordner werden abgelehnt, und eine
+  vorhandene Datei wird nie überschrieben (Issue 52).
+- Der Schalter "Allow moving existing files" (`NC_MCP_FILES_MOVE`) ist ab Werk aus und
+  unabhängig von `NC_MCP_FILES_UPDATE`. Eine Änderung wirkt, nachdem die App aus- und wieder
+  eingeschaltet wurde. Ist er an, liefern `files_download` und `files_read_as_markdown` mit
+  dem ersten Teil auch das ETag der Datei, damit sich auch ein PDF oder eine Office-Datei
+  verschieben lässt.
+
 ### Behoben
 
 - Ein falsches oder widerrufenes App-Passwort wird wieder benannt. Die Tools fragen zuerst nach

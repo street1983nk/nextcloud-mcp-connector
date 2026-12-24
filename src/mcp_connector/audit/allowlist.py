@@ -69,6 +69,7 @@ PARAM_ALLOWLIST: Mapping[str, frozenset[str]] = {
     "files_create_folder": frozenset({"parents", "path"}),
     "files_download": frozenset({"chunk_bytes", "offset", "path"}),
     "files_list": frozenset({"cursor", "limit", "path"}),
+    "files_move": frozenset({"etag", "folder", "path"}),
     "files_read": frozenset({"offset", "path"}),
     "files_read_as_markdown": frozenset({"offset", "path"}),
     "files_search": frozenset({"cursor", "folder", "limit", "query"}),

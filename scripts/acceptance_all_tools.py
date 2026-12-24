@@ -82,6 +82,12 @@ current second, so each of these writes waits ``ETAG_SECONDS_APART`` after the o
 probe tests the stale-ETag guard, not that refusal, which plan 41-03 measures on its own. With the
 switch off it is named as not registered and is not called.
 
+With ``NC_MCP_FILES_MOVE=on`` ``files_move`` moves the Word file of this run into the folder it
+created, with the ETag ``files_read_as_markdown`` hands back while that switch is on. The old
+path has to be gone and the new one has to be there, and a second move with an ETag the file
+does not have has to be refused. A move keeps the ETag, so that second one is made up. With the
+switch off it is named as not registered and is not called.
+
 With ``NC_MCP_PROFILE_FIELDS_READ=on`` the server registers ``profile_fields_browse``, and the
 run calls it once with ``level=me``, the one read every account may make: its own values. The
 tool reads the OCS routes of the app Profile Fields (``profile_fields``), which the test
@@ -130,6 +136,7 @@ REQUIRED_ENV = ("NC_MCP_URL", "NC_MCP_USER", "NC_MCP_APP_PASSWORD")
 FORWARDED_SWITCHES = (
     "NC_MCP_FILES_UPDATE",
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_FILES_MOVE",
     "NC_MCP_TASKS_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",
@@ -137,6 +144,11 @@ FORWARDED_SWITCHES = (
 
 #: The one modifying file tool, registered only behind ``NC_MCP_FILES_UPDATE``.
 FILES_UPDATE = "files_update"
+
+#: The one tool that moves a file, registered only behind ``NC_MCP_FILES_MOVE`` (issue 52).
+FILES_MOVE = "files_move"
+#: Well formed and the ETag of no file: what a stale one looks like to the tool.
+FOREIGN_ETAG = f'"{"0" * 32}"'
 
 #: The modifying task tools, registered only behind ``NC_MCP_TASKS_UPDATE`` (TMOD-05).
 MODIFY_TASK_TOOLS = ("tasks_update", "tasks_complete", "tasks_move")
@@ -341,6 +353,7 @@ async def run(client: Client, report: Report) -> set[str]:
                 "FAIL",
                 f"the Markdown does not carry the marker: {converted.splitlines()[0]}",
             )
+        await _move_file(client, report, document_path, str(folder["path"]), registered=set(names))
     else:
         report.add(
             "files_read_as_markdown",
@@ -611,6 +624,52 @@ async def _update_file(
         report.add(
             FILES_UPDATE, "FAIL", f"after the refusal the file changed: {text_of(after)[:60]}"
         )
+
+
+async def _move_file(
+    client: Client, report: Report, path: str, folder: str, *, registered: set[str]
+) -> None:
+    """files_move into a folder of this run, then once more with an ETag the file never had.
+
+    After the first call the old path has to be gone and the new one has to be there; anything
+    but a refusal of the second call is a ``FAIL``. With ``NC_MCP_FILES_MOVE`` off the tool is
+    not registered and is named as such, not called.
+    """
+    if FILES_MOVE not in registered:
+        print(f"  {'-':<7} {FILES_MOVE:<22} not registered (switch off)", flush=True)
+        return
+    reader = "files_read_as_markdown"
+    # The same wait as in ``_update_file``: a file written in the current second is refused.
+    await asyncio.sleep(ETAG_SECONDS_APART)
+    before = await client.call_tool(reader, {"path": path})
+    etag = "" if before.is_error else str(loads(text_of(before)).get("etag") or "")
+    if not etag:
+        report.add(FILES_MOVE, "FAIL", f"{reader} handed back no etag to move the file with")
+        return
+    moved = loads(
+        await call(client, report, FILES_MOVE, {"path": path, "folder": folder, "etag": etag})
+    )
+    if not moved:
+        return
+    target = str(moved.get("path") or "")
+    old = await client.call_tool(reader, {"path": path})
+    new = await client.call_tool(reader, {"path": target})
+    if old.is_error and not new.is_error:
+        report.add(FILES_MOVE, "OK", "the old path is gone and the new one is there")
+    else:
+        report.add(
+            FILES_MOVE,
+            "FAIL",
+            f"after the move: old path gone={old.is_error}, new path there={not new.is_error}",
+        )
+    parent = path.rsplit("/", 1)[0] or "/"
+    stale = await client.call_tool(
+        FILES_MOVE, {"path": target, "folder": parent, "etag": FOREIGN_ETAG}
+    )
+    if stale.is_error:
+        report.add(FILES_MOVE, "OK", f"stale etag refused: {text_of(stale)}")
+    else:
+        report.add(FILES_MOVE, "FAIL", f"a stale etag was accepted: {text_of(stale)}")
 
 
 async def _tasks(client: Client, report: Report, marker: str, *, registered: set[str]) -> None:

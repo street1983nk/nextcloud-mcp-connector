@@ -26,9 +26,9 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
 ## Ce qu'il sait faire
 
 - 28 outils répartis sur dix familles d'applications : fichiers, agenda, tâches (Tasks),
-  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 32 lorsque
-  l'administrateur active les outils d'écriture optionnels (`files_update`, `tasks_complete`,
-  `tasks_update`, `tasks_move`)
+  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 33 lorsque
+  l'administrateur active les outils d'écriture optionnels (`files_update`, `files_move`,
+  `tasks_complete`, `tasks_update`, `tasks_move`)
 - OAuth 2.1 conforme à la spécification d'autorisation MCP : enregistrement dynamique des
   clients, PKCE S256, jetons liés à leur audience, rotation des jetons de rafraîchissement
   avec détection de réutilisation et révocation immédiate. Claude.ai et ChatGPT reçoivent une
@@ -86,8 +86,12 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   `occ app_api:app:config:set mcp_connector tasks_update --value on --update-only`, voir
   [docs/exapp-install.md](docs/exapp-install.md#write-switches). Un changement de
   l'interrupteur prend effet une fois l'application désactivée puis réactivée.
-- Aucun déplacement ni renommage de fichiers, de dossiers ou d'autres objets ; la seule
-  exception est `tasks_move` pour une seule tâche lorsque `NC_MCP_TASKS_UPDATE` est activé.
+- Aucun déplacement ni renommage de fichiers, de dossiers ou d'autres objets, à deux
+  exceptions près, désactivées par défaut : `tasks_move` pour une seule tâche lorsque
+  `NC_MCP_TASKS_UPDATE` est activé, et `files_move` pour un seul fichier lorsque
+  `NC_MCP_FILES_MOVE` (en anglais dans l'interface : « Allow moving existing files ») est
+  activé, uniquement avec l'ETag lu auparavant, uniquement vers un dossier existant, sous le
+  même nom et jamais par-dessus un fichier existant.
   Aucune modification de partage ni de permission ; les fichiers binaires passent par
   l'assemblage privé de blocs de Nextcloud et refusent tout de même une destination existante
 - Mail est strictement en lecture seule : aucun envoi, aucun brouillon, aucun déplacement,
@@ -104,16 +108,16 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   recherche comme Findling n'est pas installée
 
 C'est une contrainte de conception et non une promesse de bon comportement : un test de
-contrat lit les modules, autorise exactement les exceptions nommées (`files_update` et les
-trois outils de tâches, chacun uniquement avec un ETag, le MOVE de l'assemblage privé de blocs
-et un MOVE dans `move_todo`) et échoue à tout autre appel destructeur,
+contrat lit les modules, autorise exactement les exceptions nommées (`files_update`,
+`files_move` et les trois outils de tâches, chacun uniquement avec un ETag, le MOVE de
+l'assemblage privé de blocs et un MOVE dans `move_todo` et dans `move_file`) et échoue à tout autre appel destructeur,
 [tests/contract/test_no_destructive_calls.py](tests/contract/test_no_destructive_calls.py).
 
 ## Outils
 
 **read** signifie que l'outil ne fait que lire, **create-only** signifie qu'il peut créer de
 nouveaux objets mais ne modifie ni ne supprime jamais ceux qui existent, **conditional-update**
-signifie qu'il ne remplace un objet existant que si son ETag correspond encore, et **modify**
+signifie qu'il ne remplace ou ne déplace un objet existant que si son ETag correspond encore, et **modify**
 signifie qu'il modifie une tâche existante, uniquement avec l'ETag de `tasks_read` et
 seulement si l'admin l'active. Le tableau n'est pas
 maintenu à la main : un test de contrat lit le registre en cours d'exécution et échoue dès
@@ -129,6 +133,7 @@ qu'un nom ou un niveau diverge.
 | `files_upload` | create-only | Un nouveau fichier texte, un envoi binaire de toute taille en blocs Base64 ou un nouveau fichier à partir d'une pièce jointe ChatGPT ; un chemin existant est refusé, jamais écrasé |
 | `files_create_folder` | create-only | Un nouveau dossier, au besoin avec ses dossiers parents manquants (au plus 10 par appel) ; un dossier existant répond created false, rien n'est écrasé |
 | `files_update` | conditional-update | Remplace un fichier texte UTF-8 existant uniquement avec son ETag lu auparavant, et avec `NC_MCP_FILES_UPDATE_ATTACHMENT` aussi un fichier d'un type connu par une pièce jointe ChatGPT ; disponible seulement si l'admin active `NC_MCP_FILES_UPDATE` |
+| `files_move` | conditional-update | Déplace un fichier vers un autre dossier existant sous le même nom, uniquement avec son ETag lu auparavant ; un fichier modifié ou un nom déjà pris à cet endroit est refusé, jamais écrasé ; disponible seulement si l'admin active `NC_MCP_FILES_MOVE` |
 | `calendar_list_events` | read | Les événements d'une plage de temps explicite, avec un fuseau horaire explicite |
 | `calendar_create_event` | create-only | Un nouvel événement ; les événements existants ne sont jamais modifiés |
 | `tasks_search` | read | Par défaut les tâches ouvertes, des listes de tâches propres et partagées ; 25 par page |
@@ -273,8 +278,8 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
   - `context` : `prepare_context`
   - `deck` : `deck_browse`, `deck_create_card`
   - `files` : `files_search`, `files_list`, `files_read`, `files_download`,
-    `files_read_as_markdown`, `files_upload`, `files_create_folder` et `files_update`
-    (seulement si activé)
+    `files_read_as_markdown`, `files_upload`, `files_create_folder`, `files_update`
+    et `files_move` (seulement si activés)
   - `mail` : `mail_browse`
   - `notes` : `notes_search`, `notes_read`, `notes_create`
   - `search` : `unified_search`

@@ -228,6 +228,8 @@ def refusal_problem(tool: str, args: dict[str, Any], mode: str, text: str) -> st
         normal: tuple[str, ...] = (talk_tools._unknown_token(str(args.get("token") or "")).message,)
     elif tool in ("files_upload", "notes_create", "files_create_folder"):
         normal = PARENT_MISSING_FRAGMENTS
+    elif tool == "files_move":
+        normal = (dav.move_refused(dav.safe_path(str(args.get("path") or ""))).message,)
     else:
         return f"no refusal is defined for {tool}"
     choices = [normal] if mode == "normal" else [normal, (withhold.EXCLUSION_UNAVAILABLE,)]
@@ -388,6 +390,12 @@ class Harness:
         assert status == 207, f"no entry at {path}: {status}"
         assert fileid, f"no fileid for {path}"
         return fileid
+
+    def etag(self, path: str) -> str:
+        """The current ETag of one file below the home, read past the tools."""
+        etag = self.request("HEAD", self.dav_url(path)).headers.get("etag", "")
+        assert etag, f"no etag for {path}"
+        return etag
 
     def search_raw(self, scope: str, term: str, limit: int = 10) -> httpx.Response:
         """The SEARCH ``dav.search`` sends, with the body it builds, answered raw."""

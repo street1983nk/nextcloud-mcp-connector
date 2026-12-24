@@ -1195,6 +1195,9 @@ def deployed(
     # And the exact extra attachment hosts (issues 88 and 89).
     monkeypatch.setenv(config.ENV_ATTACHMENT_HOSTS, "")
     monkeypatch.delenv(config.ENV_ATTACHMENT_HOSTS)
+    # And the switch of files_move (issue 52).
+    monkeypatch.setenv(config.ENV_FILES_MOVE, "")
+    monkeypatch.delenv(config.ENV_FILES_MOVE)
 
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
@@ -1938,6 +1941,44 @@ def test_a_start_without_a_stored_attachment_switch_leaves_the_variable_alone(
     assert config.files_update_attachment_enabled() is False
 
 
+def test_a_stored_files_move_switch_wins_over_the_deploy_variable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """The direction that matters for safety: an unticked box disarms the tool even when the
+    deploy environment armed it (issue 52)."""
+    admin_config.values["files_move"] = "0"
+
+    start(monkeypatch, tmp_path, env={config.ENV_FILES_MOVE: "on"})
+
+    assert os.environ[config.ENV_FILES_MOVE] == config_values.SWITCH_OFF
+    assert config.files_move_enabled() is False
+
+
+def test_a_stored_files_move_switch_of_on_reaches_the_process_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
+) -> None:
+    """A store installation: no deploy variable, the box ticked in Nextcloud decides."""
+    admin_config.values["files_move"] = "1"
+
+    start(monkeypatch, tmp_path)
+
+    assert os.environ[config.ENV_FILES_MOVE] == config_values.SWITCH_ON
+    assert config.files_move_enabled() is True
+    # The other write switches are not touched by this one.
+    assert config.files_update_enabled() is False
+    assert config.tasks_update_enabled() is False
+
+
+def test_a_start_without_a_stored_files_move_switch_leaves_the_variable_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Nothing stored and nothing deployed: no variable appears, and the tool stays off."""
+    start(monkeypatch, tmp_path)
+
+    assert config.ENV_FILES_MOVE not in os.environ
+    assert config.files_move_enabled() is False
+
+
 def test_a_stored_tasks_update_switch_wins_over_the_deploy_variable(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, admin_config: AdminConfig
 ) -> None:
@@ -2070,6 +2111,7 @@ def test_the_entry_point_writes_exactly_the_named_keys_into_the_process_environm
         "os.environ[config.ENV_FILES_UPDATE] =",
         "os.environ[config.ENV_FILES_UPDATE_ATTACHMENT] =",
         "os.environ[config.ENV_ATTACHMENT_HOSTS] =",
+        "os.environ[config.ENV_FILES_MOVE] =",
         "os.environ[config.ENV_TASKS_UPDATE] =",
         "os.environ[config.ENV_PROFILE_FIELDS_READ] =",
         "os.environ[config.ENV_FORMS] =",
@@ -2090,6 +2132,7 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     export = source.index("os.environ[config.ENV_TALK_SEND]")
     files_update = source.index("os.environ[config.ENV_FILES_UPDATE]")
     attachment = source.index("os.environ[config.ENV_FILES_UPDATE_ATTACHMENT]")
+    files_move = source.index("os.environ[config.ENV_FILES_MOVE]")
     tasks_update = source.index("os.environ[config.ENV_TASKS_UPDATE]")
     profile_fields = source.index("os.environ[config.ENV_PROFILE_FIELDS_READ]")
     forms = source.index("os.environ[config.ENV_FORMS]")
@@ -2102,6 +2145,8 @@ def test_the_write_happens_before_the_application_is_built() -> None:
     # Before the first build, because that build is the first import of ``.server`` and
     # therefore the moment files_update registers or not (issue #31).
     assert resolved < files_update < built
+    # The same moment for files_move (issue 52).
+    assert resolved < files_move < built
     # The same moment for the modifying task tools (D-33-00d): ``reg_tasks`` reads the
     # switch when ``.server`` is imported by that first build.
     assert resolved < files_update < attachment < tasks_update < built

@@ -47,6 +47,8 @@ __all__ = [
     "ADMIN_FIELD_CIMD_LABEL",
     "ADMIN_FIELD_DCR_DESCRIPTION",
     "ADMIN_FIELD_DCR_LABEL",
+    "ADMIN_FIELD_FILES_MOVE_DESCRIPTION",
+    "ADMIN_FIELD_FILES_MOVE_LABEL",
     "ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_DESCRIPTION",
     "ADMIN_FIELD_FILES_UPDATE_ATTACHMENT_LABEL",
     "ADMIN_FIELD_FILES_UPDATE_DESCRIPTION",
@@ -694,13 +696,13 @@ ADMIN_SETTINGS_TITLE = "MCP Connector"
 ADMIN_SETTINGS_DESCRIPTION = (
     "Settings an installation from the app store needs. A field left empty keeps whatever the "
     "deploy environment of the container sets, and a value set here wins over it. Of the "
-    "thirteen fields, the first five are about connecting an assistant app. The switches "
+    "fourteen fields, the first five are about connecting an assistant app. The switches "
     "after them decide whether an assistant may send a Talk message through this app, whether "
     "this app keeps a record of tool calls, and whether assistants may edit existing text "
-    "files, replace an existing file with an attachment, change existing tasks, read Profile "
-    "Fields, and read and create forms; the text field after the attachment switch lists "
-    "extra hosts that ChatGPT attachments may also be downloaded from. Changes take effect "
-    "after you disable and enable this app again."
+    "files, replace an existing file with an attachment, move files, change existing tasks, "
+    "read Profile Fields, and read and create forms; the text field after the attachment "
+    "switch lists extra hosts that ChatGPT attachments may also be downloaded from. Changes "
+    "take effect after you disable and enable this app again."
 )
 
 #: Where the administration form of this app sits, named once so a move is one edit. The
@@ -840,6 +842,19 @@ ADMIN_FIELD_FILES_UPDATE_DESCRIPTION = (
     "file changed or was deleted in the meantime, the update is rejected and the client must "
     "read it again and decide what to do. Updates replace the whole file; they cannot create, "
     "delete, move or rename files. Creating files remains available through the upload tool. "
+    "A change takes effect after you disable and enable this app again."
+)
+
+ADMIN_FIELD_FILES_MOVE_LABEL = "Allow moving existing files"
+
+#: The form half of ``NC_MCP_FILES_MOVE`` (issue 52), an opt-in write capability of its own:
+#: it neither needs the switch above nor widens it.
+ADMIN_FIELD_FILES_MOVE_DESCRIPTION = (
+    "With this on, assistant apps can move one file at a time into another folder through "
+    "files_move, when they present the ETag they read before. The folder must exist and the "
+    "file keeps its name. If the file changed in the meantime or that name is already taken "
+    "there, nothing is moved; an existing file is never overwritten. An assistant can only "
+    "move what the signed-in user could move. "
     "A change takes effect after you disable and enable this app again."
 )
 
