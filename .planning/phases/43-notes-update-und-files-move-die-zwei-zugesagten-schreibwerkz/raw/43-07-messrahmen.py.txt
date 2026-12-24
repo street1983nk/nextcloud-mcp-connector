@@ -70,6 +70,17 @@ spelling and without a doubled key (N34); the control of the ways names the chec
 this file (N35). Not changed: the production way keeps its own list of headers (N36), and
 a measuring program calls ``kontrolle_wege`` itself (N37).
 
+Second rework after ``raw/43-07-review-2.txt`` (2026-12-24): a refused setting of a lock
+drops its entry only if this very call made it (N38); the place of the slow upload is
+taken after its thread is built and given back on any interruption before the start, and
+the cleanup runs each step on its own (N39); the check before sending asks the normal form
+of the path, lets a request to files_lock out only if ``aufruf`` announced exactly it, takes
+a share only in one of the four spellings, and reads a JSON body also with its escapes
+decoded (N40 and the note on escapes); the slow body sends only bytes whose keyed digest
+matches the one the check took (rest of N31); the control of the ways asks the guards of
+the rework too (N41). Still a limit: who writes private fields or the registers of this
+module in the same process can defeat any of these checks (N23, N35).
+
 
 How the env file reaches this program (D-43-07, third version, 43-RULES G): the program reads
 the env file of its instance itself. The path is no argument: a fixed table maps the instance
@@ -1874,7 +1885,7 @@ def pruefe_eigene_teile(methode: object, pfad: str, kopf: object, rumpf: object)
 _PFAD_KODIERUNG_VERBOTEN = re.compile(r"%(?:2e|2f|5c|00)", re.IGNORECASE)
 
 
-def pruefe_pfadform(pfad: str) -> None:
+def pruefe_pfadform(pfad: str, *, wort: str = "aufruf-pfad-nicht-normalisiert") -> None:
     """A path the client sends as it stands: no dot segment, no empty one, no hidden one.
 
     httpx removes the segments ``.`` and ``..`` from a path before it goes out, so a rule
@@ -1893,7 +1904,7 @@ def pruefe_pfadform(pfad: str) -> None:
         or any(segment in (".", "..") for segment in segmente)
         or any(not segment for segment in segmente[:-1])
     ):
-        raise Abbruch("aufruf-pfad-nicht-normalisiert")
+        raise Abbruch(wort)
 
 
 def pruefe_ziel_des_aufrufers(ziel: object, methode: object, weg: object) -> tuple[str, str]:
@@ -2042,6 +2053,9 @@ def pruefe_anfrage(anfrage: httpx.Request) -> None:
         texte: tuple[str, ...] = (geschwaerzt,)
     else:
         texte = (rumpf.decode("utf-8", errors="replace"),) if rumpf else ()
+        klartext = _json_klartext(rumpf) if rumpf else None
+        if klartext is not None:
+            texte = (*texte, klartext)
     kopf = {
         name: wert for name, wert in anfrage.headers.items() if name.lower() not in _RAHMENKOEPFE
     }
@@ -2060,10 +2074,16 @@ def pruefe_anfrage(anfrage: httpx.Request) -> None:
 def pruefe_apis_auf_dem_draht(methode: str, roh: str, rumpf: bytes, instanz: Instanz) -> None:
     """The rules of the share API and of the lock API, on the path as it goes out.
 
-    :func:`aufruf` asks the same of the path a caller wrote; here it is asked once more of
-    the path on the wire, which a client of the frame may have normalised, so a request
-    built past ``aufruf`` meets the same bounds (43-07-review-1, N29 and N30).
+    Asked of every request a client of this file sends, after the checks of its parts: the
+    path on the wire has the normal form of :func:`pruefe_pfadform`; a request to files_lock
+    goes out only if :func:`aufruf` announced exactly this one, so it is recorded and
+    released like every lock of the frame; a share is created only in the one shape and
+    in one of the four spellings a client of the frame writes, and removed only if this
+    process created it (43-07-review-1, N29 and N30; 43-07-review-2, N40). What this does not
+    bind: a request built past ``aufruf`` that carries a value in a form the check does not
+    know (N23).
     """
+    pruefe_pfadform(roh, wort="anfrage-pfad-nicht-normalisiert")
     klar = unquote(roh).lower()
     if methode in ("LOCK", "UNLOCK"):
         raise Abbruch("sperre-nur-ueber-die-ocs-sperr-api")
@@ -2076,12 +2096,17 @@ def pruefe_apis_auf_dem_draht(methode: str, roh: str, rumpf: bytes, instanz: Ins
             bekannt = any(e["datei_id"] == int(nummer) for e in _sperren_im_zustand(instanz))
         if not bekannt:
             raise Abbruch("sperre-nur-auf-vom-rahmen-gelesene-datei-ids")
+        if (methode, roh) not in _ANGEMELDET:
+            raise Abbruch("sperre-nur-ueber-aufruf")
     if "/apps/files_sharing/api/" in klar and methode != "GET":
         nummer = roh.removeprefix(FREIGABE_API + "/")
         anlage = False
         if methode == "POST" and roh == FREIGABE_API and rumpf:
             try:
-                anlage = _ist_freigabe_anlage(methode, roh, _json_ohne_doppel(rumpf))
+                daten = _json_ohne_doppel(rumpf)
+                anlage = _ist_freigabe_anlage(methode, roh, daten) and rumpf in _schreibweisen(
+                    daten
+                )
             except (UnicodeDecodeError, ValueError):
                 anlage = False
         eigene = (
@@ -3113,8 +3138,18 @@ def aufruf(
         kopfzeilen["Destination"] = basis + zielpfad.replace(
             KONTO_PLATZHALTER, quote(nutzer, safe="")
         )
+    sperre_neu = False
     if sperrziel is not None and sperrziel[0] == "setzen":
-        # Recorded before the request goes out (43-07-review-1, N29).
+        # Recorded before the request goes out (43-07-review-1, N29). Whether this call
+        # made the entry is noted first: a refused second setting of a lock that stands
+        # must not drop the entry of the first (43-07-review-2, N38).
+        sperre_neu = not any(
+            (s.rahmen.instanz.name, s.konto, s.datei_id) == (instanz.name, konto, sperrziel[1])
+            for s in _SPERREN
+        ) and not any(
+            (e["konto"], e["datei_id"]) == (konto, sperrziel[1])
+            for e in _sperren_im_zustand(instanz)
+        )
         _vermerke_sperre(instanz, konto, sperrziel[1], dazu=True)
         _melde_abschluss_an()
         if not any(
@@ -3152,26 +3187,15 @@ def aufruf(
         b"",
     ):
         raise Abbruch(f"anfrage-ziel-nicht-die-instanz instanz={instanz.name}")
-    with neuer_client(90.0 if langsam is not None else 60.0) as client:
-        if xml is not None:
-            antwort = client.request(
-                methode,
-                ziel,
-                headers={**kopfzeilen, "Content-Type": "application/xml; charset=utf-8"},
-                auth=anmeldung,
-                content=xml.encode("utf-8"),
-            )
-        elif langsam is not None:
-            anfrage = httpx.Request(
-                methode,
-                ziel,
-                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
-                stream=langsam,
-                extensions={"timeout": dict.fromkeys(("connect", "read", "write", "pool"), 90.0)},
-            )
-            antwort = client.send(anfrage, auth=anmeldung)
-        else:
-            antwort = client.request(methode, ziel, headers=kopfzeilen, auth=anmeldung, json=rumpf)
+    angemeldet = (methode, ziel.raw_path.decode("ascii", errors="replace"))
+    if sperrziel is not None:
+        # The check before sending lets a request to files_lock out only if aufruf
+        # announced exactly this one (43-07-review-2, N40).
+        _ANGEMELDET.add(angemeldet)
+    try:
+        antwort = _sende_direkt(methode, ziel, kopfzeilen, anmeldung, rumpf, xml, langsam)
+    finally:
+        _ANGEMELDET.discard(angemeldet)
     ergebnis = Antwort(
         status=antwort.status_code,
         basis="NC_MCP_URL",
@@ -3192,7 +3216,7 @@ def aufruf(
         _FREIGABEN.discard((instanz.name, pfad.removeprefix(FREIGABE_API + "/")))
     if sperrziel is not None:
         art, nummer = sperrziel
-        if (art == "setzen" and ergebnis.status != 200) or (
+        if (art == "setzen" and ergebnis.status != 200 and sperre_neu) or (
             art == "loesen" and ergebnis.status in (200, 412)
         ):
             _vergiss_sperre(instanz, konto, nummer)
@@ -3359,12 +3383,7 @@ def freigabe_rumpf_geschwaerzt(methode: str, roh_pfad: str, rumpf: bytes) -> str
         return None
     # The exception holds for the body as a client of the frame writes it, and for no other
     # spelling: then the text checked below is the text that goes out (43-07-review-1, N34).
-    schreibweisen = {
-        json.dumps(daten, ensure_ascii=ascii_, separators=trenner).encode("utf-8")
-        for ascii_ in (True, False)
-        for trenner in ((", ", ": "), (",", ":"))
-    }
-    if rumpf not in schreibweisen:
+    if rumpf not in _schreibweisen(daten):
         return None
     wert = cast("dict[str, object]", daten)["shareWith"]
     if not isinstance(wert, str) or not wert:
@@ -3390,6 +3409,68 @@ def _json_ohne_doppel(rumpf: bytes) -> Any:
         return dict(liste)
 
     return json.loads(rumpf.decode("utf-8"), object_pairs_hook=paare)
+
+
+#: Requests to files_lock that :func:`aufruf` is sending right now: method and path on
+#: the wire. Only these pass the check before sending (43-07-review-2, N40).
+_ANGEMELDET: set[tuple[str, str]] = set()
+
+
+def _sende_direkt(
+    methode: str,
+    ziel: httpx.URL,
+    kopfzeilen: dict[str, str],
+    anmeldung: tuple[str, str] | None,
+    rumpf: Any,
+    xml: str | None,
+    langsam: LangsamerRumpf | None,
+) -> httpx.Response:
+    """The one request of :func:`aufruf` on the direct way, with a client of this file."""
+    with neuer_client(90.0 if langsam is not None else 60.0) as client:
+        if xml is not None:
+            return client.request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Type": "application/xml; charset=utf-8"},
+                auth=anmeldung,
+                content=xml.encode("utf-8"),
+            )
+        if langsam is not None:
+            anfrage = httpx.Request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                stream=langsam,
+                extensions={"timeout": dict.fromkeys(("connect", "read", "write", "pool"), 90.0)},
+            )
+            return client.send(anfrage, auth=anmeldung)
+        return client.request(methode, ziel, headers=kopfzeilen, auth=anmeldung, json=rumpf)
+
+
+def _schreibweisen(daten: Any) -> set[bytes]:
+    """The four spellings in which a client of the frame writes a JSON body."""
+    return {
+        json.dumps(daten, ensure_ascii=ascii_, separators=trenner).encode("utf-8")
+        for ascii_ in (True, False)
+        for trenner in ((", ", ": "), (",", ":"))
+    }
+
+
+def _json_klartext(rumpf: bytes) -> str | None:
+    """A JSON body with every escape decoded and every pair kept, or ``None``.
+
+    The check of a body reads its bytes; a value written as ``\\u`` escapes stands in
+    them in no shape the check knows. This text holds every key and value decoded, the
+    pairs of a doubled key both, so the check reads it beside the bytes (43-07-review-2,
+    N40 and the note on escapes).
+    """
+    try:
+        daten = json.loads(
+            rumpf.decode("utf-8"), object_pairs_hook=lambda paare: [list(p) for p in paare]
+        )
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    return json.dumps(daten, ensure_ascii=False)
 
 
 def merke_freigabe(instanz: Instanz, antwort: Antwort) -> None:
@@ -3654,16 +3735,24 @@ class LangsamerRumpf(httpx.SyncByteStream):
         return len(self._daten)
 
     def zur_pruefung(self) -> bytes:
-        """The bytes the check reads; from now on these and only these go out."""
+        """The bytes the check reads; from now on these and only these go out.
+
+        A keyed digest of them is kept apart from the body, in a register of this module
+        (43-07-review-2, N31): bytes that are not the checked ones do not go out, also
+        when both fields of the body were swapped before the first piece.
+        """
         self._geprueft = self._daten
+        _GEPRUEFTE_RUEMPFE[self] = _rumpf_siegel(self._geprueft)
         return self._geprueft
 
     def __iter__(self) -> Any:
         # Sent is what the check read, and nothing else (43-07-review-1, N31): a body that
         # was never checked gives no byte, and one that changed since stops the upload.
         daten = self._geprueft
-        if daten is None:
+        if daten is None or self not in _GEPRUEFTE_RUEMPFE:
             raise Abbruch("upload-rumpf-ungeprueft")
+        if _rumpf_siegel(daten) != _GEPRUEFTE_RUEMPFE[self]:
+            raise Abbruch("upload-rumpf-nach-der-pruefung-geaendert")
         stueck = -(-len(daten) // _UPLOAD_SCHRITTE)
         for anfang in range(0, len(daten), stueck):
             if anfang:
@@ -3673,6 +3762,14 @@ class LangsamerRumpf(httpx.SyncByteStream):
             teil = daten[anfang : anfang + stueck]
             self.gesendet += len(teil)
             yield teil
+
+
+#: The keyed digest of the bytes the check read, per slow body (43-07-review-2, N31).
+_GEPRUEFTE_RUEMPFE: weakref.WeakKeyDictionary[LangsamerRumpf, str] = weakref.WeakKeyDictionary()
+
+
+def _rumpf_siegel(daten: bytes) -> str:
+    return hashlib.blake2b(daten, key=_SIEGEL_SCHLUESSEL, digest_size=32).hexdigest()
 
 
 @dataclasses.dataclass(eq=False)
@@ -3696,7 +3793,8 @@ class Upload:
 
     def warte(self) -> int | None:
         """Wait for the upload, at most its bound and the time limit of its client."""
-        self.faden.join(self.dauer_s + 60.0)
+        if self.faden.ident is not None:
+            self.faden.join(self.dauer_s + 60.0)
         global _UPLOAD
         if not self.faden.is_alive() and _UPLOAD is self:
             _UPLOAD = None
@@ -3757,11 +3855,6 @@ def transaktionale_sperre(
     inhalt = secrets.token_hex(groesse // 2)
     rumpf = LangsamerRumpf(inhalt.encode("ascii"), dauer_s)
     upload = Upload(rahmen, auth, konto, groesse, float(dauer_s), rumpf)
-    with _UPLOAD_SPERRE:
-        if _UPLOAD is not None:
-            raise Abbruch("transaktionale-sperre-laeuft-schon")
-        _UPLOAD = upload
-    rahmen.geheimnisse.merke(f"UPLOAD-INHALT-{secrets.token_hex(4)}", inhalt, inhalt=True)
 
     def sende() -> None:
         upload.beginn = time.monotonic()
@@ -3785,13 +3878,27 @@ def transaktionale_sperre(
         finally:
             upload.ende = time.monotonic()
 
+    # The thread is built before the place is taken, and until it runs, any interruption
+    # gives the place back: no upload stands that never started (43-07-review-2, N39).
     upload.faden = threading.Thread(target=sende, name="p43-upload", daemon=True)
-    _melde_abschluss_an()
-    rahmen.protokoll.zeile(
-        f"SPERRE-TRANSAKTIONAL start nc={rahmen.instanz.name.removeprefix('nc')} auth={auth} "
-        f"konto={konto} groesse={groesse} dauer_s={float(dauer_s):.2f} schritte={_UPLOAD_SCHRITTE}"
-    )
-    upload.faden.start()
+    with _UPLOAD_SPERRE:
+        if _UPLOAD is not None:
+            raise Abbruch("transaktionale-sperre-laeuft-schon")
+        _UPLOAD = upload
+    try:
+        rahmen.geheimnisse.merke(f"UPLOAD-INHALT-{secrets.token_hex(4)}", inhalt, inhalt=True)
+        _melde_abschluss_an()
+        rahmen.protokoll.zeile(
+            f"SPERRE-TRANSAKTIONAL start nc={rahmen.instanz.name.removeprefix('nc')} "
+            f"auth={auth} konto={konto} groesse={groesse} dauer_s={float(dauer_s):.2f} "
+            f"schritte={_UPLOAD_SCHRITTE}"
+        )
+        upload.faden.start()
+    except BaseException:
+        with _UPLOAD_SPERRE:
+            if _UPLOAD is upload and upload.faden.ident is None:
+                _UPLOAD = None
+        raise
     return upload
 
 
@@ -3814,11 +3921,19 @@ def kontingent_lesen(instanz: Instanz) -> str:
         "files",
         "default_quota",
     )
+    return lies_kontingent_antwort(code, aus, fehler)
+
+
+def lies_kontingent_antwort(code: int, aus: str, fehler: str) -> str:
+    """What one answer of ``occ config:app:get files default_quota`` says, read strictly.
+
+    "Not set" is one answer only: exit 1, nothing on stdout and nothing on stderr. A docker
+    exec that did not reach the container, a warning, two lines or an empty answer with
+    exit 0 is no reading at all (43-07-review-1, N33). The error text is looked at for
+    whether it is empty and goes nowhere.
+    """
     fehler = fehler.strip()
     zeilen = [zeile.strip() for zeile in aus.splitlines() if zeile.strip()]
-    # "Not set" is one answer only: exit 1, nothing on stdout and nothing on stderr. A
-    # docker exec that did not reach the container, a warning, two lines or an empty
-    # answer with exit 0 is no reading at all (43-07-review-1, N33).
     if code == 1 and not zeilen and not fehler:
         return NICHT_GESETZT
     if (
@@ -3951,8 +4066,17 @@ def raeume_auf() -> bool:
     try:
         laufend = _UPLOAD
         if laufend is not None:
-            laufend.warte()
-            gut = not laufend.faden.is_alive() and gut
+            # A step of its own like the others (43-07-review-2, N39): whatever ends the
+            # wait for the upload, the locks and the quota below are still undone.
+            try:
+                laufend.warte()
+                gut = not laufend.faden.is_alive() and gut
+            except Exception:
+                gut = False
+                with contextlib.suppress(Exception):
+                    _schreibe_zeile(
+                        laufend.rahmen, "SPERRE-TRANSAKTIONAL ende grund=aufraeumen-gescheitert"
+                    )
         for gesetzt in list(_SPERREN):
             try:
                 gut = entsperre(gesetzt, auth="basic") and gut
@@ -4031,9 +4155,24 @@ def kontrolle_wege(rahmen: Rahmen) -> bool:
         sperrpfad = _sagt(lambda: pruefe_p43_pfad("/Documents/p43-x"), "pfad-ohne-praefix-p43")
         kontingent = not platz_passt("kontingent", "1 GB") and platz_passt("kontingent", "1MB")
         behalten = type(_BEHALTEN) is tuple and behaltene_koepfe_aus_quelltext() == _BEHALTEN
+        # The guards of the rework, asked the same way (43-07-review-2, N41): a file id the
+        # frame never read, a dot segment, and an answer of occ with text on stderr.
+        fremde_id = 10**18 + secrets.randbelow(10**17)
+        sperr_id = _sagt(
+            lambda: pruefe_sperre_des_aufrufers(
+                "PUT", f"{SPERR_API}{fremde_id}", 1, "direkt", instanz
+            ),
+            "sperre-nur-auf-vom-rahmen-gelesene-datei-ids",
+        )
+        punkt = _sagt(lambda: pruefe_pfadform("/p43-probe/./x"), "aufruf-pfad-nicht-normalisiert")
+        fehlerstrom = (
+            _sagt(lambda: lies_kontingent_antwort(1, "", "p43-probe"), "kontingent-unlesbar exit=1")
+            and lies_kontingent_antwort(1, "", "") == NICHT_GESETZT
+        )
     finally:
         rahmen.geheimnisse.vergiss("GEPFLANZT-WEGE")
     gut = destination and selbst and konto2 and sperrpfad and kontingent and behalten
+    gut = gut and sperr_id and punkt and fehlerstrom
     try:
         fassung = hashlib.sha256(_QUELLDATEI.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     except OSError:
@@ -4046,6 +4185,9 @@ def kontrolle_wege(rahmen: Rahmen) -> bool:
         f"sperre_fremder_pfad={'abgelehnt' if sperrpfad else 'versagt'} "
         f"kontingent_muster={'eng' if kontingent else 'versagt'} "
         f"behaltene_koepfe={'wie-quelltext' if behalten else 'versagt'} "
+        f"sperre_fremde_datei_id={'abgelehnt' if sperr_id else 'versagt'} "
+        f"pfad_punktsegment={'abgelehnt' if punkt else 'versagt'} "
+        f"kontingent_fehlerstrom={'abgelehnt' if fehlerstrom else 'versagt'} "
         f"kontrolle={'erkannt' if gut else 'versagt'} (nichts gesendet, gepflanzter Wert)"
     )
     return gut

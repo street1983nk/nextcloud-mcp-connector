@@ -1325,7 +1325,7 @@ def test_h3_jeder_http_client_entsteht_an_einer_stelle() -> None:
     # plan 43-07, which goes to the client built in ``neuer_client`` like every request.
     assert funktionen_mit(
         lambda knoten: isinstance(knoten, ast.Call) and ast.unparse(knoten.func) == "httpx.Request"
-    ) == {"kontrolle_geheimnis", "kontrolle_wege", "aufruf"}
+    ) == {"kontrolle_geheimnis", "kontrolle_wege", "_sende_direkt"}
     assert funktionen_mit(ist_httpx_aufruf) == {"neuer_client"}
     aufrufe = [knoten for knoten in ast.walk(BAUM) if ist_httpx_aufruf(knoten)]
     assert len(aufrufe) == 1
@@ -1799,25 +1799,30 @@ def test_bestand_kindprozess_bekommt_die_umgebung_von_vor_dem_laden(welt: Welt) 
         if ast.unparse(ziel.elts[2]) != "_":
             gelesen.append(ast.unparse(ziel.elts[2]))
     # One exception since 43-07-review-1 (N33): kontingent_lesen keeps the error stream of its
-    # occ call and looks at it for one thing only, whether it is empty.
+    # occ call and hands it to lies_kontingent_antwort, which looks at it for one thing only,
+    # whether it is empty (43-07-review-2, N41, made the reading a function of its own).
     assert gelesen == ["fehler"]
-    funktion = next(
-        k for k in BAUM.body if isinstance(k, ast.FunctionDef) and k.name == "kontingent_lesen"
-    )
-    eltern = {
-        kind: knoten for knoten in ast.walk(funktion) for kind in ast.iter_child_nodes(knoten)
-    }
-    for knoten in ast.walk(funktion):
-        if (
-            isinstance(knoten, ast.Name)
-            and knoten.id == "fehler"
-            and isinstance(knoten.ctx, ast.Load)
-        ):
-            oben = eltern[knoten]
-            erlaubt = (isinstance(oben, ast.UnaryOp) and isinstance(oben.op, ast.Not)) or (
-                isinstance(oben, ast.Attribute) and oben.attr == "strip"
-            )
-            assert erlaubt, ast.unparse(oben)
+    for name, weiter in (("kontingent_lesen", True), ("lies_kontingent_antwort", False)):
+        funktion = next(k for k in BAUM.body if isinstance(k, ast.FunctionDef) and k.name == name)
+        eltern = {
+            kind: knoten for knoten in ast.walk(funktion) for kind in ast.iter_child_nodes(knoten)
+        }
+        for knoten in ast.walk(funktion):
+            if (
+                isinstance(knoten, ast.Name)
+                and knoten.id == "fehler"
+                and isinstance(knoten.ctx, ast.Load)
+            ):
+                oben = eltern[knoten]
+                erlaubt = (isinstance(oben, ast.UnaryOp) and isinstance(oben.op, ast.Not)) or (
+                    isinstance(oben, ast.Attribute) and oben.attr == "strip"
+                )
+                if weiter:
+                    erlaubt = erlaubt or (
+                        isinstance(oben, ast.Call)
+                        and ast.unparse(oben.func) == "lies_kontingent_antwort"
+                    )
+                assert erlaubt, ast.unparse(oben)
 
 
 # --- M2: every derived shape is registered right after loading ----------------------------------
@@ -7957,8 +7962,8 @@ def test_w1_kontrolle_der_wege_im_lauf(welt: Welt) -> None:
         " destination_fremder_wert=abgelehnt "
         "destination_selbst_gesetzt=abgelehnt konto2_ausserhalb_sharewith=abgelehnt "
         "sperre_fremder_pfad=abgelehnt kontingent_muster=eng behaltene_koepfe=wie-quelltext "
-        "kontrolle=erkannt"
     ) in roh
+    assert " kontrolle=erkannt (nichts gesendet" in roh
     assert "GEPFLANZT-WEGE" not in m._ENV_GEHEIMNISSE.namen()
     assert not rahmen.geheimnisse.hat("GEPFLANZT-WEGE")
 
@@ -7971,7 +7976,9 @@ def test_w2_kontrolle_der_wege_versagt_wenn_eine_sperre_fehlt(
     monkeypatch.setattr(m, "_BEHALTEN", (*m._BEHALTEN, "set-cookie"))
     assert not m.kontrolle_wege(rahmen)
     rahmen.protokoll.abschliessen()
-    assert "behaltene_koepfe=versagt kontrolle=versagt" in welt.roh.read_bytes().decode("utf-8")
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert "behaltene_koepfe=versagt " in roh
+    assert " kontrolle=versagt (nichts gesendet" in roh
 
 
 # --- plan 43-07, rework after raw/43-07-review-1.txt: N29 to N37 --------------------------------
@@ -8429,3 +8436,346 @@ def test_r35_die_kontrolle_der_wege_nennt_die_pruefsumme_ihrer_fassung(welt: Wel
     assert len(zeilen) == 1
     assert f"fassung_sha256={summe}" in zeilen[0]
     assert "kontrolle=erkannt" in zeilen[0]
+
+
+# --- plan 43-07, second rework after raw/43-07-review-2.txt: N38 to N41 --------------------------
+
+
+@pytest.mark.parametrize("status", [423, 401, 500])
+def test_q38_abgelehntes_zweites_setzen_laesst_die_stehende_sperre_eingetragen(
+    welt: Welt, status: int
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 200
+    antworter.sperr_status = status
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == status
+    assert antworter.gesperrt == {nummer}
+    # The entry of the first, standing lock is not this call's to drop.
+    assert zustand(welt, "sperren") == [{"datei_id": nummer, "konto": 1}]
+    assert [(s.konto, s.datei_id) for s in m._SPERREN] == [(1, nummer)]
+    assert m.raeume_auf()
+    assert antworter.gesperrt == set()
+    assert zustand(welt, "sperren") is None
+
+
+@pytest.mark.parametrize("status", [423, 401, 500])
+def test_q38_der_naechste_start_loest_die_stehende_sperre_nach_abgelehntem_zweitem_setzen(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 200
+    antworter.sperr_status = status
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == status
+    # The process ends hard: its register is gone, the state file stays.
+    monkeypatch.setattr(m, "_SPERREN", [])
+    welt.rahmen()
+    assert antworter.gesperrt == set()
+    assert zustand(welt, "sperren") is None
+
+
+def test_q38_eintrag_nur_in_der_zustandsdatei_bleibt_nach_abgelehntem_setzen(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also when only the state file holds the lock, the refused call did not make it."""
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 200
+    monkeypatch.setattr(m, "_SPERREN", [])
+    antworter.sperr_status = 423
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 423
+    assert zustand(welt, "sperren") == [{"datei_id": nummer, "konto": 1}]
+
+
+def test_q38_erstes_abgelehntes_setzen_hinterlaesst_nichts(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    antworter.sperr_status = 423
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 423
+    assert m._SPERREN == []
+    assert zustand(welt, "sperren") is None
+
+
+def test_q38_zweimal_sperre_ueber_den_helfer_haelt_die_erste(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    erste = m.sperre(rahmen, "basic", P43_DATEI)
+    assert erste is not None
+    antworter.sperr_status = 423
+    assert m.sperre(rahmen, "basic", P43_DATEI) is None
+    assert [erste] == m._SPERREN
+    assert zustand(welt, "sperren") == [{"datei_id": antworter.datei_id, "konto": 1}]
+
+
+# --- N39: an interrupted upload leaves no place behind, and the cleanup runs every step ---------
+
+
+@pytest.mark.parametrize("stelle", ["merke", "zeile"])
+def test_q39_unterbrochener_upload_gibt_den_platz_frei_und_das_aufraeumen_laeuft(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, stelle: str
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    assert m.sperre(rahmen, "basic", P43_DATEI) is not None
+    assert m.kontingent_setzen(rahmen, "1MB")
+    if stelle == "merke":
+        echt_merke = rahmen.geheimnisse.merke
+
+        def merke(name: str, wert: str, **mehr: Any) -> str:
+            if name.startswith("UPLOAD-INHALT-"):
+                raise KeyboardInterrupt
+            return echt_merke(name, wert, **mehr)
+
+        monkeypatch.setattr(rahmen.geheimnisse, "merke", merke)
+    else:
+        echt_zeile = rahmen.protokoll.zeile
+
+        def zeile(text: str, **mehr: Any) -> bool:
+            if text.startswith("SPERRE-TRANSAKTIONAL start"):
+                raise KeyboardInterrupt
+            return echt_zeile(text, **mehr)
+
+        monkeypatch.setattr(rahmen.protokoll, "zeile", zeile)
+    with pytest.raises(KeyboardInterrupt):
+        m.transaktionale_sperre(rahmen, "basic", P43_DATEI, groesse=64, dauer_s=0.1)
+    assert m._UPLOAD is None
+    assert m.raeume_auf()
+    assert antworter.gesperrt == set()
+    assert welt.prozesse.kontingent is None
+    assert zustand(welt, "sperren") is None
+    assert zustand(welt, "kontingent") is None
+
+
+def test_q39_ein_nie_gestarteter_upload_wartet_nicht_und_meldet_sich(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    upload = m.Upload(rahmen, "basic", 1, 64, 0.01, m.LangsamerRumpf(b"0" * 64, 0.01))
+    upload.faden = threading.Thread(target=lambda: None)
+    assert upload.warte() is None
+    rahmen.protokoll.abschliessen()
+    assert "SPERRE-TRANSAKTIONAL ende status=keiner" in welt.roh.read_bytes().decode()
+
+
+def test_q39_ein_fehler_im_upload_schritt_ueberspringt_die_anderen_schritte_nicht(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    assert m.sperre(rahmen, "basic", P43_DATEI) is not None
+    assert m.kontingent_setzen(rahmen, "1MB")
+
+    class Kaputt:
+        rahmen: Any = None
+
+        def warte(self) -> None:
+            raise RuntimeError("p43")
+
+    kaputt = Kaputt()
+    kaputt.rahmen = rahmen
+    monkeypatch.setattr(m, "_UPLOAD", kaputt)
+    assert not m.raeume_auf()
+    assert antworter.gesperrt == set()
+    assert welt.prozesse.kontingent is None
+    assert rahmen.protokoll.abschliessen() == 2
+    assert (
+        "SPERRE-TRANSAKTIONAL ende grund=aufraeumen-gescheitert" in welt.roh.read_bytes().decode()
+    )
+
+
+# --- N40: the check on the wire holds what aufruf holds ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("methode", "pfad"),
+    [
+        ("PUT", "/ocs/v2.php/apps//files_lock/lock/999"),
+        ("DELETE", "/ocs/v2.php/apps/files_sharing//api/v1/shares/12"),
+        ("POST", "/ocs/v2.php/apps//files_sharing/api/v1/shares"),
+        ("GET", "/index.php/apps/notes/api/v1//notes"),
+        ("GET", "/index.php/apps/notes/api/v1/%2e%2e/notes"),
+    ],
+)
+def test_q40_auch_auf_dem_draht_kein_pfad_ausser_in_normalform(
+    welt: Welt, methode: str, pfad: str
+) -> None:
+    rahmen_mit_sperre(welt)
+    welt.draht.antworter = alles_200
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.request(methode, f"http://127.0.0.1:8082{pfad}", json={"shareType": 3})
+    assert str(halt.value) == "anfrage-pfad-nicht-normalisiert"
+    assert welt.draht.anfragen == []
+
+
+def test_q40_sperr_api_auf_dem_draht_nur_fuer_die_von_aufruf_angemeldete_anfrage(
+    welt: Welt,
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    for methode in ("PUT", "DELETE"):
+        with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+            client.request(methode, f"http://127.0.0.1:8082{SPERR}{nummer}")
+        assert str(halt.value) == "sperre-nur-ueber-aufruf"
+    assert antworter.gesperrt == set()
+    # Through aufruf the same request goes out, and it is recorded.
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 200
+    assert zustand(welt, "sperren") == [{"datei_id": nummer, "konto": 1}]
+    # The announcement held for that one request and is gone again.
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.put(f"http://127.0.0.1:8082{SPERR}{nummer}")
+    assert str(halt.value) == "sperre-nur-ueber-aufruf"
+
+
+def flucht(text: str) -> str:
+    return "".join(f"\\u{ord(zeichen):04x}" for zeichen in text)
+
+
+@pytest.mark.parametrize(
+    ("koerper", "wort"),
+    [
+        (
+            '{"path": "/p43-'
+            + flucht(NUTZER2)
+            + '", "shareType": 0, "shareWith": "'
+            + flucht(NUTZER2)
+            + '", "permissions": 15}',
+            "anfrage-rumpf-traegt-env-wert",
+        ),
+        (
+            '{"path": "/p43-ordner", "shareType": 0, "shareWith": "' + flucht(NUTZER2) + '"}',
+            "anfrage-rumpf-traegt-env-wert",
+        ),
+        (
+            '{"path":  "/p43-ordner", "shareType": 0, "shareWith": "p43"}',
+            "freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen",
+        ),
+    ],
+)
+def test_q40_freigabe_auf_dem_draht_nur_in_ihrer_schreibweise_und_ohne_versteckte_kennung(
+    welt: Welt, koerper: str, wort: str
+) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    welt.draht.antworter = alles_200
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.post(
+            f"http://127.0.0.1:8082{FREIGABE}",
+            content=koerper.encode(),
+            headers={"Content-Type": "application/json"},
+        )
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+
+
+@pytest.mark.parametrize(
+    ("koerper", "wort"),
+    [
+        ('{"content": "' + flucht(APP_PASSWORT) + '"}', "anfrage-rumpf-traegt-geheimnis"),
+        ('{"content": "' + flucht(TALK) + '"}', "anfrage-rumpf-traegt-env-wert"),
+        (
+            '{"content": "' + flucht(APP_SECRET) + '", "content": "x"}',
+            "anfrage-rumpf-traegt-geheimnis",
+        ),
+    ],
+)
+def test_q40_wert_als_json_escape_im_rumpf_wird_erkannt(
+    welt: Welt, koerper: str, wort: str | None
+) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    welt.draht.antworter = alles_200
+    with m.neuer_client() as client:
+        if wort is None:
+            client.post(
+                f"http://127.0.0.1:8082{NOTES}/notes",
+                content=koerper.encode(),
+                headers={"Content-Type": "application/json"},
+            )
+            assert len(welt.draht.anfragen) == 1
+            return
+        with pytest.raises(m.Abbruch) as halt:
+            client.post(
+                f"http://127.0.0.1:8082{NOTES}/notes",
+                content=koerper.encode(),
+                headers={"Content-Type": "application/json"},
+            )
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+
+
+def test_q40_klartext_laesst_gewoehnlichen_inhalt_durch_und_haelt_den_escape(welt: Welt) -> None:
+    """Positive control: escaped plain text and umlauts go out; the same body with a value not."""
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    welt.draht.antworter = alles_200
+    adresse = f"http://127.0.0.1:8082{NOTES}/notes"
+    kopf = {"Content-Type": "application/json"}
+    with m.neuer_client() as client:
+        client.post(
+            adresse,
+            content=('{"content": "p43 Grüße ' + flucht("ohne Wert") + '"}').encode(),
+            headers=kopf,
+        )
+        assert len(welt.draht.anfragen) == 1
+        with pytest.raises(m.Abbruch) as halt:
+            client.post(
+                adresse,
+                content=('{"content": "p43 ' + flucht(APP_PASSWORT) + '"}').encode(),
+                headers=kopf,
+            )
+    assert str(halt.value) == "anfrage-rumpf-traegt-geheimnis"
+    assert len(welt.draht.anfragen) == 1
+
+
+# --- N31, rest: the bytes the check read are the bytes that go out, from the first piece -------
+
+
+def test_q31_tausch_beider_felder_vor_dem_ersten_stueck_bricht_ab(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    strom = m.LangsamerRumpf(b"0" * 64, 0.01)
+    anfrage = httpx.Request("PUT", f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}", stream=strom)
+    m.pruefe_anfrage(anfrage)
+    neu = (b"0" * 10 + APP_PASSWORT.encode() + b"0" * 64)[:64]
+    strom._daten = neu
+    strom._geprueft = neu
+    with pytest.raises(m.Abbruch) as halt:
+        list(strom)
+    assert str(halt.value) == "upload-rumpf-nach-der-pruefung-geaendert"
+    assert strom.gesendet == 0
+
+
+# --- N41: the control of the run asks the guards of the rework too -----------------------------
+
+
+def test_q41_kontrolle_der_wege_fragt_auch_die_sperren_der_nacharbeit(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    assert m.kontrolle_wege(rahmen)
+    assert welt.draht.anfragen == []
+    assert welt.prozesse.aufrufe == []
+    rahmen.protokoll.abschliessen()
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert (
+        "sperre_fremde_datei_id=abgelehnt pfad_punktsegment=abgelehnt "
+        "kontingent_fehlerstrom=abgelehnt"
+    ) in roh
+
+
+@pytest.mark.parametrize("art", ["sperre", "pfad", "kontingent"])
+def test_q41_kontrolle_der_wege_versagt_ohne_eine_sperre_der_nacharbeit(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    if art == "sperre":
+        monkeypatch.setattr(m, "pruefe_sperre_des_aufrufers", lambda *_: None)
+    elif art == "pfad":
+        monkeypatch.setattr(m, "pruefe_pfadform", lambda _: None)
+    else:
+        monkeypatch.setattr(m, "lies_kontingent_antwort", lambda *_: m.NICHT_GESETZT)
+    assert not m.kontrolle_wege(rahmen)
