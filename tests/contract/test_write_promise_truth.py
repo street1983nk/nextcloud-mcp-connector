@@ -2,7 +2,8 @@
 
 DOC-05 (phase 34): every tool that changes something existing when all switches are on is
 named in the "cannot do" section of each README together with its switch, the delete limit
-names tasks, and every point that denies moving names the one exception ``tasks_move``. The
+names tasks, and every point that denies moving names the two exceptions ``tasks_move`` and
+``files_move`` (issue 52). The
 server instruction says that tasks are never deleted. The set of modifying tools comes from
 the annotations of a fresh registry, not from a list in another test module, so a new
 modifying tool without documentation turns this module red. The README lines this covers are
@@ -32,7 +33,10 @@ SWITCH_BY_PREFIX = {
     "files_": "NC_MCP_FILES_UPDATE",
     "tasks_": "NC_MCP_TASKS_UPDATE",
 }
-ALL_SWITCHES = ("NC_MCP_FILES_UPDATE", "NC_MCP_TASKS_UPDATE")
+#: The tools whose switch is not the one of their family.
+SWITCH_BY_TOOL = {"files_move": "NC_MCP_FILES_MOVE"}
+ALL_SWITCHES = ("NC_MCP_FILES_UPDATE", "NC_MCP_FILES_MOVE", "NC_MCP_TASKS_UPDATE")
+MOVE_TOOLS = ("files_move", "tasks_move")
 
 #: file, heading of the "cannot do" section, start of the delete point, word for tasks,
 #: word that marks a point denying moving.
@@ -112,6 +116,8 @@ def points(text: str) -> list[str]:
 
 
 def switch_of(tool: str) -> str:
+    if tool in SWITCH_BY_TOOL:
+        return SWITCH_BY_TOOL[tool]
     for prefix, switch in SWITCH_BY_PREFIX.items():
         if tool.startswith(prefix):
             return switch
@@ -137,25 +143,33 @@ def delete_point_problems(text: str, start: str, tasks_word: str) -> list[str]:
 
 
 def move_point_problems(text: str, word: str) -> list[str]:
-    """Points that deny moving (the Mail point aside) without naming ``tasks_move``."""
+    """Points that deny moving (the Mail point aside) without naming both exceptions."""
     return [
         point
         for point in points(text)
-        if word in point and "Mail" not in point and "`tasks_move`" not in point
+        if word in point
+        and "Mail" not in point
+        and not all(f"`{tool}`" in point for tool in MOVE_TOOLS)
     ]
 
 
 @pytest.fixture(scope="module")
 def modifying_tools() -> list[str]:
-    found = _fresh(_PRINT_MODIFYING, {"NC_MCP_FILES_UPDATE": "on", "NC_MCP_TASKS_UPDATE": "on"})
+    found = _fresh(_PRINT_MODIFYING, dict.fromkeys(ALL_SWITCHES, "on"))
     assert isinstance(found, list)
     return [str(name) for name in found]
 
 
-def test_the_registry_names_exactly_the_four_modifying_tools(modifying_tools: list[str]) -> None:
+def test_the_registry_names_exactly_the_five_modifying_tools(modifying_tools: list[str]) -> None:
     assert modifying_tools, "positive control: the registry must report modifying tools"
     assert "files_update" in modifying_tools
-    assert set(modifying_tools) == {"files_update", "tasks_complete", "tasks_update", "tasks_move"}
+    assert set(modifying_tools) == {
+        "files_update",
+        "files_move",
+        "tasks_complete",
+        "tasks_update",
+        "tasks_move",
+    }
 
 
 @pytest.mark.parametrize(
@@ -181,7 +195,7 @@ def test_the_delete_limit_names_tasks(
 @pytest.mark.parametrize(
     ("name", "heading", "start", "tasks_word", "move_word"), READMES, ids=README_IDS
 )
-def test_every_point_denying_moving_names_the_tasks_move_exception(
+def test_every_point_denying_moving_names_both_exceptions(
     name: str, heading: str, start: str, tasks_word: str, move_word: str
 ) -> None:
     text = section((ROOT / name).read_text(encoding="utf-8"), heading)
@@ -220,6 +234,13 @@ def test_counter_check_a_move_point_without_tasks_move_is_reported() -> None:
     problems = move_point_problems(OLD_SECTION, "moving")
     assert len(problems) == 1
     assert problems[0].startswith("No user-visible moving or renaming")
+
+
+def test_counter_check_a_move_point_with_only_one_of_the_two_exceptions_is_reported() -> None:
+    for tool in MOVE_TOOLS:
+        point = f"- No moving; the only exception is `{tool}`"
+        assert move_point_problems(point, "moving") == [point[2:]]
+    assert move_point_problems("- No moving except `files_move` and `tasks_move`", "moving") == []
 
 
 def test_counter_check_a_delete_point_without_tasks_is_reported() -> None:

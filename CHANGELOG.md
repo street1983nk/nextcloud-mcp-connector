@@ -11,6 +11,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `files_move` moves one file into another folder that exists already, under the same name and
+  only with the ETag of an earlier read. A file that changed since, a name already taken in
+  the target folder and a missing folder are refused, and an existing file is never
+  overwritten (issue 52).
+- The switch "Allow moving existing files" (`NC_MCP_FILES_MOVE`) is off by default and
+  independent of `NC_MCP_FILES_UPDATE`. A change takes effect after you disable and enable
+  this app again. While it is on, `files_download` and `files_read_as_markdown` also hand
+  back the ETag of the file with its first part, so a PDF or an Office file can be moved too.
+
 ### Fixed
 
 - A wrong or revoked app password is named again. The tools ask for the `kein-ki` tag first,

@@ -487,6 +487,56 @@ def test_an_unrecognised_attachment_value_is_named_by_its_variable_and_never_quo
     assert secret not in caplog.text
 
 
+# --- the switch that enables moving existing files (issue 52) ---------------------
+
+
+def test_the_files_move_switch_carries_the_expected_name() -> None:
+    assert config.ENV_FILES_MOVE == "NC_MCP_FILES_MOVE"
+
+
+@pytest.mark.parametrize("raw", [*sorted(config._TRUE_VALUES), "ON", "  True  ", "\tYES\n"])
+def test_every_understood_on_spelling_enables_files_move(raw: str) -> None:
+    assert config.files_move_enabled({config.ENV_FILES_MOVE: raw}) is True
+
+
+@pytest.mark.parametrize("raw", [*sorted(config._FALSE_VALUES), "", "   ", "\t\n"])
+def test_every_off_spelling_and_a_blank_disable_files_move(raw: str) -> None:
+    assert config.files_move_enabled({config.ENV_FILES_MOVE: raw}) is False
+
+
+def test_files_move_ships_off_and_hangs_on_no_other_switch() -> None:
+    assert config.files_move_enabled({}) is False
+    others = {config.ENV_FILES_UPDATE: "on", config.ENV_TASKS_UPDATE: "on"}
+    assert config.files_move_enabled(others) is False
+
+    alone = {config.ENV_FILES_MOVE: "on"}
+    assert config.files_move_enabled(alone) is True
+    assert config.files_update_enabled(alone) is False
+    assert config.tasks_update_enabled(alone) is False
+
+
+@pytest.mark.parametrize("raw", ["vielleicht", "enabled", "2", "onoff"])
+def test_an_unrecognised_files_move_value_keeps_moving_disabled_and_says_so(
+    raw: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="mcp_connector.config"):
+        assert config.files_move_enabled({config.ENV_FILES_MOVE: raw}) is False
+
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert config.ENV_FILES_MOVE in messages
+    assert raw not in messages.replace(config.ENV_FILES_MOVE, "")
+
+
+def test_files_move_switch_reads_the_process_environment_when_no_mapping_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(config.ENV_FILES_MOVE, config_values.SWITCH_ON)
+    assert config.files_move_enabled() is True
+
+    monkeypatch.delenv(config.ENV_FILES_MOVE)
+    assert config.files_move_enabled() is False
+
+
 # --- the switch that enables changing existing tasks (D-33-00d, D-33-01) ---------
 
 

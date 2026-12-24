@@ -123,7 +123,7 @@ variable. A store installation needs this: with a single Docker daemon, Nextclou
 an ExApp without asking for deploy options, so `--env` never happens and every declared
 variable arrives empty.
 
-The form sits in **Administration settings, Security, MCP Connector** and carries thirteen fields:
+The form sits in **Administration settings, Security, MCP Connector** and carries fourteen fields:
 
 | Field | Config key | What it sets |
 |-------|------------|--------------|
@@ -137,11 +137,12 @@ The form sits in **Administration settings, Security, MCP Connector** and carrie
 | Allow editing existing text files | `files_update` | `NC_MCP_FILES_UPDATE` |
 | Allow replacing existing files with an attachment | `files_update_attachment` | `NC_MCP_FILES_UPDATE_ATTACHMENT` |
 | Extra hosts for ChatGPT attachments | `attachment_hosts` | `NC_MCP_ATTACHMENT_HOSTS` |
+| Allow moving existing files | `files_move` | `NC_MCP_FILES_MOVE` |
 | Allow changing existing tasks | `tasks_update` | `NC_MCP_TASKS_UPDATE` |
 | Allow reading Profile Fields | `profile_fields_read` | `NC_MCP_PROFILE_FIELDS_READ` |
 | Allow reading and creating forms | `forms` | `NC_MCP_FORMS` |
 
-**Not every field of this form is about OAuth.** The last eight are not. The seven after
+**Not every field of this form is about OAuth.** The last nine are not. The eight after
 `talk_send` ship off or, for the attachment host list, empty; the write switches, the Profile Fields switch and the Forms switch are
 described in [exapp-install.md](./exapp-install.md). The Talk field decides whether
 `talk_send` may post a message into a Talk conversation at all, for every account of this

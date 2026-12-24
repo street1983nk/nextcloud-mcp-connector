@@ -9,9 +9,10 @@ Since plan 33-03 the sentence is narrower, and this file is where it is exact: d
 renaming and re-sharing stay forbidden everywhere; overwriting and relocating are allowed at
 exactly the named places, and only under a precondition. The overwriting PUT lives in
 ``clients/tasks.put_existing_todo`` with ``If-Match`` (counted in ``EXPECTED_PUT_CALLS``),
-and a MOVE lives only in the chunk assembly of ``clients/dav.py`` and in
-``clients/tasks.move_todo``, each with ``Overwrite: F``, the second with ``If-Match`` as
-well (pinned by the syntax tree in ``_move_gate``).
+and a MOVE lives only in the chunk assembly of ``clients/dav.py``, in
+``clients/tasks.move_todo`` and in ``clients/dav.move_file`` (issue 52), each with
+``Overwrite: F``, the last two with ``If-Match`` as well (pinned by the syntax tree in
+``_move_gate``).
 
 Two things make this test trustworthy rather than decorative:
 
@@ -29,6 +30,7 @@ could act as a session store (D-20), and no tool that stops to ask the user mid 
 
 import ast
 import io
+import re
 import shutil
 import tokenize
 from collections import Counter
@@ -106,7 +108,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "mcp_connector"
 # ``/share`` counter proof in :data:`FORMS_ROUTES` shows.
 FORBIDDEN: dict[str, str] = {
     "DELETE": "no tool may delete anything",
-    "MOVE": "no tool may rename anything, and a MOVE lives only in its two named places",
+    "MOVE": "no tool may rename anything, and a MOVE lives only in its three named places",
     "COPY": "no tool may duplicate anything server side",
     "PROPPATCH": "no tool may change properties of an existing object",
     "ocs/v2.php/apps/files_sharing": "no tool may create or change a share",
@@ -163,11 +165,22 @@ FORBIDDEN: dict[str, str] = {
     "/options/": "no tool may change or delete a single option of a question",
 }
 
-# The two MOVEs in production, each exempt by file and exact line text only. The first is
+# The three MOVEs in production, each exempt by file and exact line text only. The first is
 # Nextcloud's internal chunk-assembly step: it carries ``Overwrite: F`` and is therefore still
-# create-only. The second follows below. Renaming remains forbidden, and any other MOVE is
+# create-only. The other two follow below. Renaming remains forbidden, and any other MOVE is
 # reported by the needle and by the syntax tree pin ``_move_gate``.
 CHUNK_ASSEMBLY_MOVE = "nextcloud/clients/dav.py"
+
+# The relocation of one file into an existing folder (issue 52), in the same module as the
+# chunk assembly. It carries ``Overwrite: F`` and ``If-Match`` and is pinned by the syntax
+# tree below.
+FILE_MOVE = "nextcloud/clients/dav.py"
+
+# The names of the administrator switch of that relocation. They end in the verb and send
+# nothing, so the needle looks past exactly these names and past nothing else.
+FILE_MOVE_SWITCH_NAMES = re.compile(
+    r"\b(?:ENV_FILES_MOVE|NC_MCP_FILES_MOVE|ADMIN_FIELD_FILES_MOVE_(?:LABEL|DESCRIPTION))\b"
+)
 
 # The relocation of one task into another list of the same account (TMOD-08, plan 33-03).
 # It carries ``Overwrite: F`` and ``If-Match`` and is pinned by the syntax tree below.
@@ -511,6 +524,8 @@ def _violations(relative: str, lines: Iterable[tuple[int, str]]) -> list[str]:
     for number, text in lines:
         for needle, why in FORBIDDEN.items():
             if needle not in text:
+                continue
+            if needle == "MOVE" and needle not in FILE_MOVE_SWITCH_NAMES.sub("", text):
                 continue
             if (
                 needle == "MOVE"
@@ -906,24 +921,38 @@ def test_the_mkcol_gate_flags_each_planted_bypass() -> None:
     )
 
 
-# --- Plan 33-03: the overwriting PUT and the relocation of a task --------------------------
+# --- Plan 33-03: the overwriting PUT and the relocations of a task and of a file ----------
 #
 # Deleting and renaming stay forbidden everywhere. Overwriting and relocating are allowed at
 # exactly the named places below, and always under a precondition: the PUT of
-# ``clients/tasks.put_existing_todo`` with ``If-Match``, the relocation of
-# ``clients/tasks.move_todo`` with ``Overwrite: F`` and ``If-Match``. The needle gate above
-# exempts a line by file and text only, so a second ``"MOVE",`` line in the same file would
-# walk through it; the syntax tree pins below are what close that gap.
+# ``clients/tasks.put_existing_todo`` with ``If-Match``, the relocations of
+# ``clients/tasks.move_todo`` and ``clients/dav.move_file`` with ``Overwrite: F`` and
+# ``If-Match``. The needle gate above exempts a line by file and text only, so a second
+# ``"MOVE",`` line in the same file would walk through it; the syntax tree pins below are
+# what close that gap.
 
-#: Every MOVE call in the production code, by file and function. A third one, or one of
-#: these two in another function, is a review event.
+#: Every MOVE call in the production code, by file and function. A fourth one, or one of
+#: these three in another function, is a review event.
+#:
+#: Raised from two to three for ``move_file`` (issue 52), the one request behind
+#: ``files_move``. It destroys nothing: ``If-Match`` leaves a file alone that changed since
+#: it was read, ``Overwrite: F`` leaves alone whatever already has the target name, only a
+#: 201 counts as success, and the tool registers only with ``NC_MCP_FILES_MOVE`` on.
 MOVE_HOMES = frozenset(
     {
         (CHUNK_ASSEMBLY_MOVE, "finish_chunked_upload"),
         (TASK_MOVE, "move_todo"),
+        (FILE_MOVE, "move_file"),
     }
 )
-EXPECTED_MOVE_CALLS = 2  # chunk assembly + move_todo
+EXPECTED_MOVE_CALLS = 3  # chunk assembly + move_todo + move_file
+
+#: The homes that relocate something the user already has, and so need the ETag of a read.
+CONDITIONAL_MOVES = MOVE_HOMES - {(CHUNK_ASSEMBLY_MOVE, "finish_chunked_upload")}
+
+#: Everything ``move_file`` may send along. A ``Depth`` is refused by Nextcloud for a file,
+#: and any other header would be one nobody decided about.
+FILE_MOVE_HEADERS = frozenset({"Destination", "Overwrite", "If-Match"})
 
 
 def _verb_literals(tree: ast.AST, verb: str) -> list[int]:
@@ -976,9 +1005,10 @@ def _move_findings(relative: str, tree: ast.AST) -> tuple[list[str], list[tuple[
     """Every MOVE call in one module that leaves its allowed form, plus where each one sits.
 
     The allowed form is ``<client>.request("MOVE", ...)`` with spelled-out keywords and a
-    literal headers dict that carries ``"Overwrite": "F"``; in :data:`TASK_MOVE` it also
-    carries ``If-Match`` on a variable, never on a constant. The verb passed as ``method=``
-    is reported instead of counted, as in the MKCOL gate.
+    literal headers dict that carries ``"Overwrite": "F"``; in :data:`CONDITIONAL_MOVES` it
+    also carries ``If-Match`` on a variable, never on a constant, and ``move_file`` carries
+    exactly :data:`FILE_MOVE_HEADERS`. The verb passed as ``method=`` is reported instead of
+    counted, as in the MKCOL gate.
     """
     findings: list[str] = []
     seen: list[tuple[str, str]] = []
@@ -1020,7 +1050,7 @@ def _move_findings(relative: str, tree: ast.AST) -> tuple[list[str], list[tuple[
                 return
             seen.append((relative, where))
             if (relative, where) not in MOVE_HOMES:
-                findings.append(f"{at}: MOVE outside its two named places")
+                findings.append(f"{at}: MOVE outside its three named places")
             if any(kw.arg is None for kw in node.keywords):
                 findings.append(f"{at}: MOVE with unpacked keywords, which may hide a header")
             headers = _literal_headers(node)
@@ -1032,8 +1062,12 @@ def _move_findings(relative: str, tree: ast.AST) -> tuple[list[str], list[tuple[
                 findings.append(f"{at}: MOVE without the literal header Overwrite: F")
             if "Destination" not in headers:
                 findings.append(f"{at}: MOVE without a Destination header")
-            if relative == TASK_MOVE and not isinstance(headers.get("If-Match"), ast.Name):
-                findings.append(f"{at}: task MOVE without If-Match on a variable ETag")
+            if (relative, where) in CONDITIONAL_MOVES and not isinstance(
+                headers.get("If-Match"), ast.Name
+            ):
+                findings.append(f"{at}: MOVE without If-Match on a variable ETag")
+            if where == "move_file" and headers.keys() != FILE_MOVE_HEADERS:
+                findings.append(f"{at}: file MOVE with other headers than its three")
 
     Walker().visit(tree)
     return findings, seen
@@ -1065,8 +1099,8 @@ def _move_gate(sources: Iterable[tuple[str, ast.AST]]) -> list[str]:
     return findings
 
 
-def test_every_move_lives_in_its_two_named_places_with_its_guards() -> None:
-    """TMOD-08: two MOVE calls, chunk assembly and move_todo, each with Overwrite: F."""
+def test_every_move_lives_in_its_three_named_places_with_its_guards() -> None:
+    """TMOD-08, issue 52: chunk assembly, move_todo and move_file, each with Overwrite: F."""
     assert len(MOVE_HOMES) == EXPECTED_MOVE_CALLS
     findings = _move_gate(_parsed_sources())
     assert findings == [], "MOVE outside its allowed form:\n" + "\n".join(findings)
@@ -1304,6 +1338,54 @@ def test_the_move_gate_flags_a_move_in_another_file_and_leaves_the_honest_form()
     assert without, "a missing task MOVE changes the count and must be reported"
 
 
+def _real_dav_with(planted: str) -> str:
+    """The real ``clients/dav.py`` with ``move_file`` replaced by a planted function."""
+    source = (SRC / FILE_MOVE).read_text(encoding="utf-8")
+    node = _functions(ast.parse(source))["move_file"]
+    lines = source.splitlines(keepends=True)
+    return "".join([*lines[: node.lineno - 1], planted, *lines[node.end_lineno :]])
+
+
+def _as_file_move(planted: str) -> str:
+    return _real_dav_with(planted.replace("move_todo", "move_file"))
+
+
+@pytest.mark.parametrize("case", sorted(_PLANTED_TASK_MOVES))
+def test_the_move_gate_flags_each_planted_file_move(case: str) -> None:
+    """The same bypasses in ``move_file``, beside the chunk assembly of the same module."""
+    planted = _as_file_move(_PLANTED_TASK_MOVES[case])
+    findings = _move_gate(_with(nextcloud__clients__dav_py=planted))
+    assert findings, f"the MOVE gate missed a planted bypass ({case})"
+
+
+def test_the_move_gate_flags_an_extra_header_on_a_file_move_and_leaves_the_honest_form() -> None:
+    honest = _as_file_move(_HONEST_TASK_MOVE)
+    assert _move_gate(_with(nextcloud__clients__dav_py=honest)) == []
+
+    extra = honest.replace('"If-Match": etag}', '"If-Match": etag, "Depth": "0"}')
+    assert extra != honest
+    findings = _move_gate(_with(nextcloud__clients__dav_py=extra))
+    assert any("other headers" in finding for finding in findings), findings
+
+
+def test_the_needle_looks_past_the_switch_names_of_files_move_and_past_nothing_else() -> None:
+    """The name of the switch ends in the verb; a request beside that name still counts."""
+    names = [
+        (1, 'ENV_FILES_MOVE = "NC_MCP_FILES_MOVE"'),
+        (2, '"title": strings.ADMIN_FIELD_FILES_MOVE_LABEL,'),
+        (3, '"description": strings.ADMIN_FIELD_FILES_MOVE_DESCRIPTION,'),
+    ]
+    assert _violations("config.py", names) == []
+
+    for text in (
+        'await client.request("MOVE", url)',
+        'await client.request("MOVE", url, headers={"X": config.ENV_FILES_MOVE})',
+        'FILES_MOVE = "x"',
+        'ENV_FILES_MOVE_ALL = "x"',
+    ):
+        assert _violations("config.py", [(1, text)]), text
+
+
 def test_the_text_gate_alone_would_let_a_second_task_move_line_through() -> None:
     """Why the syntax tree pin exists: the needle exemption is per file and line text."""
     planted = _PLANTED_TASK_MOVES["second MOVE in another function"]
@@ -1422,7 +1504,8 @@ def test_the_gate_would_notice_a_destructive_call_in_real_code() -> None:
     file: a string built with the word DELETE and then searched for the word DELETE would
     stay green even if the gate swallowed every line carrying it. The clean run over the
     real module doubles as the counter proof for the MOVE exemption: dav.py carries the
-    exempt chunk-assembly MOVE and must still report nothing. The task client has the same
+    exempt chunk-assembly MOVE and the one of ``move_file`` and must still report nothing.
+    The task client has the same
     proof in ``test_the_gate_would_notice_a_destructive_call_in_the_task_client``.
     """
     relative = "nextcloud/clients/dav.py"
@@ -1433,8 +1516,8 @@ def test_the_gate_would_notice_a_destructive_call_in_real_code() -> None:
     )
 
     assert _violations(relative, real) == [], (
-        "dav.py must be clean before the injected call can prove anything; its one MOVE is "
-        "the exempt chunk assembly"
+        "dav.py must be clean before the injected call can prove anything; its two MOVEs are "
+        "the exempt chunk assembly and move_file"
     )
     findings = _violations(relative, [*real, (10_000, '    await client.request("DELETE", url)')])
     assert any("'DELETE'" in finding for finding in findings), (
@@ -2009,7 +2092,7 @@ def test_no_tool_stops_to_ask_the_user_or_resolves_a_reference() -> None:
 # pin the one PATCH of this code base: PATCH is not a forbidden verb (it is how
 # ``_patch_created`` writes the title into the form this very call created), so the promise
 # "the only PATCH writes into what this call just made" is a shape claim and needs a syntax
-# tree gate, exactly like the two MOVEs of plan 33-03. The behavioural half of the same
+# tree gate, exactly like the MOVEs of plan 33-03. The behavioural half of the same
 # promise is
 # ``tests/unit/test_forms_client.py::test_every_patch_targets_an_id_this_call_created``.
 
@@ -2241,7 +2324,7 @@ def test_the_one_patch_of_the_code_lives_in_create_form() -> None:
     The claim stands in a docstring of ``clients/forms.py`` until this gate holds it: the one
     PATCH of the whole code base is ``_patch_created``, called from ``create_form`` alone and
     only with paths built from ids that the POSTs of the same call returned. Four things are
-    pinned over the syntax tree, the way ``_move_gate`` pins the two MOVEs: exactly one
+    pinned over the syntax tree, the way ``_move_gate`` pins the MOVEs: exactly one
     ``.patch(`` call in all of ``src/``, that one call inside ``_patch_created``, the helper
     called from nowhere but ``create_form`` (and at least from there, so the helper cannot rot
     away unreachable), and the verb spellings beside it — every ``PATCH`` literal outside its

@@ -13,6 +13,18 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+### Ajouté
+
+- `files_move` déplace un fichier vers un autre dossier déjà existant, sous le même nom et
+  uniquement avec l'ETag d'une lecture précédente. Un fichier modifié depuis, un nom déjà pris
+  dans le dossier cible et un dossier absent sont refusés, et un fichier existant n'est jamais
+  écrasé (issue 52).
+- L'interrupteur « Allow moving existing files » (`NC_MCP_FILES_MOVE`) est désactivé par
+  défaut et indépendant de `NC_MCP_FILES_UPDATE`. Un changement prend effet une fois
+  l'application désactivée puis réactivée. Une fois activé, `files_download` et
+  `files_read_as_markdown` renvoient aussi l'ETag du fichier avec la première partie, pour
+  qu'un PDF ou un fichier Office puisse être déplacé lui aussi.
+
 ### Corrigé
 
 - Un mot de passe d'application erroné ou révoqué est de nouveau nommé. Les outils demandent

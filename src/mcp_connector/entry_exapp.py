@@ -558,10 +558,11 @@ def _resolved_env() -> tuple[dict[str, str], frozenset[str]]:
     to read over. A failure of the read is an empty overlay, so the deploy environment of an
     existing installation keeps working exactly as it did (T-05-20).
 
-    Five keys of the result travel further than this mapping, and :func:`main` says why: the
-    switch of TALK-04 is read by a tool, and the switches of files_update (issue #31), of the
-    modifying task tools, of profile_fields_browse and of the two Forms tools (issue 61) by
-    the registration of the tools, and none of them ever sees this mapping.
+    Some keys of the result travel further than this mapping, and :func:`main` says why: the
+    switch of TALK-04 is read by a tool, and the switches of files_update (issue #31), of
+    files_move (issue 52), of the modifying task tools, of profile_fields_browse and of the
+    two Forms tools (issue 61) by the registration of the tools, and none of them ever sees
+    this mapping.
     """
     env = dict(os.environ)
     if not config.exapp_configured(env):
@@ -687,6 +688,13 @@ def main() -> None:
     # of issue 31. A refused admin value is not in ``resolved``, so it never arrives here.
     if config.ENV_ATTACHMENT_HOSTS in resolved:
         os.environ[config.ENV_ATTACHMENT_HOSTS] = resolved[config.ENV_ATTACHMENT_HOSTS]
+
+    # The switch of files_move (issue 52) has the reader of files_update again: ``.server``
+    # registers the tool or not when it is first imported, and that registration reads the
+    # process environment. Without this line a box unticked in Nextcloud would leave the
+    # tool armed. The write comes before :func:`build_exapp_app`, at the same price.
+    if config.ENV_FILES_MOVE in resolved:
+        os.environ[config.ENV_FILES_MOVE] = resolved[config.ENV_FILES_MOVE]
 
     # The third key that travels, for the same reader and for the same reason (D-33-00d).
     # The switch of the tools that change existing tasks is read once, when ``.server``

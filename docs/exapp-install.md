@@ -44,21 +44,23 @@ The other switches, all optional, are in [oauth-setup.md](./oauth-setup.md).
 
 ### Write switches
 
-Two switches decide whether an assistant may change something that already exists. Both ship
-off. A third, for attachments, hangs on `NC_MCP_FILES_UPDATE` and ships off as well. Nothing
-deletes, with or without them, and `tasks_move` is the only tool that moves anything.
+Three switches decide whether an assistant may change something that already exists. All
+three ship off. A fourth, for attachments, hangs on `NC_MCP_FILES_UPDATE` and ships off as
+well. Nothing deletes, with or without them, and `files_move` and `tasks_move` are the only
+tools that move anything.
 
 | Variable | Config key | Label in the admin settings | Tools it adds |
 |---|---|---|---|
 | `NC_MCP_FILES_UPDATE` | `files_update` | Allow editing existing text files | `files_update`: replaces an existing UTF-8 text file, only with the ETag read before |
 | `NC_MCP_FILES_UPDATE_ATTACHMENT` | `files_update_attachment` | Allow replacing existing files with an attachment | Only together with `NC_MCP_FILES_UPDATE`: `files_update` also takes a ChatGPT attachment (`file`) and replaces a file of a known type (docx, xlsx, pptx, OpenDocument, PDF, PNG, JPEG, GIF, WebP, UTF-8 text; not doc, xls or ppt), only with the ETag read before and when the attachment matches the type of the existing file: an Office or OpenDocument file is opened and its structure checked (directory of the ZIP file, `[Content_Types].xml` or `manifest.xml`, main part), a PDF or an image is compared on its first bytes only, and none of them is analysed whole. It adds no tool; the tool list shows the `file` parameter only with both on |
 | `NC_MCP_ATTACHMENT_HOSTS` | `attachment_hosts` | Extra hosts for ChatGPT attachments | No switch and no tool: exact host names, separated by commas (at most 20, no wildcard, scheme, port, path or IP address), that `files_upload` and `files_update` may also download a ChatGPT attachment from, besides the built-in OpenAI hosts. Ships empty; one invalid entry makes the whole value ignored. See [client-setup.md](./client-setup.md) and [hardening.md](./hardening.md) |
+| `NC_MCP_FILES_MOVE` | `files_move` | Allow moving existing files | `files_move`: moves one file into another existing folder under the same name, only with the ETag read before and never over an existing file. It does not need `NC_MCP_FILES_UPDATE`. While it is on, `files_download` and `files_read_as_markdown` also hand back the ETag of the file with its first part |
 | `NC_MCP_TASKS_UPDATE` | `tasks_update` | Allow changing existing tasks | `tasks_complete`, `tasks_update`, `tasks_move`: complete or reopen, edit and move one existing task, only with the ETag from `tasks_read` |
 
 - **Installed from the app store:** tick the box in Nextcloud, under Administration settings,
   Security, MCP Connector.
 - **Registered with occ:** pass `--env "NC_MCP_TASKS_UPDATE=on"` (or
-  `NC_MCP_FILES_UPDATE=on`) at registration time, like the public address above.
+  `NC_MCP_FILES_UPDATE=on`, `NC_MCP_FILES_MOVE=on`) at registration time, like the public address above.
 - **Changing a running installation with occ:** the value lives under the config key, and a
   key that exists already is only changed with `--update-only`:
 
@@ -76,13 +78,13 @@ and is not. A key that was never set is created by the same command without
 `--update-only`. Every change takes effect only after the app was disabled and enabled
 again.
 
-Check the result in the tool list of a connected client, not in the form. With the two tool
-switches off it holds no `tasks_complete`, `tasks_update`, `tasks_move` or `files_update`; with
-`tasks_update` on the three task tools appear, with `files_update` on `files_update`
-appears. `files_update_attachment` adds no tool: it only adds the `file` parameter to
+Check the result in the tool list of a connected client, not in the form. With the three tool
+switches off it holds no `tasks_complete`, `tasks_update`, `tasks_move`, `files_update` or
+`files_move`; with `tasks_update` on the three task tools appear, with `files_update` on
+`files_update` appears, with `files_move` on `files_move` appears. `files_update_attachment` adds no tool: it only adds the `file` parameter to
 `files_update`, and only while `files_update` is on as well; with it off, the tool list shows
 `files_update` exactly as without that switch. With the other switches at their defaults that
-is 28 tools with both off and 32 with both on; the counts are held by
+is 28 tools with all three off and 33 with all three on; the counts are held by
 `tests/contract/test_tool_surface.py` and
 `scripts/check_tool_budget.py`. A value set in the form or with occ wins over the
 registration variable. Measured on Nextcloud 35 on 2026-11-14, both the attempt
@@ -346,8 +348,9 @@ sharing details or file versions, tell the user what is missing and stop. Do not
 Nextcloud web interface in a browser unless the user explicitly asks for it: opening a file
 there can modify it." Since 0.8.0 it says that files are never deleted, moved, renamed or
 unconditionally overwritten and that tasks are never deleted, and with a write switch on it
-names `files_update` or `tasks_complete`, `tasks_update` and `tasks_move`, each only with an
-ETag (see [Write switches](#write-switches)); `tests/contract/test_tool_surface.py` holds
+names `files_update`, `files_move` or `tasks_complete`, `tasks_update` and `tasks_move`, each
+only with an ETag (see [Write switches](#write-switches)); with `files_move` on, the word
+"moved" leaves the first of these sentences; `tests/contract/test_tool_surface.py` holds
 the current wording.
 
 ### 6. The lifecycle paths are not reachable from outside

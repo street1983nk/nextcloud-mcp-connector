@@ -38,7 +38,7 @@ success means a user connects an assistant in under a minute without ever handin
 ## Capabilities and Constraints
 
 - Tools for files, calendar, notes, Deck, contacts, Tables, Talk, mail (read only) and unified search; `prepare_context` bundles several sources (source: README).
-- No delete, no unconditional overwrite, no move, no share or permission change, no admin access (source: README).
+- No delete, no unconditional overwrite, no move except one task or one file behind a switch that ships off, no share or permission change, no admin access (source: README).
 - The connector's own HTML pages are deliberately not styled like Nextcloud (threat T-03-23 in `exapp/ui/layout.py`), so users can tell them apart from Nextcloud's own password prompt.
 - The own pages ship English only in v1; German reference wording exists in a UI spec, not in code (source: `exapp/ui/strings.py`).
 - Strict CSP on own pages: no script, no external asset, one nonce style block (source: `layout.py`).

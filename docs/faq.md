@@ -153,10 +153,10 @@ card, a row, a task, a contact) cannot address anyone, but they can land in a fo
 a board, a table, a task list or an address book that is shared with other people,
 and content written there is visible to everyone the container is shared with. The same holds for a text file
 replaced with `NC_MCP_FILES_UPDATE` on (a binary file only with
-`NC_MCP_FILES_UPDATE_ATTACHMENT` on as well) and for a task completed, edited or moved
-with `NC_MCP_TASKS_UPDATE` on. All three switches ship off, every such change needs the
-ETag read just before, nothing is ever deleted, a task included, and `tasks_move`
-is the only tool that moves anything. Leaving the switches off closes the
+`NC_MCP_FILES_UPDATE_ATTACHMENT` on as well), for a file moved with `NC_MCP_FILES_MOVE` on
+and for a task completed, edited or moved with `NC_MCP_TASKS_UPDATE` on. All four switches
+ship off, every such change needs the ETag read just before, nothing is ever deleted, a task
+included, and `files_move` and `tasks_move` are the only tools that move anything. Leaving the switches off closes the
 changes; closing the create-only path is not a setting of this app, it is a review
 of what the connected accounts share.
 

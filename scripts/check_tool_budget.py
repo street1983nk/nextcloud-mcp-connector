@@ -26,6 +26,7 @@ from typing import Any
 SWITCHES = (
     "NC_MCP_FILES_UPDATE",
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
+    "NC_MCP_FILES_MOVE",
     "NC_MCP_TASKS_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",
@@ -231,6 +232,11 @@ print(json.dumps(asyncio.run(main())))
 #   Budget      25899 + 15 percent = 29783.85, rounded up to the next 500 = 30000 bytes,
 #               anchored by the house rule on the measured end state of 0.10.0 (E-v1.9-03,
 #               BUDG-01), confirmed by the owner on 2026-12-10.
+#
+#   Measurement 2026-12-24, files_move behind NC_MCP_FILES_MOVE (issue 52): 26975 bytes with
+#               every switch on, 36 tools; standard state 19571 bytes, 28 tools, unchanged by
+#               it. files_move is 580 bytes, below the per tool ceiling.
+#   Budget      unchanged at 30000, because the measurement fits below it.
 BUDGET_BYTES = 30_000
 
 # The second claim, and the one that actually reports a regression. A total with headroom

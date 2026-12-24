@@ -22,6 +22,9 @@ of this folder saw it.
 Issue 61 adds ``forms_browse`` and ``forms_create`` behind ``NC_MCP_FORMS``, one switch for
 one family of two tools: a reader and the one create of the Forms app. They register in
 ``server/opt_forms.py``, the same way as the reader above.
+
+Issue 52 adds ``files_move`` behind ``NC_MCP_FILES_MOVE``, in ``server/reg_files.py`` beside
+``files_update`` and independent of its switch.
 """
 
 import functools
@@ -37,6 +40,7 @@ from mcp.types import ToolAnnotations
 #: Every tool that registers only behind a switch, with the variable of that switch.
 OPTIONAL_TOOLS: dict[str, str] = {
     "files_update": "NC_MCP_FILES_UPDATE",
+    "files_move": "NC_MCP_FILES_MOVE",
     "tasks_complete": "NC_MCP_TASKS_UPDATE",
     "tasks_update": "NC_MCP_TASKS_UPDATE",
     "tasks_move": "NC_MCP_TASKS_UPDATE",

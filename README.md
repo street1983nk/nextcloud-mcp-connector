@@ -23,8 +23,8 @@ You bring the model, and no content leaves your server.
 ## What it does
 
 - 28 tools across ten app families: files, calendar, tasks, notes, Deck, contacts, Tables,
-  Talk, Mail and cloud wide search; 32 when the admin enables the optional write tools
-  (`files_update`, `tasks_complete`, `tasks_update`, `tasks_move`)
+  Talk, Mail and cloud wide search; 33 when the admin enables the optional write tools
+  (`files_update`, `files_move`, `tasks_complete`, `tasks_update`, `tasks_move`)
 - OAuth 2.1 to the MCP authorization specification: dynamic client registration, PKCE S256,
   audience bound tokens, refresh rotation with reuse detection and immediate revocation.
   Claude.ai and ChatGPT are given one URL and never see a password or an app password
@@ -72,10 +72,12 @@ You bring the model, and no content leaves your server.
   `occ app_api:app:config:set mcp_connector tasks_update --value on --update-only`, see
   [docs/exapp-install.md](docs/exapp-install.md#write-switches). A change of the switch
   takes effect after you disable and enable this app again.
-- No moving or renaming of files, folders or other objects; the one exception is `tasks_move`
-  for a single task when `NC_MCP_TASKS_UPDATE` is on. No share changes and no permission
-  changes; binary uploads use Nextcloud's private chunk assembly and still refuse an existing
-  destination
+- No moving or renaming of files, folders or other objects, with two exceptions that ship off:
+  `tasks_move` for a single task when `NC_MCP_TASKS_UPDATE` is on, and `files_move` for a
+  single file when `NC_MCP_FILES_MOVE` ("Allow moving existing files") is on, only with the
+  ETag read before, only into an existing folder, under the same name and never over an
+  existing file. No share changes and no permission changes; binary uploads use Nextcloud's
+  private chunk assembly and still refuse an existing destination
 - Mail is strictly read only: no sending, no draft, no move, no flag, no delete, and no
   attachment download
 - Forms stay where their owner put them: the Forms tools share or export no form, edit or
@@ -87,15 +89,16 @@ You bring the model, and no content leaves your server.
 - No full text search inside file contents unless a search app such as Findling is installed
 
 That is a design constraint and not a promise of good behaviour: a contract test reads the
-modules, allows exactly the named exceptions (`files_update` and the three task tools, each
-only with an ETag, the MOVE of the private chunk assembly and one MOVE in `move_todo`) and fails on any other destructive call,
+modules, allows exactly the named exceptions (`files_update`, `files_move` and the three task
+tools, each only with an ETag, the MOVE of the private chunk assembly and one MOVE each in
+`move_todo` and `move_file`) and fails on any other destructive call,
 [tests/contract/test_no_destructive_calls.py](tests/contract/test_no_destructive_calls.py).
 
 ## Tools
 
 **read** means the tool only reads, **create-only** means it can create new objects but never
-modifies or removes existing ones, **conditional-update** means it replaces an existing object
-only when its ETag still matches, and **modify** means it changes an existing task, only with
+modifies or removes existing ones, **conditional-update** means it replaces or moves an existing
+object only when its ETag still matches, and **modify** means it changes an existing task, only with
 the ETag from `tasks_read` and only when the admin enables it. The table is not maintained by
 hand: a contract test reads the live registry and fails if a name or a level disagrees with it.
 
@@ -109,6 +112,7 @@ hand: a contract test reads the live registry and fails if a name or a level dis
 | `files_upload` | create-only | A new text file, an any-size binary upload in base64 chunks or a new file from a ChatGPT attachment; an existing path is refused, never overwritten |
 | `files_create_folder` | create-only | A new folder, optionally with its missing parents (at most 10 per call); an existing folder answers created false, nothing is overwritten |
 | `files_update` | conditional-update | Replaces an existing UTF-8 text file only with its previously read ETag, and with `NC_MCP_FILES_UPDATE_ATTACHMENT` also a file of a known type from a ChatGPT attachment; available only when the admin enables `NC_MCP_FILES_UPDATE` |
+| `files_move` | conditional-update | Moves one file into another existing folder under the same name, only with its previously read ETag; a changed file or a name already taken there is refused, never overwritten; available only when the admin enables `NC_MCP_FILES_MOVE` |
 | `calendar_list_events` | read | Events in an explicit time range, with an explicit time zone |
 | `calendar_create_event` | create-only | A new event; existing events are never changed |
 | `tasks_search` | read | Open tasks by default, from own and shared task lists; 25 per page |
@@ -237,7 +241,7 @@ missing app is answered in one sentence, never with an empty result.
   - `context`: `prepare_context`
   - `deck`: `deck_browse`, `deck_create_card`
   - `files`: `files_search`, `files_list`, `files_read`, `files_download`,
-    `files_read_as_markdown`, `files_upload`, `files_create_folder`, and `files_update`
+    `files_read_as_markdown`, `files_upload`, `files_create_folder`, `files_update` and `files_move`
     (only when enabled)
   - `mail`: `mail_browse`
   - `notes`: `notes_search`, `notes_read`, `notes_create`

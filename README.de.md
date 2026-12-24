@@ -26,8 +26,9 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
 ## Was er kann
 
 - 28 Tools über zehn App-Familien: Dateien, Kalender, Aufgaben (Tasks), Notizen, Deck,
-  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 32, wenn der Admin die optionalen
-  Schreib-Tools einschaltet (`files_update`, `tasks_complete`, `tasks_update`, `tasks_move`)
+  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 33, wenn der Admin die optionalen
+  Schreib-Tools einschaltet (`files_update`, `files_move`, `tasks_complete`, `tasks_update`,
+  `tasks_move`)
 - OAuth 2.1 nach der MCP-Autorisierungsspezifikation: dynamische Client-Registrierung,
   PKCE S256, zielgebundene Token, Refresh-Rotation mit Wiederverwendungserkennung und
   sofortigem Entzug. Claude.ai und ChatGPT bekommen eine URL und sehen nie ein Passwort
@@ -84,9 +85,12 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   `occ app_api:app:config:set mcp_connector tasks_update --value on --update-only`, siehe
   [docs/exapp-install.md](docs/exapp-install.md#write-switches). Eine Änderung des Schalters
   wirkt, nachdem die App aus- und wieder eingeschaltet wurde.
-- Kein Verschieben und kein Umbenennen von Dateien, Ordnern oder anderen Objekten; die einzige
-  Ausnahme ist `tasks_move` für eine einzelne Aufgabe bei eingeschaltetem
-  `NC_MCP_TASKS_UPDATE`. Keine Änderung von Freigaben oder Berechtigungen; Binärdateien
+- Kein Verschieben und kein Umbenennen von Dateien, Ordnern oder anderen Objekten, mit zwei
+  Ausnahmen, die ab Werk aus sind: `tasks_move` für eine einzelne Aufgabe bei eingeschaltetem
+  `NC_MCP_TASKS_UPDATE` und `files_move` für eine einzelne Datei bei eingeschaltetem
+  `NC_MCP_FILES_MOVE` (in der Oberfläche englisch "Allow moving existing files"), nur mit dem
+  zuvor gelesenen ETag, nur in einen vorhandenen Ordner, unter demselben Namen und nie über
+  eine vorhandene Datei. Keine Änderung von Freigaben oder Berechtigungen; Binärdateien
   werden über die private Chunk-Montage von Nextcloud hochgeladen und lehnen ein vorhandenes
   Ziel trotzdem ab
 - Mail ist strikt lesend: kein Senden, kein Entwurf, kein Verschieben, kein Markieren, kein
@@ -102,16 +106,16 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
 - Keine Volltextsuche in Dateiinhalten, solange keine Such-App wie Findling installiert ist
 
 Das ist eine Design-Einschränkung und kein Versprechen guten Verhaltens: Ein Contract-Test
-liest die Module, erlaubt genau die benannten Ausnahmen (`files_update` und die drei
-Aufgaben-Tools, jeweils nur mit ETag, das MOVE der privaten Chunk-Montage und ein MOVE in
-`move_todo`) und wird bei jedem anderen zerstörenden Aufruf rot,
+liest die Module, erlaubt genau die benannten Ausnahmen (`files_update`, `files_move` und die
+drei Aufgaben-Tools, jeweils nur mit ETag, das MOVE der privaten Chunk-Montage und je ein MOVE
+in `move_todo` und `move_file`) und wird bei jedem anderen zerstörenden Aufruf rot,
 [tests/contract/test_no_destructive_calls.py](tests/contract/test_no_destructive_calls.py).
 
 ## Tools
 
 **read** heißt, das Tool liest nur, **create-only** heißt, es kann neue Objekte anlegen, aber
-bestehende nie ändern oder entfernen, **conditional-update** heißt, es ersetzt ein bestehendes
-Objekt nur, solange dessen ETag noch passt, und **modify** heißt, es ändert eine bestehende
+bestehende nie ändern oder entfernen, **conditional-update** heißt, es ersetzt oder verschiebt
+ein bestehendes Objekt nur, solange dessen ETag noch passt, und **modify** heißt, es ändert eine bestehende
 Aufgabe, nur mit dem ETag aus `tasks_read` und nur, wenn der Admin es einschaltet. Die Tabelle
 wird nicht von Hand gepflegt: Ein
 Contract-Test liest die laufende Registry und wird rot, sobald ein Name oder eine Stufe
@@ -127,6 +131,7 @@ abweicht.
 | `files_upload` | create-only | Eine neue Textdatei, ein Binär-Upload beliebiger Größe in Base64-Blöcken oder eine neue Datei aus einem ChatGPT-Anhang; ein vorhandener Pfad wird abgelehnt, nie überschrieben |
 | `files_create_folder` | create-only | Ein neuer Ordner, auf Wunsch samt fehlender Elternordner (höchstens 10 je Aufruf); ein vorhandener Ordner antwortet mit created false, nichts wird überschrieben |
 | `files_update` | conditional-update | Ersetzt eine bestehende UTF-8-Textdatei nur mit ihrem zuvor gelesenen ETag, mit `NC_MCP_FILES_UPDATE_ATTACHMENT` auch eine Datei bekannten Typs durch einen ChatGPT-Anhang; nur verfügbar, wenn der Admin `NC_MCP_FILES_UPDATE` aktiviert |
+| `files_move` | conditional-update | Verschiebt eine Datei unter demselben Namen in einen anderen vorhandenen Ordner, nur mit ihrem zuvor gelesenen ETag; eine geänderte Datei oder ein dort schon vergebener Name wird abgelehnt, nie überschrieben; nur verfügbar, wenn der Admin `NC_MCP_FILES_MOVE` aktiviert |
 | `calendar_list_events` | read | Termine in einem expliziten Zeitraum, mit expliziter Zeitzone |
 | `calendar_create_event` | create-only | Ein neuer Termin; bestehende Termine werden nie geändert |
 | `tasks_search` | read | Standardmäßig offene Aufgaben, aus eigenen und geteilten Aufgabenlisten; 25 je Seite |
@@ -262,7 +267,7 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
   - `deck`: `deck_browse`, `deck_create_card`
   - `files`: `files_search`, `files_list`, `files_read`, `files_download`,
     `files_read_as_markdown`, `files_upload`, `files_create_folder` sowie `files_update`
-    (nur wenn aktiviert)
+    und `files_move` (nur wenn aktiviert)
   - `mail`: `mail_browse`
   - `notes`: `notes_search`, `notes_read`, `notes_create`
   - `search`: `unified_search`

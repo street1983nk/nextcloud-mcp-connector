@@ -153,6 +153,15 @@ def test_the_optional_update_tool_goes_off_with_the_files_bundle() -> None:
     assert without_files == EXPECTED_TOOLS - BUNDLE_TOOLS["files"]
 
 
+def test_the_optional_move_tool_hangs_on_its_own_switch_and_goes_with_the_files_bundle() -> None:
+    """Issue 52: neither file switch arms the other tool, and the bundle takes both along."""
+    enabled = _tools(None, NC_MCP_FILES_MOVE="true")
+    assert enabled == EXPECTED_TOOLS | {"files_move"}
+
+    without_files = _tools("files", NC_MCP_FILES_MOVE="true", NC_MCP_FILES_UPDATE="true")
+    assert without_files == EXPECTED_TOOLS - BUNDLE_TOOLS["files"]
+
+
 def test_the_tasks_update_switch_adds_exactly_its_own_tools() -> None:
     """D-33-01: switched on, the registry is the default plus the tools of this switch; the
     files switch stays out of it, so the answer is about this switch alone."""

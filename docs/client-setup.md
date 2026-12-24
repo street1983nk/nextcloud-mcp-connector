@@ -886,7 +886,8 @@ called at all: check the tool list in the client first.
 Remember what the tools cannot do. Nothing here deletes or re-shares
 anything, a task included, and nothing moves except `tasks_move`, which
 relocates one task with its subtasks when the administrator has turned on
-`NC_MCP_TASKS_UPDATE` (off by default). `files_upload` refuses existing
+`NC_MCP_TASKS_UPDATE`, and `files_move`, which relocates one file into an
+existing folder when `NC_MCP_FILES_MOVE` is on (both off by default). `files_upload` refuses existing
 paths. When `NC_MCP_FILES_UPDATE` is enabled, `files_update` can replace an
 existing UTF-8 text file only with a matching ETag (with
 `NC_MCP_FILES_UPDATE_ATTACHMENT` on as well, also a file such as a Word, Excel

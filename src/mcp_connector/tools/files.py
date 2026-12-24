@@ -26,9 +26,9 @@ import email.utils
 import re
 import tempfile
 import uuid
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
-from posixpath import dirname
+from posixpath import basename, dirname
 from typing import IO, Any
 from urllib.parse import urlsplit
 
@@ -38,6 +38,7 @@ from .. import config, documents, ids, paging
 from ..documents import detect as document_detect
 from ..errors import (
     REASON_GUARD_TRIPPED,
+    REASON_PERMISSION_DENIED,
     REASON_TIMEOUT,
     REASON_UNKNOWN_ID,
     REASON_UNREACHABLE,
@@ -560,6 +561,9 @@ async def read_as_markdown(
         "markdown_length": length,
         "truncated": offset + len(content) < length,
     }
+    if offset == 0 and config.files_move_enabled():
+        # The handle of files_move for a document files_read refuses; see :func:`download`.
+        result["etag"] = info["etag"]
     if result["truncated"]:
         result["next_offset"] = offset + len(content)
     return result
@@ -636,11 +640,11 @@ async def download(
         "truncated": offset + len(data) < size,
         "content": data,
     }
-    if offset == 0 and config.files_update_attachment_enabled():
-        # With the attachment switch on, the first chunk carries the ETag, so a binary file
-        # has a handle for files_update. Only the first: a later chunk could come from a newer
-        # version, and files_update must reject a mixed download instead of accepting it. With
-        # the switch off the answer is the one without that switch, byte for byte.
+    if offset == 0 and (config.files_update_attachment_enabled() or config.files_move_enabled()):
+        # With the attachment or the move switch on, the first chunk carries the ETag, so a
+        # binary file has a handle for files_update and files_move. Only the first: a later
+        # chunk could come from a newer version, and files_update must reject a mixed download
+        # instead of accepting it. With both switches off the answer has no such field.
         result["etag"] = info.get("etag", "")
     if result["truncated"]:
         result["next_offset"] = offset + len(data)
@@ -1373,6 +1377,84 @@ async def update(
         wanted,
         fileid=info["fileid"],
     )
+
+
+async def move(clients: NcClients, path: str, folder: str, etag: str) -> dict[str, Any]:
+    """Move one file into an existing folder under its own name (issue 52).
+
+    The folder is the only thing a caller chooses, so this cannot rename. The file has to be
+    the one that was read (``etag``), the folder has to exist and nothing may have the name
+    there. The answer carries the new path, the old one and the ETag to move it back with.
+    """
+    source, target, wanted = await _move_preconditions(clients, path, folder, etag)
+    return await dav.move_file(clients.client, clients.creds, source, target, wanted)
+
+
+async def _move_preconditions(
+    clients: NcClients, path: str, folder: str, etag: str
+) -> tuple[str, str, str]:
+    """Read both sides before the move; returns (source, target path, normalized ETag).
+
+    The headers of the move protect the files. These reads protect the answer: Nextcloud
+    compares the ETag first and the target name second, so with a fresh ETag its refusal
+    alone would tell that a withheld target exists. Hence the fixed order here: an
+    unanswered tag check stops the call before any other request, then the three reads go
+    out whatever the tags say, then every conflict gets the same sentence
+    (:func:`dav.move_refused`), and only then may a check speak about the source itself.
+
+    A change in the server's current second is refused as in :func:`_update_preconditions`.
+    """
+    source = dav.safe_path(path)
+    if path.strip().endswith("/") or source == config.files_root():
+        raise ToolError(
+            message=f"{path!r} names a folder, not a file.",
+            hint="files_move takes one file; name the folder it should go to in folder.",
+        )
+    wanted = dav.normalize_etag(etag)
+    into = dav.safe_path(folder)
+    if into == dirname(source):
+        raise ToolError(
+            message=f"{source} is already in {into}.",
+            hint="Name another folder; files_move does not rename.",
+        )
+    target = f"{into.rstrip('/')}/{basename(source)}"
+
+    scope = await clients.exclusion.scope(clients)
+    if scope.state == "unverifiable":
+        raise withhold.unavailable_error()
+    info, node, taken = await asyncio.gather(
+        _unless_hidden(dav.stat(clients.client, clients.creds, source)),
+        _unless_hidden(dav.probe_folder(clients.client, clients.creds, into)),
+        _unless_hidden(dav.probe_folder(clients.client, clients.creds, target)),
+    )
+    if (
+        info is None
+        or node is None
+        or not node["is_collection"]
+        or taken is not None
+        or scope.excludes(path=source, fileid=info["fileid"] or None)
+        or scope.excludes(path=target)
+        or scope.excludes(path=into, fileid=node["fileid"] or None)
+    ):
+        raise dav.move_refused(source)
+    if info["is_collection"]:
+        raise ToolError(
+            message=f"{source} is a folder, not a file.",
+            hint="files_move moves one file per call.",
+        )
+    if (info["etag"] and wanted != info["etag"]) or _changed_this_second(info):
+        raise dav.move_refused(source)
+    return source, target, wanted
+
+
+async def _unless_hidden(read: Awaitable[dict[str, Any] | None]) -> dict[str, Any] | None:
+    """The answer of ``read``, or ``None`` when Nextcloud does not show that path."""
+    try:
+        return await read
+    except ToolError as err:
+        if err.reason in (REASON_UNKNOWN_ID, REASON_PERMISSION_DENIED):
+            return None
+        raise
 
 
 def _attachment_check(target: str, expected: str) -> Callable[[IO[bytes]], None]:

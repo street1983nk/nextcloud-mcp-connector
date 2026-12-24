@@ -345,3 +345,19 @@ elif config.files_update_enabled():
                 mime_type=file.get("mime_type", ""),
             )
         )
+
+
+if config.files_move_enabled():
+
+    @mcp.tool(annotations=UPDATE_EXISTING, structured_output=False)
+    @graceful
+    async def files_move(
+        path: Annotated[str, Field(description="File to move")],
+        folder: Annotated[str, Field(description="Existing target folder, e.g. /Archive")],
+        etag: Annotated[str, Field(description="ETag returned when the file was read")],
+        ctx: Context | None = None,
+    ) -> str:
+        """Move one file into an existing folder; it keeps its name. Errors if the file
+        changed since it was read or if that name already exists there."""
+        clients = deps.resolve_clients(ctx)
+        return compact(await files_tools.move(clients, path=path, folder=folder, etag=etag))

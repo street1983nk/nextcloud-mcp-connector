@@ -248,7 +248,9 @@ decision for the operator, see privacy.md, not a vulnerability).
 - No tool deletes anything, and that includes tasks: deleting a task is
   deliberately not offered. No tool renames, re-shares or changes
   permissions, and nothing moves except `tasks_move`, which relocates one
-  task with its subtasks into another own or writable shared list.
+  task with its subtasks into another own or writable shared list, and
+  `files_move`, which relocates one file under its own name into a folder
+  that exists already and never over an existing file.
   `files_upload` remains create-only, and so does `contacts_create`, which
   only adds new cards. The Forms tools add one create and one
   read: `forms_create` starts its form unshared; that family offers no
@@ -310,9 +312,9 @@ model follows it, and the question is only what the instruction can reach.
 No known method prevents the injection itself. This project bounds
 the blast radius instead: the user's own rights as ceiling, no tool that
 deletes anything (tasks included), no tool for renaming or re-sharing, no
-move except `tasks_move` for a single task, optional `files_update`
-replacements and task changes that need a fresh ETag and a switch that
-ships off, the one direct outgoing channel (`talk_send`) switchable off
+move except `tasks_move` for a single task and `files_move` for a single
+file, optional `files_update` replacements, file moves and task changes
+that need a fresh ETag and a switch that ships off, the one direct outgoing channel (`talk_send`) switchable off
 instance-wide, mail with deliberately no outgoing channel, and provenance
 returned as structured fields. The full chain, including the honest
 remainder about writes into shared containers and conditional changes, is
@@ -350,18 +352,20 @@ and the questions it has just created).
    rights. When `NC_MCP_FILES_UPDATE` is enabled, it can also request
    ETag-protected replacement of existing UTF-8 text files, and with
    `NC_MCP_FILES_UPDATE_ATTACHMENT` also of files of a known type from a
-   ChatGPT attachment. When `NC_MCP_TASKS_UPDATE` is enabled, it can
+   ChatGPT attachment. When `NC_MCP_FILES_MOVE` is enabled, it can move one
+   file at a time into another folder, which may be a shared one. When
+   `NC_MCP_TASKS_UPDATE` is enabled, it can
    complete, reopen, edit or move
    one task at a time, with its subtasks, in every list the user can write
    to. It cannot delete anything.
 2. **Writes into shared containers can expose content.** Created files,
-   tasks and contacts, conditionally replaced file content and changed
-   tasks may be visible to other people with access. A new contact reaches
+   tasks and contacts, conditionally replaced file content, moved files and
+   changed tasks may be visible to other people with access. A new contact reaches
    a shared address book only when the call names it. Review which folders,
    boards, tables, task lists and address books the connected accounts
    share, and leave
-   `NC_MCP_FILES_UPDATE` and `NC_MCP_TASKS_UPDATE` off when the assistant
-   does not need them.
+   `NC_MCP_FILES_UPDATE`, `NC_MCP_FILES_MOVE` and `NC_MCP_TASKS_UPDATE` off
+   when the assistant does not need them.
 3. **A tag above a share root does not protect the recipient's view.**
    Measured, documented, and testable per instance, but it stays the
    deployment mistake this design permits.

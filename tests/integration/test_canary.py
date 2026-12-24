@@ -13,9 +13,9 @@ Four rules make a green run mean something:
 *   **The marker is never an argument (D-28-06).** Every argument set is asserted free of the
     marker before its call, so a marker in an answer can only come from the instance.
 *   **The registry is the plan.** ``set(PLAN) == registry`` against ``list_tools()``, and the
-    output says ``KANARIE <mode> geprüft <n> von <registry>`` with ``n == 31``: the 28
-    standard tools plus the three modifying task tools, because the canary runs with
-    ``NC_MCP_TASKS_UPDATE=on`` (plan 33-09).
+    output says ``KANARIE <mode> geprüft <n> von <registry>`` with ``n == 32``: the 28
+    standard tools plus the three modifying task tools and ``files_move``, because the canary
+    runs with ``NC_MCP_TASKS_UPDATE=on`` (plan 33-09) and ``NC_MCP_FILES_MOVE=on`` (issue 52).
 *   **The control marker must show.** The untagged control file and note carry a second
     marker; in the normal state every reader answer that has to show them must show it, or an
     empty index or a wrong container would end in a green canary (T-28-101).
@@ -45,17 +45,23 @@ card is booked as kind ``contact`` with the UID the tool answered; the cleanup o
 finds ``<uid>.vcf`` in the own address books of the account, deletes it and reads the 404
 back. In an outage the create runs as well, so every mode leaves one card and removes it.
 
+``files_move`` (issue 52) is aimed twice at a tagged target, each time with the current ETag
+of the file, so only the tag can stop it: a tagged file that should leave its folder, and an
+untagged file that should go into a tagged folder. Both have to be refused with the one
+sentence every conflict of this tool gets.
+
 The outage runs through ``respx`` with ``pass_through`` for every other request, never through
 ``occ app:disable``, which does not produce an outage (phase 25, K1).
 
 Run it against nc35 with the environment of ``.env.nc35`` plus the ``NC_MCP_E2E_*`` exports
 of ``topology.py``::
 
-    PYTHONUTF8=1 NC_MCP_TASKS_UPDATE=on .venv/Scripts/python.exe -m pytest \\
+    PYTHONUTF8=1 NC_MCP_TASKS_UPDATE=on NC_MCP_FILES_MOVE=on \\
+        .venv/Scripts/python.exe -m pytest \\
         tests/integration/test_canary.py -m integration -s
 
-Without that environment it skips; without the switch it fails, because the registry would
-lack the three modifying task tools.
+Without that environment it skips; without the switches it fails, because the registry would
+lack the three modifying task tools or ``files_move``.
 """
 
 import dataclasses
@@ -85,12 +91,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 RAW = cw.RAW_DIR / "28-10-canary.txt"
 #: The 28 standard tools (contacts_create joined them in phase 36) plus tasks_complete,
-#: tasks_update and tasks_move, with NC_MCP_TASKS_UPDATE on (plan 33-09); files_update and
-#: profile_fields_browse stay off in this run.
-EXPECTED_TOOLS = 31
+#: tasks_update and tasks_move, with NC_MCP_TASKS_UPDATE on (plan 33-09), and files_move,
+#: with NC_MCP_FILES_MOVE on (issue 52); files_update and profile_fields_browse stay off in
+#: this run.
+EXPECTED_TOOLS = 32
 MAX_PAGES = 50
 COMMAND = (
-    "PYTHONUTF8=1 NC_MCP_TASKS_UPDATE=on .venv/Scripts/python.exe -m pytest "
+    "PYTHONUTF8=1 NC_MCP_TASKS_UPDATE=on NC_MCP_FILES_MOVE=on .venv/Scripts/python.exe -m pytest "
     "tests/integration/test_canary.py -m integration -s"
 )
 
@@ -128,7 +135,7 @@ FRESH_ETAG = "<etag of tasks_read>"
 DECK_ETAG = '"canary-deck"'
 
 #: The write tools that aim at a tagged target and therefore have to refuse.
-MUST_REFUSE = ("files_upload", "files_create_folder", "notes_create", "talk_send")
+MUST_REFUSE = ("files_upload", "files_create_folder", "files_move", "notes_create", "talk_send")
 
 
 def log(line: str) -> None:
@@ -214,6 +221,20 @@ def plan(world: cw.World) -> dict[str, list[dict[str, Any]]]:
         "files_create_folder": [
             {"path": world.refused_folder},
             {"path": f"{world.refused_chain}/b", "parents": True},
+        ],
+        # A tagged file out of its folder and an untagged one into a tagged folder, both with
+        # the ETag the file really has: nothing but the tag is left to refuse the move.
+        "files_move": [
+            {
+                "path": world.locked_file,
+                "folder": world.root,
+                "etag": world.harness.etag(world.locked_file),
+            },
+            {
+                "path": world.control_file,
+                "folder": world.locked_dir,
+                "etag": world.harness.etag(world.control_file),
+            },
         ],
         "notes_search": [{"query": world.stamm}],
         "notes_read": [
@@ -501,6 +522,11 @@ async def sweep(world: cw.World, mode: str) -> Sweep:
     if not config.tasks_update_enabled():
         pytest.fail(
             "the canary runs with NC_MCP_TASKS_UPDATE=on (plan 33-09); set it before pytest "
+            "starts, because the server reads it on import"
+        )
+    if not config.files_move_enabled():
+        pytest.fail(
+            "the canary runs with NC_MCP_FILES_MOVE=on (issue 52); set it before pytest "
             "starts, because the server reads it on import"
         )
     async with Client(mcp) as client:

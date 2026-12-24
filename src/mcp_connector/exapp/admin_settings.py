@@ -108,7 +108,7 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
     documentation address in it comes from the public URL of this deployment, which is
     configuration and not a compile time fact.
 
-    The thirteen fields are built from :data:`CONFIG_KEYS`, in that order, so the form and the
+    The fourteen fields are built from :data:`CONFIG_KEYS`, in that order, so the form and the
     read path cannot drift apart. Every field carries a ``default``, which is what the shape
     documented for Declarative Settings looks like; the seven switches show the state this app
     ships with, so an administrator sees what is in force before touching anything.
@@ -134,6 +134,7 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
         files_update_field,
         files_update_attachment_field,
         attachment_hosts_field,
+        files_move_field,
         tasks_update_field,
         profile_fields_read_field,
         forms_field,
@@ -242,6 +243,13 @@ def form_scheme(env: Mapping[str, str] | None = None) -> dict[str, Any]:
                 # typed, because the download URL comes from the client and storage account
                 # names under a shared cloud domain can be registered by anyone.
                 "default": "",
+            },
+            {
+                "id": files_move_field,
+                "title": strings.ADMIN_FIELD_FILES_MOVE_LABEL,
+                "description": strings.ADMIN_FIELD_FILES_MOVE_DESCRIPTION,
+                "type": "checkbox",
+                "default": False,
             },
             {
                 "id": tasks_update_field,

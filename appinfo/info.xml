@@ -578,6 +578,11 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 				<description>Exact host names, separated by commas, that ChatGPT attachments may also be downloaded from, in addition to the built-in OpenAI hosts. No wildcards, no https:// and no ports; an invalid entry makes the whole value ignored. Leave it empty unless an upload was refused for a host you trust. Changes take effect after you disable and enable this app again.</description>
 			</variable>
 			<variable>
+				<name>NC_MCP_FILES_MOVE</name>
+				<display-name>Allow moving existing files</display-name>
+				<description>Off unless set to on. When enabled, assistants can move one file at a time into another existing folder with files_move, under the same name, only when the ETag matches and never over an existing file. A change takes effect after you disable and enable this app again.</description>
+			</variable>
+			<variable>
 				<name>NC_MCP_TASKS_UPDATE</name>
 				<display-name>Allow changing existing tasks</display-name>
 				<description>Off unless set to on. When enabled, assistants can complete, reopen, edit and move existing tasks with tasks_complete, tasks_update and tasks_move, and only with the ETag returned by tasks_read. A change takes effect after you disable and enable this app again.</description>

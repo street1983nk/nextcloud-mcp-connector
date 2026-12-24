@@ -3,8 +3,9 @@ and create-only folder creation (MKCOL without a body).
 
 The ordinary file write is a PUT that carries ``If-None-Match: *``. Large binary uploads use
 Nextcloud's private chunk directory and one final MOVE with ``Overwrite: F``; that MOVE only
-assembles a new file and can never replace an existing target. No tool exposes delete, copy,
-rename, property editing, or an overwrite mode. The precondition is evaluated by Nextcloud in
+assembles a new file and can never replace an existing target. The other MOVE is
+:func:`move_file`, which relocates one unchanged file to a free name. No tool exposes delete,
+copy, rename, property editing, or an overwrite mode. The precondition is evaluated by Nextcloud in
 the same request, which is why this client does no PROPFIND probe before a create-only PUT.
 
 Status handling follows two rules from the research: never repeat a failed
@@ -27,7 +28,9 @@ from lxml import etree
 from ... import config, ids
 from ...errors import (
     REASON_PERMISSION_DENIED,
+    REASON_TIMEOUT,
     REASON_UNKNOWN_ID,
+    REASON_UNREACHABLE,
     ConflictError,
     ToolError,
 )
@@ -1265,6 +1268,109 @@ async def finish_chunked_upload(
         "etag": response.headers.get("etag", ""),
         "created": True,
     }
+
+
+def move_refused(source: str) -> ConflictError:
+    """The one sentence of every conflict of a file move.
+
+    A changed or missing source, a missing or closed target folder, an occupied name and a
+    tagged path on either side all read the same, so the answer does not tell what lies in
+    a folder the caller may not see. That is why it names the source only.
+    """
+    return ConflictError(
+        message=f"The file {source!r} was not moved.",
+        hint=(
+            "It changed or is gone since it was read, the target folder is missing or not "
+            "writable, or a file of that name is already there. Read the file again and list "
+            "the target folder, then decide."
+        ),
+    )
+
+
+async def move_file(
+    client: httpx.AsyncClient,
+    creds: Credentials,
+    source: str,
+    target: str,
+    etag: str,
+) -> dict[str, Any]:
+    """Relocate one file that still carries ``etag`` to a free path, never replacing one.
+
+    ``If-Match`` keeps a file that changed since the read where it is, ``Overwrite: F``
+    keeps whatever already has the target name. One request, no second attempt, and no
+    ``Depth`` header: sabre refuses every value but its own default.
+    """
+    etag = normalize_etag(etag)
+    origin, target = safe_path(source), safe_path(target)
+    try:
+        response = await client.request(
+            "MOVE",
+            files_url(creds, origin),
+            headers={
+                "Destination": files_url(creds, target),
+                "Overwrite": "F",
+                "If-Match": etag,
+            },
+            auth=creds.auth(),
+        )
+    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+        raise  # The request never left, so nothing about the outcome is open.
+    except httpx.TimeoutException:
+        raise ToolError(
+            message=f"Outcome unknown: Nextcloud did not answer the move of {origin}.",
+            hint=_LOOK_IN_BOTH_FOLDERS,
+            reason=REASON_TIMEOUT,
+        ) from None
+    except httpx.RequestError:
+        raise ToolError(
+            message=f"Outcome unknown: Nextcloud did not answer the move of {origin}.",
+            hint=_LOOK_IN_BOTH_FOLDERS,
+            reason=REASON_UNREACHABLE,
+        ) from None
+    _check_move(response, origin)
+    return {
+        "path": target,
+        "from": origin,
+        "etag": response.headers.get("oc-etag", "") or response.headers.get("etag", ""),
+    }
+
+
+_LOOK_IN_BOTH_FOLDERS = (
+    "Call files_list on both folders to see where the file is now before you try again."
+)
+
+
+def _check_move(response: httpx.Response, source: str) -> None:
+    """Only 201 is a success. No server text is copied: it tells the conflicts apart."""
+    status = response.status_code
+    if status == 201:
+        return
+    if status == 204:
+        raise ToolError(
+            message=f"Nextcloud reports that moving {source} replaced an existing file (204).",
+            hint=(
+                "This server sends Overwrite: F and expects a refusal instead. Report this "
+                "instance: it does not honour the header."
+            ),
+        )
+    if status in (403, 404, 409, 412):
+        raise move_refused(source)
+    if status == 423:
+        raise ToolError(
+            message=f"{source} or its target folder is locked in Nextcloud; nothing was moved.",
+            hint="Wait until the other client releases the lock, then read the file again.",
+        )
+    if status == 507:
+        raise ToolError(
+            message=f"Not enough space in Nextcloud to move {source}.",
+            hint="Free up quota in Nextcloud and try again.",
+        )
+    if 300 <= status < 400 or status in (401, 429):
+        _check(response, source)
+    raise ToolError(
+        message=f"Nextcloud answered the move of {source} with {status}; the outcome is not known.",
+        hint=_LOOK_IN_BOTH_FOLDERS,
+    )
 
 
 def _check_chunk_response(response: httpx.Response, path: str) -> None:

@@ -22,6 +22,7 @@ files_read
 files_upload
 files_create_folder
 files_update
+files_move
 files_download
 files_read_as_markdown
 calendar_list_events

@@ -87,7 +87,7 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
     is last because it is about this app watching itself and not about who may reach it. The
     Forms switch of issue 61 appends its key. ``attachment_hosts`` (issues 88 and 89) is
     the thirteenth and sits right after ``files_update_attachment``, the switch whose
-    downloads it widens.
+    downloads it widens. ``files_move`` (issue 52) closes the file family.
     """
     assert config_values.CONFIG_KEYS == (
         "public_url",
@@ -100,6 +100,7 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
         "files_update",
         "files_update_attachment",
         "attachment_hosts",
+        "files_move",
         "tasks_update",
         "profile_fields_read",
         "forms",
@@ -119,6 +120,7 @@ def test_every_key_maps_to_the_variable_the_existing_code_already_reads() -> Non
         "files_update": config.ENV_FILES_UPDATE,
         "files_update_attachment": config.ENV_FILES_UPDATE_ATTACHMENT,
         "attachment_hosts": config.ENV_ATTACHMENT_HOSTS,
+        "files_move": config.ENV_FILES_MOVE,
         "tasks_update": config.ENV_TASKS_UPDATE,
         "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
         "forms": config.ENV_FORMS,
@@ -136,6 +138,13 @@ def test_the_audit_switch_is_validated_like_every_other_checkbox() -> None:
     overlay, so the deploy variable and then ``config.audit_log_enabled`` decide, and that
     last one says off."""
     assert "audit_log" in config_values.SWITCH_KEYS
+
+
+def test_the_files_move_switch_is_validated_like_every_other_checkbox() -> None:
+    """A refused value leaves the key out of the overlay, so the deploy variable and then
+    ``config.files_move_enabled`` decide, and that last one says off (issue 52)."""
+    assert "files_move" in config_values.SWITCH_KEYS
+    assert config.files_move_enabled({}) is False
 
 
 def test_the_tasks_update_switch_is_validated_like_every_other_checkbox() -> None:
@@ -197,6 +206,7 @@ async def test_one_request_asks_for_every_key() -> None:
             "files_update",
             "files_update_attachment",
             "attachment_hosts",
+            "files_move",
             "tasks_update",
             "profile_fields_read",
             "forms",

@@ -69,8 +69,12 @@ mcp = MCPServer(
         "do not offer, such as sharing details or file versions, tell the user what is "
         "missing and stop. Do not open the Nextcloud web interface in a browser unless the "
         "user explicitly asks for it: opening a file there can modify it. "
-        "Files are never deleted, moved, renamed or unconditionally overwritten."
-        " Tasks are never deleted."
+        + (
+            "Files are never deleted, renamed or unconditionally overwritten."
+            if config.files_move_enabled()
+            else "Files are never deleted, moved, renamed or unconditionally overwritten."
+        )
+        + " Tasks are never deleted."
         + (
             " Existing files can be replaced with files_update (text as content, files of a "
             "supported known type as a ChatGPT attachment, PDF and images checked by their first "
@@ -82,6 +86,12 @@ mcp = MCPServer(
                 if config.files_update_enabled()
                 else ""
             )
+        )
+        + (
+            " A file can be moved into an existing folder with files_move, "
+            "and only with a matching ETag."
+            if config.files_move_enabled()
+            else ""
         )
         + (
             " Existing tasks can be completed, changed or moved with tasks_complete, "
