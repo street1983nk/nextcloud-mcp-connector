@@ -58,6 +58,18 @@ This version has not been started against any instance; what it adds has run in
 ``test_messrahmen.py`` and under the mutations of ``mutationen.py`` only, and its first run
 waits for the independent reading and the release with its checksum (43-07, task 3).
 
+Rework after ``raw/43-07-review-1.txt`` (2026-12-24): a lock of the frame is bound in
+``aufruf`` itself, to file ids the frame read for own paths, recorded and released there,
+and WebDAV ``LOCK`` is refused (N29); a path goes out as written or not at all, without
+dot segments, empty segments and hidden encodings, and the rules of the share and the lock
+API are asked again of the path on the wire (N30); the slow body sends the bytes the check
+read and nothing else (N31) and goes out only as the one registered upload from its own
+thread (N32); the value before of the quota counts as not set only for exit 1 with nothing
+on stdout and stderr, after occ answered (N33); a share body counts only in its own
+spelling and without a doubled key (N34); the control of the ways names the checksum of
+this file (N35). Not changed: the production way keeps its own list of headers (N36), and
+a measuring program calls ``kontrolle_wege`` itself (N37).
+
 
 How the env file reaches this program (D-43-07, third version, 43-RULES G): the program reads
 the env file of its instance itself. The path is no argument: a fixed table maps the instance
@@ -1859,6 +1871,31 @@ def pruefe_eigene_teile(methode: object, pfad: str, kopf: object, rumpf: object)
     pruefe_anfrageteile((pfad,), eigene, _rumpf_texte(rumpf), konto_im_pfad=False)
 
 
+_PFAD_KODIERUNG_VERBOTEN = re.compile(r"%(?:2e|2f|5c|00)", re.IGNORECASE)
+
+
+def pruefe_pfadform(pfad: str) -> None:
+    """A path the client sends as it stands: no dot segment, no empty one, no hidden one.
+
+    httpx removes the segments ``.`` and ``..`` from a path before it goes out, so a rule
+    that reads the path as the caller wrote it would read another path than the server
+    gets (43-07-review-1, N30). So no segment of the path before the query may be ``.``
+    or ``..``, none may be empty but the last (a collection ends in a slash), and the path
+    carries no percent-encoded dot, slash, back slash or zero byte and no ``#``: then the
+    path as written is the path on the wire, and every rule of this file reads that one.
+    """
+    teil = pfad.split("?", 1)[0]
+    segmente = teil.split("/")[1:]
+    if (
+        "#" in pfad
+        or "\\" in teil
+        or _PFAD_KODIERUNG_VERBOTEN.search(teil)
+        or any(segment in (".", "..") for segment in segmente)
+        or any(not segment for segment in segmente[:-1])
+    ):
+        raise Abbruch("aufruf-pfad-nicht-normalisiert")
+
+
 def pruefe_ziel_des_aufrufers(ziel: object, methode: object, weg: object) -> tuple[str, str]:
     """The target of a move as a caller names it: a path with the placeholder, and a form.
 
@@ -1997,7 +2034,7 @@ def pruefe_anfrage(anfrage: httpx.Request) -> None:
     try:
         # The slow upload is read as the bytes it holds: reading its stream would send them.
         strom = anfrage.stream
-        rumpf = strom.daten() if type(strom) is LangsamerRumpf else anfrage.read()
+        rumpf = strom.zur_pruefung() if type(strom) is LangsamerRumpf else anfrage.read()
     except httpx.HTTPError:
         raise Abbruch("anfrage-rumpf-nicht-pruefbar") from None
     geschwaerzt = freigabe_rumpf_geschwaerzt(anfrage.method, roh, rumpf) if rumpf else None
@@ -2017,6 +2054,43 @@ def pruefe_anfrage(anfrage: httpx.Request) -> None:
     ziele = anfrage.headers.get_list("destination")
     if ziele:
         pruefe_destination(ziele, roh, anfrage.method, instanz)
+    pruefe_apis_auf_dem_draht(anfrage.method, roh, rumpf, instanz)
+
+
+def pruefe_apis_auf_dem_draht(methode: str, roh: str, rumpf: bytes, instanz: Instanz) -> None:
+    """The rules of the share API and of the lock API, on the path as it goes out.
+
+    :func:`aufruf` asks the same of the path a caller wrote; here it is asked once more of
+    the path on the wire, which a client of the frame may have normalised, so a request
+    built past ``aufruf`` meets the same bounds (43-07-review-1, N29 and N30).
+    """
+    klar = unquote(roh).lower()
+    if methode in ("LOCK", "UNLOCK"):
+        raise Abbruch("sperre-nur-ueber-die-ocs-sperr-api")
+    if "/apps/files_lock/" in klar:
+        nummer = _sperr_nummer(roh)
+        if methode not in ("PUT", "DELETE") or not nummer:
+            raise Abbruch("sperre-api-nur-setzen-und-loesen")
+        bekannt = any((name, ident) == (instanz.name, int(nummer)) for name, _, ident in _DATEI_IDS)
+        if methode == "DELETE" and not bekannt:
+            bekannt = any(e["datei_id"] == int(nummer) for e in _sperren_im_zustand(instanz))
+        if not bekannt:
+            raise Abbruch("sperre-nur-auf-vom-rahmen-gelesene-datei-ids")
+    if "/apps/files_sharing/api/" in klar and methode != "GET":
+        nummer = roh.removeprefix(FREIGABE_API + "/")
+        anlage = False
+        if methode == "POST" and roh == FREIGABE_API and rumpf:
+            try:
+                anlage = _ist_freigabe_anlage(methode, roh, _json_ohne_doppel(rumpf))
+            except (UnicodeDecodeError, ValueError):
+                anlage = False
+        eigene = (
+            methode == "DELETE"
+            and re.fullmatch(r"[0-9]{1,12}", nummer) is not None
+            and (instanz.name, nummer) in _FREIGABEN
+        )
+        if not anlage and not eigene:
+            raise Abbruch("freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen")
 
 
 _AUFTRAG_FELDER = frozenset(
@@ -2972,8 +3046,10 @@ def aufruf(
         except (TypeError, ValueError):
             raise Abbruch("aufruf-auftrag-nicht-als-json-schreibbar") from None
     # On either way: what the caller handed in carries no value of an env file. Asked
-    # before a target is checked and before a value is read.
+    # before a target is checked and before a value is read. Then the path has to be the
+    # one that goes on the wire (43-07-review-1, N30).
     pruefe_eigene_teile(methode, pfad, kopf, rumpf)
+    pruefe_pfadform(pfad)
     freigabe = pruefe_freigabe_des_aufrufers(methode, pfad, kopf, rumpf, nach, konto, weg)
     zielform: tuple[str, str] | None = None
     if nach is not None:
@@ -2991,6 +3067,8 @@ def aufruf(
         if xml is not None or eigener_pfad == pfad:
             raise Abbruch("pfad-ohne-praefix-p43")
         pruefe_p43_pfad(eigener_pfad)
+        nimm_langsamen_rumpf(langsam)
+    sperrziel = pruefe_sperre_des_aufrufers(methode, pfad, konto, weg, instanz)
     if weg == "produktion":
         kopfzeilen = {"OCS-APIRequest": "true", "Accept": "application/json", **(kopf or {})}
         try:
@@ -3035,6 +3113,15 @@ def aufruf(
         kopfzeilen["Destination"] = basis + zielpfad.replace(
             KONTO_PLATZHALTER, quote(nutzer, safe="")
         )
+    if sperrziel is not None and sperrziel[0] == "setzen":
+        # Recorded before the request goes out (43-07-review-1, N29).
+        _vermerke_sperre(instanz, konto, sperrziel[1], dazu=True)
+        _melde_abschluss_an()
+        if not any(
+            (s.rahmen.instanz.name, s.konto, s.datei_id) == (instanz.name, konto, sperrziel[1])
+            for s in _SPERREN
+        ):
+            _SPERREN.append(Sperre(rahmen, auth, konto, sperrziel[1]))
     anmeldung: tuple[str, str] | None = None
     if auth == "appapi":
         # AA-VERSION carries the AppAPI version the run has read for this instance
@@ -3078,7 +3165,7 @@ def aufruf(
             anfrage = httpx.Request(
                 methode,
                 ziel,
-                headers={**kopfzeilen, "Content-Length": str(len(langsam.daten()))},
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
                 stream=langsam,
                 extensions={"timeout": dict.fromkeys(("connect", "read", "write", "pool"), 90.0)},
             )
@@ -3103,6 +3190,12 @@ def aufruf(
         merke_freigabe(instanz, ergebnis)
     if methode == "DELETE" and ergebnis.status == 200:
         _FREIGABEN.discard((instanz.name, pfad.removeprefix(FREIGABE_API + "/")))
+    if sperrziel is not None:
+        art, nummer = sperrziel
+        if (art == "setzen" and ergebnis.status != 200) or (
+            art == "loesen" and ergebnis.status in (200, 412)
+        ):
+            _vergiss_sperre(instanz, konto, nummer)
     return ergebnis
 
 
@@ -3259,10 +3352,19 @@ def freigabe_rumpf_geschwaerzt(methode: str, roh_pfad: str, rumpf: bytes) -> str
     if methode != "POST" or roh_pfad != FREIGABE_API:
         return None
     try:
-        daten = json.loads(rumpf.decode("utf-8"))
+        daten = _json_ohne_doppel(rumpf)
     except (UnicodeDecodeError, ValueError):
         return None
     if not _ist_freigabe_anlage(methode, roh_pfad, daten):
+        return None
+    # The exception holds for the body as a client of the frame writes it, and for no other
+    # spelling: then the text checked below is the text that goes out (43-07-review-1, N34).
+    schreibweisen = {
+        json.dumps(daten, ensure_ascii=ascii_, separators=trenner).encode("utf-8")
+        for ascii_ in (True, False)
+        for trenner in ((", ", ": "), (",", ":"))
+    }
+    if rumpf not in schreibweisen:
         return None
     wert = cast("dict[str, object]", daten)["shareWith"]
     if not isinstance(wert, str) or not wert:
@@ -3276,6 +3378,18 @@ def freigabe_rumpf_geschwaerzt(methode: str, roh_pfad: str, rumpf: bytes) -> str
     if _namen(text) - eigene:
         raise Abbruch("anfrage-rumpf-traegt-env-wert")
     return json.dumps({**cast("dict[str, object]", daten), "shareWith": KONTO2_PLATZHALTER})
+
+
+def _json_ohne_doppel(rumpf: bytes) -> Any:
+    """A JSON body read so that a key standing twice in one object is a stop (N34)."""
+
+    def paare(liste: list[tuple[str, Any]]) -> dict[str, Any]:
+        namen = [name for name, _ in liste]
+        if len(namen) != len(set(namen)):
+            raise Abbruch("anfrage-rumpf-doppelter-schluessel")
+        return dict(liste)
+
+    return json.loads(rumpf.decode("utf-8"), object_pairs_hook=paare)
 
 
 def merke_freigabe(instanz: Instanz, antwort: Antwort) -> None:
@@ -3373,7 +3487,64 @@ def datei_id(rahmen: Rahmen, auth: str, pfad: str, *, konto: int = 1) -> int:
     code = antwort.status
     if code != 207 or len(funde) != 1:
         raise Abbruch(f"datei-id-unlesbar status={code}")
-    return int(funde[0])
+    nummer = int(funde[0])
+    # The one way a file id becomes lockable: read here for an own path of this account.
+    _DATEI_IDS.add((rahmen.instanz.name, konto, nummer))
+    return nummer
+
+
+#: The file ids :func:`datei_id` read in this process: instance, account, id. Only these may
+#: be locked, through :func:`aufruf` and by nobody else (43-07-review-1, N29).
+_DATEI_IDS: set[tuple[str, int, int]] = set()
+
+
+def _sperr_nummer(pfad: str) -> str:
+    """The id a path of the lock API names, or the empty text if it names none."""
+    nummer = pfad.removeprefix(SPERR_API) if pfad.startswith(SPERR_API) else ""
+    return nummer if re.fullmatch(r"[0-9]{1,20}", nummer) else ""
+
+
+def pruefe_sperre_des_aufrufers(
+    methode: str, pfad: str, konto: int, weg: str, instanz: Instanz
+) -> tuple[str, int] | None:
+    """What a request does to a lock; ``None`` if it touches none.
+
+    A lock goes through the OCS lock API of files_lock and nothing else: WebDAV ``LOCK`` and
+    ``UNLOCK`` are refused, so is every other route and method of the app. Setting needs a
+    file id :func:`datei_id` read in this process for an own path of the same account;
+    releasing takes such an id too, or one that stands in the state file of the instance.
+    :func:`aufruf` then records the lock before the request and drops it once files_lock
+    says it is gone (D-43-07, addition of 24.12.2026, (ii); 43-07-review-1, N29).
+    """
+    if methode in ("LOCK", "UNLOCK"):
+        raise Abbruch("sperre-nur-ueber-die-ocs-sperr-api")
+    if "/apps/files_lock/" not in unquote(pfad).lower():
+        return None
+    nummer = _sperr_nummer(pfad)
+    if methode not in ("PUT", "DELETE") or not nummer:
+        raise Abbruch("sperre-api-nur-setzen-und-loesen")
+    ident = int(nummer)
+    bekannt = (instanz.name, konto, ident) in _DATEI_IDS
+    if methode == "DELETE" and not bekannt:
+        bekannt = any(
+            (e["konto"], e["datei_id"]) == (konto, ident) for e in _sperren_im_zustand(instanz)
+        )
+    if not bekannt:
+        raise Abbruch("sperre-nur-auf-vom-rahmen-gelesene-datei-ids")
+    if weg != "direkt":
+        raise Abbruch("sperre-nur-auf-dem-direkten-weg")
+    return ("setzen" if methode == "PUT" else "loesen", ident)
+
+
+def _vergiss_sperre(instanz: Instanz, konto: int, nummer: int) -> None:
+    """Drop a lock from the register and from the state file."""
+    for gesetzt in [
+        s
+        for s in _SPERREN
+        if (s.rahmen.instanz.name, s.konto, s.datei_id) == (instanz.name, konto, nummer)
+    ]:
+        _SPERREN.remove(gesetzt)
+    _vermerke_sperre(instanz, konto, nummer, dazu=False)
 
 
 def _sperren_im_zustand(instanz: Instanz) -> list[dict[str, Any]]:
@@ -3414,16 +3585,19 @@ def sperre(rahmen: Rahmen, auth: str, pfad: str, *, konto: int = 1) -> Sperre | 
         rahmen.protokoll.zeile(f"SPERRE nc={nc} weg=files_lock status=nicht-vorhanden")
         return None
     nummer = datei_id(rahmen, auth, pfad, konto=konto)
-    # Recorded before the request goes out: whatever ends the process from here on, the
-    # cleanup or the next start asks files_lock to release it (412: there was none).
-    _vermerke_sperre(rahmen.instanz, konto, nummer, dazu=True)
-    _melde_abschluss_an()
-    gesetzt = Sperre(rahmen, auth, konto, nummer)
-    _SPERREN.append(gesetzt)
+    # aufruf records the lock before the request goes out and drops it again if files_lock
+    # refuses: whatever ends the process from here on, the cleanup or the next start asks
+    # files_lock to release it (412: there was none).
     antwort = aufruf(rahmen, "direkt", auth, "PUT", f"{SPERR_API}{nummer}", konto=konto)
-    if antwort.status != 200:
-        _SPERREN.remove(gesetzt)
-        _vermerke_sperre(rahmen.instanz, konto, nummer, dazu=False)
+    gesetzt = next(
+        (
+            s
+            for s in _SPERREN
+            if (s.rahmen.instanz.name, s.konto, s.datei_id) == (rahmen.instanz.name, konto, nummer)
+        ),
+        None,
+    )
+    if antwort.status != 200 or gesetzt is None:
         rahmen.protokoll.zeile(
             f"SPERRE nc={nc} weg=files_lock status=abgelehnt http={antwort.status} "
             f"auth={auth} konto={konto}"
@@ -3446,11 +3620,8 @@ def entsperre(gesetzt: Sperre, *, auth: str | None = None) -> bool:
     nc = rahmen.instanz.name.removeprefix("nc")
     weg = auth or gesetzt.auth
     status = _loese(rahmen, weg, gesetzt.konto, gesetzt.datei_id)
+    # aufruf has dropped the lock from register and state file on 200 and 412.
     frei = status in (200, 412)
-    if frei:
-        if gesetzt in _SPERREN:
-            _SPERREN.remove(gesetzt)
-        _vermerke_sperre(rahmen.instanz, gesetzt.konto, gesetzt.datei_id, dazu=False)
     _schreibe_zeile(
         rahmen,
         f"SPERRE nc={nc} weg=files_lock status={'geloest' if frei else 'NICHT-GELOEST'} "
@@ -3475,18 +3646,31 @@ class LangsamerRumpf(httpx.SyncByteStream):
         if type(dauer_s) not in (int, float) or not 0 < dauer_s <= _UPLOAD_DAUER_HOECHSTENS:
             raise Abbruch("upload-dauer-ausserhalb-der-grenzen")
         self._daten = daten
+        self._geprueft: bytes | None = None
         self._pause = float(dauer_s) / _UPLOAD_SCHRITTE
         self.gesendet = 0
 
-    def daten(self) -> bytes:
-        return self._daten
+    def laenge(self) -> int:
+        return len(self._daten)
+
+    def zur_pruefung(self) -> bytes:
+        """The bytes the check reads; from now on these and only these go out."""
+        self._geprueft = self._daten
+        return self._geprueft
 
     def __iter__(self) -> Any:
-        stueck = -(-len(self._daten) // _UPLOAD_SCHRITTE)
-        for anfang in range(0, len(self._daten), stueck):
+        # Sent is what the check read, and nothing else (43-07-review-1, N31): a body that
+        # was never checked gives no byte, and one that changed since stops the upload.
+        daten = self._geprueft
+        if daten is None:
+            raise Abbruch("upload-rumpf-ungeprueft")
+        stueck = -(-len(daten) // _UPLOAD_SCHRITTE)
+        for anfang in range(0, len(daten), stueck):
             if anfang:
                 time.sleep(self._pause)
-            teil = self._daten[anfang : anfang + stueck]
+            if self._daten is not daten or self._geprueft is not daten:
+                raise Abbruch("upload-rumpf-nach-der-pruefung-geaendert")
+            teil = daten[anfang : anfang + stueck]
             self.gesendet += len(teil)
             yield teil
 
@@ -3500,12 +3684,15 @@ class Upload:
     konto: int
     groesse: int
     dauer_s: float
+    rumpf: LangsamerRumpf = dataclasses.field(repr=False)
     faden: threading.Thread = dataclasses.field(repr=False, init=False)
     status: int | None = None
     grund: str = ""
     beginn: float = 0.0
     ende: float = 0.0
     gemeldet: bool = False
+    #: Set once ``aufruf`` took the body, so it is sent once.
+    angenommen: bool = False
 
     def warte(self) -> int | None:
         """Wait for the upload, at most its bound and the time limit of its client."""
@@ -3525,8 +3712,24 @@ class Upload:
         return self.status
 
 
-#: The slow upload that runs, if one does. There is never more than one.
+def nimm_langsamen_rumpf(langsam: LangsamerRumpf) -> None:
+    """A slow body goes out only as the body of the one registered upload, from its own
+    thread, and only once (43-07-review-1, N32); :func:`aufruf` asks this before it sends."""
+    laufend = _UPLOAD
+    if (
+        laufend is None
+        or langsam is not laufend.rumpf
+        or threading.current_thread() is not laufend.faden
+        or laufend.angenommen
+    ):
+        raise Abbruch("langsamer-rumpf-nur-aus-transaktionale-sperre")
+    laufend.angenommen = True
+
+
+#: The slow upload that runs, if one does. There is never more than one, also for a
+#: measuring program with threads of its own: taking the place goes under this lock.
 _UPLOAD: Upload | None = None
+_UPLOAD_SPERRE = threading.Lock()
 
 
 def transaktionale_sperre(
@@ -3549,14 +3752,16 @@ def transaktionale_sperre(
     """
     global _UPLOAD
     pruefe_p43_pfad(pfad)
-    if _UPLOAD is not None:
-        raise Abbruch("transaktionale-sperre-laeuft-schon")
     if type(groesse) is not int or groesse % 2:
         raise Abbruch("upload-groesse-ausserhalb-der-grenzen")
     inhalt = secrets.token_hex(groesse // 2)
     rumpf = LangsamerRumpf(inhalt.encode("ascii"), dauer_s)
+    upload = Upload(rahmen, auth, konto, groesse, float(dauer_s), rumpf)
+    with _UPLOAD_SPERRE:
+        if _UPLOAD is not None:
+            raise Abbruch("transaktionale-sperre-laeuft-schon")
+        _UPLOAD = upload
     rahmen.geheimnisse.merke(f"UPLOAD-INHALT-{secrets.token_hex(4)}", inhalt, inhalt=True)
-    upload = Upload(rahmen, auth, konto, groesse, float(dauer_s))
 
     def sende() -> None:
         upload.beginn = time.monotonic()
@@ -3581,7 +3786,6 @@ def transaktionale_sperre(
             upload.ende = time.monotonic()
 
     upload.faden = threading.Thread(target=sende, name="p43-upload", daemon=True)
-    _UPLOAD = upload
     _melde_abschluss_an()
     rahmen.protokoll.zeile(
         f"SPERRE-TRANSAKTIONAL start nc={rahmen.instanz.name.removeprefix('nc')} auth={auth} "
@@ -3596,13 +3800,46 @@ def transaktionale_sperre(
 
 def kontingent_lesen(instanz: Instanz) -> str:
     """The default quota of the instance as ``occ`` reads it, or :data:`NICHT_GESETZT`."""
-    code, aus = occ(instanz, "config:app:get", "files", "default_quota")
-    wert = aus.splitlines()[-1].strip() if aus else ""
-    if code == 1 and not wert:
+    # The one call of this file that keeps the standard error of a child, and looks at it
+    # only for whether it is empty: "not set" and "could not ask" both end in exit 1
+    # without a line on stdout (43-07-review-1, N33). The text itself goes nowhere.
+    code, aus, fehler = docker(
+        "exec",
+        "-u",
+        "www-data",
+        instanz.nc,
+        "php",
+        "occ",
+        "config:app:get",
+        "files",
+        "default_quota",
+    )
+    fehler = fehler.strip()
+    zeilen = [zeile.strip() for zeile in aus.splitlines() if zeile.strip()]
+    # "Not set" is one answer only: exit 1, nothing on stdout and nothing on stderr. A
+    # docker exec that did not reach the container, a warning, two lines or an empty
+    # answer with exit 0 is no reading at all (43-07-review-1, N33).
+    if code == 1 and not zeilen and not fehler:
         return NICHT_GESETZT
-    if code != 0 or not re.fullmatch(_KONTINGENT_LESBAR, wert):
-        raise Abbruch(f"kontingent-unlesbar exit={code}")
-    return wert
+    if (
+        code == 0
+        and len(zeilen) == 1
+        and not fehler
+        and re.fullmatch(_KONTINGENT_LESBAR, zeilen[0])
+    ):
+        return zeilen[0]
+    raise Abbruch(f"kontingent-unlesbar exit={code}")
+
+
+def _occ_antwortet(instanz: Instanz) -> None:
+    """Before the value before is read: occ of this instance answers, and as an installed one."""
+    code, aus = occ(instanz, "status", "--output=json")
+    try:
+        daten = json.loads(aus.splitlines()[-1]) if aus else None
+    except ValueError:
+        daten = None
+    if code != 0 or not isinstance(daten, dict) or daten.get("installed") is not True:
+        raise Abbruch("occ-antwortet-nicht")
 
 
 def _kontingent_im_zustand(instanz: Instanz) -> str | None:
@@ -3632,6 +3869,7 @@ def kontingent_setzen(rahmen: Rahmen, wert: str) -> bool:
     pruefe_plaetze([wert])
     if _kontingent_im_zustand(instanz) is not None:
         raise Abbruch("kontingent-schon-gesetzt")
+    _occ_antwortet(instanz)
     vorwert = kontingent_lesen(instanz)
     rahmen.protokoll.zeile(f"KONTINGENT vorwert={vorwert.replace(' ', '_')} nc={instanz.name}")
     if vorwert != NICHT_GESETZT and not re.fullmatch(_KONTINGENT_FORM, vorwert):
@@ -3761,7 +3999,6 @@ def raeume_altlasten(rahmen: Rahmen) -> None:
         )
         if not frei:
             raise Abbruch("sperre-altlast-nicht-geloest")
-        _vermerke_sperre(instanz, konto, nummer, dazu=False)
 
 
 def kontrolle_wege(rahmen: Rahmen) -> bool:
@@ -3797,8 +4034,12 @@ def kontrolle_wege(rahmen: Rahmen) -> bool:
     finally:
         rahmen.geheimnisse.vergiss("GEPFLANZT-WEGE")
     gut = destination and selbst and konto2 and sperrpfad and kontingent and behalten
+    try:
+        fassung = hashlib.sha256(_QUELLDATEI.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        fassung, gut = "unlesbar", False
     rahmen.protokoll.zeile(
-        "KONTROLLE wege-43-07 "
+        f"KONTROLLE wege-43-07 fassung_sha256={fassung} "
         f"destination_fremder_wert={'abgelehnt' if destination else 'versagt'} "
         f"destination_selbst_gesetzt={'abgelehnt' if selbst else 'versagt'} "
         f"konto2_ausserhalb_sharewith={'abgelehnt' if konto2 else 'versagt'} "

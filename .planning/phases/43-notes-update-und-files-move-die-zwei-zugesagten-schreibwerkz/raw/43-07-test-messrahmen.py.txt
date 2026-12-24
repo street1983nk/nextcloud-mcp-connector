@@ -413,10 +413,17 @@ class Prozesse:
         #: its set and delete commands answer with.
         self.kontingent: str | None = None
         self.kontingent_exit = 0
+        #: occ sub commands the stand-in answers with exit code, stdout and stderr of its own.
+        self.sonderfaelle: dict[tuple[str, ...], tuple[int, str, str]] = {}
 
     def run(self, befehl: list[str], **mehr: Any) -> subprocess.CompletedProcess[str]:
         eingabe = mehr.get("input")
         self.aufrufe.append((list(befehl), eingabe, mehr))
+        if befehl[:4] == ["docker", "exec", "-u", "www-data"] and tuple(befehl[7:]) in (
+            self.sonderfaelle
+        ):
+            code, aus, fehler = self.sonderfaelle[tuple(befehl[7:])]
+            return subprocess.CompletedProcess(befehl, code, aus, fehler)
         code, aus = self.antwort(list(befehl), eingabe)
         return subprocess.CompletedProcess(befehl, code, aus, "")
 
@@ -603,6 +610,7 @@ def welt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
         ("_UPLOAD", None),
         ("_ABSCHLUSS_ANGEMELDET", True),
         ("_RAEUMT_AUF", False),
+        ("_DATEI_IDS", set()),
     ):
         monkeypatch.setattr(m, name, wert, raising=False)
     monkeypatch.setattr(httpx._client, "HTTPTransport", draht.fabrik)
@@ -1784,10 +1792,32 @@ def test_bestand_kindprozess_bekommt_die_umgebung_von_vor_dem_laden(welt: Welt) 
         and ast.unparse(knoten.value.func) in ("docker", "lauf")
     ]
     assert len(aufrufe) >= 15
+    gelesen = []
     for knoten in aufrufe:
         ziel = knoten.targets[0]
         assert isinstance(ziel, ast.Tuple)
-        assert ast.unparse(ziel.elts[2]) == "_"
+        if ast.unparse(ziel.elts[2]) != "_":
+            gelesen.append(ast.unparse(ziel.elts[2]))
+    # One exception since 43-07-review-1 (N33): kontingent_lesen keeps the error stream of its
+    # occ call and looks at it for one thing only, whether it is empty.
+    assert gelesen == ["fehler"]
+    funktion = next(
+        k for k in BAUM.body if isinstance(k, ast.FunctionDef) and k.name == "kontingent_lesen"
+    )
+    eltern = {
+        kind: knoten for knoten in ast.walk(funktion) for kind in ast.iter_child_nodes(knoten)
+    }
+    for knoten in ast.walk(funktion):
+        if (
+            isinstance(knoten, ast.Name)
+            and knoten.id == "fehler"
+            and isinstance(knoten.ctx, ast.Load)
+        ):
+            oben = eltern[knoten]
+            erlaubt = (isinstance(oben, ast.UnaryOp) and isinstance(oben.op, ast.Not)) or (
+                isinstance(oben, ast.Attribute) and oben.attr == "strip"
+            )
+            assert erlaubt, ast.unparse(oben)
 
 
 # --- M2: every derived shape is registered right after loading ----------------------------------
@@ -3854,7 +3884,7 @@ def test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein(we
     }
     gefunden: set[tuple[str, str]] = set()
     stellen = aufrufstellen()
-    assert len(stellen) == 29
+    assert len(stellen) == 30
     lasse_docker_nennen(welt)
     for funktion, teile in stellen:
         # Every combination of what the variables of this call site can be.
@@ -3897,6 +3927,7 @@ def test_positivliste_tabelle_und_aufrufstellen_im_quelltext_stimmen_ueberein(we
         ("verfolgte_inhalte", "git-verfolgte-dateien"),
         ("files_lock_aktiv", "occ-app-list"),
         ("kontingent_lesen", "occ-kontingent-lesen"),
+        ("_occ_antwortet", "occ-status"),
         ("kontingent_setzen", "occ-kontingent-setzen"),
         ("_kontingent_zurueck", "occ-kontingent-setzen"),
         ("_kontingent_zurueck", "occ-kontingent-loeschen"),
@@ -6072,13 +6103,14 @@ STARTSTELLEN: dict[str, dict[str, int]] = {
         "sabre_version": 1,
         "exapp_image": 5,
         "impersonation_zeilen": 1,
+        "kontingent_lesen": 1,
     },
     "occ": {
         "kommando_endzustand": 2,
         "nc_version": 2,
         "exapp_image_ohne_container": 1,
         "files_lock_aktiv": 1,
-        "kontingent_lesen": 1,
+        "_occ_antwortet": 1,
         "kontingent_setzen": 1,
         "_kontingent_zurueck": 2,
     },
@@ -7065,9 +7097,11 @@ def test_g1_freigabe_fuellt_die_zweite_kennung_nur_in_sharewith(welt: Welt) -> N
     # The share this process created may be removed through the frame, and then only once.
     assert m.aufruf(rahmen, "direkt", "basic", "DELETE", f"{FREIGABE}/77").status == 200
     assert ("nc35", "77") not in m._FREIGABEN
+    kinder = len(welt.prozesse.aufrufe)
     with pytest.raises(m.Abbruch) as halt:
         m.aufruf(rahmen, "direkt", "basic", "DELETE", f"{FREIGABE}/77")
     assert str(halt.value) == "freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen"
+    assert len(welt.prozesse.aufrufe) == kinder
     assert [a[0] for a in antworter.anfragen] == ["POST", "POST", "DELETE"]
 
 
@@ -7257,6 +7291,9 @@ def test_g7_an_der_freigabe_api_nur_lesen_anlegen_und_eigene_entfernen(
     with pytest.raises(m.Abbruch) as halt:
         m.aufruf(rahmen, "direkt", "basic", methode, pfad)
     assert str(halt.value) == "freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen"
+    # Stopped in aufruf itself, before the target check: the check before sending, which
+    # holds the same rule on the wire, is not what stopped it here.
+    assert welt.prozesse.aufrufe == []
     assert welt.draht.anfragen == []
     # Reading the list stays what it was.
     assert m.aufruf(rahmen, "direkt", "basic", "GET", f"{FREIGABE}?shared_with_me=true").status
@@ -7655,19 +7692,14 @@ def test_u6_pruefung_vor_dem_senden_liest_den_langsamen_rumpf_nicht_aus(welt: We
 def test_u5_langsamer_rumpf_mit_env_wert_geht_nicht_hinaus(
     welt: Welt, inhalt: str, wort: str
 ) -> None:
+    """Asked of the check before sending: aufruf takes no slow body but the frame's own."""
     schreibe_env(welt.basis)
-    rahmen = welt.rahmen()
+    welt.rahmen()
     antworter = dienst(welt)
     strom = m.LangsamerRumpf(inhalt.encode(), 0.01)
-    with pytest.raises(m.Abbruch) as halt:
-        m.aufruf(
-            rahmen,
-            "direkt",
-            "basic",
-            "PUT",
-            f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}{P43_DATEI}",
-            langsam=strom,
-        )
+    anfrage = httpx.Request("PUT", f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}", stream=strom)
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.send(anfrage)
     assert str(halt.value) == wort
     assert strom.gesendet == 0
     assert antworter.anfragen == []
@@ -7920,8 +7952,9 @@ def test_w1_kontrolle_der_wege_im_lauf(welt: Welt) -> None:
     assert welt.prozesse.aufrufe == []
     assert rahmen.protokoll.abschliessen() == 0
     roh = welt.roh.read_bytes().decode("utf-8")
+    assert "KONTROLLE wege-43-07 fassung_sha256=" in roh
     assert (
-        "KONTROLLE wege-43-07 destination_fremder_wert=abgelehnt "
+        " destination_fremder_wert=abgelehnt "
         "destination_selbst_gesetzt=abgelehnt konto2_ausserhalb_sharewith=abgelehnt "
         "sperre_fremder_pfad=abgelehnt kontingent_muster=eng behaltene_koepfe=wie-quelltext "
         "kontrolle=erkannt"
@@ -7939,3 +7972,460 @@ def test_w2_kontrolle_der_wege_versagt_wenn_eine_sperre_fehlt(
     assert not m.kontrolle_wege(rahmen)
     rahmen.protokoll.abschliessen()
     assert "behaltene_koepfe=versagt kontrolle=versagt" in welt.roh.read_bytes().decode("utf-8")
+
+
+# --- plan 43-07, rework after raw/43-07-review-1.txt: N29 to N37 --------------------------------
+#
+# Each control below is the reverse of a case of the independent reading: there it was green
+# because the guard did not hold, here the guard is asked to hold. Invented values only.
+
+
+def alles_200(request: httpx.Request) -> httpx.Response:
+    request.read()
+    return httpx.Response(200, headers=OCS_JSON, content=b"{}")
+
+
+# --- N29: a lock is a lock of the frame, in aufruf itself --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("methode", "pfad", "wort"),
+    [
+        ("PUT", f"{SPERR}999", "sperre-nur-auf-vom-rahmen-gelesene-datei-ids"),
+        ("DELETE", f"{SPERR}999", "sperre-nur-auf-vom-rahmen-gelesene-datei-ids"),
+        ("GET", f"{SPERR}999", "sperre-api-nur-setzen-und-loesen"),
+        ("POST", f"{SPERR}999", "sperre-api-nur-setzen-und-loesen"),
+        ("PUT", "/ocs/v1.php/apps/files_lock/lock/999", "sperre-api-nur-setzen-und-loesen"),
+        ("PUT", "/ocs/v2.php/apps/FILES_LOCK/lock/999", "sperre-api-nur-setzen-und-loesen"),
+        ("PUT", f"{SPERR}999?x=1", "sperre-api-nur-setzen-und-loesen"),
+        (
+            "LOCK",
+            f"{DAV}/{m.KONTO_PLATZHALTER}/Documents/fremd.txt",
+            "sperre-nur-ueber-die-ocs-sperr-api",
+        ),
+        ("LOCK", f"{DAV}/{m.KONTO_PLATZHALTER}{P43_DATEI}", "sperre-nur-ueber-die-ocs-sperr-api"),
+        ("UNLOCK", f"{DAV}/{m.KONTO_PLATZHALTER}{P43_DATEI}", "sperre-nur-ueber-die-ocs-sperr-api"),
+    ],
+)
+def test_r29_sperre_geht_auch_in_aufruf_nur_auf_eigene_datei_ids(
+    welt: Welt, methode: str, pfad: str, wort: str
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    welt.draht.antworter = alles_200
+    for weg in ("direkt", "produktion"):
+        with pytest.raises(m.Abbruch) as halt:
+            m.aufruf(rahmen, weg, "basic", methode, pfad)
+        assert str(halt.value) == wort
+    # Stopped in aufruf, before the target check: no child process, nothing on the wire.
+    assert welt.prozesse.aufrufe == []
+    assert welt.draht.anfragen == []
+    assert m._SPERREN == []
+    assert zustand(welt, "sperren") is None
+
+
+def test_r29_gelesene_datei_id_sperrt_nur_auf_dem_direkten_weg(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    vorher = len(welt.prozesse.aufrufe)
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "produktion", "basic", "PUT", f"{SPERR}{nummer}")
+    assert str(halt.value) == "sperre-nur-auf-dem-direkten-weg"
+    assert len(welt.prozesse.aufrufe) == vorher
+    assert zustand(welt, "sperren") is None
+
+
+def test_r29_eine_in_aufruf_gesetzte_sperre_steht_im_register_und_wird_geloest(
+    welt: Welt,
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    # The id was read for account 1; account 2 may not lock it with it.
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}", konto=2)
+    assert str(halt.value) == "sperre-nur-auf-vom-rahmen-gelesene-datei-ids"
+    assert m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}").status == 200
+    assert zustand(welt, "sperren") == [{"datei_id": nummer, "konto": 1}]
+    assert [(s.konto, s.datei_id) for s in m._SPERREN] == [(1, nummer)]
+    assert antworter.gesperrt == {nummer}
+    assert m.raeume_auf()
+    assert antworter.gesperrt == set()
+    assert zustand(welt, "sperren") is None
+    assert m._SPERREN == []
+
+
+@pytest.mark.parametrize(
+    ("methode", "pfad", "wort"),
+    [
+        ("PUT", f"{SPERR}999", "sperre-nur-auf-vom-rahmen-gelesene-datei-ids"),
+        ("DELETE", f"{SPERR}999", "sperre-nur-auf-vom-rahmen-gelesene-datei-ids"),
+        ("GET", f"{SPERR}999", "sperre-api-nur-setzen-und-loesen"),
+        ("LOCK", f"{DAV}/{NUTZER}/Documents/fremd.txt", "sperre-nur-ueber-die-ocs-sperr-api"),
+        # httpx sends this path as the lock API itself; the id is no id the frame read.
+        (
+            "PUT",
+            "/ocs/v2.php/apps/files_lock/x/../lock/999",
+            "sperre-nur-auf-vom-rahmen-gelesene-datei-ids",
+        ),
+    ],
+)
+def test_r29_auch_vor_dem_senden_keine_fremde_sperre(
+    welt: Welt, methode: str, pfad: str, wort: str
+) -> None:
+    """Asked of a request built past ``aufruf`` with a client of the frame."""
+    rahmen_mit_sperre(welt)
+    welt.draht.antworter = alles_200
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.request(methode, f"http://127.0.0.1:8082{pfad}")
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+
+
+# --- N30: the path is checked as it goes on the wire --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("methode", "pfad"),
+    [
+        ("DELETE", "/ocs/v2.php/apps/files_sharing/./api/v1/shares/12"),
+        ("PUT", "/ocs/v2.php/apps/files_sharing/x/../api/v1/shares/12"),
+        ("POST", "/ocs/v2.php/apps/files_sharing/./api/v1/shares"),
+        ("GET", f"{NOTES}/./settings"),
+        ("GET", f"{NOTES}/x/../settings"),
+        ("GET", f"{NOTES}//settings"),
+        ("GET", f"{NOTES}/%2e%2e/settings"),
+        ("GET", f"{NOTES}/%2E/settings"),
+        ("GET", f"{NOTES}/a%2Fb"),
+        ("GET", f"{NOTES}/a%5cb"),
+        ("GET", f"{NOTES}/a\\b"),
+        ("GET", f"{NOTES}/settings#x"),
+        ("PROPFIND", f"{DAV}/{m.KONTO_PLATZHALTER}/p43-x/.."),
+        ("PROPFIND", f"{DAV}/{m.KONTO_PLATZHALTER}/p43-x/."),
+    ],
+)
+def test_r30_pfad_mit_punktsegment_kodierung_oder_leerem_segment_bricht_ab(
+    welt: Welt, methode: str, pfad: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.draht.antworter = alles_200
+    for weg in ("direkt", "produktion"):
+        with pytest.raises(m.Abbruch) as halt:
+            m.aufruf(rahmen, weg, "basic", methode, pfad, rumpf={"permissions": 31})
+        assert str(halt.value) == "aufruf-pfad-nicht-normalisiert"
+    assert welt.draht.anfragen == []
+    assert welt.prozesse.aufrufe == []
+
+
+def test_r30_gewoehnliche_pfade_gehen_weiter_durch(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.draht.antworter = alles_200
+    pfade = [
+        f"{DAV}/{m.KONTO_PLATZHALTER}/p43-ordner/",
+        f"{NOTES}/settings?x=a/../b",
+        f"{NOTES}/notes/41",
+        f"{DAV}/{m.KONTO_PLATZHALTER}/p43-a.b/p43-c.txt",
+    ]
+    for pfad in pfade:
+        assert m.aufruf(rahmen, "direkt", "basic", "GET", pfad).status == 200
+    assert len(welt.draht.anfragen) == len(pfade)
+
+
+@pytest.mark.parametrize(
+    ("methode", "pfad", "rumpf"),
+    [
+        ("DELETE", f"{FREIGABE}/12", None),
+        ("PUT", f"{FREIGABE}/12", {"permissions": 31}),
+        ("POST", FREIGABE, {"path": "/Documents", "shareType": 3}),
+        (
+            "POST",
+            "/ocs/v2.php/apps/files_sharing/x/../api/v1/shares",
+            {"path": "/p43-x", "shareType": 3},
+        ),
+    ],
+)
+def test_r30_freigabe_api_auch_vor_dem_senden_nur_lesen_anlegen_eigene_entfernen(
+    welt: Welt, methode: str, pfad: str, rumpf: Any
+) -> None:
+    """Asked of a request built past ``aufruf``: the rule reads the path on the wire."""
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    welt.draht.antworter = alles_200
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.request(methode, f"http://127.0.0.1:8082{pfad}", json=rumpf)
+    assert str(halt.value) == "freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen"
+    assert welt.draht.anfragen == []
+
+
+# --- N31: the bytes that were checked are the bytes that go out ---------------------------------
+
+
+def test_r31_getauschter_langsamer_rumpf_geht_nicht_hinaus(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    upload = m.transaktionale_sperre(rahmen, "basic", P43_DATEI, groesse=256, dauer_s=0.6)
+    ende = time.monotonic() + 5
+    while upload.rumpf.gesendet == 0 and time.monotonic() < ende:
+        time.sleep(0.001)
+    assert upload.rumpf.gesendet > 0
+    neu = (b"0" * 100 + APP_PASSWORT.encode() + b"0" * 256)[:256]
+    upload.rumpf._daten = neu
+    upload.warte()
+    assert upload.status is None
+    assert upload.grund == "upload-rumpf-nach-der-pruefung-geaendert"
+    assert not [a for a in antworter.anfragen if APP_PASSWORT.encode() in a[2]]
+
+
+def test_r31_ungepruefter_langsamer_rumpf_gibt_kein_byte_heraus() -> None:
+    strom = m.LangsamerRumpf(b"0" * 64, 0.01)
+    with pytest.raises(m.Abbruch) as halt:
+        list(strom)
+    assert str(halt.value) == "upload-rumpf-ungeprueft"
+    assert strom.gesendet == 0
+
+
+# --- N32: one slow upload, only through transaktionale_sperre -----------------------------------
+
+
+def test_r32_eigener_langsamer_rumpf_geht_an_aufruf_nicht_vorbei(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    pfad = f"{DAV}/{m.KONTO_PLATZHALTER}{P43_DATEI}"
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", "PUT", pfad, langsam=m.LangsamerRumpf(b"A" * 64, 0.01))
+    assert str(halt.value) == "langsamer-rumpf-nur-aus-transaktionale-sperre"
+    upload = m.transaktionale_sperre(rahmen, "basic", P43_DATEI, groesse=256, dauer_s=0.2)
+    # The body of the registered upload goes out once, by its own thread, and no second time.
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", "PUT", pfad, langsam=upload.rumpf)
+    assert str(halt.value) == "langsamer-rumpf-nur-aus-transaktionale-sperre"
+    assert upload.warte() == 201
+    assert len([a for a in antworter.anfragen if a[0] == "PUT"]) == 1
+
+
+def test_r32_langsamer_rumpf_nur_der_eingetragene_aus_seinem_faden_und_einmal(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    strom = m.LangsamerRumpf(b"0" * 64, 0.01)
+    upload = m.Upload(rahmen, "basic", 1, 64, 0.01, strom)
+    upload.faden = threading.current_thread()
+    wort = "langsamer-rumpf-nur-aus-transaktionale-sperre"
+    for probe in (
+        lambda: m.nimm_langsamen_rumpf(strom),
+        lambda: m.nimm_langsamen_rumpf(m.LangsamerRumpf(b"0" * 64, 0.01)),
+    ):
+        with pytest.raises(m.Abbruch) as halt:
+            probe()
+        assert str(halt.value) == wort
+    monkeypatch.setattr(m, "_UPLOAD", upload)
+    # Another body, another thread: refused while the registered upload stands.
+    with pytest.raises(m.Abbruch) as halt:
+        m.nimm_langsamen_rumpf(m.LangsamerRumpf(b"0" * 64, 0.01))
+    assert str(halt.value) == wort
+    fremd: list[str] = []
+
+    def aus_fremdem_faden() -> None:
+        try:
+            m.nimm_langsamen_rumpf(strom)
+        except m.Abbruch as halt:
+            fremd.append(str(halt))
+
+    faden = threading.Thread(target=aus_fremdem_faden)
+    faden.start()
+    faden.join(5)
+    assert fremd == [wort]
+    # Its own body from its own thread: once, and not a second time.
+    m.nimm_langsamen_rumpf(strom)
+    assert upload.angenommen
+    with pytest.raises(m.Abbruch) as halt:
+        m.nimm_langsamen_rumpf(strom)
+    assert str(halt.value) == wort
+
+
+def test_r32_platz_des_uploads_wird_unter_der_sperre_genommen(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    dienst(welt)
+    gesehen: list[tuple[str, Any]] = []
+
+    class Zeuge:
+        def __enter__(self) -> None:
+            gesehen.append(("rein", m._UPLOAD))
+
+        def __exit__(self, *_: object) -> None:
+            gesehen.append(("raus", m._UPLOAD))
+
+    monkeypatch.setattr(m, "_UPLOAD_SPERRE", Zeuge())
+    upload = m.transaktionale_sperre(rahmen, "basic", P43_DATEI, groesse=256, dauer_s=0.05)
+    assert gesehen == [("rein", None), ("raus", upload)]
+    upload.warte()
+
+
+def test_r32_zwei_faeden_bekommen_nie_zwei_uploads(welt: Welt) -> None:
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    ergebnisse: list[str] = []
+    start = threading.Barrier(2)
+
+    def versuche() -> None:
+        start.wait()
+        try:
+            m.transaktionale_sperre(rahmen, "basic", P43_DATEI, groesse=256, dauer_s=0.2)
+            ergebnisse.append("gestartet")
+        except m.Abbruch as halt:
+            ergebnisse.append(str(halt))
+
+    faeden = [threading.Thread(target=versuche) for _ in range(2)]
+    for faden in faeden:
+        faden.start()
+    for faden in faeden:
+        faden.join(5)
+    assert sorted(ergebnisse) == ["gestartet", "transaktionale-sperre-laeuft-schon"]
+    assert m.raeume_auf()
+    assert len([a for a in antworter.anfragen if a[0] == "PUT"]) == 1
+
+
+# --- N33: the value before is read strictly, or nothing is set -----------------------------------
+
+
+def occ_sonderfall(welt: Welt, unterbefehl: list[str], antwort: tuple[int, str, str]) -> None:
+    """The stand-in answers this one occ sub command so, every time, with a standard error."""
+    welt.prozesse.sonderfaelle[tuple(unterbefehl)] = antwort
+
+
+@pytest.mark.parametrize(
+    ("antwort", "wort"),
+    [
+        (
+            (1, "", "Error response from daemon: container nc35-nc is not running\n"),
+            "kontingent-unlesbar exit=1",
+        ),
+        ((1, "", "PHP Warning: something\n"), "kontingent-unlesbar exit=1"),
+        ((0, "5MB\n6MB\n", ""), "kontingent-unlesbar exit=0"),
+        ((0, "5MB\n", "PHP Deprecated: x\n"), "kontingent-unlesbar exit=0"),
+        ((2, "", ""), "kontingent-unlesbar exit=2"),
+        ((0, "", ""), "kontingent-unlesbar exit=0"),
+    ],
+)
+def test_r33_unklares_lesen_des_vorwerts_haelt_vor_dem_setzen_an(
+    welt: Welt, antwort: tuple[int, str, str], wort: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.prozesse.kontingent = "5MB"
+    occ_sonderfall(welt, ["config:app:get", "files", "default_quota"], antwort)
+    with pytest.raises(m.Abbruch) as halt:
+        m.kontingent_setzen(rahmen, "1MB")
+    assert str(halt.value) == wort
+    assert welt.prozesse.kontingent == "5MB"
+    assert zustand(welt, "kontingent") is None
+    assert not [
+        b for b, _, _ in welt.prozesse.aufrufe if "--value" in b or "config:app:delete" in b
+    ]
+
+
+@pytest.mark.parametrize(
+    "antwort",
+    [
+        (1, "", "Error response from daemon: container nc35-nc is not running\n"),
+        (0, "kaputt", ""),
+        (0, '{"installed":false}', ""),
+    ],
+)
+def test_r33_ohne_antwortendes_occ_wird_nichts_gelesen_und_nichts_gesetzt(
+    welt: Welt, antwort: tuple[int, str, str]
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.prozesse.kontingent = "5MB"
+    occ_sonderfall(welt, ["status", "--output=json"], antwort)
+    with pytest.raises(m.Abbruch) as halt:
+        m.kontingent_setzen(rahmen, "1MB")
+    assert str(halt.value) == "occ-antwortet-nicht"
+    assert zustand(welt, "kontingent") is None
+    assert not [b for b, _, _ in welt.prozesse.aufrufe if "default_quota" in b]
+
+
+def test_r33_zuruecksetzen_ohne_belegtes_lesen_schreibt_kein_gleich_ja(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.prozesse.kontingent = "5MB"
+    assert m.kontingent_setzen(rahmen, "1MB")
+    # Now the container is gone: every occ command fails with a message on standard error.
+    gestoppt = (1, "", "Error response from daemon: container nc35-nc is not running\n")
+    for unterbefehl in (
+        ["config:app:get", "files", "default_quota"],
+        ["config:app:set", "files", "default_quota", "--value", "5MB"],
+    ):
+        occ_sonderfall(welt, unterbefehl, gestoppt)
+    assert rahmen.protokoll.abschliessen() == 2
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert "gleich=ja" not in roh
+    assert "KONTINGENT zurueckgesetzt=nein grund=kontingent-unlesbar exit=1" in roh
+    assert zustand(welt, "kontingent") == {"vorwert": "5MB"}
+    # The next start with a stopped container stops; with a running one it puts 5MB back.
+    with pytest.raises(m.Abbruch):
+        welt.rahmen()
+    assert zustand(welt, "kontingent") == {"vorwert": "5MB"}
+    welt.prozesse.sonderfaelle.clear()
+    welt.rahmen()
+    assert welt.prozesse.kontingent == "5MB"
+    assert zustand(welt, "kontingent") is None
+
+
+# --- N34: the share body is checked in the bytes that go out --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("koerper", "wort"),
+    [
+        (
+            '{"path": "/p43-' + NUTZER2 + '", "path": "/p43-ordner", "shareType": 0, '
+            '"shareWith": "' + NUTZER2 + '", "permissions": 15}',
+            "anfrage-rumpf-doppelter-schluessel",
+        ),
+        (
+            '{"path": "/p43-ordner", "shareType": 0, "shareWith": "' + NUTZER2 + '", '
+            '"shareWith": "' + NUTZER2 + '", "permissions": 15}',
+            "anfrage-rumpf-doppelter-schluessel",
+        ),
+        (
+            '{"path":  "/p43-ordner", "shareType": 0, "shareWith": "' + NUTZER2 + '"}',
+            "anfrage-rumpf-traegt-env-wert",
+        ),
+    ],
+)
+def test_r34_freigabe_rumpf_gilt_nur_in_seiner_eigenen_schreibweise(
+    welt: Welt, koerper: str, wort: str
+) -> None:
+    schreibe_env(welt.basis)
+    welt.rahmen()
+    dienst(welt)
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.post(
+            f"http://127.0.0.1:8082{FREIGABE}",
+            content=koerper.encode(),
+            headers={"Content-Type": "application/json"},
+        )
+    assert str(halt.value) == wort
+    assert welt.draht.anfragen == []
+
+
+# --- N35: the control of the run names the checksum of the version that runs ------------------
+
+
+def test_r35_die_kontrolle_der_wege_nennt_die_pruefsumme_ihrer_fassung(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    assert m.kontrolle_wege(rahmen)
+    assert rahmen.protokoll.abschliessen() == 0
+    roh = welt.roh.read_bytes().decode("utf-8")
+    summe = hashlib.sha256(PFAD.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    zeilen = [z for z in roh.splitlines() if z.startswith("KONTROLLE wege-43-07 ")]
+    assert len(zeilen) == 1
+    assert f"fassung_sha256={summe}" in zeilen[0]
+    assert "kontrolle=erkannt" in zeilen[0]

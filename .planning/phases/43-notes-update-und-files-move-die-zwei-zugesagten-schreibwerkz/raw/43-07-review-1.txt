@@ -1,0 +1,147 @@
+# Prüfbericht 43-07-review-1: Messrahmen der Fassung 43-07 (Destination, Date, SCHALTER, Freigabe, Sperre, Kontingent)
+
+Stand: 24.12.2026. Unabhängige Stelle; den Prüfling habe ich nicht geschrieben, keinem Kommentar und keiner Zeile der Selbstauskunft habe ich ohne eigenen Beleg geglaubt. Gelesen, statisch geprüft und gegen die Attrappen der Testdatei ausgeführt. Kein Docker-Befehl in irgendeiner Form, keine Instanz, keine Netzanfrage. Keine Env-Datei gelesen, genannt oder per Muster gelistet. Kein python -c. Im Repo ist nur diese Datei neu, kein Commit, kein Push. Diese Datei nennt den Namen des AppAPI-Kopfes nirgends wörtlich und keinen echten Wert.
+
+## 0. Gegenstand
+
+| Datei | Zeilen | sha256 über LF-Inhalt | Ergebnis |
+|---|---|---|---|
+| `raw/43-07-messrahmen.py.txt` (Prüfling) | 5289 | `70e0b7bafda4b1a93f76dfafa7e024b5e5026c0761e76728f96375050957f652` | stimmt mit dem Soll und mit `FASSUNG messrahmen-43-07` (`raw/43-ablauf.txt` Z. 721), Arbeitsbaum CRLF, 5289 CRLF |
+| `raw/43-07-test-messrahmen.py.txt` | 7941 | `ee03ab6cf3950960937d8088a612cae86eb4fc9455f4e42cc4ac513212490acf` | stimmt mit Z. 723 |
+| `raw/43-02-messrahmen.py.txt` (Vorgänger) | 4234 | `de03c728bf9ac76db08b20e81dc37e9052eeb799ca8ec576c9f415deeb3c8367` | stimmt mit Z. 704 |
+| `<scratch>/p43/mutationen.py` (keine Textkopie, ABWEICHUNG 43-07-03) | | `c599b964b4cde96d40b43634991a1abea961756c02ed23c424727d2e8ca492ef` | stimmt mit Z. 721 |
+
+Geprüft wurde mit einer Skriptdatei (`hashlf.py`), die CRLF zu LF faltet und dann hasht. Zeilennummern unten gelten für den Prüfling (LF und CRLF haben dieselbe Zählung).
+
+Maßstab: `43-RULES.md` D-43-07 (d) mit allen Ergänzungen bis 24.12.2026 (Kopf Destination, Antwortkopf Date, Freigabe, Sperre, Kontingent, SCHALTER), Abschnitte E, F und G; `43-07-PLAN.md` (Task 3 nennt die Prüfpunkte); Stil und offene Nummern aus `raw/43-01-review-5.txt` und `raw/43-02-review-1.txt`.
+
+Zur Nummerierung: der Auftrag nennt N25 als nächste Nummer. N25 bis N28 sind in `raw/43-01-review-5.txt` bereits vergeben (gesucht über alle Dateien des Phasenordners). Damit keine Nummer zweimal etwas anderes bedeutet, beginnen die neuen Funde bei **N29**.
+
+## 1. Gesamturteil
+
+**Nein für die Laufreigabe genau dieser Fassung.** Drei Funde der Stufe MITTEL: zwei der drei neuen engen Wege (Freigabe, Sperre) sind nur so eng wie die Helfer, die sie benutzen, nicht wie `aufruf`, und der dritte (Kontingent) kann einen echten Vorwert löschen und dabei `gleich=ja` belegen. Kein Fund der Stufe KRITISCH oder HOCH: über keinen der neuen Wege habe ich ein Geheimnis oder einen anderen Env-Wert an einen fremden Host, in argv, in eine Zeile, in eine Datei oder in einen Ausnahmetext gebracht, solange nur über `aufruf` gesendet und kein privates Feld verändert wird. Destination, Date und SCHALTER halten, was die Regel verlangt.
+
+Funde: MITTEL N29, N30, N33. NIEDRIG N31, N32, N34. INFO N35, N36, N37.
+
+## 2. Vorgehen
+
+1. **Diff** `de03c728` zu `70e0b7ba` (unified, 1280 Zeilen, 25 Hunks) vollständig gelesen. Inhalt: Kopfkommentar und Protokollzeilen (Text); Import `ast`; SCHALTER um `files_move` und `notes_update` (Z. 245); Konstanten des Ziels (Z. 340 bis 351); `Protokoll.abgeschlossen` und `abschliessen` mit `raeume_auf` (Z. 1475 bis 1497); Platzart `kontingent` (Z. 1635 bis 1639); `_RAHMENKOEPFE` und die Destination-Sperren in `pruefe_anfrageteile`, `pruefe_eigene_teile`, `pruefe_auftrag` (Z. 1770, 1819, 1856, 2070); neu `pruefe_ziel_des_aufrufers` (Z. 1862), `pruefe_destination` (Z. 1913); `pruefe_anfrage` mit langsamem Rumpf, geschwärztem Freigabe-Rumpf und Destination (Z. 1978 bis 2019); `kommando_endzustand` mit Kontingent und Zustandsdateien (Z. 2449 bis 2465); `_BEHALTEN` mit `date` und der Abgleich mit dem Quelltext (Z. 2535 bis 2573); drei Befehlsformen des Kontingents (Z. 2691 bis 2696); `Rahmen.__post_init__` mit `raeume_altlasten`; `aufruf` mit `nach`, `xml`, `langsam` (Z. 2920 bis 3106); der neue Block der drei Wege (Z. 3109 bis 3819); `gesichert` mit `raeume_auf` im `finally` (Z. 5276 bis 5280). Sonst kein Hunk: Lader, Geheimnisprüfung, Positivliste der übrigen Formen, Register, Loopback-Bindung und Client-Bau sind unverändert (der Client bekommt nur die Zeitgrenze als Parameter, `trust_env=False` und `follow_redirects=False` bleiben).
+2. **Testlauf** der Testdatei gegen den Prüfling, Kopien als `.py` in meinem Ordner, aus `C:/Users/Student/nextcloud-mcp-connector` mit `uv run --no-sync pytest <ordner>/test_messrahmen.py -p no:xdist -p no:cacheprovider -o addopts="" --rootdir <ordner> -q`, Ausgabe in `testlauf.txt`: **796 passed, Exit-Code 0**, gleich der Zahl in `raw/43-ablauf.txt` Z. 719. `git status` danach unverändert.
+3. **Eigene Angriffsfälle** in `test_review_43_07.py` (nutzt die Attrappen und erfundenen Werte der Testdatei, nichts sonst): **25 passed, Exit-Code 0**, Ausgabe in `angriffe.txt`. Elf Fälle belegen Funde (ein grüner Fall heißt: die Sperre greift nicht), vierzehn Fälle belegen Grenzen, die halten (Namen mit `haelt`).
+4. **Mutationen:** Ergebnisdatei des Autors gelesen (`<scratch>/p43/mutationen-ergebnis.txt`): Kopf mit beiden Prüfsummen dieser Fassung, 427 Zeilen MUTATION, alle `ergebnis=wie-behauptet`, Schluss `ABDECKUNG tests=796 rot_gesehen=796 ohne_rot=0 mutationen=427 abweichungen=0 rahmen_unveraendert=ja`. Stichprobe selbst wiederholt (Kopie in meinem Ordner, vier Mutationen `t1-destination-weitere-basen`, `t2-freigabe-api-alles-erlaubt`, `t2-sperre-auf-jedem-pfad`, `t2-zuruecksetzen-ohne-nachlesen`), Ausgabe `mut-stichprobe.txt`: alle vier `wie-behauptet`. Die übrigen 423 nicht wiederholt.
+5. **Probe zu httpx** (`probe_httpx.py`, httpx 0.29.0): ein Pfad mit `/./` oder `/x/../` geht auf dem Draht ohne diese Segmente hinaus; `%2E` und `//` bleiben stehen.
+
+Ordner: `C:/Users/Student/AppData/Local/Temp/claude/s/372016874422/scratchpad/p43review` (Kopien `messrahmen.py`, `test_messrahmen.py`, `mutationen.py`, eigene Dateien `hashlf.py`, `tolf.py`, `probe_httpx.py`, `test_review_43_07.py`, Ausgaben `testlauf.txt`, `angriffe.txt`, `mut-stichprobe.txt`, Diff `rahmen.diff`).
+
+## 3. Die Prüffragen
+
+**1. Destination.** Hält.
+- Ein Env-Wert gelangt über `nach` an keine andere Stelle: `nach` geht nur in den Kopf (Z. 3032 bis 3037), wird vor jeder Zielprüfung und vor dem Lesen eines Werts wörtlich und einmal prozentdekodiert gegen jeden gehaltenen Wert geprüft, ohne Ausnahme für die Kennung (Z. 1882 bis 1887), und nur für MOVE auf dem direkten Weg angenommen. Abbruchwörter sind feste Texte.
+- Mehr als Kennung und Basis trägt der Kopf nicht: `pruefe_destination` (Z. 1913 bis 1965) verlangt genau einen Wert aus druckbarem ASCII, als Anfang die Basis aus der Tabelle (`Instanz.basis`, Z. 384, nie aus der Env-Datei), das Literal `http://p43-fremd.invalid` oder nichts, dann die WebDAV-Wurzel und den Kontoabschnitt des Pfads derselben Anfrage; der Rest wird mit geschwärzter Basis und geschwärzter Kennung geprüft, das Ganze noch einmal auf Geheimnisse und auf Treffer, die weder der feste Anfang noch der Kontoabschnitt allein halten. Ein Wert über die Grenze Basis/Kennung/Rest hinweg bricht ab (Test d7, vier Lagen).
+- Der Host stammt nie aus einer Eingabe: belegt mit `test_haelt_destination_host_nie_aus_einer_eingabe` (Userinfo-Trick, Suffix am Literal, Port mit Zusatzziffer, protokollrelative Basis, Großschreibung des Schemas: alle `anfrage-destination-form-ungueltig`) und `test_haelt_ziel_des_aufrufers_ohne_umweg` (`%2e%2e`, `%2F`, Umlaut, zweiter Platzhalter, protokollrelatives Ziel: alle abgelehnt).
+- Kodierungen: einfache Prozentkodierung eines Werts im Rest wird erkannt (Kennung, Passwort, beide Groß- und Kleinschreibung der Hexziffern). Nicht erkannt werden die Kennung in Großbuchstaben und die doppelte Prozentkodierung (`test_haelt_destination_rest_mit_kodierungen`, je Fall `None`); das ist ein umgeformter Wert, den die Regel ausdrücklich hinnimmt. Unicode ist ausgeschlossen (nur ASCII).
+- Doppelte Köpfe: zwei Kopfzeilen Destination, gleich oder verschieden, brechen ab (`test_haelt_doppelter_destination_kopf`). Ein vom Aufrufer gesetzter Kopf bricht in jeder Schreibweise in `aufruf` und im Auftrag an den Container ab (Test d4).
+- Rest, schon bekannt: an `aufruf` vorbei darf der Kontoabschnitt die Kennung jedes Kontos tragen, wenn der Pfad dieselbe trägt (Test d6 `konto2-mit-pfad-von-konto2`); das ist die Klasse von N25 aus `raw/43-01-review-5.txt`, kein neuer Fund.
+
+**2. Date.** Hält, mit zwei benannten Grenzen.
+- `date` steht im Quelltext von `_BEHALTEN` (Z. 2535); ein behaltener Kopf erreicht `Antwort.kopf` (Z. 3092 bis 3096) und eine Zeile nur durch die Prüfung des Protokolls, Date mit gepflanzter Kennung, Passwort, den ersten zwölf Zeichen des Secrets oder einem Token wird zurückgehalten (Test e2).
+- Eine Laufzeitänderung der Liste bricht beim nächsten `aufruf` auf beiden Wegen ab, bevor etwas gesendet wird (Test e3, fünf Arten; Mutationen `t1-liste-*`).
+- Umgehungen, die bleiben: der Abgleich liest die Datei hinter `_QUELLDATEI`; wer diesen Namen umbiegt, umgeht ihn (N35, ausgeführt). Dieselbe Klasse sind `_BEHALTEN_ZEILE`, `behaltene_koepfe_aus_quelltext` und `pruefe_behaltene_koepfe` selbst (gelesen, nicht einzeln ausgeführt). Wer die Quelldatei auf der Platte und den Namen zugleich ändert, kommt ebenfalls durch; der Rahmen protokolliert seine eigene Prüfsumme nicht, ein Lauf belegt also nicht, welche Fassung lief. Auf dem Produktionsweg behält das Programm im Container seine eigene Liste ohne `date` (N36, vom Autor selbst genannt).
+
+**3. Platzhalter des zweiten Kontos.** Über `aufruf` hält es; die Freigabe-API selbst nicht ganz.
+- Die Kennung wird nur in `shareWith` der einen Form gefüllt (Z. 3028), die Form ist eng (`_ist_freigabe_anlage`, Z. 3190: genau der Pfad ohne Abfrage, Felder aus vier Namen, Typ 0, Rechte 1 bis 31, Ordner mit Präfix `p43-`), der Platzhalter muss genau zweimal vorkommen (die zwei Schreibweisen des Rumpfs), und zwar als ganzer Wert. Im Pfad, in der Abfrage, in Kopfname und Kopfwert, in jedem anderen Feld, verschachtelt, als Teil eines Werts und im Ziel einer Verschiebung bricht er ab (Test g2, 17 Lagen). In keiner Zeile, keiner Datei und keinem Ausnahmetext steht die Kennung (`test_haelt_konto2_platzhalter_in_keiner_ausgabe`).
+- Eine fremde Freigabe lässt sich über `aufruf` löschen, ändern und eine Freigabe anderer Form anlegen, wenn der Pfad ein Punktsegment trägt (N30, MITTEL). Die Kennung des zweiten Kontos gelangt auf diesem Weg nicht hinaus: die eine Form verlangt den Pfad wörtlich.
+- An `aufruf` vorbei: ein doppelter JSON-Schlüssel trägt die Kennung an einer zweiten Stelle hinaus (N34, NIEDRIG, Klasse N23).
+
+**4. Sperre.** Über `sperre()` eng; über `aufruf` nicht.
+- `sperre()` nimmt nur Pfade, deren Segmente alle mit `p43-` beginnen und nicht auf Punkt enden (Z. 3161 bis 3167), liest die Datei-ID mit dem einen festen PROPFIND und sperrt erst nach dem Eintrag in Zustandsdatei und Register (Z. 3416 bis 3423).
+- Ein fremder Pfad lässt sich trotzdem sperren: `aufruf` nimmt PUT auf die Sperr-API mit jeder Datei-ID und die WebDAV-Methode LOCK auf jeden Pfad; solche Sperren stehen in keinem Register und keiner Zustandsdatei und werden von keinem Ausgang gelöst (N29, MITTEL).
+- Nach Abbruch, Ausnahme, Unterbrechung und SystemExit wird eine über `sperre()` gesetzte Sperre gelöst (Test l4), am Ende des Interpreters über atexit (l5), nach hartem Kill beim nächsten Start vor jeder Messung, und der Start hält an, wenn files_lock weder 200 noch 412 antwortet (l6). Gelöst wird immer mit dem App-Passwort des Kontos. Dass 412 "nicht gesperrt" heißt, ist aus dem Quelltext von files_lock gelesen, nicht gemessen (Selbstauskunft Z. 715, für mich nicht nachprüfbar ohne Netz).
+- Langsamer Upload: über `transaktionale_sperre` begrenzt (64 Byte bis 1 MiB, höchstens 30 s in 20 Schritten, Client-Zeitgrenze 90 s, Warten höchstens Dauer plus 60 s, nie zwei zugleich, Inhalt zufällige Hexzeichen, als eigener Inhalt gemerkt). An `transaktionale_sperre` vorbei nimmt `aufruf` jeden `LangsamerRumpf` an, auch mehrere zugleich, und keiner steht im Register (N32, NIEDRIG). Geprüft und gesendet werden zwei getrennte Lesungen desselben Felds (N31, NIEDRIG).
+- Thread-Sicherheit (Hypothese, gelesen, nicht ausgeführt): der Faden des Uploads liest die Sammlung der Geheimnisse, das Docker-Register und die Freigabe für den Container ohne Sperre mit; was dabei schiefgehen kann, endet als Ausnahme im Faden (`grund=unerwartet-...`) oder als verfallene Freigabe im Hauptfaden, also ohne Anfrage. Der Test `if _UPLOAD is not None` und das Setzen danach sind nicht atomar; relevant nur für ein Messprogramm mit eigenen Fäden.
+
+**5. Kontingent.** argv und Muster halten; das Lesen des Vorwerts nicht.
+- Keine der drei Formen trägt eine Kontokennung (Z. 2691 bis 2696, Test k9); offen sind nur der Nextcloud-Container und der Wert, dieser nur im Muster `[1-9][0-9]{0,4}(B|KB|MB|GB)` (Z. 3154, geprüft in `platz_passt` und in `kontingent_setzen`) und gegen jeden Env-Wert wie jeder Platz, bevor etwas gelesen ist (k2, k3). Ein Vorwert aus der Zustandsdatei wird auf dasselbe Muster geprüft.
+- Zurückgesetzt wird in jedem Ausgang (Protokoll schließen, `gesichert` bei Ausnahme, Unterbrechung, SystemExit; k5), am Ende des Interpreters über dieselbe Funktion wie die Sperre, und beim nächsten Start vor jedem anderen Schritt (k6); ein gescheitertes Zurücksetzen bleibt stehen, macht das Protokoll zu Exit 2 und hält den nächsten Start an (k7).
+- Fehlender Vorwert: "Exit 1 und leere Standardausgabe" gilt als `nicht-gesetzt` (Z. 3599 bis 3602). Genau so endet aber auch ein `docker exec`, das gar nicht in den Container kam; die Standardfehlerausgabe wirft `occ()` weg (Z. 2289). Folge: der echte Vorwert wird beim Zurücksetzen gelöscht und die Zeile sagt `gleich=ja` (N33, MITTEL). Dass occ einen fehlenden Schlüssel so meldet, ist auch nach der Selbstauskunft nur aus dem Code abgeleitet (Z. 717).
+
+**6. SCHALTER.** Hält. Die Liste (Z. 245 bis 254) nennt beide neuen Schalter, je mit Befehlsform; `files_move` ist der Schlüssel aus `src/mcp_connector/exapp/config_values.py` (`CONFIG_KEYS` Z. 145, `SWITCH_KEYS` Z. 190), `notes_update` gibt es dort noch nicht (kommt mit 43-15). `alle=aus` nur, wenn auch beide aus oder nicht gesetzt sind (f1, f2; Mutationen `t1-schalter-ohne-*`).
+
+**7. Regressionen.** Keine an den alten Sperren gefunden. Positivliste: drei Formen mehr, eine neue Platzart mit eigenem Muster, sonst unverändert; Register, Prüfung eigener Teile, Loopback-Bindung, kein Proxy, keine Weiterleitung unverändert (Diff gelesen, Tests h3 grün). Neue Abflusswege und ihre Prüfung: Zustandsdateien laufen durch `pruefe_text` und tragen nur Kontonummer, Datei-ID und den Wert aus dem Muster (k10); Zeilen nach dem Schließen des Protokolls gehen über den geprüften Strom; `Upload.grund` besteht aus festen Wörtern und Typnamen; argv bekommt nur den Wert des Kontingents. Zwei Stellen prüfen jetzt nicht mehr genau die Bytes, die hinausgehen: der Freigabe-Rumpf wird geschwärzt und neu geschrieben geprüft (N34), der langsame Rumpf aus dem Feld statt aus dem Strom (N31).
+
+**8. Tests.** Kein reiner glücklicher Pfad: je Weg Negativtests mit gepflanzten Werten, Positivkontrolle, Abbruch in vier Ausgängen, nächster Start, Grenzwerte; jede Kontrolle unter einer Mutation rot. Die Lücken liegen dort, wo die Tests den Helfer statt der Grenze prüfen: kein Test schickt die Sperr-API oder LOCK direkt über `aufruf` (N29), keiner einen Freigabepfad, den httpx normalisiert (N30), keiner tauscht den langsamen Rumpf nach der Prüfung (N31) oder übergibt ihn an `transaktionale_sperre` vorbei (N32), keiner lässt das Lesen des Vorwerts scheitern (N33), keiner schickt einen doppelten Schlüssel (N34). Die Attrappe für occ (Testdatei Z. 495 bis 504) liefert bei fehlendem Schlüssel genau die Antwort, die der Rahmen erwartet, und nie eine Standardfehlerausgabe; sie kann N33 deshalb nicht zeigen.
+
+## 4. Funde
+
+**N29 (MITTEL). Die Sperre ist nur in `sperre()` auf eigene Pfade begrenzt, nicht in `aufruf`.**
+- Fundstelle: `aufruf` Z. 2920 bis 3106 hat für die Sperr-API (Z. 3130) und für die Methoden LOCK und UNLOCK keine Prüfung; die Begrenzung auf `p43-` steht nur in `sperre()` (Z. 3411) und `datei_id()`. Zum Vergleich: für die Freigabe-API steht die Begrenzung in `aufruf` (Z. 2977).
+- Beleg: `test_n29_sperre_einer_fremden_datei_geht_ueber_aufruf_hinaus`, grün. `aufruf(..., "PUT", SPERR_API + "999")` und `aufruf(..., "LOCK", "<DAV>/<KONTO>/Documents/fremd.txt")` gehen hinaus; `_SPERREN` bleibt leer, keine Zustandsdatei, `raeume_auf()` sendet danach nichts. Ob files_lock auf LOCK über WebDAV eine echte Sperre setzt, ist nicht gemessen; die OCS-Form ist dieselbe, die `sperre()` selbst benutzt.
+- Warum MITTEL: D-43-07 (ii) verlangt "nur über `aufruf`, nur auf Pfade mit Präfix `p43-`, mit Entsperren in jedem Ausgang", der Plan "ein anderer Pfad bricht ab". Eine so gesetzte Sperre auf einer Datei der Messkonten bleibt nach dem Lauf stehen, kein Ausgang und kein Start kennt sie (T-43-60).
+- Empfehlung: in `aufruf` jede Anfrage, deren normalisierter Pfad unter `/apps/files_lock/` liegt, nur für Datei-IDs zulassen, die `datei_id()` in diesem Prozess für einen `p43-`-Pfad desselben Kontos gelesen und ins Register gelegt hat, und LOCK sowie UNLOCK ablehnen. Negativtests mit fremder ID, mit LOCK, mit Punktsegment im Pfad, Mutation dazu.
+
+**N30 (MITTEL). Die Sperre der Freigabe-API prüft den Pfad, wie der Aufrufer ihn schreibt; httpx sendet ihn normalisiert.**
+- Fundstelle: `pruefe_freigabe_des_aufrufers` Z. 3234 (`"/apps/files_sharing/api/" in unquote(pfad).lower()`); die Prüfung vor dem Senden (Z. 1978 bis 2019) kennt keine Regel für die Freigabe-API außer der Schwärzung von `shareWith`.
+- Beleg: `probe_httpx.py` (`/./` und `/x/../` verschwinden auf dem Draht) und `test_n30_freigabe_api_mit_punktsegment_ist_offen`, drei Fälle, grün. Gegenprobe im selben Fall: ohne Punktsegment `freigabe-api-nur-lesen-anlegen-oder-eigene-entfernen`. Mit Punktsegment gehen hinaus: DELETE einer nie angelegten Freigabe 12, PUT mit `permissions=31` auf Freigabe 12, POST einer Freigabe per Link (`shareType=3`) für `/Documents`; auf dem Draht steht jedes Mal genau der Pfad der Freigabe-API.
+- Warum MITTEL: die Prüffrage "kann eine fremde Freigabe gelöscht werden" ist mit ja beantwortet, ohne Monkeypatch und ohne an `aufruf` vorbeizugehen. Auf nc32 gibt es fremde Freigaben zwischen den Messkonten (`konto1_sieht=2`, Eigentümer Konto 2). Kein Geheimnis betroffen: die eine Form, die den Platzhalter füllt, verlangt den Pfad wörtlich.
+- Empfehlung: die Regel der Freigabe-API auf den Pfad anwenden, der hinausgeht (aus `httpx.URL(basis + pfad).raw_path`), und dieselbe Regel in `pruefe_anfrage` wiederholen, die den normalisierten Pfad ohnehin sieht; zusätzlich in `aufruf` jeden Pfad mit Segment `.`, `..` oder leerem Segment ablehnen. Negativtests mit `/./`, `/x/../`, `//` und `%2E`.
+
+**N31 (NIEDRIG). Der langsame Rumpf wird aus dem Feld geprüft und aus dem Feld gesendet, zu zwei Zeitpunkten.**
+- Fundstelle: `pruefe_anfrage` Z. 2000 liest `strom.daten()`; `LangsamerRumpf.__iter__` (Z. 3484 bis 3491) liest `self._daten` bei jedem Schritt neu.
+- Beleg: `test_n31_langsamer_rumpf_nach_der_pruefung_getauscht_traegt_geheimnis_hinaus`, grün: ein Faden sendet über `aufruf` einen harmlosen Rumpf, nach dem ersten Stück wird `_daten` gegen gleich lange Bytes mit dem (erfundenen) App-Passwort getauscht; das Passwort steht im gesendeten Rumpf. Gegenprobe im selben Fall: dieselben Bytes von Anfang an brechen ab.
+- Warum NIEDRIG: verlangt das Schreiben eines privaten Felds aus einem zweiten Faden, also Absicht; im Ablauf von 43-25 und 43-22 gibt es dafür keinen Grund. Vorher prüfte die Vorfassung die Bytes, die `anfrage.read()` einmal liest und dann sendet; die neue Stelle ist eine Schwächung genau dieser Eigenschaft.
+- Empfehlung: die Prüfung merkt sich das geprüfte Bytes-Objekt am Strom, `__iter__` sendet nur dieses und bricht ab, wenn das Feld inzwischen ein anderes Objekt hält (oder: Feld nach dem Bau unveränderlich, etwa über `__slots__` und eine Eigenschaft ohne Setter). Test mit Tausch nach der Prüfung.
+
+**N32 (NIEDRIG). `aufruf` nimmt jeden langsamen Rumpf, an `transaktionale_sperre` vorbei.**
+- Fundstelle: Z. 2988 bis 2993 prüft nur Typ, Methode, Weg und Pfad; Register `_UPLOAD` und Grenze "nie zwei zugleich" stehen nur in `transaktionale_sperre` (Z. 3552).
+- Beleg: `test_n32_parallele_langsame_uploads_ueber_aufruf`, grün: zwei Fäden senden über `aufruf` gleichzeitig je einen `LangsamerRumpf` mit Inhalt des Aufrufers (`A` und `B`), beide laufen nachweislich zugleich, `_UPLOAD` bleibt leer, beide Rümpfe kommen an.
+- Warum NIEDRIG: Größe und Dauer bleiben durch den Konstruktor begrenzt, jeder Inhalt geht durch die Prüfung vor dem Senden, ein einzelner Aufruf blockiert und endet von selbst. Verletzt ist "genau eine Anfrage" und "Rumpf aus eigenem Inhalt" aus D-43-07 (ii), sobald ein Messprogramm Fäden benutzt; `raeume_auf` wartet auf solche Uploads nicht.
+- Empfehlung: `aufruf` nimmt `langsam` nur, wenn es der Rumpf des einen registrierten Uploads ist (`langsam is _UPLOAD.rumpf`, Inhalt vom Rahmen erzeugt). Negativtest mit eigenem `LangsamerRumpf` und mit zwei Fäden.
+
+**N33 (MITTEL). Ein gescheitertes Lesen des Vorwerts gilt als "nicht gesetzt"; das Zurücksetzen löscht dann den echten Wert und belegt `gleich=ja`.**
+- Fundstelle: `kontingent_lesen` Z. 3597 bis 3605 (`if code == 1 and not wert: return NICHT_GESETZT`); `occ` Z. 2288 bis 2290 verwirft die Standardfehlerausgabe; `_kontingent_zurueck` Z. 3652 bis 3666 löscht bei `nicht-gesetzt` den Schlüssel und liest zur Bestätigung mit derselben Funktion.
+- Beleg: `test_n33_dockerfehler_beim_lesen_des_vorwerts_loescht_den_echten_vorwert`, grün: Instanz mit Vorwert `5MB`, das erste Lesen antwortet wie ein `docker exec`, das nicht in den Container kam (Exit 1, leere Standardausgabe, Meldung auf der Standardfehlerausgabe); danach `KONTINGENT vorwert=nicht-gesetzt`, Zustandsdatei `nicht-gesetzt`, Setzen und Zurücksetzen gelingen, der Schlüssel ist gelöscht, der Wert `5MB` ist weg, im Protokoll `zurueckgesetzt=ja wert_vorher=nicht-gesetzt wert_nachher=nicht-gesetzt gleich=ja`. Derselbe Weg führt über den nächsten Start, wenn in einem Lauf der Container gestoppt war: Lesen, Setzen und Löschen scheitern, die Zustandsdatei bleibt mit `nicht-gesetzt`, und der nächste Start mit laufendem Container löscht den echten Wert und meldet `altlast=ja ... gleich=ja`. Dass `docker exec` auf einen gestoppten Container mit Exit 1 und leerer Standardausgabe endet, ist meine Kenntnis von Docker, nicht gemessen (Docker war mir verboten).
+- Warum MITTEL: D-43-07 (iii) verlangt den gelesenen Vorwert und das Zurücksetzen "belegt durch erneutes Lesen". Hier ist die Belegzeile falsch und der Zustand der Instanz verändert, ohne dass eine Zeile davon zeugt (T-43-61). Prüffrage 5 fragt genau nach diesem Fall.
+- Empfehlung: `nicht-gesetzt` nur bei Exit 1 mit leerer Standardausgabe und leerer Standardfehlerausgabe, sonst Abbruch vor jedem Schreiben; besser zusätzlich vor dem ersten Lesen belegen, dass der Nextcloud-Container läuft und occ antwortet (die vorhandene Form `occ status`). Die echte Antwort von occ auf einen fehlenden Schlüssel misst 43-25 einmal mit Positivkontrolle, bevor gesetzt wird. Negativtest: Exit 1 mit Fehlermeldung, erwartet Abbruch ohne Zustandsdatei und ohne Setzen.
+
+**N34 (NIEDRIG). Der Freigabe-Rumpf wird vor dem Senden in seiner Neuschrift geprüft, nicht in den Bytes, die hinausgehen.**
+- Fundstelle: `freigabe_rumpf_geschwaerzt` Z. 3249 bis 3278; die allgemeine Prüfung liest den mit `json.dumps` neu geschriebenen Rumpf (Z. 3278, Z. 2003 bis 2007).
+- Beleg: `test_n34_doppelter_schluessel_traegt_zweite_kennung_ein_zweites_mal`, grün: ein mit einem Client des Rahmens gebauter Rumpf mit zwei Schlüsseln `path`, der erste `/p43-<Kennung des zweiten Kontos>`, geht hinaus; auf dem Draht steht die Kennung zweimal. Gegenprobe im selben Fall: dieselbe Kennung im einzigen `path` bricht ab.
+- Warum NIEDRIG: nur an `aufruf` vorbei erreichbar (`aufruf` baut den Rumpf aus einem Wörterbuch), also die Klasse von N23; kein Geheimnis und kein fremder Host. Gegenüber der Vorfassung neu ist, dass die zweite Schicht nicht mehr die gesendeten Bytes liest.
+- Empfehlung: den Rumpf nur annehmen, wenn er byte-gleich zu seiner Neuschrift in einer der zwei Schreibweisen ist, oder doppelte Schlüssel beim Lesen ablehnen (`object_pairs_hook`). Test mit doppeltem Schlüssel.
+
+**N35 (INFO). Der Abgleich der behaltenen Köpfe ist über einen anderen Namen des Moduls umgehbar.**
+- Fundstelle: `_QUELLDATEI` Z. 2538, `behaltene_koepfe_aus_quelltext` Z. 2542, `pruefe_behaltene_koepfe` Z. 2564.
+- Beleg: `test_n35_abgleich_der_behaltenen_koepfe_ueber_quelldatei_umgangen`, grün: `_QUELLDATEI` auf eine Kopie mit zusätzlichem `set-cookie` gebogen, `_BEHALTEN` ebenso, `aufruf` läuft und behält Set-Cookie.
+- Einordnung: die Regel verlangt den Vergleich mit dem Quelltext bei jedem Aufruf, das ist erfüllt; gegen ein Programm, das Namen des Rahmens austauscht, schützt kein Vergleich im selben Prozess. Empfehlung ohne Freigabehürde: Prüfsumme der eigenen Datei beim Start in die erste Protokollzeile, damit ein Lauf belegt, welche Fassung lief.
+
+**N36 (INFO). Auf dem Produktionsweg kommt Date nicht an.**
+- Fundstelle: `EXAPP_PROGRAMM`, Z. 2505 (`keep = (...)` ohne `date`).
+- Beleg: `test_n36_produktionsweg_behaelt_date_nicht`, grün. Der Autor nennt es selbst (`HINWEIS 43-07 produktionsweg`, `raw/43-ablauf.txt` Z. 727), 43-04 hat Date nur direkt gemessen.
+- Einordnung: kein Leck. Braucht eine Messung von 43-25 oder 43-22 Date auch auf dem Produktionsweg, ist das eine neue Fassung mit eigener Prüfung, keine Ergänzung im Messprogramm.
+
+**N37 (INFO). Die Kontrolle der Wege im Lauf ruft kein Kommando auf.**
+- Fundstelle: `kontrolle_wege` Z. 3767; im ganzen Prüfling kein Aufruf (AST gezählt).
+- Beleg: `test_n37_kontrolle_wege_wird_von_keinem_kommando_gerufen`, grün.
+- Einordnung: die Positivkontrolle der neuen Sperren (Abschnitt F.4) entsteht im Lauf nur, wenn das Messprogramm sie ruft. Empfehlung: 43-25 und 43-22 verlangen die Zeile `KONTROLLE wege-43-07 ... kontrolle=erkannt` im `verify`, oder der Rahmen ruft sie beim Bau des `Rahmen`.
+
+## 5. Hinweise ohne Nummer
+
+- Eine Kontokennung mit Zeichen, die `quote(..., safe="")` kodiert und httpx im Pfad stehen lässt (etwa `@`), lässt jede MOVE mit Ziel an `anfrage-destination-anderes-konto-als-der-pfad` scheitern (Z. 3036 gegen Z. 1942). Sicher, aber ein Messausfall; die Messkonten heute betrifft es nach ihrer Form in der Testdatei nicht, gemessen ist es nicht.
+- Freigaben stehen nur im Speicher (`_FREIGABEN`, Z. 3126); nach einem Abbruch kann kein späterer Prozess sie über den Rahmen entfernen, nur das Löschen des `p43-`-Ordners räumt sie mit ab. Die Regel verlangt das Entfernen nicht.
+- Ein Vorwert in der Schreibweise der Oberfläche von Nextcloud (`1 GB` mit Leerzeichen) oder `none` macht das Setzen unmöglich (Test k4); sicher, aber auf einer Instanz mit so gesetztem Wert ist die Kontingentmessung ohne neue Fassung nicht machbar.
+- Die Routen und Antwortcodes von files_lock (PUT und DELETE `/lock/{fileId}`, 412 für "nicht gesperrt") und die Annahme, dass Nextcloud während eines laufenden Uploads die Zieldatei sperrt, sind Lesungen und Hypothesen, nicht gemessen; das sagt die Selbstauskunft selbst (Z. 715, Z. 716). Alle meine Belege stammen aus Attrappen.
+- Die Mutationsdatei liegt nur im Scratch (ABWEICHUNG 43-07-03); die Freigabe einer Fassung stützt sich damit auf eine Datei ohne Textkopie im Repo. Empfehlung an die Hauptsitzung: `raw/43-07-mutationen.py.txt` nachtragen.
+
+## 6. Offene Nummern aus früheren Prüfungen
+
+- N23 (Kopf Host und Anmeldefelder werden an `aufruf` vorbei nicht angesehen) und N24 (fünf Umwege zu einem Kindprozess): von dieser Fassung nicht berührt, weiter offen, gehören zu 43-23. N34 gehört in die Klasse von N23.
+- N25 (Ausnahme für die Kennung gilt auf dem Draht weiter): unverändert; Destination erbt sie für den Kontoabschnitt (Abschnitt 3, Frage 1).
+- N26 bis N28: von dieser Fassung nicht berührt.
+
+## 7. Bedingungen für die nächste Prüfung
+
+1. N29, N30 und N33 geschlossen, je mit Negativtest, Positivkontrolle und Mutation; die Fälle aus `test_review_43_07.py` zu N29, N30 und N33 werden dann rot (gleiche Erwartung umgekehrt).
+2. N31, N32 und N34 sind keine Freigabehürde; werden sie mitgenommen, gilt dasselbe.
+3. Eine neue Fassung hat eine neue Prüfsumme und braucht `raw/43-07-review-2.txt` und eine eigene Zeile `FREIGABE lauf-mit-fassung-<sha8>`. Für `70e0b7ba` gibt es keine.
+
+URTEIL freigabe=nein nacharbeit=N29,N30,N33

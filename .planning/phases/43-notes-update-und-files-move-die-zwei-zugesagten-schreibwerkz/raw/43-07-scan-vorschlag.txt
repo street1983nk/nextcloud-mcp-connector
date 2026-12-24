@@ -1,7 +1,7 @@
-# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-07 (Task 2), Stand 24.12.2026.
+# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-07 (Task 2, Fassung nach review-1), Stand 24.12.2026.
 # Eintragen darf nur die Hauptsitzung nach Freigabe des Owners (43-RULES G); dieser Plan schreibt die Liste nicht.
-# Grundlage: die zwei Textkopien raw/43-07-messrahmen.py.txt (sha256_lf 70e0b7bafda4b1a93f76dfafa7e024b5e5026c0761e76728f96375050957f652)
-# und raw/43-07-test-messrahmen.py.txt (sha256_lf ee03ab6cf3950960937d8088a612cae86eb4fc9455f4e42cc4ac513212490acf).
+# Grundlage: die zwei Textkopien raw/43-07-messrahmen.py.txt (sha256_lf 860e3d1c95e2e8d967e7e9c64c92742d78b6e6a1e81ab164b755dad26dcd8c65)
+# und raw/43-07-test-messrahmen.py.txt (sha256_lf 2726dbcaaf288ff12ac3d99cca1a07aa7726ffb44269666d19e5aec449e813ef).
 # Gesucht wurde jede Zeile, die den Namen des AppAPI-Kopfes in beliebiger Schreibung trägt; Prüfsumme wie in der Liste:
 # SHA-256 über die Zeile in UTF-8, jede Folge von Leerraum zu einem Leerzeichen gefaltet, Leerraum an den Enden entfernt.
 # Ergebnis: sieben Nennungen, alle byte-gleich zu Zeilen, die für die Textkopien aus 43-02 schon benannt sind
