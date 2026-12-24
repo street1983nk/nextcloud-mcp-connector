@@ -12,6 +12,14 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+### Behoben
+
+- Ein falsches oder widerrufenes App-Passwort wird wieder benannt. Die Tools fragen zuerst nach
+  dem Tag `kein-ki`, und eine dort abgelehnte Anmeldung galt als "die Tag-Prüfung konnte nicht
+  beantwortet werden": `files_search` und `files_list` gaben eine leere Liste zurück, andere
+  Tools rieten, es in einer Minute erneut zu versuchen. Jedes Tool mit dieser Prüfung antwortet
+  jetzt, dass Nextcloud das App-Passwort abgelehnt hat, und nennt den Weg zu einem neuen.
+
 ## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt
