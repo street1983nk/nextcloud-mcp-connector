@@ -13,6 +13,12 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+### Corrigé
+
+- `files_read_as_markdown` lit un classeur dont une cellule numérique ne contient pas de nombre,
+  par exemple `NaN` ou `#N/A`. La cellule montre le texte qu'elle contient. Jusqu'ici, une seule
+  cellule de ce type rendait tout le classeur illisible.
+
 ## [0.10.1] - 2026-12-17
 
 ### Ajouté

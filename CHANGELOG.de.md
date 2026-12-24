@@ -12,6 +12,12 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+### Behoben
+
+- `files_read_as_markdown` liest eine Arbeitsmappe, in der eine Zahlenzelle keine Zahl enthält,
+  zum Beispiel `NaN` oder `#N/A`. Die Zelle zeigt den Text, den sie enthält. Bisher machte
+  eine solche Zelle die ganze Arbeitsmappe unlesbar.
+
 ## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt
