@@ -951,3 +951,10 @@ ABWEICHUNG 43-06-03 untergrenze-nextcloud-33 (Teil A ist nach dem Owner-Entschei
 DIFFBEWEIS 43-06 fremd=2 (git diff --name-only c4607940 HEAD nennt docs/spike-notes-move.md, raw/43-ablauf.txt, raw/43-06-teil-a.txt und die zwei Textkopien aus ABWEICHUNG 43-06-02; src tests scripts docs im Arbeitsbaum sauber; pyproject.toml und uv.lock unverändert, git diff --quiet Exit 0)
 DOCKER ende eigene=0 befehle_dieses_plans=0
 PLAN 43-06 halt grund=checkpoint-task-3-owner-abnahme-teil-a (Task 1 und Task 2 committet; die Zeile FREIGABE teil-a schreibt die Hauptsitzung nach der Antwort des Owners in raw/43-freigaben.txt; ohne sie beginnt 43-13 nicht)
+GATE-EINGANG 43-26 tag=0 summary=0 attachment=0 ancestor=0 kontrolle_v0100=0 (kontrolle_v0100: cat-file v0.10.0 config_values.py Exit 0 und diff --quiet v0.10.0 v0.10.1 -- src Exit 1; fetch Exit 0; Pfade aus 43-RULES A 3 sauber; ausgeführt im eigenen Worktree der Hauptsitzung auf dem Branch worktree-agent-a22cc1b945ce2ee86, vorgespult mit merge --ff-only auf den lokalen main 4adf72c9, Abweichung von D-43-05 auf Anweisung der Hauptsitzung)
+PLAN 43-26 start main=4adf72c9c85add29003664d7444e1b87e410396d origin_main=c4607940391ffacb9e794708b2a9886a29c7a962 stand=0.10.1 (lokaler main 7 Commits vor origin/main, ungepusht; Auftrag der Hauptsitzung: nur Task 1, Halt am Checkpoint D-43-12)
+BUDGET 43-26 vorher standard_tools=28 alle_tools=36 standard_bytes=19571 alle_bytes=26975 groesstes=files_upload:1398 (check_tool_budget.py Exit 0, gleich BUDGET 43-04 vorher)
+VORPRUEFUNG 43-26 datei=raw/43-26-vorpruefung.txt zeilen=2+3 quellen=10 schreibend=0 (nur lesend: docker ps -a, volume ls, network ls, network inspect, image ls, image inspect je mit Formatangabe, curl auf 127.0.0.1:8084, netstat -ano; Docker Hub, App Store, raw.githubusercontent.com und git ls-remote nur gelesen, nichts heruntergeladen oder installiert)
+DASH raw/43-26-vorpruefung.txt,raw/43-26-neuaufbau-vorlage.md treffer=0 kontrolle=erkannt
+UMLAUT raw/43-26-vorpruefung.txt geprueft=15 fehler=0 (Markerwerte ASCII, drei Werte mit hoechst- vor dem Commit auf neuest- gesetzt)
+UMLAUT raw/43-26-neuaufbau-vorlage.md geprueft=116 fehler=0
