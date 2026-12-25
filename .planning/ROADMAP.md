@@ -287,8 +287,10 @@ Plans:
   4. Beide Werkzeuge haben je einen Admin-Schalter nach dem Muster von `files_update`, in allen vier Listen eingetragen, mit Schaltertest; die Werkzeugzahl ist gemessen und in allen drei READMEs an jeder Stelle gleich; jedes Werkzeug bleibt unter `MAX_TOOL_BYTES`; der Kanarie-Lauf kennt die neue Zahl.
   5. Fuer jedes der beiden Werkzeuge liegt ein Live-Beweis gegen eine echte Instanz mit Rohmessungen vor, nach dem Muster der Phasen 27 und 28, inklusive Gegenprobe. Ohne diese Messung gilt nichts als belegt.
 **Owner-Entscheidung (24.12.2026)**: files_move verschiebt nur, kein Umbenennen (D-43-04); PR 95 hat keinen Zielnamen-Parameter. Umbenennen kommt als eigenes Werkzeug files_rename in einer eigenen Phase nach 43 (BACKLOG BL-23).
+**Owner-Entscheidung (25.12.2026, D-43-11)**: Mit dem nächsten Store-Release wird Nextcloud 33 die Untergrenze (`appinfo/info.xml` min-version 33, Nextcloud 32 seit 2026-09-10 ohne Pflege); das NC32-Verhalten unter Sperre (PUT wartet bis Sperrende, dann 412) wird nicht eingebaut. Mess- und Testkanten sind 33 und 35, NC32 bleibt dokumentierte Altmessung. Teil A wird vor 43-13 auf Nextcloud 33 nachgemessen (Sperre mit Positivkontrolle, Vorbedingung 43-13 c, M-N2 bis M-N4) und erneut abgenommen (43-26 bis 43-29). Der NC33-Stapel mit fünfter Env-Datei ist Entscheidungspunkt D-43-12 in 43-26.
+**Release-Bedingung (25.12.2026)**: notes_update erscheint erst im selben Store-Release, das min-version auf 33 hebt; README DE/EN/FR und Store-Texte nennen dieselbe Untergrenze (43-24, Wächtertest `tests/contract/test_version_window.py`). Zwischen 43-15 und 43-24 wird aus main kein Store-Release gebaut.
 **Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
-**Plans**: 25 plans (18 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt)
+**Plans**: 29 plans (21 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-06 Task 1 und 2 erledigt, Abnahme nach der Nacharbeit auf NC33 in 43-29; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt). Reihenfolge ab 25.12.2026: 43-26, 43-27, 43-28, 43-29, 43-22, 43-12, 43-13 bis 43-16, 43-19, 43-21, 43-24, 43-23, 43-20
 
 Plans:
 - [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
@@ -298,14 +300,18 @@ Plans:
 - 43-05-PLAN.md: Teil 1 erledigt (M-N6, D-43-03 bestätigt), Rest in 43-25 erledigt, SUMMARY 25.12.2026
 - [x] 43-07-PLAN.md: Rahmen-Erweiterung: Destination, Date, SCHALTER, Wege für Freigabe (shareWith), Sperre (files_lock) und Standardkontingent, Negativtests, unabhängige Prüfung, Laufreigabe
 - [x] 43-25-PLAN.md: Rest von 43-05: M-N7 mit erweitertem Rahmen (NC35 readonly, Sperre mit Sperrdauer, Kontingent), BEFUND A9-NOTES, SUMMARY für 43-05
-- [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
-- [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC32, Kontingent auch auf NC34, Statusmatrix, abort_files_move(), Befund mit Halt; M-F5b nicht messbar
+- 43-06-PLAN.md: Task 1 und 2 erledigt (Spike-Doku Teil A, Vollständigkeit, Annahmen; fe443724, 5fb82ff8), Owner-Antwort nacharbeit:sperrmessung-nc33 (e557df39), Rest in 43-26 bis 43-29, superseded by 43-29 (25.12.2026)
+- [ ] 43-26-PLAN.md: NC33 vorbereiten ohne Instanz: lesende Vorprüfung, Owner-Entscheid D-43-12 (Neuaufbau, fünfte Env-Datei, Befehle, files_lock, Umfang), Rahmenfassung 43-26 (nc33, Zeitgrenze, Hintergrundanfrage), Compose-Datei, Aufbauskript, AppAPI-Programm
+- [ ] 43-27-PLAN.md: unabhängige Prüfung und Freigaben, NC33 genau einmal aufbauen, AppAPI manual-install eintragen, Versionslage und M-N8
+- [ ] 43-28-PLAN.md: Teil A auf NC33 nachmessen (M-N1 direkt, M-N2 bis M-N4, M-N7 a bis c, Sperre transaktional und files_lock, Vorbedingung 43-13 c), Gegenprobe auf NC35, BEFUND A9-NOTES-33 und VORBEDINGUNG-C
+- [ ] 43-29-PLAN.md: Teil A um NC33 ergänzen, Vollständigkeit und Abbruch über den ganzen Rohbestand, erneute Abnahme FREIGABE teil-a und Entscheid zu den Vorbedingungen a bis d, SUMMARY von 43-06
+- [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC33 (NC32 und NC34 entfallen seit D-43-11), Statusmatrix, abort_files_move(), Befund mit Halt; M-F5b nicht messbar
 - 43-08-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-09-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-10-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 nicht mehr tragend (24.12.2026)
 - [ ] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
-- [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung, erst mit gemessener Sperrdauer (A9)
+- [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung, Vorbedingungen 43-13 a bis d, kein Versionszweig, erst mit BEFUND A9-NOTES-33 und FREIGABE teil-a aus 43-29
 - [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
 - [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit, samt TOTAL_SWITCHED_ON
 - [ ] 43-16-PLAN.md: NUPD-02: das Versprechen in clients/notes.py ersetzen, Bedrohungsmodell und Privacy nachziehen
@@ -313,9 +319,9 @@ Plans:
 - 43-18-PLAN.md: entfallen, erledigt durch PR 95 (4284eab2)
 - [ ] 43-19-PLAN.md: Notes-Hälfte: Schalter-Weitergabe in der ExApp, Kanarie auf 33, Kette mit 14 Fundstellen, Werkzeugzahl 34/37
 - [ ] 43-21-PLAN.md: Tests unabhängig von jedem Schreibschalter (4 Knoten und 21 Vertragstests), CI-Pflichtschritt für den files_move-Live-Test
-- [ ] 43-24-PLAN.md: Store-Texte DE/EN/FR samt Pin und Dank an jlipworth (Entwurf vor Freigabe)
-- [ ] 43-23-PLAN.md: N23 und N24 schließen, Produktcode-Läufe an eine Instanz binden, Kanarie ohne Shell-Env, unabhängige Prüfung als Abnahme
-- [ ] 43-20-PLAN.md: Live-Beweis beider Werkzeuge (files_move auf NC32/NC35 samt HaRP), Kanarie-Lauf, Bedrohungsmodell, Doku in DE, EN und FR, Abschlussgates und Uebergabe, über das Laufprogramm aus 43-23
+- [ ] 43-24-PLAN.md: Store-Texte DE/EN/FR samt Pin, Release-Bedingung (min-version 33, README DE/EN/FR, CHANGELOG, Wächtertest) und Dank an jlipworth (Entwurf vor Freigabe)
+- [ ] 43-23-PLAN.md: N23 und N24 schließen auf der Rahmenfassung 43-26, Produktcode-Läufe an nc33 oder nc35 binden, Kanarie ohne Shell-Env, unabhängige Prüfung als Abnahme
+- [ ] 43-20-PLAN.md: Live-Beweis beider Werkzeuge auf NC33 und NC35 (files_move samt HaRP), Release-Bedingung belegt, Kanarie-Lauf, Bedrohungsmodell, Doku in DE, EN und FR, Abschlussgates und Uebergabe, über das Laufprogramm aus 43-23
 
 ---
 *Roadmap created: 2026-08-14 (granularity: coarse, mode: mvp); v1.0 abgeschlossen: 2026-08-20; v1.1 abgeschlossen: 2026-08-20 (Phase 7 deferred); v1.2 abgeschlossen: 2026-08-25 (Release 0.1.8 live); v1.3 abgeschlossen: 2026-08-26 (Release 0.1.9 live); v1.4 abgeschlossen: 2026-08-28 (Release 0.1.10 live); v1.5 abgeschlossen: 2026-08-31 (Release 0.1.11, openDesk-Spike, Audit-Log; Abschluss nachgetragen 2026-09-18); v1.6 aufgesetzt: 2026-09-18 (Phasen 20-24, 15 Requirements, granularity coarse); v1.6 abgeschlossen: 2026-09-26 (Token-Exchange-Pfad komplett, 15/15 Requirements, kein Release); v1.7 aufgesetzt: 2026-09-26 (Phasen 25-29, 14 Requirements, granularity coarse); v1.7 abgeschlossen: 2026-10-01 (kein-ki-Filter komplett, 14/14 Requirements, kein Release; Release 0.4.0 nach PR #14); v1.8 Roadmap geschrieben: 2026-11-11 (Phasen 30-34, 34 Requirements, granularity coarse; Owner-Entscheide E1 bis E14); v1.8 abgeschlossen: 2026-11-14 (Ordner anlegen und Tasks-Bundle, 33/33 Requirements, TMOD-07 Out of Scope; Release 0.8.0 live); v1.9 aufgesetzt: 2026-11-27 (Phasen 36-39, 24 Requirements); v1.9 abgeschlossen: 2026-12-11 (Release 0.10.0 live, 21/24 Requirements, FUPD-01 bis FUPD-03 mit Phase 38 auf 0.10.1 zurueckgestellt); v1.10 aufgesetzt: 2026-12-12 (Phasen 40-42, 13 Requirements, granularity coarse)*
