@@ -1,0 +1,893 @@
+"""Dry run of the build script nc33.sh of plans 43-26 and 43-27, against stand-ins only.
+
+Own code of phase 43. It never runs Docker: a stand-in named ``docker`` comes first in
+PATH, answers like Docker and occ would, keeps every argument list it was called with and
+every value that reached it on standard input or in its environment, and invents the app
+passwords. The script runs as a copy whose repository directory is a temporary one, so the
+connection file it writes is one of this run with invented values; no env file of the
+repository is read, written or named by a shell command.
+
+Since the rework after finding 43-27-01 the stand-in answers ``occ app:list`` with the real
+answer of Nextcloud 33.0.12, read from the fixture ``raw/43-27-occ-app-list-nc33.txt`` (its
+json form, checked against the checksum in its head), and with forms derived from it for
+the state of a run (notes there or not, files_lock missing, disabled or enabled) and for
+foreign forms. Positive control: the build script of 43-26 has to fail on the real answer
+exactly as in finding 43-27-01 and pass on the old invented form; the new one has to pass
+on the real answer, and a foreign form has to stay an error. The argument ``nachholen``
+has its own counter probes.
+
+Usage (through uv, from the repository directory):
+
+    uv run --no-sync python trocken_nc33.py <nc33.sh> <out file> <fixture> <nc33.sh of 43-26>
+
+Every line goes to the out file: ``TROCKENLAUF nc33.sh ...`` for the run and one line per
+counter probe and control. Exit code 0 only if every one of them ended as expected.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, cast
+
+REPO_ZEILE = 'REPO="C:/Users/Student/nextcloud-mcp-connector"\n'
+TRENNER = "\x1f"
+
+#: The stand-in for docker. Its state lives in files of its own directory.
+ATTRAPPE = r"""#!/usr/bin/env bash
+Z="$ATTRAPPE_ORDNER"
+{ printf 'ARGV'; for a in "$@"; do printf '\037%s' "$a"; done; printf '\n'; } >>"$Z/argv.log"
+lese_stdin() { local w; w="$(cat)"; printf '%s\n' "$w" >>"$Z/werte.txt"; }
+apps() {
+  local an="" aus="" n=ohne f=kein
+  [ -e "$Z/notes" ] && n=mit
+  case "$(cat "$Z/files_lock" 2>/dev/null)" in
+  an) f=an ;;
+  aus) f=aus ;;
+  esac
+  if [ -n "${ATTRAPPE_ECHT:-}" ]; then
+    [ -e "$ATTRAPPE_ECHT/${ATTRAPPE_FORM:-echt}-$n-$f.json" ] || exit 6
+    cat "$ATTRAPPE_ECHT/${ATTRAPPE_FORM:-echt}-$n-$f.json"
+    return
+  fi
+  [ "$n" = mit ] && an='"notes":"6.1.2",'
+  case "$f" in
+  an) an="${an}\"files_lock\":\"33.0.7\"," ;;
+  aus) aus='"files_lock":"33.0.7"' ;;
+  esac
+  printf '{"enabled":{%s"files":"2.3.0"},"disabled":{%s}}\n' "$an" "$aus"
+}
+case "$1" in
+ps)
+  if [ "$2" = "-a" ]; then printf '%s\n' ${ATTRAPPE_CONTAINER:-}
+  else printf '%s\n' ${ATTRAPPE_LAUFEND:-}; fi
+  exit 0 ;;
+image)
+  [ -n "${ATTRAPPE_IMAGE_DA:-}" ] && { echo "sha256:ab"; exit 0; }
+  exit 1 ;;
+pull) echo "pulled"; exit 0 ;;
+compose)
+  printf '%s\n' "${HP_SHARED_KEY:-}" "${NC33_ADMIN_PASSWORD:-}" >>"$Z/werte.txt"
+  printf 'compose-umgebung hp=%s admin=%s\n' "${#HP_SHARED_KEY}" \
+    "${#NC33_ADMIN_PASSWORD}" >>"$Z/compose.txt"
+  exit "${ATTRAPPE_UP_EXIT:-0}" ;;
+exec)
+  if [ "$2" = "-i" ]; then
+    lese_stdin
+    shift 9
+    case "$1" in
+    user:add)
+      [ -n "${ATTRAPPE_SCHLAF_USERADD:-}" ] && sleep "$ATTRAPPE_SCHLAF_USERADD"
+      : >"$Z/konto-$3"
+      echo "The account \"$4\" was created successfully"; exit 0 ;;
+    user:auth-tokens:add)
+      t="$(openssl rand -hex 36)"; printf '%s\n' "$t" >>"$Z/werte.txt"
+      printf 'app password:\n%s\n' "$t"; exit 0 ;;
+    esac
+    exit 9
+  fi
+  shift 6
+  case "$1" in
+  status)
+    if [ -n "${ATTRAPPE_NICHT_INSTALLIERT:-}" ]; then echo '{"installed":false}'
+    else echo '{"installed":true,"version":"33.0.12.2","versionstring":"33.0.12"}'; fi ;;
+  user:info)
+    [ -e "$Z/konto-$2" ] && { echo '{"user_id":"x"}'; exit 0; }
+    [ -n "${ATTRAPPE_USERINFO_FREMD:-}" ] && { echo "an error occurred"; exit 1; }
+    echo "user not found"; exit 1 ;;
+  app:install)
+    if [ "$2" = "notes" ]; then : >"$Z/notes"; echo "notes 6.1.2 installed"; fi
+    if [ "$2" = "files_lock" ]; then
+      if [ "${3:-}" = "--keep-disabled" ] && [ -z "${ATTRAPPE_KEEP_IGNORIERT:-}" ]; then
+        echo aus >"$Z/files_lock"
+      else
+        echo an >"$Z/files_lock"
+      fi
+      echo "files_lock 33.0.7 installed"
+    fi ;;
+  app:enable) [ "$2" = "files_lock" ] && echo an >"$Z/files_lock"; echo "enabled" ;;
+  app:list) apps ;;
+  *) exit 8 ;;
+  esac
+  exit 0 ;;
+esac
+exit 7
+"""
+
+
+#: Set once in main: the directory with the forms of the real answer of occ app:list.
+ECHT: dict[str, str] = {}
+
+FL_AUS = '"files_lock":"33.0.7 (installed 33.0.7)",'
+NOTES = '"notes":"6.1.2",'
+
+
+def eins(text: str, alt: str, neu: str) -> str:
+    if text.count(alt) != 1:
+        raise SystemExit("variante-nicht-eindeutig")
+    return text.replace(alt, neu)
+
+
+def echte_antwort(fixture: Path) -> str:
+    """The json form of the fixture, checked against the checksum in its head line."""
+    zeilen = fixture.read_bytes().decode("utf-8").split("\r\n")
+    json_zeile = zeilen[zeilen.index("# FORM json") + 1]
+    kopf = [z for z in zeilen if z.startswith("# json: ")]
+    soll = kopf[0].rsplit("sha256_lf=", 1)[1] if len(kopf) == 1 else ""
+    if hashlib.sha256((json_zeile + "\n").encode("utf-8")).hexdigest() != soll:
+        raise SystemExit("fixture-pruefsumme-ungleich")
+    return json_zeile
+
+
+def mit_true(text: str) -> str:
+    if '"files_lock":"33.0.7",' in text:
+        return eins(text, '"files_lock":"33.0.7",', '"files_lock":true,')
+    return eins(text, '"files_pdfviewer":', '"files_lock":true,"files_pdfviewer":')
+
+
+FORMEN = {
+    "echt": lambda t: t,
+    "ungleich": lambda t: t.replace("(installed 33.0.7)", "(installed 33.0.6)"),
+    "fremd": lambda t: t.replace("(installed 33.0.7)", "(updating 33.0.7)"),
+    "files-lock-anders": lambda t: t.replace(
+        "33.0.7 (installed 33.0.7)", "33.0.6 (installed 33.0.6)"
+    ),
+    "an-true": mit_true,
+    "ohne-disabled": lambda t: t[: t.index(',"disabled":')] + "}",
+    "notes-fremd": lambda t: t.replace('"notes":"6.1.2"', '"notes":"6.1.2-rc1"'),
+    "notes-anders": lambda t: t.replace('"notes":"6.1.2"', '"notes":"6.1.1"'),
+}
+
+
+def formen_schreiben(echt: str, ordner: Path) -> None:
+    """Every form for every state: notes (mit, ohne) times files_lock (kein, aus, an)."""
+    basis: dict[tuple[str, str], str] = {}
+    for n in ("mit", "ohne"):
+        t = echt if n == "mit" else eins(echt, NOTES, "")
+        basis[(n, "aus")] = t
+        basis[(n, "kein")] = eins(t, FL_AUS, "")
+        basis[(n, "an")] = eins(
+            eins(t, FL_AUS, ""), '"files_pdfviewer":', '"files_lock":"33.0.7","files_pdfviewer":'
+        )
+    for name, form in FORMEN.items():
+        for (n, f), t in basis.items():
+            (ordner / f"{name}-{n}-{f}.json").write_bytes((form(t) + "\n").encode("utf-8"))
+
+
+def kopie(skript: Path, ordner: Path, ersatz: tuple[str, str] | None = None) -> Path:
+    text = skript.read_bytes().decode("utf-8")
+    if ersatz is not None:
+        if text.count(ersatz[0]) != 1:
+            raise SystemExit("ersatz-nicht-eindeutig")
+        text = text.replace(*ersatz)
+    if text.count(REPO_ZEILE) != 1:
+        raise SystemExit("repo-zeile-nicht-eindeutig")
+    repo = ordner / "repo"
+    repo.mkdir()
+    ziel = ordner / "skript" / "nc33.sh"
+    ziel.parent.mkdir()
+    ziel.write_bytes(text.replace(REPO_ZEILE, f'REPO="{repo.as_posix()}"\n').encode("utf-8"))
+    return ziel
+
+
+def lauf(
+    skript: Path,
+    argumente: list[str],
+    umgebung: dict[str, str],
+    ersatz: tuple[str, str] | None = None,
+) -> dict[str, object]:
+    ordner = Path(tempfile.mkdtemp(prefix="p43-trocken-"))
+    try:
+        bin_ordner = ordner / "bin"
+        bin_ordner.mkdir()
+        zustand = ordner / "zustand"
+        zustand.mkdir()
+        attrappe = bin_ordner / "docker"
+        attrappe.write_bytes(ATTRAPPE.encode("utf-8"))
+        attrappe.chmod(0o755)
+        ziel = kopie(skript, ordner, ersatz)
+        repo = ordner / "repo"
+        verbindung = repo / (".env." + "nc33")
+        if umgebung.pop("VORHER_VERBINDUNGSDATEI", ""):
+            verbindung.write_bytes(b"")
+        # A state of the instance before the run: notes, files_lock=<aus|an>, konto=<name>.
+        for teil in [t for t in umgebung.pop("VORZUSTAND", "").split(",") if t]:
+            name, _, wert = teil.partition("=")
+            if name == "notes":
+                (zustand / "notes").write_bytes(b"")
+            elif name == "files_lock":
+                (zustand / "files_lock").write_bytes(wert.encode("ascii") + b"\n")
+            elif name == "konto":
+                (zustand / f"konto-{wert}").write_bytes(b"")
+            else:
+                raise SystemExit("vorzustand-unbekannt")
+        if not umgebung.pop("ATTRAPPE_SYNTHETISCH", ""):
+            umgebung["ATTRAPPE_ECHT"] = ECHT["ordner"]
+        env = {
+            **os.environ,
+            "PATH": f"{bin_ordner.as_posix()}{os.pathsep}{os.environ['PATH']}",
+            "ATTRAPPE_ORDNER": zustand.as_posix(),
+            **umgebung,
+        }
+        env.pop("HP_SHARED_KEY", None)
+        env.pop("NC33_ADMIN_PASSWORD", None)
+        # The bash of Git for Windows by its full path: Windows would find the bash of WSL
+        # in System32 first for a bare name.
+        bash = shutil.which("bash", path=os.environ["PATH"])
+        if bash is None:
+            raise SystemExit("bash-nicht-gefunden")
+        fertig = subprocess.run(  # noqa: S603
+            [bash, ziel.as_posix(), *argumente],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+            env=env,
+            check=False,
+        )
+        argv_log = (
+            (zustand / "argv.log").read_text(encoding="utf-8")
+            if (zustand / "argv.log").exists()
+            else ""
+        )
+        aufrufe = [zeile.split(TRENNER)[1:] for zeile in argv_log.splitlines() if zeile]
+        werte_text = (
+            (zustand / "werte.txt").read_text(encoding="utf-8")
+            if (zustand / "werte.txt").exists()
+            else ""
+        )
+        werte = [w for w in werte_text.splitlines() if len(w) >= 16]
+        compose = (
+            (zustand / "compose.txt").read_text(encoding="utf-8")
+            if (zustand / "compose.txt").exists()
+            else ""
+        )
+        datei = verbindung.read_bytes() if verbindung.exists() else None
+        return {
+            "exit": fertig.returncode,
+            "aus": fertig.stdout + fertig.stderr,
+            "aufrufe": aufrufe,
+            "werte": werte,
+            "compose": compose,
+            "datei": datei,
+            "nebendateien": nebendateien_mit_wert(ordner, (zustand, bin_ordner, verbindung), werte),
+        }
+    finally:
+        shutil.rmtree(ordner, ignore_errors=True)
+
+
+def nebendateien_mit_wert(ordner: Path, ausser: tuple[Path, ...], werte: list[str]) -> list[str]:
+    """Every file of the run that carries a value it saw, named relative to the run.
+
+    All files under the directory of the run are read (43-26-review-1, N51): the files the
+    script writes next to itself, anything under the repository directory, and whatever else
+    a changed script might write there. Left out are only the records of the stand-in and the
+    stand-in itself, and the connection file, which has to carry the two app passwords.
+    """
+    gefunden: list[str] = []
+    for pfad in sorted(ordner.rglob("*")):
+        if not pfad.is_file() or pfad == ausser[-1]:
+            continue
+        if any(pfad.is_relative_to(teil) for teil in ausser[:-1]):
+            continue
+        text = pfad.read_bytes().decode("utf-8", errors="replace")
+        if any(w in text for w in werte):
+            gefunden.append(pfad.relative_to(ordner).as_posix())
+    return gefunden
+
+
+def liste(wert: object) -> list[Any]:
+    """A list the run returned, or a stop: the shape is this program's own."""
+    if not isinstance(wert, list):
+        raise SystemExit("unerwartete-form")
+    return cast("list[Any]", wert)
+
+
+def letzter_schritt(aus: str) -> str:
+    zeilen = [z for z in aus.splitlines() if z.startswith("NC33 schritt=")]
+    return zeilen[-1].split()[1].removeprefix("schritt=") if zeilen else "keiner"
+
+
+def schreibend(aufrufe: list[list[str]]) -> list[list[str]]:
+    """Every call of docker but the two read-only ones (docker ps, docker image inspect)."""
+    lesend = {("ps",), ("image", "inspect")}
+    return [a for a in aufrufe if tuple(a[:1]) not in lesend and tuple(a[:2]) not in lesend]
+
+
+#: occ commands that only read; everything else counts as writing for nachholen.
+LESEND_OCC = {"status", "app:list", "user:info"}
+
+
+def occ_argumente(aufruf: list[str]) -> list[str] | None:
+    """The occ arguments of one docker exec of the script, or None for another call."""
+    if aufruf[:2] == ["exec", "-i"]:
+        return aufruf[9:]
+    if aufruf[:1] == ["exec"]:
+        return aufruf[6:]
+    return None
+
+
+def schreibend_nachholen(aufrufe: list[list[str]]) -> list[list[str]]:
+    """Every call of docker but docker ps and the occ commands that only read."""
+    raus: list[list[str]] = []
+    for a in aufrufe:
+        if a[:1] == ["ps"]:
+            continue
+        teile = occ_argumente(a)
+        if teile is not None and teile[:1] and teile[0] in LESEND_OCC:
+            continue
+        raus.append(a)
+    return raus
+
+
+def schritt_code(aus: str) -> str:
+    """The exit code in the last step line, or the result word if the line has none."""
+    zeilen = [z for z in aus.splitlines() if z.startswith("NC33 schritt=")]
+    if not zeilen:
+        return "-"
+    for teil in zeilen[-1].split():
+        if teil.startswith("exit="):
+            return teil.removeprefix("exit=")
+    return zeilen[-1].split()[2].removeprefix("ergebnis=")
+
+
+EINHEIT = r"""set -u
+eval "$(sed -n '/^app_version() {$/,/^}$/p' "$1")"
+occ() { printf '%s\n' "$JSON"; }
+JSON="$EINHEIT_JSON"
+aus="$(app_version "$2" "$3")" || { echo "exit=$? aus=[$aus]"; exit 0; }
+echo "exit=0 aus=[$aus]"
+"""
+
+#: Unit cases of app_version alone: (name, list, app, json, answer of the new function).
+EINHEIT_FAELLE = [
+    (
+        "plain",
+        "disabled",
+        "admin_audit",
+        '{"enabled":{"a":"1.0"},"disabled":{"admin_audit":"1.23.0"}}',
+        "exit=0 aus=[1.23.0]",
+    ),
+    (
+        "installed",
+        "disabled",
+        "files_lock",
+        '{"enabled":{},"disabled":{"files_lock":"33.0.7 (installed 33.0.7)"}}',
+        "exit=0 aus=[33.0.7]",
+    ),
+    (
+        "ungleich",
+        "disabled",
+        "files_lock",
+        '{"enabled":{},"disabled":{"files_lock":"33.0.7 (installed 33.0.6)"}}',
+        "exit=15 aus=[]",
+    ),
+    (
+        "fremd",
+        "disabled",
+        "files_lock",
+        '{"enabled":{},"disabled":{"files_lock":"33.0.7 (updating)"}}',
+        "exit=15 aus=[]",
+    ),
+    (
+        "true",
+        "enabled",
+        "files_lock",
+        '{"enabled":{"files_lock":true},"disabled":{}}',
+        "exit=15 aus=[]",
+    ),
+    ("leerwert", "enabled", "notes", '{"enabled":{"notes":""},"disabled":{}}', "exit=15 aus=[]"),
+    ("keine-liste", "disabled", "files_lock", '{"enabled":{"a":"1.0"}}', "exit=15 aus=[]"),
+    ("fehlt", "disabled", "files_lock", '{"enabled":{},"disabled":{"x":"1"}}', "exit=0 aus=[]"),
+    ("leere-liste", "disabled", "files_lock", '{"enabled":{},"disabled":{}}', "exit=0 aus=[]"),
+    (
+        "teilname",
+        "disabled",
+        "lock",
+        '{"enabled":{},"disabled":{"files_lock":"33.0.7"}}',
+        "exit=0 aus=[]",
+    ),
+]
+
+
+def einheit(skript: Path) -> list[str]:
+    """The answers of app_version of one script to the unit cases, as lines."""
+    bash = shutil.which("bash", path=os.environ["PATH"])
+    if bash is None:
+        raise SystemExit("bash-nicht-gefunden")
+    antworten: list[str] = []
+    for _, liste_name, app, json_text, _ in EINHEIT_FAELLE:
+        fertig = subprocess.run(  # noqa: S603
+            [bash, "-c", EINHEIT, "einheit", skript.as_posix(), liste_name, app],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            # The json goes through the environment: an argument with braces and commas would
+            # be expanded on the way from Windows into bash.
+            env={**os.environ, "EINHEIT_JSON": json_text},
+            check=False,
+        )
+        antworten.append(fertig.stdout.strip())
+    return antworten
+
+
+def main() -> int:
+    skript = Path(sys.argv[1])
+    raus = Path(sys.argv[2])
+    fixture = Path(sys.argv[3])
+    skript_alt = Path(sys.argv[4])
+    zeilen: list[str] = []
+    gut = True
+    formen_ordner = Path(tempfile.mkdtemp(prefix="p43-formen-"))
+    ECHT["ordner"] = formen_ordner.as_posix()
+    formen_schreiben(echte_antwort(fixture), formen_ordner)
+
+    # The run itself.
+    r = lauf(skript, [], {})
+    aufrufe = liste(r["aufrufe"])
+    werte = liste(r["werte"])
+    aus = str(r["aus"])
+    up = [a for a in aufrufe if a[:1] == ["compose"]]
+    up_gleich = up == [
+        ["compose", "-f", "compose.nc33.yml", "up", "-d", "--wait", "--pull", "never"]
+    ]
+    pull = [a for a in aufrufe if a[:1] == ["pull"]]
+    schritte = len(
+        [z for z in aus.splitlines() if z.startswith("NC33 schritt=") and "ergebnis=ok" in z]
+    )
+    datei = r["datei"]
+    namen: list[str] = []
+    lf = False
+    werte_in_datei = 0
+    if isinstance(datei, bytes):
+        text = datei.decode("utf-8")
+        lf = "\r" not in text and text.endswith("\n")
+        namen = [zeile.split("=", 1)[0] for zeile in text.splitlines()]
+        werte_in_datei = len([w for w in werte if w in text])
+    in_aus = len([w for w in werte if w in aus])
+    in_argv = len([w for w in werte if any(w in teil for a in aufrufe for teil in a)])
+    compose_env = "hp=64 admin=48" in str(r["compose"])
+    neben = liste(r["nebendateien"])
+    erwartet_namen = [
+        "NC_MCP_URL",
+        "NC_MCP_TEST_USER",
+        "NC_MCP_TEST_APP_PASSWORD",
+        "NC_MCP_TEST_USER2",
+        "NC_MCP_TEST_APP_PASSWORD2",
+    ]
+    files_lock = [a for a in aufrufe if "files_lock" in a]
+    keep = files_lock[:1] == [
+        [
+            "exec",
+            "-u",
+            "www-data",
+            "nc33-mcp-nc",
+            "php",
+            "occ",
+            "app:install",
+            "files_lock",
+            "--keep-disabled",
+        ]
+    ]
+    namen_tokens = [a for a in aufrufe if "user:auth-tokens:add" in a]
+    mit_name = len(namen_tokens) == 2 and all(
+        a[-2:] == ["--name", "p43-messung"] for a in namen_tokens
+    )
+    ok = (
+        r["exit"] == 0
+        and up_gleich
+        and len(pull) == 1
+        and pull[0] == ["pull", "nextcloud:33.0.12-apache"]
+        and schritte == 9
+        and namen == erwartet_namen
+        and lf
+        and werte_in_datei == 2
+        and in_aus == 0
+        and in_argv == 0
+        and not neben
+        and compose_env
+        and keep
+        and mit_name
+        and "NC33 files_lock=33.0.7 aktiv=nein" in aus
+        and "app:enable" not in [t for a in aufrufe for t in a]
+    )
+    gut = gut and ok
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh exit={r['exit']} schritte={schritte} "
+        f"up_genau_einmal={'ja' if up_gleich else 'nein'} pull={len(pull)} "
+        f"env_namen={len(namen)} lf={'ja' if lf else 'nein'} werte_gesehen={len(werte)} "
+        f"werte_in_ausgabe={in_aus} werte_in_argumenten={in_argv} "
+        f"werte_in_nebendateien={len(neben)} "
+        f"compose_umgebung={'schluessel-64-admin-48' if compose_env else 'falsch'} "
+        f"files_lock={'keep-disabled' if keep else 'falsch'} "
+        f"app_passwort_name={'ja' if mit_name else 'nein'} "
+        f"ergebnis={'wie-erwartet' if ok else 'ABWEICHUNG'}"
+    )
+
+    # Counter probes: (name, arguments, environment, expected exit, expected last step,
+    # writing docker calls allowed).
+    proben: list[tuple[str, list[str], dict[str, str], int, str, int]] = [
+        ("container-vorhanden", [], {"ATTRAPPE_CONTAINER": "nc33-mcp-nc"}, 1, "vorpruefung", 0),
+        # Every name with the prefix, not only the one of Nextcloud (43-26-review-1, N51).
+        (
+            "container-harp-vorhanden",
+            [],
+            {"ATTRAPPE_CONTAINER": "nc33-mcp-harp"},
+            1,
+            "vorpruefung",
+            0,
+        ),
+        (
+            "container-caddy-vorhanden",
+            [],
+            {"ATTRAPPE_CONTAINER": "nc33-mcp-caddy"},
+            1,
+            "vorpruefung",
+            0,
+        ),
+        ("verbindungsdatei-vorhanden", [], {"VORHER_VERBINDUNGSDATEI": "1"}, 1, "vorpruefung", 0),
+        ("image-vorhanden", [], {"ATTRAPPE_IMAGE_DA": "1"}, 0, "env-datei", -1),
+        # Writing before the failed up: the one pull of the missing image, nothing after it.
+        ("up-gescheitert", [], {"ATTRAPPE_UP_EXIT": "1"}, 1, "hochfahren", 2),
+        ("zeitgrenze", [], {"GRENZE": "2", "ATTRAPPE_SCHLAF_USERADD": "6"}, 1, "konten", -1),
+        ("files-lock-nicht-aus", [], {"ATTRAPPE_KEEP_IGNORIERT": "1"}, 1, "files-lock", -1),
+        ("files-lock-an-ohne-laufende-instanz", ["files-lock-an"], {}, 1, "laeuft", 0),
+        (
+            "files-lock-an",
+            ["files-lock-an"],
+            {"ATTRAPPE_LAUFEND": "nc33-mcp-nc"},
+            0,
+            "files-lock-an",
+            2,
+        ),
+        ("unbekanntes-argument", ["down"], {}, 2, "keiner", 0),
+        ("zwei-argumente", ["files-lock-an", "x"], {}, 2, "keiner", 0),
+        # Since 43-27: the old invented form still passes, every foreign form is an error.
+        ("synthetische-form", [], {"ATTRAPPE_SYNTHETISCH": "1"}, 0, "env-datei", -1),
+        ("fremde-form-ungleich", [], {"ATTRAPPE_FORM": "ungleich"}, 1, "files-lock", -1),
+        ("fremde-form-updating", [], {"ATTRAPPE_FORM": "fremd"}, 1, "files-lock", -1),
+        ("fremde-form-true", [], {"ATTRAPPE_FORM": "an-true"}, 1, "files-lock", -1),
+        ("fremde-form-ohne-liste", [], {"ATTRAPPE_FORM": "ohne-disabled"}, 1, "files-lock", -1),
+        ("fremde-form-notes", [], {"ATTRAPPE_FORM": "notes-fremd"}, 1, "notes", -1),
+    ]
+    codes = {
+        "fremde-form-ungleich": "15",
+        "fremde-form-updating": "15",
+        "fremde-form-true": "15",
+        "fremde-form-ohne-liste": "15",
+        "fremde-form-notes": "15",
+        "files-lock-nicht-aus": "11",
+    }
+    for name, argumente, umgebung, erwartet, schritt, schreib in proben:
+        r = lauf(skript, argumente, dict(umgebung))
+        aufrufe = liste(r["aufrufe"])
+        aus = str(r["aus"])
+        zuletzt = letzter_schritt(aus)
+        geschrieben = schreibend(aufrufe)
+        teile = [t for a in aufrufe for t in a]
+        verboten = [t for t in ("down", "rm", "prune", "stop", "start") if t in teile]
+        neben = liste(r["nebendateien"])
+        ok = r["exit"] == erwartet and zuletzt == schritt and not verboten and not neben
+        if name in codes:
+            ok = ok and schritt_code(aus) == codes[name]
+        if schreib >= 0:
+            ok = ok and len(geschrieben) == schreib
+        if name == "image-vorhanden":
+            ok = ok and not [a for a in aufrufe if a[:1] == ["pull"]]
+        if name == "zeitgrenze":
+            ok = ok and "NC33 schritt=konten ergebnis=timeout" in aus
+        if name == "files-lock-an":
+            occ_teile = [a[6:] for a in geschrieben]
+            ok = ok and occ_teile == [["app:enable", "files_lock"], ["app:list", "--output=json"]]
+            ok = ok and "NC33 files_lock=33.0.7 aktiv=ja" in aus
+        if name.startswith("container-") or name in (
+            "verbindungsdatei-vorhanden",
+            "up-gescheitert",
+        ):
+            ok = ok and r["datei"] in (None, b"")
+        gut = gut and ok
+        zeilen.append(
+            f"TROCKENLAUF nc33.sh gegenprobe={name} exit={r['exit']} erwartet={erwartet} "
+            f"schritt={zuletzt} aufrufe_ausser_ps_und_inspect={len(geschrieben)} "
+            f"werte_in_nebendateien={len(neben)} "
+            f"ergebnis={'wie-erwartet' if ok else 'ABWEICHUNG'}"
+        )
+    # Positive control of finding 43-27-01: the script of 43-26 fails on the real answer
+    # exactly there (step files-lock, code 12) and passes on the old invented form.
+    r = lauf(skript_alt, [], {})
+    alt_echt = (
+        r["exit"] == 1
+        and letzter_schritt(str(r["aus"])) == "files-lock"
+        and schritt_code(str(r["aus"])) == "12"
+    )
+    r = lauf(skript_alt, [], {"ATTRAPPE_SYNTHETISCH": "1"})
+    alt_synthetisch = r["exit"] == 0 and letzter_schritt(str(r["aus"])) == "env-datei"
+    gut = gut and alt_echt and alt_synthetisch
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh kontrolle=alte-app-version-echte-antwort "
+        f"scheitert_wie_befund={'ja' if alt_echt else 'nein'} "
+        f"synthetisch_bestanden={'ja' if alt_synthetisch else 'nein'} "
+        f"ergebnis={'erkannt' if alt_echt and alt_synthetisch else 'BLIND'}"
+    )
+    # Unit cases of app_version: the new function answers each as listed, the old one
+    # answers the real form of files_lock with nothing.
+    neu_antworten = einheit(skript)
+    alt_antworten = einheit(skript_alt)
+    soll = [f[4] for f in EINHEIT_FAELLE]
+    abweichend = [f[0] for f, a in zip(EINHEIT_FAELLE, neu_antworten, strict=True) if a != f[4]]
+    alt_anders = [f[0] for f, a in zip(EINHEIT_FAELLE, alt_antworten, strict=True) if a != f[4]]
+    einheit_ok = neu_antworten == soll and "installed" in alt_anders
+    gut = gut and einheit_ok
+    zeilen.append(
+        f"TROCKENLAUF app_version einheit faelle={len(soll)} "
+        f"neu_wie_soll={len(soll) - len(abweichend)} "
+        f"neu_abweichend={','.join(abweichend) or 'keiner'} "
+        f"alt_anders_als_neu={','.join(alt_anders) or 'keiner'} "
+        f"ergebnis={'wie-erwartet' if einheit_ok else 'ABWEICHUNG'}"
+    )
+    # nachholen on the state of finding 43-27-01.
+    drei = "nc33-mcp-nc nc33-mcp-harp nc33-mcp-caddy"
+    basis = {
+        "ATTRAPPE_CONTAINER": drei,
+        "ATTRAPPE_LAUFEND": drei,
+        "VORZUSTAND": "notes,files_lock=aus",
+    }
+    r = lauf(skript, ["nachholen"], dict(basis))
+    aufrufe = liste(r["aufrufe"])
+    werte = liste(r["werte"])
+    aus = str(r["aus"])
+    geschrieben = schreibend_nachholen(aufrufe)
+    occ_schreibend = [occ_argumente(a) for a in geschrieben]
+    soll_schreibend = [
+        ["user:add", "--password-from-env", "spike30a"],
+        ["user:add", "--password-from-env", "spike30b"],
+        ["user:auth-tokens:add", "spike30a", "--password-from-env", "--name", "p43-messung"],
+        ["user:auth-tokens:add", "spike30b", "--password-from-env", "--name", "p43-messung"],
+    ]
+    andere = [a for a in aufrufe if a[:1] not in (["ps"], ["exec"])]
+    schritte = len(
+        [z for z in aus.splitlines() if z.startswith("NC33 schritt=") and "ergebnis=ok" in z]
+    )
+    datei = r["datei"]
+    namen = []
+    lf = False
+    werte_in_datei = 0
+    if isinstance(datei, bytes):
+        text = datei.decode("utf-8")
+        lf = "\r" not in text and text.endswith("\n")
+        namen = [zeile.split("=", 1)[0] for zeile in text.splitlines()]
+        werte_in_datei = len([w for w in werte if w in text])
+    in_aus = len([w for w in werte if w in aus])
+    in_argv = len([w for w in werte if any(w in teil for a in aufrufe for teil in a)])
+    neben = liste(r["nebendateien"])
+    ok = (
+        r["exit"] == 0
+        and schritte == 5
+        and occ_schreibend == soll_schreibend
+        and not andere
+        and namen == erwartet_namen
+        and lf
+        and werte_in_datei == 2
+        and in_aus == 0
+        and in_argv == 0
+        and not neben
+        and "MESSNUTZER nc=33 angelegt=2" in aus
+        and "NC33 nachholen=fertig notes=6.1.2 files_lock=33.0.7 aktiv=nein" in aus
+    )
+    gut = gut and ok
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh nachholen exit={r['exit']} schritte={schritte} "
+        f"schreibend={len(geschrieben)} nur_konten_und_app_passwoerter="
+        f"{'ja' if occ_schreibend == soll_schreibend else 'nein'} "
+        f"andere_docker_aufrufe={len(andere)} "
+        f"env_namen={len(namen)} lf={'ja' if lf else 'nein'} werte_gesehen={len(werte)} "
+        f"werte_in_datei={werte_in_datei} werte_in_ausgabe={in_aus} werte_in_argumenten={in_argv} "
+        f"werte_in_nebendateien={len(neben)} ergebnis={'wie-erwartet' if ok else 'ABWEICHUNG'}"
+    )
+    # Counter probes of nachholen: (name, arguments, changes to the state, expected exit,
+    # expected last step, expected code of that step).
+    zwei = "nc33-mcp-nc nc33-mcp-harp"
+    n_proben: list[tuple[str, list[str], dict[str, str], int, str, str]] = [
+        ("ohne-laufende-instanz", ["nachholen"], {"ATTRAPPE_LAUFEND": ""}, 1, "laeuft", "13"),
+        (
+            "harp-gestoppt",
+            ["nachholen"],
+            {"ATTRAPPE_LAUFEND": "nc33-mcp-nc nc33-mcp-caddy"},
+            1,
+            "laeuft",
+            "13",
+        ),
+        (
+            "caddy-fehlt",
+            ["nachholen"],
+            {"ATTRAPPE_CONTAINER": zwei, "ATTRAPPE_LAUFEND": zwei},
+            1,
+            "laeuft",
+            "16",
+        ),
+        (
+            "fremder-nc33-container",
+            ["nachholen"],
+            {"ATTRAPPE_CONTAINER": drei + " nc33-mcp-x"},
+            1,
+            "laeuft",
+            "16",
+        ),
+        (
+            "verbindungsdatei-vorhanden",
+            ["nachholen"],
+            {"VORHER_VERBINDUNGSDATEI": "1"},
+            1,
+            "zustand",
+            "10",
+        ),
+        (
+            "nicht-installiert",
+            ["nachholen"],
+            {"ATTRAPPE_NICHT_INSTALLIERT": "1"},
+            1,
+            "zustand",
+            "17",
+        ),
+        ("notes-fehlt", ["nachholen"], {"VORZUSTAND": "files_lock=aus"}, 1, "zustand", "4"),
+        (
+            "notes-andere-version",
+            ["nachholen"],
+            {"ATTRAPPE_FORM": "notes-anders"},
+            1,
+            "zustand",
+            "4",
+        ),
+        ("notes-fremde-form", ["nachholen"], {"ATTRAPPE_FORM": "notes-fremd"}, 1, "zustand", "15"),
+        ("files-lock-an", ["nachholen"], {"VORZUSTAND": "notes,files_lock=an"}, 1, "zustand", "11"),
+        ("files-lock-fehlt", ["nachholen"], {"VORZUSTAND": "notes"}, 1, "zustand", "12"),
+        (
+            "files-lock-andere-version",
+            ["nachholen"],
+            {"ATTRAPPE_FORM": "files-lock-anders"},
+            1,
+            "zustand",
+            "12",
+        ),
+        ("files-lock-ungleich", ["nachholen"], {"ATTRAPPE_FORM": "ungleich"}, 1, "zustand", "15"),
+        ("files-lock-true", ["nachholen"], {"ATTRAPPE_FORM": "an-true"}, 1, "zustand", "15"),
+        ("liste-fehlt", ["nachholen"], {"ATTRAPPE_FORM": "ohne-disabled"}, 1, "zustand", "15"),
+        (
+            "konto-a-vorhanden",
+            ["nachholen"],
+            {"VORZUSTAND": "notes,files_lock=aus,konto=spike30a"},
+            1,
+            "zustand",
+            "18",
+        ),
+        (
+            "konto-b-vorhanden",
+            ["nachholen"],
+            {"VORZUSTAND": "notes,files_lock=aus,konto=spike30b"},
+            1,
+            "zustand",
+            "18",
+        ),
+        (
+            "user-info-fremde-antwort",
+            ["nachholen"],
+            {"ATTRAPPE_USERINFO_FREMD": "1"},
+            1,
+            "zustand",
+            "18",
+        ),
+        ("zwei-argumente", ["nachholen", "x"], {}, 2, "keiner", "-"),
+        (
+            "zeitgrenze",
+            ["nachholen"],
+            {"GRENZE": "2", "ATTRAPPE_SCHLAF_USERADD": "6"},
+            1,
+            "konten",
+            "timeout",
+        ),
+    ]
+    for name, argumente, aenderung, erwartet, schritt, code in n_proben:
+        r = lauf(skript, argumente, {**basis, **aenderung})
+        aufrufe = liste(r["aufrufe"])
+        aus = str(r["aus"])
+        zuletzt = letzter_schritt(aus)
+        geschrieben = schreibend_nachholen(aufrufe)
+        teile = [t for a in aufrufe for t in a]
+        verboten = [
+            t for t in ("down", "rm", "prune", "stop", "start", "compose", "pull") if t in teile
+        ]
+        neben = liste(r["nebendateien"])
+        ok = (
+            r["exit"] == erwartet
+            and zuletzt == schritt
+            and schritt_code(aus) == code
+            and not verboten
+            and not neben
+        )
+        if name == "zeitgrenze":
+            ok = ok and [occ_argumente(a) for a in geschrieben] == [soll_schreibend[0]]
+        else:
+            ok = ok and not geschrieben
+        if name == "verbindungsdatei-vorhanden":
+            ok = ok and r["datei"] == b""
+        elif name != "zeitgrenze":
+            ok = ok and r["datei"] is None
+        gut = gut and ok
+        zeilen.append(
+            f"TROCKENLAUF nc33.sh nachholen-gegenprobe={name} exit={r['exit']} erwartet={erwartet} "
+            f"schritt={zuletzt} code={schritt_code(aus)} schreibend={len(geschrieben)} "
+            f"werte_in_nebendateien={len(neben)} "
+            f"ergebnis={'wie-erwartet' if ok else 'ABWEICHUNG'}"
+        )
+    # Positive control of the value check: a copy of the script that hands one account
+    # password to occ as an argument as well has to be seen by the check.
+    r = lauf(
+        skript,
+        [],
+        {},
+        (
+            'user:add --password-from-env "$KONTO_A" >/dev/null',
+            'user:add --password-from-env "$KONTO_A" "$PW_A" >/dev/null',
+        ),
+    )
+    aufrufe = liste(r["aufrufe"])
+    werte = liste(r["werte"])
+    gefunden = len([w for w in werte if any(w in teil for a in aufrufe for teil in a)])
+    gut = gut and gefunden >= 1
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh kontrolle=wert-im-argument werte_in_argumenten={gefunden} "
+        f"ergebnis={'erkannt' if gefunden else 'BLIND'}"
+    )
+    # Positive control of the check of the side files (43-26-review-1, N51): a copy of the
+    # script that writes one account password into a file next to itself has to be seen.
+    r = lauf(
+        skript,
+        [],
+        {},
+        (
+            "  ANGELEGT=2\n",
+            '  printf \'%s\\n\' "$PW_A" >"${HIER}/nc33-probe.txt"\n  ANGELEGT=2\n',
+        ),
+    )
+    neben = liste(r["nebendateien"])
+    gut = gut and neben == ["skript/nc33-probe.txt"]
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh kontrolle=wert-in-nebendatei werte_in_nebendateien={len(neben)} "
+        f"ergebnis={'erkannt' if neben == ['skript/nc33-probe.txt'] else 'BLIND'}"
+    )
+    shutil.rmtree(formen_ordner, ignore_errors=True)
+    raus.write_bytes(("\n".join(zeilen) + "\n").encode("utf-8"))
+    print("\n".join(zeilen))
+    return 0 if gut else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

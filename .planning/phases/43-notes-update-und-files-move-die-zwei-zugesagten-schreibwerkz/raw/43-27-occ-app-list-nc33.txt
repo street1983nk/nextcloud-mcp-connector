@@ -1,0 +1,63 @@
+# Rohform occ app:list auf nc33 (nextcloud:33.0.12-apache), lesend erfasst am 2026-12-25T16:21:45 mit docker exec -u www-data nc33-mcp-nc php occ ..., Nacharbeit BEFUND 43-27-01; nach der Geheimnisprüfung im Scratch unverändert übernommen, nur mit CRLF statt LF
+# json: occ app:list --output=json, die Form, die nc33.sh liest; bytes=1368 sha256_lf=7622c91d38bebb7652d80847efe1a5ce0760d4ad5bd0cab516b4229245470269
+# text: occ app:list ohne Option, nur zum Vergleich; bytes=1415 sha256_lf=fc9b358a18c27e6f739a415a4b47cb68d7973b4cc7e6a41509051440ffd43262
+# FORM json
+{"enabled":{"activity":"6.0.0","app_api":"33.0.0","bruteforcesettings":"6.0.0","circles":"33.0.0","cloud_federation_api":"1.17.0","comments":"1.23.0","contactsinteraction":"1.14.1","dashboard":"7.13.0","dav":"1.36.1","federatedfilesharing":"1.23.0","federation":"1.23.0","files":"2.5.0","files_downloadlimit":"5.1.0","files_pdfviewer":"6.0.0","files_reminders":"1.6.0","files_sharing":"1.25.3","files_trashbin":"1.23.0","files_versions":"1.26.0","firstrunwizard":"6.0.0","logreader":"6.0.0","lookup_server_connector":"1.21.0","nextcloud_announcements":"5.0.0","notes":"6.1.2","notifications":"6.0.0","oauth2":"1.21.0","password_policy":"5.0.0","photos":"6.0.0","privacy":"5.0.0","profile":"1.2.0","provisioning_api":"1.23.0","recommendations":"6.0.0","related_resources":"4.0.0","serverinfo":"5.0.0","settings":"1.16.0","sharebymail":"1.23.0","support":"5.0.0","survey_client":"5.0.0","systemtags":"1.23.0","text":"7.0.2","theming":"2.8.0","twofactor_backupcodes":"1.22.0","twofactor_totp":"15.0.0","updatenotification":"1.23.0","user_status":"1.13.0","viewer":"6.0.0","weather_status":"1.13.0","webhook_listeners":"1.5.0","workflowengine":"2.15.0"},"disabled":{"admin_audit":"1.23.0","encryption":"2.21.0","files_external":"1.25.1","files_lock":"33.0.7 (installed 33.0.7)","suspicious_login":"11.0.0","twofactor_nextcloud_notification":"7.0.0","user_ldap":"1.24.0"}}
+# FORM text
+Enabled:
+  - activity: 6.0.0
+  - app_api: 33.0.0
+  - bruteforcesettings: 6.0.0
+  - circles: 33.0.0
+  - cloud_federation_api: 1.17.0
+  - comments: 1.23.0
+  - contactsinteraction: 1.14.1
+  - dashboard: 7.13.0
+  - dav: 1.36.1
+  - federatedfilesharing: 1.23.0
+  - federation: 1.23.0
+  - files: 2.5.0
+  - files_downloadlimit: 5.1.0
+  - files_pdfviewer: 6.0.0
+  - files_reminders: 1.6.0
+  - files_sharing: 1.25.3
+  - files_trashbin: 1.23.0
+  - files_versions: 1.26.0
+  - firstrunwizard: 6.0.0
+  - logreader: 6.0.0
+  - lookup_server_connector: 1.21.0
+  - nextcloud_announcements: 5.0.0
+  - notes: 6.1.2
+  - notifications: 6.0.0
+  - oauth2: 1.21.0
+  - password_policy: 5.0.0
+  - photos: 6.0.0
+  - privacy: 5.0.0
+  - profile: 1.2.0
+  - provisioning_api: 1.23.0
+  - recommendations: 6.0.0
+  - related_resources: 4.0.0
+  - serverinfo: 5.0.0
+  - settings: 1.16.0
+  - sharebymail: 1.23.0
+  - support: 5.0.0
+  - survey_client: 5.0.0
+  - systemtags: 1.23.0
+  - text: 7.0.2
+  - theming: 2.8.0
+  - twofactor_backupcodes: 1.22.0
+  - twofactor_totp: 15.0.0
+  - updatenotification: 1.23.0
+  - user_status: 1.13.0
+  - viewer: 6.0.0
+  - weather_status: 1.13.0
+  - webhook_listeners: 1.5.0
+  - workflowengine: 2.15.0
+Disabled:
+  - admin_audit: 1.23.0
+  - encryption: 2.21.0
+  - files_external: 1.25.1
+  - files_lock: 33.0.7 (installed 33.0.7)
+  - suspicious_login: 11.0.0
+  - twofactor_nextcloud_notification: 7.0.0
+  - user_ldap: 1.24.0
