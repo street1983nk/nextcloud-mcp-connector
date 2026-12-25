@@ -51,7 +51,7 @@ _EIGNER = 1  # the frame lets only the first account create a share
 _LESER = 2
 _KONTINGENT_WERT = "1B"
 _NOTIZ_GROSS = 4096
-_FASSUNG = "2"
+_FASSUNG = "3b"
 #: Fassung 2 (FREIGABE kontingent-nachmessung-nc33): the 1 KiB control after the setting is
 #: repeated, deleted after every attempt, until it answers 507 under both logins, at most
 #: this long and at this interval; only then the Notes PUT. Before the setting the same PUT
@@ -1444,6 +1444,55 @@ def upload_kontrolle(
         raise m.Abbruch(f"upload-kontrolle-abweichend {kopf.replace(' ', ',')}")
 
 
+def datei_lesen(rahmen: m.Rahmen, auth: str, pfad: str, konto: int) -> tuple[int, bytes]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", dav(pfad), konto=konto)
+    return antwort.status, antwort.rumpf if antwort.status == 200 else b""
+
+
+def ist_genau_der_upload(daten: bytes, erwartet_sha256: str) -> bool:
+    """Whether ``daten`` are exactly the content of the upload: 65536 bytes and its SHA-256.
+
+    Fassung 3b (owner line of 2026-12-25 after FREIGABE rahmen-umfang-43-28): the expected
+    digest is ``Upload.inhalt_sha256``, the digest the frame keeps of the content it sends.
+    No content and no collection of the frame is asked here.
+    """
+    if not re.fullmatch(r"[0-9a-f]{64}", erwartet_sha256) or len(daten) != 65536:
+        return False
+    return hashlib.sha256(daten).hexdigest() == erwartet_sha256
+
+
+def selbsttest_upload_stand(rahmen: m.Rahmen) -> None:
+    """Positive control of :func:`ist_genau_der_upload`, in the process, no request at all.
+
+    The two contents are made here, used for the comparison only and written nowhere.
+    """
+    echt = secrets.token_hex(32768).encode("ascii")
+    anders = secrets.token_hex(32768).encode("ascii")
+    soll = hashlib.sha256(echt).hexdigest()
+    geaendert = echt[:100] + (b"0" if echt[100:101] != b"0" else b"1") + echt[101:]
+    gleich = ist_genau_der_upload(echt, soll)
+    falsch_erwartet = ist_genau_der_upload(echt, hashlib.sha256(anders).hexdigest())
+    ein_zeichen = ist_genau_der_upload(geaendert, soll)
+    laenge = ist_genau_der_upload(echt[:-1], soll)
+    erster_teil = ist_genau_der_upload(echt[:12] + anders[12:], soll)
+    gut = gleich and not (falsch_erwartet or ein_zeichen or laenge or erster_teil)
+    rahmen.protokoll.zeile(
+        f"KONTROLLE upload-stand selbsttest fassung=3b gleich={ja(gleich)} "
+        f"falsch_erwartet={'rot' if not falsch_erwartet else 'gruen'} "
+        f"ein_zeichen_anders={'rot' if not ein_zeichen else 'gruen'} "
+        f"ein_byte_kuerzer={'rot' if not laenge else 'gruen'} "
+        f"nur_erste_12_gleich={'rot' if not erster_teil else 'gruen'} "
+        f"kontrolle={'erkannt' if gut else 'versagt'} (Fassung 3b: die Prüfung, ob der Stand "
+        "nach dem Upload genau der Upload ist, über Länge 65536 und den SHA-256 aus "
+        "Upload.inhalt_sha256, im Prozess an zwei eigenen Inhalten ohne jede Anfrage und ohne "
+        "die Geheimnis-Sammlung; der richtige Fall muss grün sein, ein absichtlich falscher "
+        "Erwartungswert, ein geändertes Zeichen, ein Byte weniger und gleiche erste 12 Zeichen "
+        "müssen rot sein)"
+    )
+    if not gut:
+        raise m.Abbruch("upload-stand-selbsttest-versagt")
+
+
 def transaktional_runde(
     rahmen: m.Rahmen, auth: str, rw: str, z: str, sperre_s: float, runde: int, files_lock: str
 ) -> dict[str, str]:
@@ -1510,7 +1559,9 @@ def transaktional_runde(
         and not upload.grund
         and upload_dauer >= sperre_s * _ANTEIL
     )
-    lesen_nach, hash_nach, laenge_nach = datei_hash_laenge(rahmen, auth, sp_pfad, _EIGNER)
+    lesen_nach, rumpf_nach = datei_lesen(rahmen, auth, sp_pfad, _EIGNER)
+    hash_nach = _kurzhash(rumpf_nach) if lesen_nach == 200 else "keiner"
+    laenge_nach = len(rumpf_nach) if lesen_nach == 200 else -1
     etag8 = etag.strip(chr(34))[:8] or "keiner"
     if not upload_gut:
         protokoll.zeile(
@@ -1523,9 +1574,20 @@ def transaktional_runde(
         raise m.Abbruch(f"sperre-transaktional-ungueltig auth={auth} sperre_s={int(sperre_s)}")
     art = "waehrend-der-sperre" if lief_nachher else "wartet-bis-ende-der-sperre"
     durch_put = hash_nach == hash_gesendet or hash_waehrend == hash_gesendet
-    unveraendert = (not durch_put) and (
-        hash_waehrend == hash_vorher if lief_nachher else laenge_nach == 65536
-    )
+    # Fassung 3 (FREIGABE reihe-fassung-3-nc33): if the owner could not read the file while the
+    # lock stood, unchanged holds only if the state after the upload is exactly the upload.
+    upload_gleich = "nicht-geprueft"
+    if lief_nachher and lesen_waehrend != 200:
+        gleich_upload = lesen_nach == 200 and ist_genau_der_upload(rumpf_nach, upload.inhalt_sha256)
+        upload_gleich = ja(gleich_upload)
+        unveraendert = (not durch_put) and gleich_upload
+        pruefung = "nach-upload-genau"
+    elif lief_nachher:
+        unveraendert = (not durch_put) and hash_waehrend == hash_vorher
+        pruefung = "waehrend"
+    else:
+        unveraendert = (not durch_put) and laenge_nach == 65536
+        pruefung = "laenge-nach-upload"
     protokoll.zeile(
         f"NOTES-SPERRE nc={nc} status={status_sp} dauer_s={dauer:.1f} weg=transaktional "
         f"auth={auth} sperre_s={int(sperre_s)} runde={runde} art={art} files_lock={files_lock} "
@@ -1534,6 +1596,9 @@ def transaktional_runde(
         f"if_match=ja etag={etag8} lesen_vorher={lesen_sp} hash_vorher={hash_vorher} "
         f"laenge_vorher={laenge_vorher} hash_waehrend={hash_waehrend} "
         f"laenge_waehrend={laenge_waehrend} lesen_waehrend={lesen_waehrend} "
+        f"pruefung_unveraendert={pruefung} upload_inhalt_gleich={upload_gleich} "
+        f"sha256_nach_upload={hashlib.sha256(rumpf_nach).hexdigest()} "
+        f"upload_sha256_erwartet={upload.inhalt_sha256 or 'keiner'} "
         f"hash_nach_upload={hash_nach} laenge_nach_upload={laenge_nach} lesen_nach={lesen_nach} "
         f"hash_gesendet={hash_gesendet} upload_grund=keiner upload_dauer_s={upload_dauer:.2f} "
         f"put_nach_upload_start_s={seit_start:.1f} dauer_genau_s={dauer:.3f} eigentuemer=konto1 "
@@ -1652,6 +1717,7 @@ def kommando_reihe(rahmen: m.Rahmen, auths: list[str], args: argparse.Namespace)
         )
         if len(sicht) != 1:
             raise m.Abbruch("freigaben-beim-empfaenger-nicht-sichtbar")
+        selbsttest_upload_stand(rahmen)
         alle = transaktional_reihe(rahmen, auths, rw, z, _SPERREN_S, 3, files_lock)
         reihe_zeile(rahmen, alle, files_lock, f"REIHE 43-28 nc{nc}")
     finally:
@@ -1758,6 +1824,7 @@ def kommando_files_lock(rahmen: m.Rahmen, auths: list[str]) -> int:
         for auth in auths:
             with Notizordner(rahmen, auth, rw):
                 ergebnisse[auth] = sperre_files_lock(rahmen, auth, rw, z)
+        selbsttest_upload_stand(rahmen)
         bruecke = transaktional_reihe(rahmen, auths, rw, z, (8.0,), 1, "an")
         reihe_zeile(rahmen, bruecke, "an", f"BRUECKE 43-28 nc{nc}")
     finally:
