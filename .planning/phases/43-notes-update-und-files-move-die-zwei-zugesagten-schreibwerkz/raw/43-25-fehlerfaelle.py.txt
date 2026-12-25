@@ -44,7 +44,7 @@ _EIGNER = 1  # the frame lets only the first account create a share (pruefe_frei
 _LESER = 2
 _KONTINGENT_WERT = "1B"
 _NOTIZ_GROSS = 4096
-_FASSUNG = "5"
+_FASSUNG = "6"
 _PROBE_S = 5.0
 #: Lock durations of the series on nc32 (owner line nachmessung-nc32-sperrdauer-reihe).
 _SPERREN_S = (8.0, 15.0, 25.0)
@@ -1013,9 +1013,62 @@ def kommando_fehlerfaelle(rahmen: m.Rahmen, auths: list[str]) -> int:
     return 0 if erfuellt else 1
 
 
+def kommando_nachkontrolle(rahmen: m.Rahmen) -> int:
+    """Read only, plus one 1 KiB PUT that is deleted again: is the default quota of the instance
+    gone, for occ and for the account (owner line a9-notes-folge-und-kontingent-nachkontrolle)?"""
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen)
+    code, zeilen, leer, wert = occ_antwort(rahmen)
+    gelesen = m.kontingent_lesen(rahmen.instanz)
+    status_q, quota, used, free = konto_quota(rahmen, _EIGNER)
+    protokoll.zeile(
+        f"NACHKONTROLLE kontingent nc={nc} occ_exit={code} stdout_zeilen={zeilen} "
+        f"stderr_leer={ja(leer)} wert={wert} kontingent_lesen={gelesen} konto_status={status_q} "
+        f"konto_quota={quota} used={used} free={free} (occ config:app:get files default_quota "
+        "und GET /ocs/v2.php/cloud/user als Konto 1, nur gelesen)"
+    )
+    z = secrets.token_hex(3)
+    probe = f"/{m.PRAEFIX}nachkontrolle-{z}.bin"
+    inhalt = neuer_inhalt(rahmen, f"nk-{z}", 1021)
+    vorher = gibt_es(rahmen, "basic", probe, _EIGNER)
+    status_put = datei_legen(rahmen, "basic", probe, inhalt, _EIGNER)
+    danach = gibt_es(rahmen, "basic", probe, _EIGNER)
+    lesen, hash_ist, laenge = datei_hash_laenge(rahmen, "basic", probe, _EIGNER)
+    angekommen = lesen == 200 and laenge == 1024
+    status_weg = m.aufruf(
+        rahmen, "direkt", "basic", "DELETE", dav(pruefe_eigen(probe)), konto=_EIGNER
+    ).status
+    weg_danach = gibt_es(rahmen, "basic", probe, _EIGNER)
+    protokoll.zeile(
+        f"NACHKONTROLLE schreiben nc={nc} auth=basic propfind_vorher={vorher} put={status_put} "
+        f"propfind_danach={danach} lesen={lesen} laenge={laenge} angekommen={ja(angekommen)} "
+        f"hash={hash_ist} delete={status_weg} propfind_nach_delete={weg_danach} (ein PUT von "
+        "1024 Byte in das Konto 1; Positivkontrolle, dass er wirklich schreibt: PROPFIND 207 und "
+        "der Eigentümer liest 1024 Byte zurück; danach gelöscht und PROPFIND 404)"
+    )
+    gut = (
+        code == 1
+        and zeilen == 0
+        and leer
+        and gelesen == m.NICHT_GESETZT
+        and vorher == 404
+        and status_put == 201
+        and danach == 207
+        and angekommen
+        and status_weg == 204
+        and weg_danach == 404
+    )
+    protokoll.zeile(
+        f"NACHKONTROLLE ergebnis nc={nc} kontingent_weg={'ja' if gut else 'nein'} "
+        f"konto_quota={quota} (belegt, wenn occ den Schlüssel nicht gesetzt nennt und das Konto "
+        "1024 Byte schreibt, liest und wieder löscht; konto_quota steht zur Einordnung daneben)"
+    )
+    return 0 if gut else 1
+
+
 def baue_parser() -> argparse.ArgumentParser:
     parser = m.Parser(description="Measuring program of plan 43-25 on the frame of phase 43")
-    parser.add_argument("kommando", choices=("auflage1", "fehlerfaelle"))
+    parser.add_argument("kommando", choices=("auflage1", "fehlerfaelle", "nachkontrolle"))
     parser.add_argument("--instanz", choices=sorted(m.INSTANZEN), default="nc35")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
@@ -1051,7 +1104,9 @@ def haupt(argv: list[str] | None) -> int:
         if not m.kontrolle_wege(rahmen):
             raise m.Abbruch("kontrolle-wege-versagt")
         vorspann(rahmen, auths)
-        if args.kommando == "auflage1":
+        if args.kommando == "nachkontrolle":
+            code = kommando_nachkontrolle(rahmen)
+        elif args.kommando == "auflage1":
             code = kommando_auflage1(rahmen, auths)
         else:
             code = kommando_fehlerfaelle(rahmen, auths)
