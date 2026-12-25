@@ -1,0 +1,9 @@
+# Rohprotokoll Phase 43, geschrieben von messrahmen.py
+APPAPI33 start instanz=nc33 zeit=2026-12-25T18:16:33 (D-43-09, D-43-12)
+APPAPI33 vorpruefung container laufen=3 exapp_laeuft=nein fremd=0 zeit=2026-12-25T18:16:34 (docker ps, fremde Container nur gezählt und nicht angefasst)
+APPAPI33 vorpruefung server version=33.0.12 installiert=ja
+APPAPI33 vorpruefung app-api version=33.0.0 notes=6.1.2
+APPAPI33 vorpruefung bremse auth.bruteforce.protection.enabled=nicht-gesetzt ratelimit.protection.enabled=nicht-gesetzt (config:system:get, nur gelesen; nicht-gesetzt heißt Vorgabe an)
+APPAPI33 vorpruefung daemon=frei app=frei port_23001=frei verbindungsdatei=ohne-die-drei-namen ergebnis=ok
+APPAPI33 ende ergebnis=ok umfang=nur-vorpruefung
+GEHEIMNISPRUEFUNG lauf=appapi33 zeilen=7 blockiert=0 werte=9 formen=40 zeit=2026-12-25T18:16:35
