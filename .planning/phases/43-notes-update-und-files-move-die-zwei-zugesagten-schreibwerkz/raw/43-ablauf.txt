@@ -936,3 +936,18 @@ PLAN 43-06 start main=c4607940391ffacb9e794708b2a9886a29c7a962 origin_main=c4607
 ABWEICHUNG 43-06-01 arbeitsort=eigener-worktree branch=worktree-agent-a160a2de6da47f6ee (Auftrag der Hauptsitzung: dieser Plan läuft in einem eigenen Worktree auf c4607940 statt im primären Arbeitsbaum auf main, abweichend von 43-RULES A.4 und B und D-43-05; geprüft vor jeder Änderung, dass der Worktree auf c4607940 steht und gleich origin/main und lokalem main ist; die Gates laufen im Worktree mit der virtuellen Umgebung des Hauptrepos über UV_PROJECT_ENVIRONMENT und uv run --no-sync, es wird kein Paket installiert; kein Merge nach main, kein Push)
 BUDGET 43-06 vorher standard_tools=28 alle_tools=36 standard_bytes=19571 alle_bytes=26975 groesstes=files_upload:1398 (scripts/check_tool_budget.py, Exit 0; Abweichung von Abschnitt D wie BEFUND 43-04-01, Ursache PR 95)
 DOCKER 43-06 befehle=0 instanz=keine (dieser Plan misst nichts und startet keine Instanz; er wertet nur den vorhandenen Rohbestand aus)
+GATE 43-06 unit exit=0 bestanden=10398 uebersprungen=35 (pytest tests/unit tests/contract mit -p no:xdist, Ausgabe gate-4306-unit.txt im Scratch)
+GATE 43-06 budget exit=0 standard_tools=28 alle_tools=36 standard_bytes=19571 alle_bytes=26975 (gleich dem Planstart)
+GATE 43-06 ruff exit=0
+GATE 43-06 format exit=0 dateien=473
+GATE 43-06 pyright exit=0 fehler=0 warnungen=0 (Hinweis von pyright: der Unterordner .venv fehlt im Worktree, gelaufen mit der Umgebung des Hauptrepos über UV_PROJECT_ENVIRONMENT)
+GATE 43-06 vulture exit=0 funde=0
+GATE 43-06 gesamtlauf nicht-gefahren (der Auftrag der Hauptsitzung nennt die sechs Gates oben; dieser Plan ändert keine Zeile unter src, tests oder scripts)
+DASH 43-06 dateien=docs/spike-notes-move.md,raw/43-06-teil-a.txt,raw/43-06-teil-a-check.py.txt,raw/43-06-abbruch-gesamt.py.txt,raw/43-ablauf.txt treffer=0 kontrolle=erkannt
+UMLAUT raw/43-06-teil-a.txt geprueft=14 fehler=0
+UMLAUT raw/43-ablauf.txt geprueft=5 fehler=0 (die Zeilen von 43-06; docs/spike-notes-move.md ist englisch)
+ABWEICHUNG 43-06-02 textkopien=raw/43-06-teil-a-check.py.txt,raw/43-06-abbruch-gesamt.py.txt (nicht in files_modified des Plans, aber nach 43-RULES B als Textkopie der eigenen Prüfprogramme verlangt; die strengere Regel gilt)
+ABWEICHUNG 43-06-03 untergrenze-nextcloud-33 (Teil A ist nach dem Owner-Entscheid FREIGABE untergrenze-nextcloud-33 vom 2026-12-25, Commit 357568fa auf main, geschrieben: die Ergebnisse von nc32 stehen als Messung in der Doku, tragen die Zusage an issue 58 aber nicht mehr; die Sperre auf nc33 ist als offene Lücke vor 43-13 benannt, Vorbedingung d; appinfo, README und Store-Texte sind nicht angefasst)
+DIFFBEWEIS 43-06 fremd=2 (git diff --name-only c4607940 HEAD nennt docs/spike-notes-move.md, raw/43-ablauf.txt, raw/43-06-teil-a.txt und die zwei Textkopien aus ABWEICHUNG 43-06-02; src tests scripts docs im Arbeitsbaum sauber; pyproject.toml und uv.lock unverändert, git diff --quiet Exit 0)
+DOCKER ende eigene=0 befehle_dieses_plans=0
+PLAN 43-06 halt grund=checkpoint-task-3-owner-abnahme-teil-a (Task 1 und Task 2 committet; die Zeile FREIGABE teil-a schreibt die Hauptsitzung nach der Antwort des Owners in raw/43-freigaben.txt; ohne sie beginnt 43-13 nicht)
