@@ -1,0 +1,142 @@
+"""Measuring program of plan 43-27: control of the ways, app versions and M-N8 on nc33.
+
+It runs on the measuring frame of phase 43 in the version 8e4ea63d (messrahmen.py in the
+same directory) and only through it: the env file of the instance is read by the frame's
+loader, every request goes through ``aufruf`` (inside ``kommando_m_n8``) on the direct way,
+every child process is one of the frame's commands (``occ app:list``), and every line leaves
+the process through the frame's checked protocol only (D-43-07 with its additions). The
+frame is used as it stands: this program sets no attribute of it, writes none of its
+registers, calls ``zur_pruefung`` nowhere, sets no lock, starts no background request and
+no slow upload (lines VORGABE 43-27,43-28,43-22 in raw/43-ablauf.txt).
+
+One command, ``m-n8`` on nc33: ``kontrolle_wege`` right after the frame is built (requirement
+4 of review-4, B1 of 43-26-review-1), then the lines APP for app_api and files_lock read
+from ``occ app:list``, then ``kommando_m_n8`` of the frame under AppAPI (direct way) and the
+app password, with the expected server version 33.0.12.
+
+Usage: uv run --no-sync python messung4327.py m-n8 --out <raw file>
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import httpx
+import messrahmen as m
+
+INSTANZ = "nc33"
+ERWARTET = "33.0.12"
+_FASSUNG = hashlib.sha256(Path(m.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+_VERSION = r"[0-9A-Za-z.+-]{1,20}"
+
+
+def app_zeilen(rahmen: m.Rahmen) -> None:
+    """APP app_api and APP files_lock, read from occ app:list inside the Nextcloud container."""
+    code, aus = m.occ(rahmen.instanz, "app:list", "--output=json")
+    try:
+        apps = json.loads(aus.splitlines()[-1])
+        an = apps.get("enabled", {})
+        aus_liste = apps.get("disabled", {})
+    except (ValueError, IndexError, AttributeError):
+        raise m.Abbruch(f"occ-app-list-unlesbar exit={code}") from None
+    nc = rahmen.instanz.name.removeprefix("nc")
+    api = an.get("app_api")
+    rahmen.protokoll.zeile(
+        f"APP app_api nc={nc} version={m.form(api, _VERSION) if api else 'fehlt'} "
+        f"aktiv={'ja' if api else 'nein'} (occ app:list im Nextcloud-Container, exit={code})"
+    )
+    sperre_an = an.get("files_lock")
+    sperre_aus = aus_liste.get("files_lock")
+    version = sperre_an or sperre_aus
+    anzeige = m.form(version, _VERSION) if version else "fehlt"
+    # Nextcloud 33.0.12 writes a disabled app that is installed as "<code> (installed <v>)"
+    # (finding 43-27-01): shown here as "<code>-installed-<v>", only in exactly that shape.
+    zusatz = re.fullmatch(r"([0-9.]{1,20}) \(installed ([0-9.]{1,20})\)", str(sperre_aus or ""))
+    if not sperre_an and zusatz is not None:
+        anzeige = f"{zusatz.group(1)}-installed-{zusatz.group(2)}"
+    rahmen.protokoll.zeile(
+        f"APP files_lock nc={nc} aktiv={'ja' if sperre_an else 'nein'} "
+        f"vorhanden={'ja' if version else 'nein'} "
+        f"version={anzeige} "
+        "(occ app:list; nach D-43-12 installiert und aus bis files-lock-an in 43-28)"
+    )
+    if not api:
+        raise m.Abbruch("app-api-nicht-aktiv")
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = m.Parser(description="Measuring program of plan 43-27 on the frame of phase 43")
+    parser.add_argument("kommando", choices=("m-n8",))
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    return parser
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    try:
+        m.binde_lauf(INSTANZ)
+    except m.Abbruch as grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    if m.traegt_env_namen(args.out):
+        m.ausgabe("ABBRUCH grund=rohprotokoll-traegt-env-namen")
+        return 2
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, f"4327-{args.kommando}")
+    code = 2
+    try:
+        env = m.lade_env(INSTANZ, geheimnisse)
+        protokoll.zeile(
+            f"# messung4327.py {args.kommando} plan=43-27 instanz={INSTANZ} start={m.jetzt()} "
+            f"env_instanz={INSTANZ} env_werte={geheimnisse.anzahl()} "
+            f"env_formen={geheimnisse.formen()} fassung={_FASSUNG}"
+        )
+        rahmen = m.Rahmen(m.INSTANZEN[INSTANZ], env, geheimnisse, protokoll)
+        # Requirement 4 of review-4 and B1 of 43-26-review-1: right after the frame is built.
+        if not m.kontrolle_wege(rahmen):
+            raise m.Abbruch("kontrolle-wege-versagt")
+        app_zeilen(rahmen)
+        code = m.kommando_m_n8(rahmen, ["appapi", "basic"], ERWARTET)
+    except m.Abbruch as grund:
+        protokoll.zeile(f"ABBRUCH grund={grund} kommando={args.kommando} zeit={m.jetzt()}")
+    except httpx.HTTPError as fehler:
+        typ = m.form(type(fehler).__name__, r"[A-Za-z0-9_]{1,80}")
+        protokoll.zeile(
+            f"ABBRUCH grund=http-fehler-{typ} kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit kommando={args.kommando} zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} "
+            f"kommando={args.kommando} zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(
+            f"ERGEBNIS kommando={args.kommando} exit=4 grund={protokoll.verworfen_grund} "
+            "(nichts ins Rohprotokoll geschrieben, Stufendatei geleert)"
+        )
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS kommando={args.kommando} exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert} ziel={m.form(args.out.name, r'[A-Za-z0-9_. -]{1,120}')}"
+    )
+    return ergebnis
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the command the way the frame runs its own: every way out is checked."""
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
