@@ -51,7 +51,13 @@ _EIGNER = 1  # the frame lets only the first account create a share
 _LESER = 2
 _KONTINGENT_WERT = "1B"
 _NOTIZ_GROSS = 4096
-_FASSUNG = "1"
+_FASSUNG = "2"
+#: Fassung 2 (FREIGABE kontingent-nachmessung-nc33): the 1 KiB control after the setting is
+#: repeated, deleted after every attempt, until it answers 507 under both logins, at most
+#: this long and at this interval; only then the Notes PUT. Before the setting the same PUT
+#: must answer 201 (positive control without a quota).
+_WIRKUNG_HOECHSTENS_S = 120.0
+_WIRKUNG_TAKT_S = 2.0
 _PROBE_S = 5.0
 _SPERREN_S = (8.0, 15.0, 25.0)
 #: LangsamerRumpf sends 20 pieces with 19 pauses (FREIGABE dauerbedingung-19-zwanzigstel).
@@ -964,6 +970,24 @@ def kontingent(rahmen: m.Rahmen, auths: list[str], z: str) -> dict[str, dict[str
     if m.kontingent_lesen(rahmen.instanz) != m.NICHT_GESETZT:
         raise m.Abbruch("kontingent-vorwert-gesetzt")
     status_q, quota_vorher, used_vorher, _ = konto_quota(rahmen, _EIGNER)
+    for auth in auths:
+        # Fassung 2: without a quota the same 1 KiB PUT goes through (positive control).
+        ohne = f"/{m.PRAEFIX}ohne-kontingent-{auth}-{z}.bin"
+        status_ohne = datei_legen(
+            rahmen, auth, ohne, neuer_inhalt(rahmen, f"k0-{auth}-{z}", 1021), _EIGNER
+        )
+        weg_ohne = m.aufruf(
+            rahmen, "direkt", "basic", "DELETE", dav(pruefe_eigen(ohne)), konto=_EIGNER
+        ).status
+        danach_ohne = gibt_es(rahmen, "basic", ohne, _EIGNER)
+        protokoll.zeile(
+            f"KONTINGENT kontrolle=ohne-kontingent nc={nc} auth={auth} status={status_ohne} "
+            f"delete={weg_ohne} propfind_danach={danach_ohne} "
+            f"ergebnis={'erfuellt' if status_ohne == 201 else 'abweichend'} (derselbe PUT von "
+            "1024 Byte vor dem Setzen, danach gelöscht: ohne Kontingent muss er 201 liefern)"
+        )
+        if status_ohne != 201 or weg_ohne != 204 or danach_ohne != 404:
+            raise m.Abbruch(f"kontingent-kontrolle-ohne-kontingent-abweichend auth={auth}")
     notizen: dict[str, int] = {}
     alt_hash: dict[str, str] = {}
     try:
@@ -1011,17 +1035,69 @@ def kontingent(rahmen: m.Rahmen, auths: list[str], z: str) -> dict[str, dict[str
             f"used={used_vorher}; nur zur Einordnung, ob das Kontingent wirkt, zeigt die "
             "1-KiB-Kontrolle darunter)"
         )
+        # Fassung 2: wait for the quota to take effect, measured per login (BEFUND 43-28-01).
+        gesetzt_um = time.monotonic()
+        offen = list(auths)
+        versuche = dict.fromkeys(auths, 0)
+        verlauf = dict.fromkeys(auths, "")
+        sekunden: dict[str, float] = {}
+        letzter: dict[str, tuple[int, int]] = {}
+        while offen:
+            for auth in list(offen):
+                probe = f"/{m.PRAEFIX}kontingent-{auth}-{z}.bin"
+                versuche[auth] += 1
+                status_1k = datei_legen(
+                    rahmen,
+                    auth,
+                    probe,
+                    neuer_inhalt(rahmen, f"k1-{auth}-{versuche[auth]}-{z}", 1021),
+                    _EIGNER,
+                )
+                verlauf[auth] += f"{status_1k},"
+                if status_1k == 507:
+                    sekunden[auth] = time.monotonic() - gesetzt_um
+                    letzter[auth] = (status_1k, gibt_es(rahmen, auth, probe, _EIGNER))
+                    offen.remove(auth)
+                    continue
+                if status_1k in (201, 204):
+                    weg = m.aufruf(
+                        rahmen, "direkt", "basic", "DELETE", dav(pruefe_eigen(probe)), konto=_EIGNER
+                    ).status
+                    if weg != 204:
+                        raise m.Abbruch(f"kontingent-probe-loeschen-status-{weg} auth={auth}")
+                else:
+                    raise m.Abbruch(f"kontingent-probe-status-{status_1k} auth={auth}")
+            if not offen or time.monotonic() - gesetzt_um >= _WIRKUNG_HOECHSTENS_S:
+                break
+            time.sleep(_WIRKUNG_TAKT_S)
         for auth in auths:
-            probe = f"/{m.PRAEFIX}kontingent-{auth}-{z}.bin"
-            status_1k = datei_legen(
-                rahmen, auth, probe, neuer_inhalt(rahmen, f"k1-{auth}-{z}", 1021), _EIGNER
+            wirkt = auth in sekunden
+            dauer_w = sekunden.get(auth, time.monotonic() - gesetzt_um)
+            protokoll.zeile(
+                f"KONTINGENT-WIRKUNG nc={nc} auth={auth} versuche={versuche[auth]} "
+                f"sekunden={dauer_w:.1f} ergebnis={'wirkt' if wirkt else 'wirkt-nicht'} "
+                f"verlauf={verlauf[auth].rstrip(',')} hoechstens_s={_WIRKUNG_HOECHSTENS_S:.0f} "
+                f"takt_s={_WIRKUNG_TAKT_S:.0f} (PUT von 1024 Byte als Konto 1 ab dem Setzen des "
+                "Standardkontingents wiederholt, jeder durchgegangene Versuch sofort gelöscht, bis "
+                "507; sekunden ab dem Setzen bis zur ersten 507)"
             )
-            danach_1k = gibt_es(rahmen, auth, probe, _EIGNER)
+        if offen:
+            protokoll.zeile(
+                f"PLAN 43-28 halt grund=kontingent-wirkt-nicht-120s nc={nc} "
+                f"auth={','.join(offen)} (das Kontingent wirkte binnen 120 s nicht)"
+            )
+            raise m.Abbruch("kontingent-wirkt-nicht-120s")
+        for auth in auths:
+            status_1k, danach_1k = letzter[auth]
             protokoll.zeile(
                 f"NOTES-KONTINGENT kontrolle=1kib status={status_1k} nc={nc} auth={auth} "
-                f"angelegt={ja(danach_1k != 404)} propfind_danach={danach_1k} (WebDAV PUT von "
-                "1024 Byte in dasselbe Konto, Positivkontrolle, dass das Kontingent wirkt)"
+                f"angelegt={ja(danach_1k != 404)} propfind_danach={danach_1k} "
+                f"versuche={versuche[auth]} (WebDAV PUT von 1024 Byte in dasselbe Konto, "
+                "Positivkontrolle, dass das Kontingent wirkt; der letzte Versuch der Zeile "
+                "KONTINGENT-WIRKUNG darüber, unmittelbar vor dem Notes-PUT)"
             )
+        for auth in auths:
+            status_1k, danach_1k = letzter[auth]
             groesser = neuer_inhalt(rahmen, f"kb-{auth}-{z}", _NOTIZ_GROSS)
             status_n, dauer_n, _ = schreibe_gemessen(rahmen, auth, notizen[auth], groesser, _EIGNER)
             gelesen = m.aufruf(
@@ -1214,6 +1290,44 @@ def kommando_ohne_sperre(rahmen: m.Rahmen, auths: list[str]) -> int:
         "zurückgesetzt und nachkontrolliert)"
     )
     return 0 if (gut_t1 and gut_t2 and erfuellt) else 1
+
+
+def kommando_kontingent(rahmen: m.Rahmen, auths: list[str]) -> int:
+    """Fassung 2: the quota block of task 1 alone, then the check afterwards."""
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen)
+    z = secrets.token_hex(3)
+    ergebnisse = kontingent(rahmen, auths, z)
+    gut_nk = nachkontrolle(rahmen)
+    vergleich = sorted(ergebnisse[auths[0]])
+    gleich = len(auths) == 2 and all(
+        ergebnisse[auths[0]][s] == ergebnisse[auths[1]].get(s) for s in vergleich
+    )
+    abweichend = [s for s in vergleich if ergebnisse[auths[0]][s] != ergebnisse[auths[-1]].get(s)]
+    protokoll.zeile(
+        f"NOTES-FEHLERFAELLE GLEICH-KONTINGENT appapi_basic={ja(gleich)} nc={nc} "
+        f"umfang=kontingent felder={len(vergleich)} abweichend={','.join(abweichend) or 'keine'} "
+        "(verglichen sind die Statuszahlen und ja/nein-Felder des Kontingents beider "
+        "Anmeldewege; readonly steht aus dem Lauf ohne-sperre)"
+    )
+    erwartet = {
+        "kontingent.1kib": "507",
+        "kontingent.status": "507",
+        "kontingent.geschrieben": "nein",
+    }
+    erfuellt = (
+        gleich
+        and gut_nk
+        and all(ergebnisse[a].get(s) == w for a in auths for s, w in erwartet.items())
+    )
+    protokoll.zeile(
+        f"MESSUNG M-N7-C instanz={rahmen.instanz.name} auth={','.join(auths)} weg=direkt "
+        f"umfang=kontingent erwartung={'erfuellt' if erfuellt else 'abweichend'} "
+        f"zeit={m.jetzt()} (erwartet nach RESEARCH 1.4: 507 für den Notes-PUT über dem freien "
+        "Platz, nachdem die 1-KiB-Kontrolle unter beiden Anmeldewegen 507 liefert; vorher 201 "
+        "ohne Kontingent; zurückgesetzt und nachkontrolliert)"
+    )
+    return 0 if erfuellt else 1
 
 
 # --- requirement 1: a lock set under either login is released by raeume_auf --------------------
@@ -2083,7 +2197,8 @@ def kommando_vorbedingung_c(rahmen: m.Rahmen, auths: list[str]) -> int:
 def baue_parser() -> argparse.ArgumentParser:
     parser = m.Parser(description="Measuring program of plan 43-28 on the frame of phase 43")
     parser.add_argument(
-        "kommando", choices=("ohne-sperre", "reihe", "files-lock", "vorbedingung-c")
+        "kommando",
+        choices=("ohne-sperre", "kontingent", "reihe", "files-lock", "vorbedingung-c"),
     )
     parser.add_argument("--instanz", choices=("nc33", "nc35"), required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -2125,6 +2240,8 @@ def haupt(argv: list[str] | None) -> int:
         vorspann(rahmen, auths)
         if args.kommando == "ohne-sperre":
             code = kommando_ohne_sperre(rahmen, auths)
+        elif args.kommando == "kontingent":
+            code = kommando_kontingent(rahmen, auths)
         elif args.kommando == "reihe":
             code = kommando_reihe(rahmen, auths, args)
         elif args.kommando == "files-lock":
