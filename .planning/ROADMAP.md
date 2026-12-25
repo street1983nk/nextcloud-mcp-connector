@@ -295,9 +295,9 @@ Plans:
 - [x] 43-02-PLAN.md: Nextcloud 32 als eigene Messinstanz herstellen, M-N8 und sabre-Version beider Kanten (A12-Entscheidungspunkt)
 - [x] 43-03-PLAN.md: M-N2, M-N3, M-N4: Notes-If-Match aktuell, veraltet, Stern und ohne Kopf; abort_notes_if_match() als Funktion
 - [x] 43-04-PLAN.md: M-N5: wechselt der Notes-ETag in derselben Sekunde (A3), mit Positivkontrolle und dem Satz fuer die Doku
-- 43-05-PLAN.md: Teil 1 erledigt (M-N6, D-43-03 bestätigt), angehalten, Rest in 43-25 (24.12.2026)
-- [ ] 43-07-PLAN.md: Rahmen-Erweiterung: Destination, Date, SCHALTER, Wege für Freigabe (shareWith), Sperre (files_lock) und Standardkontingent, Negativtests, unabhängige Prüfung, Laufreigabe
-- [ ] 43-25-PLAN.md: Rest von 43-05: M-N7 mit erweitertem Rahmen (NC35 readonly, Sperre mit Sperrdauer, Kontingent), BEFUND A9-NOTES, SUMMARY für 43-05
+- 43-05-PLAN.md: Teil 1 erledigt (M-N6, D-43-03 bestätigt), Rest in 43-25 erledigt, SUMMARY 25.12.2026
+- [x] 43-07-PLAN.md: Rahmen-Erweiterung: Destination, Date, SCHALTER, Wege für Freigabe (shareWith), Sperre (files_lock) und Standardkontingent, Negativtests, unabhängige Prüfung, Laufreigabe
+- [x] 43-25-PLAN.md: Rest von 43-05: M-N7 mit erweitertem Rahmen (NC35 readonly, Sperre mit Sperrdauer, Kontingent), BEFUND A9-NOTES, SUMMARY für 43-05
 - [ ] 43-06-PLAN.md: Spike-Doku Teil A, Vollstaendigkeitspruefung, Annahmen A1 bis A9, Abnahme als Tor zum Produktcode
 - [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC32, Kontingent auch auf NC34, Statusmatrix, abort_files_move(), Befund mit Halt; M-F5b nicht messbar
 - 43-08-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)

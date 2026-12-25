@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
-Plan: 43-03 komplett (43-01, 43-02, 43-03 fertig; naechster runnable 43-04)
+Plan: 43-25 komplett (43-01 bis 43-04, 43-07, 43-25 und 43-05 fertig; naechster runnable 43-06)
 Status: AppAPI auf nc32 registriert und unabhaengig geprueft (D-43-09, review-1 freigabefaehig); M-N1 bis M-N4 gemessen, alle vier Kanten appapi_basic=ja; Strang ruht nach Owner-Weisung 23.12. (erst PII), 43-04 ff. danach
-Last activity: 2026-12-23 -- 43-03 komplett (Notes If-Match auf nc32+nc35 je appapi+basic, 412-Rumpf mit Kanarie belegt, abort_notes_if_match loest nicht aus; scan lauf=11 gruen)
+Last activity: 2026-12-25 -- 43-25 komplett (NC35 Sperre 423 nach 4,5 s; NC32 PUT unter Sperre wartet bis Sperrende und antwortet 412, schreibt nie; A9 folge=pruefen-in-43-13; Rahmen 8dee649a nach vier unabhaengigen Pruefungen)
 
 Progress: [███░░░░░░░] 33%
 
