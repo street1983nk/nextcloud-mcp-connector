@@ -6,6 +6,7 @@ __pycache__/
 .env.exapp
 .env.nc35
 .env.nc32
+.env.nc33
 # The two secret files of the public staging instance (plan 03-09). .env.staging carries
 # the HaRP shared key, the administrator password and the account passwords of the
 # throwaway users; .env.staging.app carries the registration secret and two working app

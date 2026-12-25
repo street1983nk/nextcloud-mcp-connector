@@ -1,0 +1,97 @@
+# The fourth HaRP topology: the Nextcloud 33 instance, the lower edge of the version window
+# since the owner decision of 25.12.2026 (D-43-11). Phase 43 measures notes_update against it.
+#
+#   bash nc33.sh        (the build script of plan 43-26, raw/43-26-nc33.sh.txt)
+#
+# The build script runs `docker compose -f compose.nc33.yml up -d --wait --pull never` once and
+# hands it HP_SHARED_KEY and NC33_ADMIN_PASSWORD in the environment of that one call. Nothing
+# else starts this file (D-43-12); afterwards the three containers know only docker start and
+# docker stop.
+#
+# It follows compose.nc32.yml, with these differences and nothing else:
+#
+#   1. The Nextcloud image is the official 33, pinned to 33.0.12, the highest tag of the form
+#      33.x.y-apache on Docker Hub in the read-only pre-check of 2026-12-25
+#      (raw/43-26-vorpruefung.txt). The build script pulls it once and `up` pulls nothing.
+#   2. Its own project name, container names, network name, subnet 172.31.43.0/24, loopback
+#      port 8084 and volumes, all free in the same pre-check, so the 32, 34 and 35 topologies
+#      next to it stay untouched. The names are the ones the measuring frame of phase 43
+#      expects word for word in its version of plan 43-26; with any other name, port or
+#      network the frame stops and sends nothing.
+#   3. The admin password is no literal here: a required variable, made by the build script
+#      in its own process for the one `up`, never stored and never printed (D-43-12, owner
+#      line FREIGABE d-43-12).
+#   4. No test issuer and no GreenMail, as for nc32: nothing that is measured here needs them.
+#   5. No ExApp. HaRP belongs to the topology and deploy/Caddyfile names it as a target, but
+#      no deploy daemon is registered with it; AppAPI gets a manual-install daemon (D-43-12).
+#   6. The health check of the Nextcloud carries a start period, as for nc32: the first start
+#      copies the whole server into an empty volume and installs it.
+#
+# The instance listens on loopback only and carries throwaway data.
+name: nc-mcp-nc33
+
+services:
+  caddy:
+    image: caddy:2
+    container_name: nc33-mcp-caddy
+    ports:
+      - "127.0.0.1:8084:80"
+    volumes:
+      - C:\Users\Student\nextcloud-mcp-connector\deploy\Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        ipv4_address: 172.31.43.10
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nextcloud:
+    image: nextcloud:33.0.12-apache
+    container_name: nc33-mcp-nc
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: "${NC33_ADMIN_PASSWORD:?the build script makes NC33_ADMIN_PASSWORD}"
+      NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1 caddy"
+      OVERWRITEHOST: "127.0.0.1:8084"
+      OVERWRITEPROTOCOL: http
+      OVERWRITECLIURL: "http://127.0.0.1:8084"
+      TRUSTED_PROXIES: "172.31.43.10"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://localhost/status.php') ? 0 : 1);"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 300s
+    volumes:
+      - nextcloud-nc33-data:/var/www/html
+    restart: unless-stopped
+
+  appapi-harp:
+    image: ghcr.io/nextcloud/nextcloud-appapi-harp:release
+    container_name: nc33-mcp-harp
+    environment:
+      HP_SHARED_KEY: "${HP_SHARED_KEY:?export HP_SHARED_KEY with 64 hex characters first}"
+      NC_INSTANCE_URL: "http://caddy"
+      HP_TRUSTED_PROXY_IPS: "172.31.43.10"
+      HP_LOG_LEVEL: "info"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - nc33-harp-certs:/certs
+    depends_on:
+      nextcloud:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  default:
+    name: nc-mcp-nc33-net
+    ipam:
+      config:
+        - subnet: 172.31.43.0/24
+          ip_range: 172.31.43.128/25
+
+volumes:
+  nextcloud-nc33-data:
+  nc33-harp-certs:
