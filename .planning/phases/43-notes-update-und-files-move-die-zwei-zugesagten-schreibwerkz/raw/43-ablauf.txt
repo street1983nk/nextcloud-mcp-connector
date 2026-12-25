@@ -958,3 +958,5 @@ VORPRUEFUNG 43-26 datei=raw/43-26-vorpruefung.txt zeilen=2+3 quellen=10 schreibe
 DASH raw/43-26-vorpruefung.txt,raw/43-26-neuaufbau-vorlage.md treffer=0 kontrolle=erkannt
 UMLAUT raw/43-26-vorpruefung.txt geprueft=15 fehler=0 (Markerwerte ASCII, drei Werte mit hoechst- vor dem Commit auf neuest- gesetzt)
 UMLAUT raw/43-26-neuaufbau-vorlage.md geprueft=116 fehler=0
+DOCKER 43-26 schreibend=0 instanz=keine (Task 1: nur lesende Abfragen, kein pull, kein start, kein create, kein exec)
+PLAN 43-26 halt grund=checkpoint-task-1-d-43-12 (Vorprüfung und Vorlage in ef8279ae; die Zeilen FREIGABE d-43-12 und FREIGABE messumfang-nc33 schreibt die Hauptsitzung nach der Antwort des Owners in raw/43-freigaben.txt und stellt D-43-12 in 43-RULES auf gesetzt; Task 2 und 3 nicht begonnen, compose.nc33.yml existiert nicht)
