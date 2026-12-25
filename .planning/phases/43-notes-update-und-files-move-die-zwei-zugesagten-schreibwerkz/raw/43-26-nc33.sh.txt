@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# Plan 43-26 (built), plan 43-27 (run): bring up the Nextcloud 33 measuring instance once and
+# prepare it (D-43-11, D-43-12; owner line FREIGABE d-43-12 of 2026-12-25).
+#
+# Usage: bash nc33.sh                 (no argument, from anywhere: the one build)
+#        bash nc33.sh files-lock-an   (once, after the transactional series of plan 43-28)
+#
+# Without an argument it refuses if a container with the prefix nc33-mcp- exists or the
+# connection file of the instance is there already; then it pulls the one pinned image if it
+# is missing and runs `docker compose up` for compose.nc33.yml exactly once, with
+# `--pull never`. It never runs down, rm or prune. Every step has a time limit and prints one
+# line: NC33 schritt=<name> ergebnis=<ok|fehler|timeout> dauer_s=<n>. The first step that is
+# not ok ends the script; nothing is taken back.
+#
+# Secrets: the shared key of HaRP, the admin password, two account passwords and two app
+# passwords are made here, live in variables of this process and are never printed. The key
+# and the admin password reach the one `docker compose up` in its environment only; the
+# account passwords reach occ over standard input only, so none of them is in an argument
+# list. The two app passwords end up in the connection file of the instance, which this
+# script writes itself under one fixed name. The admin password is kept nowhere.
+#
+# files_lock comes from the App Store installed and disabled (`--keep-disabled`); the
+# argument files-lock-an runs `occ app:enable files_lock` and then `occ app:list`, nothing
+# else (D-43-12, way aufbau-wie-vorgeschlagen).
+set -eu
+set -o pipefail
+
+REPO="C:/Users/Student/nextcloud-mcp-connector"
+HIER="$(cd "$(dirname "$0")" && pwd)"
+COMPOSE="compose.nc33.yml"
+IMAGE="nextcloud:33.0.12-apache"
+NC="nc33-mcp-nc"
+ADRESSE="http://127.0.0.1:8084"
+KONTO_A="spike30a"
+KONTO_B="spike30b"
+ENV_DATEI="${REPO}/.env.nc33"
+
+cd "$REPO"
+
+occ() {
+  MSYS_NO_PATHCONV=1 timeout "${GRENZE:-120}" docker exec -u www-data "$NC" php occ "$@"
+}
+
+# The password travels on standard input: an exported variable of the host never reaches the
+# process docker exec starts, and an argument would show in the process list.
+occ_pw() {
+  local passwort="$1"
+  shift
+  printf '%s' "$passwort" |
+    MSYS_NO_PATHCONV=1 timeout "${GRENZE:-120}" docker exec -i -u www-data "$NC" \
+      sh -c 'OC_PASS="$(cat)"; export OC_PASS; exec php occ "$@"' sh "$@"
+}
+
+schritt() {
+  local name="$1" beginn code=0
+  shift
+  beginn="$(date +%s)"
+  "$@" || code=$?
+  local dauer=$(($(date +%s) - beginn))
+  if [ "$code" -eq 0 ]; then
+    echo "NC33 schritt=${name} ergebnis=ok dauer_s=${dauer}"
+    return 0
+  fi
+  if [ "$code" -eq 124 ]; then
+    echo "NC33 schritt=${name} ergebnis=timeout dauer_s=${dauer}"
+  else
+    echo "NC33 schritt=${name} ergebnis=fehler dauer_s=${dauer} exit=${code}"
+  fi
+  exit 1
+}
+
+# Nothing of nc33 may stand yet: no container and no connection file. Read only.
+s_vorpruefung() {
+  local namen
+  namen="$(timeout 60 docker ps -a --format '{{.Names}}')" || return $?
+  if printf '%s\n' "$namen" | grep '^nc33-mcp-' >/dev/null; then
+    echo "NC33 hinweis=container-schon-vorhanden"
+    return 3
+  fi
+  if [ -e "$ENV_DATEI" ]; then
+    echo "NC33 hinweis=verbindungsdatei-schon-vorhanden"
+    return 10
+  fi
+}
+
+# The one pinned image, pulled once if it is missing; `up` below pulls nothing.
+s_image() {
+  if timeout 60 docker image inspect --format '{{.Id}}' "$IMAGE" >/dev/null 2>&1; then
+    echo "NC33 hinweis=image-schon-vorhanden"
+    return 0
+  fi
+  timeout 1200 docker pull "$IMAGE" >"${HIER}/nc33-pull.txt" 2>&1
+}
+
+s_hochfahren() {
+  local schluessel passwort
+  schluessel="$(openssl rand -hex 32)" || return 1
+  passwort="$(openssl rand -hex 24)" || return 1
+  HP_SHARED_KEY="$schluessel" NC33_ADMIN_PASSWORD="$passwort" \
+    timeout 1500 docker compose -f "$COMPOSE" up -d --wait --pull never \
+    >"${HIER}/nc33-compose-up.txt" 2>&1
+}
+
+s_installiert() {
+  local ende=$(($(date +%s) + 300))
+  while [ "$(date +%s)" -lt "$ende" ]; do
+    if GRENZE=60 occ status --output=json 2>/dev/null | grep '"installed":true' >/dev/null; then
+      return 0
+    fi
+    sleep 5
+  done
+  return 124
+}
+
+# The version of one app in one of the two lists of occ app:list (enabled or disabled).
+app_version() {
+  local liste="$1" app="$2"
+  occ app:list --output=json | tr -d ' \r\n' |
+    sed -n "s/.*\"${liste}\":{\([^}]*\)}.*/\1/p" |
+    sed -n "s/.*\"${app}\":\"\([0-9.]*\)\".*/\1/p"
+}
+
+s_notes() {
+  local code=0
+  GRENZE=300 occ app:install notes >"${HIER}/nc33-notes.txt" 2>&1 || code=$?
+  [ "$code" -ne 124 ] || return 124
+  if [ "$code" -ne 0 ]; then
+    occ app:enable notes >>"${HIER}/nc33-notes.txt" 2>&1 || return $?
+  fi
+  NOTES="$(app_version enabled notes)" || return $?
+  [ -n "$NOTES" ] || return 4
+  echo "NC33 notes=${NOTES} quelle=occ-app-list"
+}
+
+# files_lock from the App Store, installed and left disabled (D-43-12).
+s_files_lock() {
+  local code=0 aus
+  GRENZE=300 occ app:install files_lock --keep-disabled >"${HIER}/nc33-files-lock.txt" 2>&1 ||
+    code=$?
+  [ "$code" -ne 124 ] || return 124
+  [ "$code" -eq 0 ] || return "$code"
+  aus="$(app_version enabled files_lock)" || return $?
+  [ -z "$aus" ] || return 11
+  SPERRE="$(app_version disabled files_lock)" || return $?
+  [ -n "$SPERRE" ] || return 12
+  echo "NC33 files_lock=${SPERRE} aktiv=nein quelle=occ-app-list"
+}
+
+s_konten() {
+  PW_A="$(openssl rand -hex 24)" || return 1
+  PW_B="$(openssl rand -hex 24)" || return 1
+  occ_pw "$PW_A" user:add --password-from-env "$KONTO_A" >/dev/null 2>&1 || return $?
+  occ_pw "$PW_B" user:add --password-from-env "$KONTO_B" >/dev/null 2>&1 || return $?
+  ANGELEGT=2
+}
+
+# With --name: Nextcloud 33 has the option (core/Command/User/AuthTokens/Add.php of v33.0.12,
+# raw/43-26-vorpruefung.txt). The command prints a label and the token on its last line.
+token() {
+  local roh
+  roh="$(occ_pw "$2" user:auth-tokens:add "$1" --password-from-env --name p43-messung \
+    2>/dev/null)" || return $?
+  printf '%s\n' "$roh" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n1 | tr -d ' \t'
+}
+
+s_app_passwoerter() {
+  APP_A="$(token "$KONTO_A" "$PW_A")" || return $?
+  APP_B="$(token "$KONTO_B" "$PW_B")" || return $?
+  [[ "$APP_A" =~ ^[A-Za-z0-9]{20,}$ ]] || return 5
+  [[ "$APP_B" =~ ^[A-Za-z0-9]{20,}$ ]] || return 5
+  [ "$APP_A" != "$APP_B" ] || return 6
+}
+
+# The bootstrap step: this script writes the connection file of the instance, nobody else.
+# Five names, all known to the loader of the measuring frame, none of the ExApp.
+s_env_datei() {
+  [ ! -e "$ENV_DATEI" ] || return 10
+  (
+    umask 077
+    printf '%s=%s\n' \
+      NC_MCP_URL "$ADRESSE" \
+      NC_MCP_TEST_USER "$KONTO_A" \
+      NC_MCP_TEST_APP_PASSWORD "$APP_A" \
+      NC_MCP_TEST_USER2 "$KONTO_B" \
+      NC_MCP_TEST_APP_PASSWORD2 "$APP_B" >"$ENV_DATEI"
+  ) || return $?
+  echo "NC33 env-datei namen=5 geschrieben=ja"
+}
+
+# files-lock-an: the one later switch of D-43-12, on the running instance and nothing else.
+s_laeuft() {
+  local namen
+  namen="$(timeout 60 docker ps --format '{{.Names}}')" || return $?
+  printf '%s\n' "$namen" | grep "^${NC}\$" >/dev/null || return 13
+}
+
+s_files_lock_an() {
+  occ app:enable files_lock >"${HIER}/nc33-files-lock-an.txt" 2>&1 || return $?
+  SPERRE="$(app_version enabled files_lock)" || return $?
+  [ -n "$SPERRE" ] || return 14
+  echo "NC33 files_lock=${SPERRE} aktiv=ja quelle=occ-app-list"
+}
+
+NOTES=""
+SPERRE=""
+ANGELEGT=0
+
+if [ "$#" -gt 1 ]; then
+  echo "NC33 hinweis=zu-viele-argumente"
+  exit 2
+fi
+case "${1:-}" in
+"")
+  schritt vorpruefung s_vorpruefung
+  schritt image s_image
+  schritt hochfahren s_hochfahren
+  schritt installiert s_installiert
+  schritt notes s_notes
+  schritt files-lock s_files_lock
+  schritt konten s_konten
+  schritt app-passwoerter s_app_passwoerter
+  echo "MESSNUTZER nc=33 angelegt=${ANGELEGT}"
+  schritt env-datei s_env_datei
+  echo "NC33 aufbau=fertig notes=${NOTES} files_lock=${SPERRE} aktiv=nein"
+  ;;
+files-lock-an)
+  schritt laeuft s_laeuft
+  schritt files-lock-an s_files_lock_an
+  echo "NC33 files-lock-an=fertig files_lock=${SPERRE}"
+  ;;
+*)
+  echo "NC33 hinweis=unbekanntes-argument"
+  exit 2
+  ;;
+esac

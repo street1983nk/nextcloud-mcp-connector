@@ -1,0 +1,555 @@
+"""Show every control of ``test_appapi33.py`` red once, by a targeted mutation of the program.
+
+Usage (through uv, from the repository directory):
+
+    uv run --no-sync python mutationen_appapi33.py [<kennung> ...]
+
+Each mutation is applied to a COPY of ``appapi33.py`` under ``mut-appapi33/<kennung>/``;
+the program itself is never written to, and its checksum is compared before and after. The
+tests named by the mutation run against that copy (environment variable
+``APPAPI33_PRUEFLING``) and have to fail there; the measuring frame stays the one next to
+the tests. The result goes to ``mutationen-appapi33-ergebnis.txt`` next to this file. Exit
+code 0 only if every mutation did what it claims, every test of the file was seen red by
+at least one mutation, and the program is unchanged.
+
+A mutation whose old text does not occur exactly once in the program stops nothing but is
+reported as not applied: a mutation that was not applied proves nothing.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import os
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+PROGRAMM = HIER / "appapi33.py"
+TESTS = HIER / "test_appapi33.py"
+ARBEIT = HIER / "mut-appapi33"
+ERGEBNIS = HIER / "mutationen-appapi33-ergebnis.txt"
+
+
+def s(text: str) -> str:
+    """A snippet written as a block: the line break after the opening quotes does not count."""
+    return text.removeprefix("\n")
+
+
+@dataclasses.dataclass
+class Mutation:
+    kennung: str
+    fund: str
+    tests: list[str]
+    ersetzungen: list[tuple[str, str]]
+    #: Fragments of test names that must turn red; ``None``: every test that ran.
+    rot: list[str] | None = None
+
+
+M = Mutation
+GANZ = "test_trockenlauf_der_ganze_ablauf_ist_gruen_und_das_geheimnis_bleibt_im_prozess"
+STDIN = "test_register_auftrag_geht_nur_ueber_die_standard_eingabe"
+CONTAINER = "test_vorpruefung_haelt_wenn_ein_nc33_container_fehlt"
+EXAPP = "test_vorpruefung_haelt_wenn_der_exapp_container_von_nc35_laeuft"
+DAEMON_DA = "test_vorpruefung_haelt_wenn_der_daemon_schon_eingetragen_ist"
+APP_DA = "test_vorpruefung_haelt_wenn_die_app_schon_eingetragen_ist"
+NAMEN_DA = "test_vorpruefung_haelt_wenn_die_verbindungsdatei_die_namen_schon_traegt"
+PORT_BELEGT = "test_vorpruefung_haelt_wenn_der_port_belegt_ist"
+KEINE_33 = "test_vorpruefung_haelt_wenn_die_instanz_keine_33_ist"
+OHNE_APPAPI = "test_vorpruefung_haelt_ohne_aktives_app_api"
+INFO_XML = "test_info_xml_unlesbar_haelt_vor_jedem_kindprozess"
+NUR_VOR = "test_nur_vorpruefung_registriert_nichts_und_schreibt_nichts"
+DAEMON_ROT = "test_daemon_eintrag_scheitert_haelt_vor_der_app"
+APP_ROT = "test_app_eintrag_scheitert_laesst_bremsen_und_datei_unberuehrt"
+BREMSE_ROT = "test_bremse_nicht_false_nachgelesen_ist_ein_halt"
+RUECKFRAGEN = "test_rueckfragen_heartbeat_ok_init_404_und_kein_kopf_erreicht_eine_ausgabe"
+ZEILENENDE = "test_verbindungsdatei_anhang_behaelt_das_zeilenende"
+BEFEHLE_FEST = "test_befehle_sind_fest_und_nur_die_eine_form_nimmt_eine_eingabe"
+KONSTANTEN = "test_instanzkonstanten_sind_die_von_nc33"
+HOST_OHNE_PORT = "test_daemon_host_traegt_keinen_port"
+EINE_32 = "test_vorpruefung_haelt_wenn_die_instanz_eine_32_ist"
+
+MUTATIONEN: list[Mutation] = [
+    M(
+        "a1-container-pruefung-weg",
+        "D-43-09 d",
+        [CONTAINER],
+        [
+            (
+                s("""
+    fehlend = [name for name in (instanz.nc, instanz.harp, instanz.caddy) if name not in laufend]
+    if fehlend:
+        raise m.Abbruch("nc33-container-laeuft-nicht anzahl=" + str(len(fehlend)))
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a2-exapp-wache-weg",
+        "D-43-09",
+        [EXAPP],
+        [
+            (
+                s("""
+    if m.EXAPP_CONTAINER in laufend:
+        raise m.Abbruch("exapp-container-von-nc35-laeuft")
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a3-daemon-einmaligkeit-weg",
+        "D-43-09 a",
+        [DAEMON_DA],
+        [
+            (
+                s("""
+    if _nennt(aus, DAEMON):
+        raise m.Abbruch("daemon-schon-eingetragen")
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a4-app-einmaligkeit-weg",
+        "D-43-09 a",
+        [APP_DA],
+        [
+            (
+                s("""
+    if _nennt(aus, m.EXAPP_APP_ID):
+        raise m.Abbruch("app-schon-eingetragen")
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a5-namen-pruefung-weg",
+        "D-43-09 a",
+        [NAMEN_DA],
+        [
+            (
+                s("""
+    if vorhanden:
+        raise m.Abbruch("verbindungsdatei-traegt-schon-namen anzahl=" + str(len(vorhanden)))
+"""),
+                "    del vorhanden\n",
+            )
+        ],
+    ),
+    M(
+        "a6-port-pruefung-weg",
+        "D-43-09 a",
+        [PORT_BELEGT],
+        [
+            (
+                s("""
+    except OSError:
+        raise m.Abbruch(f"port-{PORT}-belegt") from None
+"""),
+                "    except OSError:\n        pass\n",
+            )
+        ],
+    ),
+    M(
+        "a7-serverversion-egal",
+        "Vorpruefung",
+        [KEINE_33],
+        [
+            (
+                s("""
+    if not installiert or not version.startswith("33."):
+        raise m.Abbruch("instanz-ist-keine-installierte-33")
+"""),
+                s("""
+    if not installiert:
+        raise m.Abbruch("instanz-ist-keine-installierte-33")
+"""),
+            )
+        ],
+    ),
+    M(
+        "a8-appapi-version-egal",
+        "Vorpruefung",
+        [OHNE_APPAPI],
+        [
+            (
+                s("""
+    if not (isinstance(version, str) and re.fullmatch(_VERSION_FORM, version)):
+        raise m.Abbruch("app-api-version-unlesbar-oder-app-inaktiv")
+"""),
+                '    version = version if isinstance(version, str) else "fehlt"\n',
+            )
+        ],
+    ),
+    M(
+        "a9-nur-vorpruefung-faellt-durch",
+        "Umfang",
+        [NUR_VOR],
+        [
+            (
+                s("""
+    if args.nur_vorpruefung:
+        protokoll.zeile("APPAPI33 ende ergebnis=ok umfang=nur-vorpruefung")
+        return 0
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a10-daemon-exit-egal",
+        "Halt statt weiter",
+        [DAEMON_ROT],
+        [
+            (
+                s("""
+    code, _ = lauf("daemon-eintragen")
+    if code != 0:
+        raise m.Abbruch(f"daemon-eintragen-exit-{code}")
+"""),
+                '    code, _ = lauf("daemon-eintragen")\n',
+            ),
+            (
+                s("""
+    if code != 0 or not _nennt(aus, DAEMON):
+        raise m.Abbruch("daemon-nach-eintrag-nicht-in-der-liste")
+"""),
+                "",
+            ),
+        ],
+    ),
+    M(
+        "a11-bremsen-vor-der-app",
+        "D-43-09 c",
+        [APP_ROT],
+        [
+            (
+                s("""
+    trage_daemon_ein(protokoll)
+    trage_app_ein(protokoll, version, name, secret)
+    schalte_bremsen_aus(protokoll)
+"""),
+                s("""
+    trage_daemon_ein(protokoll)
+    schalte_bremsen_aus(protokoll)
+    trage_app_ein(protokoll, version, name, secret)
+"""),
+            )
+        ],
+    ),
+    M(
+        "a12-bremse-nicht-nachgelesen",
+        "D-43-09 c",
+        [BREMSE_ROT],
+        [
+            (
+                s("""
+        code, aus = lauf(lesen)
+        if code != 0 or aus.strip() != "false":
+            raise m.Abbruch(f"bremse-nachgelesen-nicht-false name={name}")
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a13-init-mit-200",
+        "AppAPI-Handschlag",
+        [RUECKFRAGEN, GANZ],
+        [
+            (
+                s("""
+        if self.path == "/init":
+            self._zaehle("init")
+            self._antwort(404)
+            return
+"""),
+                s("""
+        if self.path == "/init":
+            self._zaehle("init")
+            self._antwort(200, b"{}")
+            return
+"""),
+            )
+        ],
+    ),
+    M(
+        "a14-heartbeat-rumpf-falsch",
+        "AppAPI-Handschlag",
+        [RUECKFRAGEN, GANZ],
+        [
+            (
+                "            self._antwort(200, b'{\"status\": \"ok\"}')\n",
+                "            self._antwort(200, b'{\"status\": \"started\"}')\n",
+            )
+        ],
+    ),
+    M(
+        "a15-zeilenende-immer-lf",
+        "Verbindungsdatei",
+        [ZEILENENDE],
+        [
+            (
+                '    ende = b"\\r\\n" if schwanz == b"\\r\\n" else b"\\n"\n',
+                '    ende = b"\\n"\n',
+            )
+        ],
+        rot=["crlf"],
+    ),
+    M(
+        "a16-zeilenende-immer-crlf",
+        "Verbindungsdatei",
+        [ZEILENENDE],
+        [
+            (
+                '    ende = b"\\r\\n" if schwanz == b"\\r\\n" else b"\\n"\n',
+                '    ende = b"\\r\\n"\n',
+            )
+        ],
+        rot=["[lf]", "ohne-schluss"],
+    ),
+    M(
+        "a17-vorspann-weg",
+        "Verbindungsdatei",
+        [ZEILENENDE],
+        [
+            (
+                '    vorspann = b"" if laenge == 0 or schwanz.endswith(b"\\n") else ende\n',
+                '    vorspann = b""\n',
+            )
+        ],
+        rot=["ohne-schluss"],
+    ),
+    M(
+        "a18-geheimnis-ungeschuetzt",
+        "Geheimnis",
+        [GANZ],
+        [
+            (
+                s("""
+    secret = secrets.token_hex(32)
+    geheimnisse.merke("APP_SECRET_NC33_NEU", secret)
+"""),
+                s("""
+    secret = secrets.token_hex(32)
+    protokoll.zeile(f"APPAPI33 geheimnis={secret}")
+"""),
+            )
+        ],
+    ),
+    M(
+        "a19-eingabe-wache-weg",
+        "Feste Tabelle",
+        [BEFEHLE_FEST],
+        [
+            (
+                s("""
+    if (eingabe is not None) != (name == MIT_EINGABE):
+        raise m.Abbruch("appapi33-eingabe-nur-fuer-die-eine-form")
+"""),
+                "",
+            )
+        ],
+    ),
+    M(
+        "a20-info-version-egal",
+        "Vorpruefung",
+        [INFO_XML],
+        [
+            (
+                s("""
+    if version is None or not re.fullmatch(_VERSION_FORM, version.group(1)):
+        raise m.Abbruch("info-xml-version-unlesbar")
+"""),
+                "    assert version is not None\n",
+            )
+        ],
+    ),
+    M(
+        "a21-registrierung-laeuft-zweimal",
+        "Einmaligkeit",
+        [STDIN, GANZ],
+        [
+            (
+                '        code, _ = lauf("app-eintragen", eingabe=auftrag, zeit=300)\n',
+                '        code, _ = lauf("app-eintragen", eingabe=auftrag, zeit=300)\n'
+                '        code, _ = lauf("app-eintragen", eingabe=auftrag, zeit=300)\n',
+            )
+        ],
+    ),
+    M(
+        "a22-job-mit-zusatzfeld",
+        "Auftrag",
+        [GANZ],
+        [
+            (
+                '            "port": PORT,\n',
+                '            "port": PORT,\n            "zusatz": "x",\n',
+            )
+        ],
+    ),
+    # Plan 43-26: the constants of nc33 and the host of the daemon.
+    M(
+        "u1-instanz-nc32",
+        "43-26/nc33",
+        [KONSTANTEN],
+        [('INSTANZ_NAME = "nc33"\n', 'INSTANZ_NAME = "nc32"\n')],
+    ),
+    M(
+        "u1-daemon-host-mit-port",
+        "43-26/QUELLE-appapi-manual-host",
+        [HOST_OHNE_PORT],
+        [
+            (
+                'DAEMON_HOST = "host.docker.internal"\n',
+                'DAEMON_HOST = "host.docker.internal:23001"\n',
+            )
+        ],
+    ),
+    M(
+        "u1-version-32-erlaubt",
+        "43-26/nc33",
+        [EINE_32, KEINE_33],
+        [('version.startswith("33.")', 'version.startswith(("32.", "33."))')],
+        rot=[EINE_32],
+    ),
+]
+
+
+def sha(pfad: Path) -> str:
+    return hashlib.sha256(pfad.read_bytes()).hexdigest()
+
+
+def einzeilig(text: str) -> str:
+    text = " ".join(text.split())
+    return "".join(z if 32 <= ord(z) < 127 or z in "äöüÄÖÜß" else "?" for z in text)[:140]
+
+
+def starte(befehl: list[str], umgebung: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    # The interpreter of this run with pytest, as a list and without a shell. The working
+    # directory is the work directory of this program, never the repository: a mutated
+    # program that reads from the working directory must not find a real env file there.
+    ARBEIT.mkdir(parents=True, exist_ok=True)
+    return subprocess.run(  # noqa: S603
+        befehl,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=900,
+        check=False,
+        env=umgebung,
+        cwd=str(ARBEIT),
+    )
+
+
+def pruefe(mutation: Mutation, quelle: str) -> tuple[bool, list[str], set[str]]:
+    """Run one mutation. Returns: did what it claims, lines for the result, tests seen red."""
+    text = quelle
+    for alt, neu in mutation.ersetzungen:
+        if text.count(alt) != 1:
+            zeile = f"MUTATION {mutation.kennung} NICHT-ANGEWANDT vorkommen={text.count(alt)}"
+            return False, [zeile], set()
+        text = text.replace(alt, neu)
+    ordner = ARBEIT / mutation.kennung
+    ordner.mkdir(parents=True, exist_ok=True)
+    kopie = ordner / "appapi33.py"
+    kopie.write_bytes(text.encode("utf-8"))
+    xml = ordner / "ergebnis.xml"
+    xml.unlink(missing_ok=True)
+    befehl = [sys.executable, "-m", "pytest", "-p", "no:xdist", "-p", "no:cacheprovider", "-q"]
+    befehl += [f"--junitxml={xml}", f"--basetemp={ordner / 'tmp'}"]
+    befehl += [f"{TESTS}::{test}" for test in mutation.tests]
+    umgebung = {**os.environ, "APPAPI33_PRUEFLING": str(kopie), "PYTHONUTF8": "1"}
+    lauf = starte(befehl, umgebung)
+    (ordner / "pytest.txt").write_bytes((lauf.stdout + lauf.stderr).encode("utf-8"))
+    if not xml.exists():
+        return False, [f"MUTATION {mutation.kennung} OHNE-ERGEBNIS exit={lauf.returncode}"], set()
+    rot: dict[str, str] = {}
+    gruen: list[str] = []
+    fehler: list[str] = []
+    # The file was written by the pytest run above, it is no foreign input.
+    for fall in ET.parse(xml).getroot().iter("testcase"):  # noqa: S314
+        name = fall.get("name", "")
+        versagen = fall.find("failure")
+        if versagen is not None:
+            rot[name] = einzeilig(versagen.get("message", ""))
+        elif fall.find("error") is not None:
+            fehler.append(name)
+        else:
+            gruen.append(name)
+    erwartet = [
+        name
+        for name in [*rot, *gruen, *fehler]
+        if mutation.rot is None or any(teil in name for teil in mutation.rot)
+    ]
+    fehlend = [name for name in erwartet if name not in rot]
+    gut = bool(erwartet) and not fehlend and not fehler
+    kopf = (
+        f"MUTATION {mutation.kennung} fund={mutation.fund.replace(' ', '-')} "
+        f"ersetzungen={len(mutation.ersetzungen)} tests={len(rot) + len(gruen) + len(fehler)} "
+        f"rot={len(rot)} gruen={len(gruen)} fehler={len(fehler)} erwartet_rot={len(erwartet)} "
+        f"ergebnis={'wie-behauptet' if gut else 'ABWEICHUNG'}"
+    )
+    if fehlend:
+        kopf += f" nicht_rot={','.join(fehlend)}"
+    zeilen = [kopf]
+    zeilen += [f"ROT {name} mutation={mutation.kennung} grund={g}" for name, g in rot.items()]
+    return gut, zeilen, set(rot)
+
+
+def alle_tests() -> list[str]:
+    befehl = [sys.executable, "-m", "pytest", "-p", "no:xdist", "-p", "no:cacheprovider"]
+    befehl += ["--collect-only", "-q", str(TESTS)]
+    lauf = starte(befehl, {**os.environ, "PYTHONUTF8": "1"})
+    return [zeile.split("::", 1)[1] for zeile in lauf.stdout.splitlines() if "::" in zeile]
+
+
+def main() -> int:
+    kennungen = [mutation.kennung for mutation in MUTATIONEN]
+    if len(set(kennungen)) != len(kennungen):
+        print("FEHLER: Kennung doppelt")
+        return 2
+    gewaehlt = sys.argv[1:]
+    auswahl = [mutation for mutation in MUTATIONEN if not gewaehlt or mutation.kennung in gewaehlt]
+    vorher = sha(PROGRAMM)
+    quelle = PROGRAMM.read_bytes().decode("utf-8")
+    zeilen = [
+        f"# Mutationslauf appapi33_sha256={vorher} tests_sha256={sha(TESTS)} "
+        f"mutationen={len(auswahl)}"
+    ]
+    gesehen: set[str] = set()
+    abweichungen = 0
+    for mutation in auswahl:
+        gut, neue, rot = pruefe(mutation, quelle)
+        zeilen += neue
+        gesehen |= rot
+        abweichungen += 0 if gut else 1
+        print(neue[0], flush=True)
+    tests = alle_tests()
+    ohne = [test for test in tests if test not in gesehen]
+    unveraendert = sha(PROGRAMM) == vorher
+    schluss = (
+        f"ABDECKUNG tests={len(tests)} rot_gesehen={len(tests) - len(ohne)} ohne_rot={len(ohne)} "
+        f"mutationen={len(auswahl)} abweichungen={abweichungen} "
+        f"programm_unveraendert={'ja' if unveraendert else 'NEIN'}"
+    )
+    zeilen.append(schluss)
+    zeilen += [f"OHNE-ROT {test}" for test in ohne]
+    if not gewaehlt:
+        ERGEBNIS.write_bytes(("\n".join(zeilen) + "\n").encode("utf-8"))
+    print(schluss, flush=True)
+    for test in ohne:
+        print(f"OHNE-ROT {test}", flush=True)
+    return 0 if not abweichungen and not ohne and unveraendert else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

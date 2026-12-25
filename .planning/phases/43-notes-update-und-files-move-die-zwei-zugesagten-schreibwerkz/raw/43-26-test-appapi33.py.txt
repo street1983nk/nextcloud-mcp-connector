@@ -1,0 +1,611 @@
+"""Controls of ``appapi33.py`` (D-43-09, D-43-12): the one-time AppAPI registration on nc33.
+
+The copy of ``raw/43-02-test-appapi32.py.txt`` for nc33 (plan 43-26): the constants of the
+instance, the answers of the stand-ins for a Nextcloud 33.0.12 with AppAPI 33.0.0 and
+Notes 6.1.2, and two controls more at the end, for the constants of the instance and
+for the host of the daemon, which AppAPI v33.0.12 reads without a port.
+
+How these controls run: without Docker and without an instance. ``subprocess.run`` is
+replaced for every test; the answers come from a small stand-in for Docker and occ, and
+the one registering command plays AppAPI itself: it reads the job from its standard
+input and asks the real listener of the program on a loopback port of this test run,
+``GET /heartbeat`` first, then ``POST /init`` with invented login headers. The directory
+of the env files is a temporary one with invented values; no test opens or imitates a
+real env file, and no value below ever belonged to an account.
+
+Every control has been seen red once, by a targeted mutation of the program
+(``mutationen_appapi33.py`` next to this file applies each mutation to a copy, never to
+the program).
+
+The program under test is ``appapi33.py`` next to this file, or the file the environment
+variable ``APPAPI33_PRUEFLING`` names; the mutation run uses that. The measuring frame it
+imports is always the ``messrahmen.py`` next to this file.
+"""
+
+# ruff: noqa: S101, S105
+# Bare asserts and throwaway credentials are what a test file is made of. This file lives
+# outside the repository tree.
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import logging
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import warnings
+import weakref
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+RAHMEN_PFAD = Path(__file__).with_name("messrahmen.py")
+
+
+def _lade_rahmen() -> Any:
+    """The frame, under the name the program imports it by."""
+    if "messrahmen" in sys.modules:
+        return sys.modules["messrahmen"]
+    spec = importlib.util.spec_from_file_location("messrahmen", RAHMEN_PFAD)
+    assert spec is not None
+    assert spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules["messrahmen"] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+m = _lade_rahmen()
+
+PFAD = Path(os.environ.get("APPAPI33_PRUEFLING") or Path(__file__).with_name("appapi33.py"))
+
+
+def _lade_pruefling() -> Any:
+    spec = importlib.util.spec_from_file_location("appapi33_pruefling", PFAD)
+    assert spec is not None
+    assert spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules["appapi33_pruefling"] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+am = _lade_pruefling()
+
+#: Second trip wire like in ``test_messrahmen.py``: outside a test the loader knows only a
+#: directory that does not exist.
+STOLPERDRAHT = Path(__file__).resolve().parent / "kein-basisordner" / "stolperdraht-appapi33"
+m.ENV_BASIS = STOLPERDRAHT
+
+# --- invented values, none of them ever belonged to an account ----------------------------------
+
+NUTZER = "pu4f2a9"
+NUTZER2 = "pv81c3e"
+APP_PASSWORT = "Erfun-den01-Wert0-nie00-echt0"
+APP_PASSWORT2 = "Zweit-erf02-Wert0-nie00-echt0"
+#: Stands for the login header AppAPI would build from the fresh secret: the listener must
+#: not let it reach any output.
+KOPF_KANARIE = "KANARIE-kopfwert-erfunden-9923"
+GEHEIMTEXT = "UNREGISTRIERT-geheimtext-5512"
+
+STATUS_33 = '{"installed":true,"version":"33.0.12.2","versionstring":"33.0.12"}'
+APPS_33 = '{"enabled":{"notes":"6.1.2","app_api":"33.0.0"},"disabled":{}}'
+INFO_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n<info>\n\t<name>MCP Connector</name>\n'
+    "\t<version>0.10.1</version>\n</info>\n"
+)
+
+
+def schreibe_env33(basis: Path, eol: str = "\n", schluss: bool = True, **extra: str) -> Path:
+    zeilen = [
+        "NC_MCP_URL=http://127.0.0.1:8084",
+        f"NC_MCP_TEST_USER={NUTZER}",
+        f"NC_MCP_TEST_APP_PASSWORD={APP_PASSWORT}",
+        f"NC_MCP_TEST_USER2={NUTZER2}",
+        f"NC_MCP_TEST_APP_PASSWORD2={APP_PASSWORT2}",
+        *[f"{name}={wert}" for name, wert in extra.items()],
+    ]
+    text = eol.join(zeilen) + (eol if schluss else "")
+    ziel = basis / ".env.nc33"
+    ziel.write_bytes(text.encode("utf-8"))
+    return ziel
+
+
+def schreibe_info(basis: Path, text: str = INFO_XML) -> None:
+    ordner = basis / "appinfo"
+    ordner.mkdir(parents=True, exist_ok=True)
+    (ordner / "info.xml").write_text(text, encoding="utf-8")
+
+
+class Attrappen:
+    """Stands in for ``subprocess.run``: Docker, occ and AppAPI itself, all invented.
+
+    The registering command is the one with input: this stand-in reads the job like occ
+    would, then plays the AppAPI side of the handshake against the real listener of the
+    program, on the loopback port of this test run.
+    """
+
+    def __init__(self, port_von: Any) -> None:
+        self.port_von = port_von
+        self.laufend = ["nc33-mcp-nc", "nc33-mcp-harp", "nc33-mcp-caddy", "fremd-avs-1"]
+        self.occ_status = STATUS_33
+        self.occ_apps = APPS_33
+        self.daemons = "registry_dummy\n"
+        self.apps = "anderes_werkzeug (Anderes Werkzeug): 1.0.0 [enabled]\n"
+        self.daemon_exit = 0
+        self.app_exit = 0
+        self.set_exit = 0
+        self.config: dict[str, str] = {}
+        self.config_vorgabe: dict[str, str] = {}
+        self.aufrufe: list[tuple[list[str], str | None]] = []
+        self.auftraege: list[dict[str, Any]] = []
+        self.heartbeat: list[tuple[int, str]] = []
+        self.init: list[int] = []
+
+    def mit_eingabe(self) -> list[list[str]]:
+        return [befehl for befehl, eingabe in self.aufrufe if eingabe is not None]
+
+    def registriert(self) -> list[list[str]]:
+        return [
+            befehl
+            for befehl, _ in self.aufrufe
+            if "app_api:daemon:register" in befehl or "app_api:app:register" in " ".join(befehl)
+        ]
+
+    def _appapi_handschlag(self, eingabe: str) -> int:
+        """What AppAPI v32.0.0 and v33.0.12 do after ``app_api:app:register``: heartbeat, then
+        init."""
+        auftrag = json.loads(eingabe)
+        self.auftraege.append(auftrag)
+        basis = f"http://127.0.0.1:{self.port_von()}"
+        with httpx.Client(trust_env=False, timeout=10) as client:
+            antwort = client.get(f"{basis}/heartbeat")
+            rumpf = ""
+            daten = None
+            try:
+                daten = antwort.json()
+                rumpf = daten.get("status", "") if isinstance(daten, dict) else ""
+            except ValueError:
+                rumpf = ""
+            self.heartbeat.append((antwort.status_code, rumpf))
+            if antwort.status_code != 200 or rumpf != "ok":
+                return 1
+            koepfe = {
+                m.APPAPI_KOPF: KOPF_KANARIE,
+                "EX-APP-ID": str(auftrag.get("id", "")),
+                "EX-APP-VERSION": str(auftrag.get("version", "")),
+                "AA-VERSION": "33.0.0",
+            }
+            init = client.post(f"{basis}/init", headers=koepfe)
+            self.init.append(init.status_code)
+            # 404 and 501 mean "no init step": AppAPI sets the progress to 100 itself.
+            # Every other answer leaves the progress at 0, and --wait-finish never ends;
+            # the stand-in answers like the command would after its timeout.
+            if init.status_code not in (404, 501):
+                return 1
+        if self.app_exit == 0:
+            kennung = str(auftrag.get("id", ""))
+            name = str(auftrag.get("name", ""))
+            version = str(auftrag.get("version", ""))
+            self.apps += f"{kennung} ({name}): {version} [enabled]\n"
+        return self.app_exit
+
+    def run(self, befehl: list[str], **mehr: Any) -> subprocess.CompletedProcess[str]:
+        eingabe = mehr.get("input")
+        self.aufrufe.append((list(befehl), eingabe))
+        code, aus = self._antwort(list(befehl), eingabe)
+        return subprocess.CompletedProcess(befehl, code, aus, "")
+
+    def _antwort(self, b: list[str], eingabe: str | None) -> tuple[int, str]:
+        if b[:2] == ["docker", "ps"]:
+            return 0, "".join(f"{name}\n" for name in self.laufend)
+        if "sh" in b and eingabe is not None:
+            return self._appapi_handschlag(eingabe), ""
+        if b[:4] != ["docker", "exec", "-u", "www-data"]:
+            return 1, ""
+        occ = b[7:]
+        if occ[:1] == ["status"]:
+            return 0, self.occ_status
+        if occ[:1] == ["app:list"]:
+            return 0, self.occ_apps
+        if occ[:1] == ["app_api:daemon:list"]:
+            return 0, self.daemons
+        if occ[:1] == ["app_api:app:list"]:
+            return 0, self.apps
+        if occ[:1] == ["app_api:daemon:register"]:
+            if self.daemon_exit == 0:
+                self.daemons += f"{occ[1]} ({occ[2]})\n"
+            return self.daemon_exit, ""
+        if occ[:1] == ["config:system:set"]:
+            if self.set_exit == 0:
+                self.config[occ[1]] = self.config_vorgabe.get(occ[1], "false")
+            return self.set_exit, ""
+        if occ[:1] == ["config:system:get"]:
+            if occ[1] in self.config:
+                return 0, self.config[occ[1]] + "\n"
+            return 1, ""
+        return 1, ""
+
+
+class Welt:
+    def __init__(self, basis: Path, scratch: Path, roh: Path, attrappen: Attrappen) -> None:
+        self.basis = basis
+        self.scratch = scratch
+        self.roh = roh
+        self.attrappen = attrappen
+
+    def lauf(self, *argv: str) -> int:
+        return am.main([*argv, "--out", str(self.roh), "--scratch", str(self.scratch)])
+
+    def rohzeilen(self) -> list[str]:
+        if not self.roh.exists():
+            return []
+        return self.roh.read_bytes().decode("utf-8").split("\r\n")
+
+    def geschrieben(self) -> str:
+        dateien = [self.roh, *sorted(self.scratch.rglob("*"))]
+        return "\n".join(
+            datei.read_bytes().decode("utf-8", errors="replace")
+            for datei in dateien
+            if datei.is_file()
+        )
+
+
+def freier_port() -> int:
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
+
+
+@pytest.fixture(autouse=True)
+def welt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    basis = tmp_path / "basis"
+    scratch = tmp_path / "scratch"
+    basis.mkdir()
+    scratch.mkdir()
+    schreibe_env33(basis)
+    schreibe_info(basis)
+    attrappen = Attrappen(lambda: am.PORT)
+    monkeypatch.setattr(m, "ENV_BASIS", basis)
+    monkeypatch.setattr(m, "_ALLE_GEHEIMNISSE", weakref.WeakSet())
+    monkeypatch.setattr(m, "_ENV_GEHEIMNISSE", m.Geheimnisse())
+    monkeypatch.setattr(m, "_ENV_SOLL", 0)
+    monkeypatch.setattr(m, "_ENV_SIEGEL", m._ENV_GEHEIMNISSE.siegel())
+    monkeypatch.setattr(m, "_EXAPP_FREIGABE", None)
+    monkeypatch.setattr(m, "_GEHEIMNIS_IN_BEFEHL", False)
+    monkeypatch.setattr(m, "_ENV_GESPERRT", False)
+    monkeypatch.setattr(m, "_LAUF_INSTANZ", None)
+    monkeypatch.setattr(m, "_DOCKER_GENANNT", set())
+    monkeypatch.setattr(am, "PORT", freier_port())
+    monkeypatch.setattr(subprocess, "run", attrappen.run)
+    vorher = (
+        sys.excepthook,
+        sys.unraisablehook,
+        threading.excepthook,
+        warnings.showwarning,
+        logging.root.manager.disable,
+    )
+    yield Welt(basis, scratch, tmp_path / "roh.txt", attrappen)
+    for name in ("stdout", "stderr"):
+        strom = getattr(sys, name)
+        while isinstance(strom, m._GepruefterStrom):
+            strom = strom.darunter()
+        setattr(sys, name, strom)
+    sys.excepthook, sys.unraisablehook, threading.excepthook, warnings.showwarning = vorher[:4]
+    logging.disable(vorher[4])
+
+
+def gesamt(welt: Welt, capsys: pytest.CaptureFixture[str]) -> str:
+    aus = capsys.readouterr()
+    return aus.out + "\n" + aus.err + "\n" + welt.geschrieben()
+
+
+def argumente(welt: Welt) -> list[str]:
+    return [teil for befehl, _ in welt.attrappen.aufrufe for teil in befehl]
+
+
+# --- the whole run -------------------------------------------------------------------------------
+
+
+def test_trockenlauf_der_ganze_ablauf_ist_gruen_und_das_geheimnis_bleibt_im_prozess(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """D-43-09 a and c against stand-ins: daemon, app, guards, connection file, and the
+    secret leaves the process only on the one standard input and into the one file."""
+    assert welt.lauf() == 0
+    roh = "\n".join(welt.rohzeilen())
+    assert "APPAPI33 start instanz=nc33 " in roh
+    assert "APPAPI33 vorpruefung container laufen=3 exapp_laeuft=nein fremd=1 " in roh
+    assert "APPAPI33 vorpruefung server version=33.0.12 installiert=ja" in roh
+    assert "APPAPI33 vorpruefung app-api version=33.0.0 notes=6.1.2" in roh
+    assert "APPAPI33 daemon eingetragen name=manual_install exit=0 liste=gefunden" in roh
+    assert re.search(r"APPAPI33 rueckfragen heartbeat=[1-9][0-9]* init=1 andere=0 ", roh)
+    assert (
+        "APPAPI33 app eingetragen id=app-id-der-tabelle daemon=manual_install "
+        "exit=0 liste=enabled"
+    ) in roh
+    # No held value stands in a line: the second pass would discard the whole run.
+    assert "mcp_connector" not in roh
+    assert "0.10.1" not in roh
+    assert (
+        "APPAPI33 bremse auth.bruteforce.protection.enabled=false "
+        "ratelimit.protection.enabled=false " in roh
+    )
+    assert "APPAPI33 verbindungsdatei namen=APP_ID,APP_SECRET,APP_VERSION ergaenzt=ja " in roh
+    assert "APPAPI33 ende ergebnis=ok " in roh
+    # The handshake ran against the real listener: one heartbeat with the right body, one
+    # init that was answered 404, and the port is closed now.
+    assert welt.attrappen.heartbeat == [(200, "ok")]
+    assert welt.attrappen.init == [404]
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", am.PORT), timeout=0.2)
+    # The job of the registration: exactly the six fields, the secret among them.
+    assert len(welt.attrappen.auftraege) == 1
+    auftrag = welt.attrappen.auftraege[0]
+    assert sorted(auftrag) == ["daemon_config_name", "id", "name", "port", "secret", "version"]
+    assert auftrag["id"] == "mcp_connector"
+    assert auftrag["name"] == "MCP Connector"
+    assert auftrag["version"] == "0.10.1"
+    assert auftrag["daemon_config_name"] == "manual_install"
+    assert auftrag["port"] == am.PORT
+    secret = auftrag["secret"]
+    assert re.fullmatch(r"[0-9a-f]{64}", secret)
+    # Both guards were set and read back.
+    assert welt.attrappen.config == {
+        "auth.bruteforce.protection.enabled": "false",
+        "ratelimit.protection.enabled": "false",
+    }
+    # The connection file got exactly the three lines, in its own line ending.
+    daten = (welt.basis / ".env.nc33").read_bytes().decode("utf-8")
+    assert daten.endswith(
+        f"APP_ID=mcp_connector\nAPP_SECRET={secret}\nAPP_VERSION=0.10.1\n"
+    )
+    # The secret stands in no argument of any child process and in no output of the run.
+    assert not [teil for teil in argumente(welt) if secret in teil]
+    alles = gesamt(welt, capsys)
+    assert secret not in alles
+    assert secret[:12] not in alles
+    assert KOPF_KANARIE not in alles
+    assert APP_PASSWORT not in alles
+
+
+def test_register_auftrag_geht_nur_ueber_die_standard_eingabe(welt: Welt) -> None:
+    """Exactly one child process of the run reads an input, the registering one (WR-06)."""
+    assert welt.lauf() == 0
+    eingaben = welt.attrappen.mit_eingabe()
+    assert len(eingaben) == 1
+    assert "app_api:app:register" in " ".join(eingaben[0])
+    # And the input of that one command is the job itself, nothing else ever carries one.
+    assert [b for b, e in welt.attrappen.aufrufe if e is not None] == eingaben
+
+
+# --- the preconditions, each a stop --------------------------------------------------------------
+
+
+def halt(welt: Welt, grund: str, *argv: str) -> str:
+    code = welt.lauf(*argv)
+    assert code == 2, code
+    roh = "\n".join(welt.rohzeilen())
+    assert f"ABBRUCH grund={grund}" in roh
+    return roh
+
+
+def test_vorpruefung_haelt_wenn_ein_nc33_container_fehlt(welt: Welt) -> None:
+    welt.attrappen.laufend = ["nc33-mcp-nc", "nc33-mcp-caddy"]
+    halt(welt, "nc33-container-laeuft-nicht anzahl=1")
+    assert welt.attrappen.registriert() == []
+    assert "APP_SECRET" not in (welt.basis / ".env.nc33").read_text(encoding="utf-8")
+
+
+def test_vorpruefung_haelt_wenn_der_exapp_container_von_nc35_laeuft(welt: Welt) -> None:
+    """D-43-09: the container of nc35 never runs while nc33 runs."""
+    welt.attrappen.laufend = [*welt.attrappen.laufend, m.EXAPP_CONTAINER]
+    halt(welt, "exapp-container-von-nc35-laeuft")
+    assert welt.attrappen.registriert() == []
+
+
+def test_vorpruefung_haelt_wenn_der_daemon_schon_eingetragen_ist(welt: Welt) -> None:
+    """One time means one time: a second run stops before it changes anything."""
+    welt.attrappen.daemons = "registry_dummy\nmanual_install (Manual install)\n"
+    halt(welt, "daemon-schon-eingetragen")
+    assert welt.attrappen.registriert() == []
+
+
+def test_vorpruefung_haelt_wenn_die_app_schon_eingetragen_ist(welt: Welt) -> None:
+    welt.attrappen.apps = "mcp_connector (MCP Connector): 0.10.1 [enabled]\n"
+    halt(welt, "app-schon-eingetragen")
+    assert welt.attrappen.registriert() == []
+
+
+def test_vorpruefung_haelt_wenn_die_verbindungsdatei_die_namen_schon_traegt(welt: Welt) -> None:
+    schreibe_env33(welt.basis, APP_ID="mcp_connector", APP_SECRET="a" * 64, APP_VERSION="0.10.1")
+    halt(welt, "verbindungsdatei-traegt-schon-namen anzahl=3")
+    # Stopped before the first child process: nothing about the instance was even asked.
+    assert welt.attrappen.aufrufe == []
+
+
+def test_vorpruefung_haelt_wenn_der_port_belegt_ist(welt: Welt) -> None:
+    wache = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    wache.bind(("127.0.0.1", am.PORT))
+    wache.listen(1)
+    try:
+        halt(welt, f"port-{am.PORT}-belegt")
+    finally:
+        wache.close()
+    assert welt.attrappen.registriert() == []
+
+
+def test_vorpruefung_haelt_wenn_die_instanz_keine_33_ist(welt: Welt) -> None:
+    """This program is written for the one throwaway instance of D-43-09 and no other."""
+    welt.attrappen.occ_status = '{"installed":true,"version":"35.0.0.10","versionstring":"35.0.0"}'
+    halt(welt, "instanz-ist-keine-installierte-33")
+    assert welt.attrappen.registriert() == []
+
+
+def test_vorpruefung_haelt_ohne_aktives_app_api(welt: Welt) -> None:
+    welt.attrappen.occ_apps = '{"enabled":{"notes":"6.1.2"},"disabled":{"app_api":"33.0.0"}}'
+    halt(welt, "app-api-version-unlesbar-oder-app-inaktiv")
+    assert welt.attrappen.registriert() == []
+
+
+def test_info_xml_unlesbar_haelt_vor_jedem_kindprozess(welt: Welt) -> None:
+    schreibe_info(welt.basis, INFO_XML.replace("0.10.1", "0.10.1 BOESE-7"))
+    roh = halt(welt, "info-xml-version-unlesbar")
+    assert welt.attrappen.aufrufe == []
+    assert "BOESE" not in roh
+
+
+def test_nur_vorpruefung_registriert_nichts_und_schreibt_nichts(welt: Welt) -> None:
+    vorher = (welt.basis / ".env.nc33").read_bytes()
+    assert welt.lauf("--nur-vorpruefung") == 0
+    roh = "\n".join(welt.rohzeilen())
+    assert "APPAPI33 ende ergebnis=ok umfang=nur-vorpruefung" in roh
+    assert "APPAPI33 vorpruefung bremse auth.bruteforce.protection.enabled=nicht-gesetzt " in roh
+    assert welt.attrappen.registriert() == []
+    assert welt.attrappen.config == {}
+    assert (welt.basis / ".env.nc33").read_bytes() == vorher
+    befehle = {befehl[7] for befehl, _ in welt.attrappen.aufrufe if len(befehl) > 7}
+    assert "config:system:set" not in befehle
+
+
+# --- a red step is a stop, never a retry ---------------------------------------------------------
+
+
+def test_daemon_eintrag_scheitert_haelt_vor_der_app(welt: Welt) -> None:
+    welt.attrappen.daemon_exit = 1
+    halt(welt, "daemon-eintragen-exit-1")
+    assert not [b for b, _ in welt.attrappen.aufrufe if "app_api:app:register" in " ".join(b)]
+    assert welt.attrappen.auftraege == []
+    # Exactly one registering attempt stands on record: nothing was retried.
+    assert len([b for b in argumente(welt) if b == "app_api:daemon:register"]) == 1
+
+
+def test_app_eintrag_scheitert_laesst_bremsen_und_datei_unberuehrt(welt: Welt) -> None:
+    welt.attrappen.app_exit = 1
+    halt(welt, "app-eintragen-exit-1")
+    assert welt.attrappen.config == {}
+    assert "APP_SECRET" not in (welt.basis / ".env.nc33").read_text(encoding="utf-8")
+    # The port is closed although the step was red.
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", am.PORT), timeout=0.2)
+
+
+def test_bremse_nicht_false_nachgelesen_ist_ein_halt(welt: Welt) -> None:
+    """Setting is not enough: the guard is off when the instance says so, not before."""
+    welt.attrappen.config_vorgabe = {"auth.bruteforce.protection.enabled": "true"}
+    halt(welt, "bremse-nachgelesen-nicht-false name=auth.bruteforce.protection.enabled")
+    assert "APP_SECRET" not in (welt.basis / ".env.nc33").read_text(encoding="utf-8")
+
+
+# --- the listener --------------------------------------------------------------------------------
+
+
+def test_rueckfragen_heartbeat_ok_init_404_und_kein_kopf_erreicht_eine_ausgabe(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The two callbacks of AppAPI, measured on the wire of the loopback port; the login
+    header of ``/init`` reaches no file and no stream."""
+    server = am.starte_rueckfragen()
+    try:
+        basis = f"http://127.0.0.1:{am.PORT}"
+        with httpx.Client(trust_env=False, timeout=10) as client:
+            herz = client.get(f"{basis}/heartbeat")
+            assert herz.status_code == 200
+            assert herz.json() == {"status": "ok"}
+            init = client.post(
+                f"{basis}/init", headers={m.APPAPI_KOPF: KOPF_KANARIE}
+            )
+            assert init.status_code == 404
+            assert client.get(f"{basis}/anderes").status_code == 404
+            assert client.post(f"{basis}/anderes").status_code == 404
+            assert client.put(f"{basis}/init").status_code == 404
+    finally:
+        server.shutdown()
+        server.server_close()
+    with am._Rueckfragen.schloss:
+        assert am._Rueckfragen.zaehler == {"heartbeat": 1, "init": 1, "andere": 3}
+    aus = capsys.readouterr()
+    assert KOPF_KANARIE not in aus.out + aus.err
+    assert "init" not in aus.out + aus.err
+
+
+# --- the connection file -------------------------------------------------------------------------
+
+
+ZEILENENDEN = {
+    "lf": ("\n", True),
+    "crlf": ("\r\n", True),
+    "ohne-schluss": ("\n", False),
+}
+
+
+@pytest.mark.parametrize("art", sorted(ZEILENENDEN))
+def test_verbindungsdatei_anhang_behaelt_das_zeilenende(welt: Welt, art: str) -> None:
+    eol, schluss = ZEILENENDEN[art]
+    schreibe_env33(welt.basis, eol=eol, schluss=schluss)
+    vorher = (welt.basis / ".env.nc33").read_bytes()
+    assert welt.lauf() == 0
+    secret = welt.attrappen.auftraege[0]["secret"]
+    anhang = eol.join(
+        ["APP_ID=mcp_connector", f"APP_SECRET={secret}", "APP_VERSION=0.10.1", ""]
+    ).encode("utf-8")
+    erwartet = vorher + (b"" if schluss else eol.encode("utf-8")) + anhang
+    assert (welt.basis / ".env.nc33").read_bytes() == erwartet
+
+
+# --- the fixed table of commands -----------------------------------------------------------------
+
+
+def test_befehle_sind_fest_und_nur_die_eine_form_nimmt_eine_eingabe(welt: Welt) -> None:
+    """No caller hands in argv; a name outside the table and an input for any other form
+    are a stop before anything starts."""
+    assert all(type(befehl) is tuple for befehl in am.BEFEHLE.values())
+    assert {befehl[0] for befehl in am.BEFEHLE.values()} == {"docker"}
+    with pytest.raises(m.Abbruch) as unbekannt:
+        am.lauf("rm-rf")
+    assert str(unbekannt.value) == "appapi33-befehl-unbekannt"
+    with pytest.raises(m.Abbruch) as eingabe:
+        am.lauf("daemon-liste", eingabe="x")
+    assert str(eingabe.value) == "appapi33-eingabe-nur-fuer-die-eine-form"
+    with pytest.raises(m.Abbruch) as ohne:
+        am.lauf("app-eintragen")
+    assert str(ohne.value) == "appapi33-eingabe-nur-fuer-die-eine-form"
+    assert welt.attrappen.aufrufe == []
+
+
+# --- plan 43-26: the constants of nc33 ---------------------------------------------------------
+
+
+def test_instanzkonstanten_sind_die_von_nc33() -> None:
+    """The program works on nc33 of the frame of plan 43-26 and on no other instance."""
+    assert am.INSTANZ_NAME == "nc33"
+    assert m.INSTANZEN["nc33"].nc == "nc33-mcp-nc"
+    in_den_container = [befehl for befehl in am.BEFEHLE.values() if befehl[1] == "exec"]
+    assert len(in_den_container) == len(am.BEFEHLE) - 1
+    assert all("nc33-mcp-nc" in befehl for befehl in in_den_container)
+    assert not [teil for befehl in am.BEFEHLE.values() for teil in befehl if "nc32" in teil]
+    assert m.ENV_DATEIEN[am.INSTANZ_NAME] == ".env.nc33"
+
+
+def test_daemon_host_traegt_keinen_port() -> None:
+    """AppAPI v33.0.12 cuts a port off the host of a manual-install daemon and appends the
+    port of the app itself (``QUELLE 43-26 appapi-manual-host``): the host has none."""
+    assert am.DAEMON_HOST == "host.docker.internal"
+    assert ":" not in am.DAEMON_HOST
+    eintrag = am.BEFEHLE["daemon-eintragen"]
+    assert eintrag[eintrag.index("http") + 1] == "host.docker.internal"
+
+
+def test_vorpruefung_haelt_wenn_die_instanz_eine_32_ist(welt: Welt) -> None:
+    """The lower edge is 33 since D-43-11: a Nextcloud 32 answering on nc33 is a stop."""
+    welt.attrappen.occ_status = '{"installed":true,"version":"32.0.15.1","versionstring":"32.0.15"}'
+    halt(welt, "instanz-ist-keine-installierte-33")
+    assert welt.attrappen.registriert() == []
