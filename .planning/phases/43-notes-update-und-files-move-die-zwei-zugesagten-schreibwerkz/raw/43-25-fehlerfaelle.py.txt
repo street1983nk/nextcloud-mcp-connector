@@ -44,9 +44,12 @@ _EIGNER = 1  # the frame lets only the first account create a share (pruefe_frei
 _LESER = 2
 _KONTINGENT_WERT = "1B"
 _NOTIZ_GROSS = 4096
-_FASSUNG = "2"
+_FASSUNG = "3"
 _PROBE_S = 5.0
 _UPLOAD_S = 15.0
+# LangsamerRumpf sends 20 pieces with 19 pauses: a duration counts from 19/20 of the set one
+# (owner line FREIGABE dauerbedingung-19-zwanzigstel, finding 43-25-02).
+_ANTEIL = 19 / 20
 
 
 def _nc(rahmen: m.Rahmen) -> str:
@@ -549,15 +552,15 @@ def sperre_transaktional(rahmen: m.Rahmen, auth: str, rw: str, z: str) -> dict[s
     probe_gut = (
         status_probe in (201, 204)
         and not probe.grund
-        and probe_dauer >= _PROBE_S
+        and probe_dauer >= _PROBE_S * _ANTEIL
         and not probe.faden.is_alive()
     )
     protokoll.zeile(
         f"UPLOAD-KONTROLLE nc={nc} auth={auth} status={status_probe} "
-        f"grund={probe.grund or 'keiner'} dauer_s={probe_dauer:.2f} eingestellt_s={_PROBE_S:.2f} "
+        f"grund={probe.grund or 'keiner'} dauer_s={probe_dauer:.2f} eingestellt_s={_PROBE_S:.2f} mindestens_s={_PROBE_S * _ANTEIL:.2f} "
         f"ergebnis={'erfuellt' if probe_gut else 'abweichend'} (langsamer Upload allein auf eine "
         "eigene Datei derselben Freigabe, ohne konkurrierende Anfrage: er muss mit 2xx und ohne "
-        "Grund enden und mindestens die eingestellte Dauer laufen, sonst misst der Lauf nicht)"
+        "Grund enden und mindestens 19/20 der eingestellten Dauer laufen, sonst misst der Lauf nicht)"
     )
     if not probe_gut:
         raise m.Abbruch(f"upload-kontrolle-abweichend auth={auth}")
@@ -586,7 +589,7 @@ def sperre_transaktional(rahmen: m.Rahmen, auth: str, rw: str, z: str) -> dict[s
         and lief_nachher
         and status_upload in (201, 204)
         and not upload.grund
-        and upload_dauer >= _UPLOAD_S
+        and upload_dauer >= _UPLOAD_S * _ANTEIL
     )
     if not gueltig:
         protokoll.zeile(
