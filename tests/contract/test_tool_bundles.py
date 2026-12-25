@@ -18,6 +18,7 @@ import sys
 import pytest
 from optional_surface import (
     OPTIONAL_TOOLS,
+    SWITCHES,
     TASKS_UPDATE_SWITCH,
     switched_on_surface,
     tools_of_switch,
@@ -66,7 +67,11 @@ print(json.dumps(asyncio.run(main())))
 
 
 def _run(value: str | None, *, extra: str = "", **more: str) -> subprocess.CompletedProcess[str]:
-    env = {key: val for key, val in os.environ.items() if key != "NC_MCP_DISABLED_TOOLS"}
+    env = {
+        key: val
+        for key, val in os.environ.items()
+        if key != "NC_MCP_DISABLED_TOOLS" and key not in SWITCHES
+    }
     env["PYTHONUTF8"] = "1"
     if value is not None:
         env["NC_MCP_DISABLED_TOOLS"] = value
