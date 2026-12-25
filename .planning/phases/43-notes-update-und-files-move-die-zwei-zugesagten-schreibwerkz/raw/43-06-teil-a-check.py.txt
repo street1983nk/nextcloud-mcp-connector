@@ -1,0 +1,98 @@
+"""Completeness check of Part A (plan 43-06, task 2).
+
+Usage: teil_a_check.py <doc> <raw-dir>
+For each of the eight expected measurement ids the program looks for the subsection
+heading in the document AND for at least one matching raw line in the raw set of the
+Notes part. It does not read anything the author wrote about completeness; the list of
+ids and the raw markers are fixed here. Prints protocol lines only, no values.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ERWARTET: dict[str, tuple[str, str]] = {
+    "M-N1": ("43-01-notes-etag.txt", r"^MESSUNG M-N1 instanz=nc35 .*erwartung=erfuellt"),
+    "M-N2": ("43-03-notes-ifmatch.txt", r"^NOTES-IF-MATCH aktuell nc=[0-9]+ auth=\w+ status=200 "),
+    "M-N3": ("43-03-notes-ifmatch.txt", r"^NOTES-IF-MATCH veraltet nc=[0-9]+ auth=\w+ status=412 "),
+    "M-N4": ("43-03-notes-ifmatch.txt", r"^NOTES-PUT (if-match-stern|ohne-if-match) nc=[0-9]+ status="),
+    "M-N5": ("43-04-notes-sekunde.txt", r"^NOTES-SEKUNDE SUMME nc=[0-9]+ laeufe=40 "),
+    "M-N6": ("43-05-notes-nebenwirkung.txt", r"^MESSUNG M-N6 instanz=nc3[25] "),
+    "M-N7": ("43-05-notes-fehlerfaelle.txt", r"^MESSUNG M-N7 instanz=nc3[25] "),
+    "M-N8": ("43-02-instanzen.txt", r"^NOTES-VERSION nc=3[25] notes="),
+}
+
+
+def abschnitte(doc_text: str) -> dict[str, str]:
+    """Map each '### M-Nn' heading to the text of its subsection."""
+    teile: dict[str, str] = {}
+    aktuell = None
+    puffer: list[str] = []
+    for zeile in doc_text.splitlines():
+        kopf = re.match(r"^### (M-N[1-8])\b", zeile)
+        if kopf or zeile.startswith("## ") or (zeile.startswith("### ") and aktuell):
+            if aktuell:
+                teile[aktuell] = "\n".join(puffer)
+            aktuell = kopf.group(1) if kopf else None
+            puffer = []
+            continue
+        if aktuell:
+            puffer.append(zeile)
+    if aktuell:
+        teile[aktuell] = "\n".join(puffer)
+    return teile
+
+
+def pruefe(doc: Path, raw: Path) -> tuple[int, int, list[str]]:
+    teile = abschnitte(doc.read_text(encoding="utf-8"))
+    in_doku = 0
+    mit_roh = 0
+    fehlend: list[str] = []
+    for kennung, (datei, muster) in ERWARTET.items():
+        teil = teile.get(kennung)
+        ok_doku = teil is not None and f"raw/{datei}" in teil
+        pfad = raw / datei
+        ok_roh = pfad.exists() and any(
+            re.match(muster, z.rstrip("\r")) for z in pfad.read_text(encoding="utf-8").split("\n")
+        )
+        in_doku += int(ok_doku)
+        mit_roh += int(ok_roh)
+        if not (ok_doku and ok_roh):
+            fehlend.append(kennung + ("" if ok_doku else ":doku") + ("" if ok_roh else ":roh"))
+    return in_doku, mit_roh, fehlend
+
+
+def main() -> int:
+    doc = Path(sys.argv[1])
+    raw = Path(sys.argv[2])
+    in_doku, mit_roh, fehlend = pruefe(doc, raw)
+    print(
+        f"VOLLSTAENDIG notes erwartet={len(ERWARTET)} in_doku={in_doku} mit_rohzeile={mit_roh} "
+        f"fehlend={','.join(fehlend) if fehlend else 'keine'} (je Kennung Unterabschnitt mit "
+        "Verweis auf seine Rohdatei in docs/spike-notes-move.md und mindestens eine passende "
+        "Rohzeile im Rohbestand; Kennungen und Muster stehen fest im Prüfprogramm)"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        text = doc.read_text(encoding="utf-8")
+        ohne = re.sub(r"(?ms)^### M-N4\b.*?(?=^### )", "", text)
+        kopie = Path(tmp) / "ohne-m-n4.md"
+        kopie.write_text(ohne, encoding="utf-8")
+        _, _, fehlend_k = pruefe(kopie, raw)
+        leer = Path(tmp) / "leer"
+        leer.mkdir()
+        _, roh_leer, _ = pruefe(doc, leer)
+    erkannt = fehlend_k == ["M-N4:doku"] and roh_leer == 0
+    print(
+        f"VOLLSTAENDIG kontrolle={'erkannt' if erkannt else 'versagt'} "
+        f"ohne_m_n4_fehlend={','.join(fehlend_k) or 'keine'} leerer_rohbestand_mit_rohzeile={roh_leer} "
+        "(dasselbe Programm gegen eine Kopie der Doku ohne den Unterabschnitt M-N4 und gegen "
+        "einen leeren Rohbestand)"
+    )
+    return 0 if (not fehlend and erkannt) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

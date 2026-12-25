@@ -120,6 +120,28 @@ Eight measurements M-N1 to M-N8 after RESEARCH section 10. Each subsection names
 - **Raw lines:** `raw/43-02-instanzen.txt:39-43` (Nextcloud 32, `NOTES-VERSION nc=32 notes=5.0.2 api_versions=0.2,1.3,1.4 generation_1=ja auth=basic`), `:61-68` (Nextcloud 35), `:81` (`VERIFY 43-02 check_api_version`), `:82` (`BEFUND 43-02-04`: the api_version does not tell which Notes line answers), `:84` (`BEFUND 43-02 appapi-auf-nc32=nicht-hergestellt`).
 - **What this means for NUPD-01:** `check_api_version` covers the generation, not the app version; the Notes line on an instance must be read from the app list when it matters.
 
+### Evaluation over the whole raw set
+
+Plan 43-06 ran two programs over the raw files, without an instance and without an environment file; both are kept as text copies (`raw/43-06-teil-a-check.py.txt`, `raw/43-06-abbruch-gesamt.py.txt`), their lines stand in `raw/43-06-teil-a.txt`.
+
+- **Completeness:** for each of the eight ids M-N1 to M-N8 the check looks for the subsection in this document, with a reference to its raw file, and for at least one matching raw line; ids and raw markers are fixed in the program. Result: `VOLLSTAENDIG notes erwartet=8 in_doku=8 mit_rohzeile=8 fehlend=keine`. Positive control: the same program against a copy of this document without the subsection M-N4 reports exactly `M-N4:doku`, and against an empty raw set it finds no raw line (`VOLLSTAENDIG kontrolle=erkannt`).
+- **Abort criterion:** `abort_notes_if_match()`, loaded unchanged from `raw/43-03-abbruch.py.txt` (sha256 prefix `de8e6ff2`), evaluated over all six raw files of the Notes part (1240 lines), not only over the file of 43-03. The planted counterexample (every stale PUT set to 200) fires it: `ABBRUCH kontrolle=erkannt umfang=teil-a-gesamt`. The real lines do not: `ABBRUCH notes_if_match=nein umfang=teil-a-gesamt grund=m-n2-200-etag-gewechselt-inhalt-gesendet-m-n3-412-auf-allen-kanten`. By construction the function judges the direct If-Match edges (M-N2 and M-N3); the lock behaviour is judged separately under A9 below.
+
+**The abort criterion has not fired. The promise to issue 58 is not corrected on the basis of Part A.**
+
+### Assumptions of the Notes part
+
+The assumptions of RESEARCH section 9 that concern Notes. One of three words per row: belegt (supported), widerlegt (refuted), nicht-messbar (not measurable). A row with several parts carries the word of its least favourable part, as in `docs/spike-tasks.md` section 8. The same verdicts stand as `ANNAHME` lines in `raw/43-06-teil-a.txt`.
+
+| Id | Assumption | Verdict | Evidence | Consequence |
+|---|---|---|---|---|
+| A1 | The ETag header of the Notes GET arrives unchanged at the connector through HaRP and the reverse proxy | belegt | `raw/43-01-notes-etag.txt:25-26`, production way on Nextcloud 35 under both logins, quoted and equal to the body; Nextcloud 32 has no production way (no ExApp container), there the direct way delivers the quoted header (`raw/43-03-notes-ifmatch.txt:46`, `:53`) | `notes_read` can hand out the header ETag; the body field is the same value |
+| A2 | Under AppAPI impersonation the Notes API behaves as under the app password | belegt | every `GLEICH` line of M-N1 to M-N8 reads `appapi_basic=ja`; the one deviation, the last Nextcloud 32 run of 43-25, concerns only the four quota fields and is BEFUND 43-25-05 (delayed quota, cause unmeasured), the lock series was equal in every round; M-N8 under AppAPI on Nextcloud 32 is not measured | no special branch for the ExApp way |
+| A3 | The Notes ETag changes even for two content changes in the same second | belegt | `raw/43-04-notes-sekunde.txt:318` (`BEFUND A3 ... gleiche_sekunde=53 davon_etag_gleich=0`), control 12 of 12 equal for equal content | the same-second check is an additional precaution, not a necessity |
+| A4 | A PUT with only `content` leaves title, category and file path untouched | belegt | `raw/43-05-notes-nebenwirkung.txt:40`, `:55`, `:87`, `:102` (`NOTES-NUR-CONTENT ... gleich=ja ... baum_gleich=ja`), counterpart BEFUND 43-05-01 | D-43-03 carries: `notes_update` writes only `content` |
+| A5 | The 412 answer of Notes does not fall into a branch of our client that turns the body into text | belegt | `raw/43-03-notes-ifmatch.txt:139-141` (`kanarie_in_message=nein kanarie_in_hint=nein`, control `erkannt`), live 412 body without `message` on both edges | the 412 body is discarded unread; 43-13 pins this with a negative test |
+| A9 | A locked note answers 423, and how long the server takes for it (Notes half) | widerlegt | Nextcloud 35: 423 after 4.4 and 4.5 s (`raw/43-05-notes-fehlerfaelle.txt:103`, `:111`); Nextcloud 32: 412 instead of 423 in 18 of 18 rounds, only after the lock ended, the PUT alone up to 18.5 s at a 25 s lock, never written (`:494`, `:515`); Nextcloud 33 not measured | by the owner decision of 2026-12-25 Nextcloud 32 no longer carries the promise and its behaviour is not built in; the lock on Nextcloud 33 is an open gap before 43-13 (precondition d); the Files half of A9 belongs to Part B |
+
 ### Status matrix of Part A
 
 One row per measurement and instance. "appapi / basic" gives the result under AppAPI impersonation and under the app password; "equal" is the `GLEICH` line of that block.

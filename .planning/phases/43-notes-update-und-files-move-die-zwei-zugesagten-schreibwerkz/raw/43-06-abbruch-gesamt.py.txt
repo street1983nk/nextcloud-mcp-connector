@@ -1,0 +1,60 @@
+"""abort_notes_if_match() over the whole raw set of Part A (plan 43-06, task 2).
+
+Usage: abbruch_gesamt.py <raw-dir>
+Loads the function unchanged from raw/43-03-abbruch.py.txt (only the function is used; the
+module's own main(), which appends to the 43-03 protocol, is never called), fires it once at
+the planted counterexample of 43-03 built over the whole raw set, then evaluates the real
+lines of all six raw files of the Notes part. Prints protocol lines only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import sys
+from pathlib import Path
+
+DATEIEN = [
+    "43-01-notes-etag.txt",
+    "43-02-instanzen.txt",
+    "43-03-notes-ifmatch.txt",
+    "43-04-notes-sekunde.txt",
+    "43-05-notes-nebenwirkung.txt",
+    "43-05-notes-fehlerfaelle.txt",
+]
+
+
+def main() -> int:
+    raw = Path(sys.argv[1])
+    quelle = raw / "43-03-abbruch.py.txt"
+    sha = hashlib.sha256(quelle.read_bytes()).hexdigest()
+    loader = importlib.machinery.SourceFileLoader("abbruch4303", str(quelle))
+    spec = importlib.util.spec_from_loader("abbruch4303", loader)
+    assert spec is not None
+    modul = importlib.util.module_from_spec(spec)
+    loader.exec_module(modul)
+    zeilen: list[str] = []
+    for name in DATEIEN:
+        zeilen += [z.rstrip("\r") for z in (raw / name).read_text(encoding="utf-8").split("\n")]
+    kontrolle, kgrund = modul.abort_notes_if_match(modul._gepflanzt(zeilen))
+    print(
+        f"ABBRUCH kontrolle={'erkannt' if kontrolle else 'versagt'} umfang=teil-a-gesamt "
+        f"dateien={len(DATEIEN)} zeilen={len(zeilen)} grund={kgrund} quelle_sha256={sha[:8]} "
+        "(gepflanzte Zeilenmenge wie in 43-03: jede veraltet-Zeile auf status=200 gesetzt, "
+        "über alle sechs Rohdateien des Notes-Teils)"
+    )
+    if not kontrolle:
+        return 2
+    ausgeloest, grund = modul.abort_notes_if_match(zeilen)
+    print(
+        f"ABBRUCH notes_if_match={'ja' if ausgeloest else 'nein'} umfang=teil-a-gesamt "
+        f"grund={grund} (Funktion unverändert aus raw/43-03-abbruch.py.txt, sha256 {sha[:8]}, "
+        "über die Zeilen von 43-01-notes-etag, 43-02-instanzen, 43-03-notes-ifmatch, "
+        "43-04-notes-sekunde, 43-05-notes-nebenwirkung und 43-05-notes-fehlerfaelle)"
+    )
+    return 1 if ausgeloest else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
