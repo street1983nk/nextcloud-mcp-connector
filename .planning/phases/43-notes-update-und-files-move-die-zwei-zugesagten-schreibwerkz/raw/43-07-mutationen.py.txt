@@ -347,6 +347,48 @@ T4_Q31 = "test_q31_tausch_beider_felder_vor_dem_ersten_stueck_bricht_ab"
 T4_Q41_ZEILE = "test_q41_kontrolle_der_wege_fragt_auch_die_sperren_der_nacharbeit"
 T4_Q41_VERSAGT = "test_q41_kontrolle_der_wege_versagt_ohne_eine_sperre_der_nacharbeit"
 
+# The controls of the third rework, BEFUND 43-25-01: the header Host on the real wire.
+T5_H3 = "test_h3_jeder_http_client_entsteht_an_einer_stelle"
+T5_V0 = "test_v0_positivkontrolle_der_echte_draht_haelt_eine_anfrage_ohne_host_an"
+T5_V1 = "test_v1_langsamer_upload_kommt_auf_dem_echten_draht_ganz_an"
+T5_V2 = "test_v2_sperre_setzen_und_loesen_auf_dem_echten_draht"
+T5_V3 = "test_v3_freigabe_und_gewoehnliche_anfrage_auf_dem_echten_draht"
+T5_V4_FREMD = "test_v4_fremder_host_bricht_vor_dem_senden_ab"
+T5_V4_OHNE = "test_v4_anfrage_ohne_host_bricht_vor_dem_senden_ab"
+T5_V5_FRAGT = "test_v5_kontrolle_der_wege_fragt_auch_den_host"
+T5_V5_VERSAGT = "test_v5_kontrolle_der_wege_versagt_ohne_die_host_pruefung"
+T5_VORLAGE = s("""
+            vorlage = client.build_request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                timeout=90.0,
+            )
+            anfrage = httpx.Request(
+                methode,
+                vorlage.url,
+                headers=vorlage.headers,
+                stream=langsam,
+                extensions=vorlage.extensions,
+            )
+            return client.send(anfrage, auth=anmeldung)
+""")
+#: The slow request as it stood before the rework: built by hand, without Host.
+T5_VON_HAND = s("""
+            anfrage = httpx.Request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                stream=langsam,
+                extensions={"timeout": dict.fromkeys(("connect", "read", "write", "pool"), 90.0)},
+            )
+            return client.send(anfrage, auth=anmeldung)
+""")
+T5_HOST = s("""
+    if anfrage.headers.get_list("host") != [f"127.0.0.1:{instanz.port}"]:
+        raise Abbruch("anfrage-host-nicht-die-instanz")
+""")
+
 MUTATIONEN: list[Mutation] = [
     # --- H1 ------------------------------------------------------------------------------------
     M(
@@ -5921,7 +5963,12 @@ if not str(job.get("pfad", "")).startswith("/"):
         "t4-kontrolle-neue-proben-nicht-im-ergebnis",
         "N41",
         [T4_Q41_VERSAGT],
-        [("    gut = gut and sperr_id and punkt and fehlerstrom\n", "")],
+        [
+            (
+                "    gut = gut and sperr_id and punkt and fehlerstrom and host\n",
+                "    gut = gut and host\n",
+            )
+        ],
     ),
     M(
         "t4-kontrolle-zeile-ohne-neue-proben",
@@ -5933,6 +5980,151 @@ if not str(job.get("pfad", "")).startswith("/"):
                 "",
             )
         ],
+    ),
+    # BEFUND 43-25-01: the slow request takes its fields from the client, and the check before
+    # sending holds Host to the instance. Seen red on the real wire and in the check itself.
+    M("t5-upload-von-hand-ohne-host", "43-25-01", [T5_V1, T5_H3], [(T5_VORLAGE, T5_VON_HAND)]),
+    M(
+        "t5-upload-von-hand-ohne-host-und-ohne-host-pruefung",
+        "43-25-01",
+        [T5_V1],
+        [(T5_VORLAGE, T5_VON_HAND), (T5_HOST, "")],
+    ),
+    M(
+        "t5-upload-vorlage-als-inhalt",
+        "43-25-01",
+        [T5_V1, T5_H3],
+        [
+            (
+                T5_VORLAGE,
+                s("""
+            anfrage = client.build_request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                content=langsam,
+                timeout=90.0,
+            )
+            return client.send(anfrage, auth=anmeldung)
+"""),
+            )
+        ],
+    ),
+    M(
+        "t5-upload-strom-in-die-vorlage",
+        "43-25-01",
+        [T5_H3],
+        [
+            (
+                T5_VORLAGE,
+                s("""
+            vorlage = client.build_request(
+                methode,
+                ziel,
+                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                timeout=90.0,
+            )
+            vorlage.stream = langsam
+            return client.send(vorlage, auth=anmeldung)
+"""),
+            )
+        ],
+    ),
+    M(
+        "t5-upload-ohne-zeitgrenze",
+        "43-25-01",
+        [T5_H3],
+        [(T5_VORLAGE, T5_VORLAGE.replace("                timeout=90.0,\n", ""))],
+    ),
+    M(
+        "t5-upload-ohne-laenge",
+        "43-25-01",
+        [T5_V1, T5_H3],
+        [
+            (
+                T5_VORLAGE,
+                T5_VORLAGE.replace(
+                    '{**kopfzeilen, "Content-Length": str(langsam.laenge())}', "kopfzeilen"
+                ),
+            )
+        ],
+    ),
+    M(
+        "t5-upload-kopf-nicht-aus-der-vorlage",
+        "43-25-01",
+        [T5_V1, T5_H3],
+        [
+            (
+                T5_VORLAGE,
+                T5_VORLAGE.replace(
+                    "                headers=vorlage.headers,\n",
+                    '                headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},\n',
+                ),
+            )
+        ],
+    ),
+    M("t5-host-pruefung-weg", "43-25-01", [T5_V4_FREMD, T5_V4_OHNE, T5_V5_FRAGT], [(T5_HOST, "")]),
+    M(
+        "t5-host-nur-vorhanden",
+        "43-25-01",
+        [T5_V4_FREMD, T5_V5_FRAGT],
+        [
+            (
+                '    if anfrage.headers.get_list("host") != [f"127.0.0.1:{instanz.port}"]:\n',
+                '    if not anfrage.headers.get_list("host"):\n',
+            )
+        ],
+    ),
+    M(
+        "t5-host-ohne-port",
+        "43-25-01",
+        [T5_V0, T5_V1, T5_V2, T5_V3],
+        [
+            (
+                '    if anfrage.headers.get_list("host") != [f"127.0.0.1:{instanz.port}"]:\n',
+                '    if anfrage.headers.get_list("host") != ["127.0.0.1"]:\n',
+            )
+        ],
+    ),
+    M(
+        "t5-host-mehrere-felder-erlaubt",
+        "43-25-01",
+        [f"{T5_V4_FREMD}[zwei-felder]"],
+        [
+            (
+                '    if anfrage.headers.get_list("host") != [f"127.0.0.1:{instanz.port}"]:\n',
+                '    if f"127.0.0.1:{instanz.port}" not in anfrage.headers.get_list("host"):\n',
+            )
+        ],
+    ),
+    M(
+        "t5-kontrolle-host-immer-gut",
+        "43-25-01",
+        [T5_V5_VERSAGT],
+        [("        host = anfrage_sagt(\n", "        host = True or anfrage_sagt(\n")],
+    ),
+    M(
+        "t5-kontrolle-host-ohne-fehlenden",
+        "43-25-01",
+        [f"{T5_V5_VERSAGT}[fehlend]"],
+        [('        ) and anfrage_sagt(ohne_host, "anfrage-host-nicht-die-instanz")\n', "        )\n")],
+    ),
+    M(
+        "t5-kontrolle-host-nicht-im-ergebnis",
+        "43-25-01",
+        [T5_V5_VERSAGT],
+        [
+            (
+                "    gut = gut and sperr_id and punkt and fehlerstrom and host\n",
+                "    gut = gut and sperr_id and punkt and fehlerstrom\n",
+            )
+        ],
+    ),
+    M(
+        "t5-kontrolle-zeile-ohne-host",
+        "43-25-01",
+        [T5_V5_FRAGT, T5_V5_VERSAGT],
+        [("        f\"host_fremd_oder_fehlend={'abgelehnt' if host else 'versagt'} \"\n", "")],
     ),
 ]
 

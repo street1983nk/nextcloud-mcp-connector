@@ -12,7 +12,9 @@ reading of Docker, never a measured answer.
 How these controls run:
 
 * Without network: ``httpx._client.HTTPTransport`` is replaced for every test, so a client
-  the frame builds gets a mock transport that counts what would have been sent.
+  the frame builds gets a mock transport that counts what would have been sent. The
+  controls on the real wire (BEFUND 43-25-01) put the real transport back and send to an
+  HTTP server of the test itself, bound to 127.0.0.1 on a port the system picks.
 * Without Docker and without any other child process of the frame: ``subprocess.run`` is
   replaced for every test. The answers come from a small stand-in for Docker, and the
   production way runs the program text of the frame in this process against a stand-in for
@@ -42,6 +44,7 @@ import contextlib
 import dataclasses
 import gc
 import hashlib
+import http.server
 import importlib.util
 import inspect
 import io
@@ -92,6 +95,9 @@ MARKE = "p43-testbasis.marke"
 QUELLE = PFAD.read_bytes().decode("utf-8")
 BAUM = ast.parse(QUELLE)
 ECHTER_LAUF = subprocess.run
+#: The real transport of httpx, kept before the shield of every test replaces it; the
+#: controls on the real wire use it (BEFUND 43-25-01).
+ECHTER_TRANSPORT = httpx._client.HTTPTransport
 
 # --- invented values, none of them ever belonged to an account ----------------------------------
 
@@ -1323,9 +1329,37 @@ def test_h3_jeder_http_client_entsteht_an_einer_stelle() -> None:
     # A request object is built in three more places: the two controls of the run, which
     # look at it and never hand it to a client, and ``aufruf`` for the one slow upload of
     # plan 43-07, which goes to the client built in ``neuer_client`` like every request.
+    # That one takes address, fields and time limit from ``client.build_request`` and only
+    # the slow body from the frame (BEFUND 43-25-01).
     assert funktionen_mit(
         lambda knoten: isinstance(knoten, ast.Call) and ast.unparse(knoten.func) == "httpx.Request"
     ) == {"kontrolle_geheimnis", "kontrolle_wege", "_sende_direkt"}
+    sende = next(
+        k for k in ast.walk(BAUM) if isinstance(k, ast.FunctionDef) and k.name == "_sende_direkt"
+    )
+    langsam = [
+        k
+        for k in ast.walk(sende)
+        if isinstance(k, ast.Call) and ast.unparse(k.func) == "httpx.Request"
+    ]
+    assert len(langsam) == 1
+    assert [ast.unparse(a) for a in langsam[0].args] == ["methode", "vorlage.url"]
+    assert {w.arg: ast.unparse(w.value) for w in langsam[0].keywords} == {
+        "headers": "vorlage.headers",
+        "stream": "langsam",
+        "extensions": "vorlage.extensions",
+    }
+    vorlagen = [
+        k
+        for k in ast.walk(sende)
+        if isinstance(k, ast.Call) and ast.unparse(k.func) == "client.build_request"
+    ]
+    assert len(vorlagen) == 1
+    assert [ast.unparse(a) for a in vorlagen[0].args] == ["methode", "ziel"]
+    assert {w.arg: ast.unparse(w.value) for w in vorlagen[0].keywords} == {
+        "headers": "{**kopfzeilen, 'Content-Length': str(langsam.laenge())}",
+        "timeout": "90.0",
+    }
     assert funktionen_mit(ist_httpx_aufruf) == {"neuer_client"}
     aufrufe = [knoten for knoten in ast.walk(BAUM) if ist_httpx_aufruf(knoten)]
     assert len(aufrufe) == 1
@@ -7680,7 +7714,13 @@ def test_u6_pruefung_vor_dem_senden_liest_den_langsamen_rumpf_nicht_aus(welt: We
     schreibe_env(welt.basis)
     welt.rahmen()
     strom = m.LangsamerRumpf(b"0" * 64, 0.01)
-    anfrage = httpx.Request("PUT", f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}", stream=strom)
+    # Host as the client of the frame sets it (BEFUND 43-25-01).
+    anfrage = httpx.Request(
+        "PUT",
+        f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}",
+        headers={"Host": "127.0.0.1:8082"},
+        stream=strom,
+    )
     m.pruefe_anfrage(anfrage)
     assert strom.gesendet == 0
     assert list(strom)
@@ -7702,7 +7742,13 @@ def test_u5_langsamer_rumpf_mit_env_wert_geht_nicht_hinaus(
     welt.rahmen()
     antworter = dienst(welt)
     strom = m.LangsamerRumpf(inhalt.encode(), 0.01)
-    anfrage = httpx.Request("PUT", f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}", stream=strom)
+    # Host as the client of the frame sets it (BEFUND 43-25-01).
+    anfrage = httpx.Request(
+        "PUT",
+        f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}",
+        headers={"Host": "127.0.0.1:8082"},
+        stream=strom,
+    )
     with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
         client.send(anfrage)
     assert str(halt.value) == wort
@@ -8738,7 +8784,13 @@ def test_q31_tausch_beider_felder_vor_dem_ersten_stueck_bricht_ab(welt: Welt) ->
     schreibe_env(welt.basis)
     welt.rahmen()
     strom = m.LangsamerRumpf(b"0" * 64, 0.01)
-    anfrage = httpx.Request("PUT", f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}", stream=strom)
+    # Host as the client of the frame sets it (BEFUND 43-25-01).
+    anfrage = httpx.Request(
+        "PUT",
+        f"http://127.0.0.1:8082{DAV}/{NUTZER}{P43_DATEI}",
+        headers={"Host": "127.0.0.1:8082"},
+        stream=strom,
+    )
     m.pruefe_anfrage(anfrage)
     neu = (b"0" * 10 + APP_PASSWORT.encode() + b"0" * 64)[:64]
     strom._daten = neu
@@ -8779,3 +8831,298 @@ def test_q41_kontrolle_der_wege_versagt_ohne_eine_sperre_der_nacharbeit(
     else:
         monkeypatch.setattr(m, "lies_kontingent_antwort", lambda *_: m.NICHT_GESETZT)
     assert not m.kontrolle_wege(rahmen)
+
+
+# --- BEFUND 43-25-01: every way of the direct client on the real wire --------------------------
+#
+# Every control above talks to a mock transport, and a mock transport takes a request that a
+# real one refuses: the slow upload went out without the header Host, and httpx stops such a
+# request before its first byte (43-25, BEFUND 43-25-01). The controls of this part send
+# through the real transport of httpx to a small HTTP server of this test, bound to loopback
+# on a port the system picks, and look at what arrived there. The server hands every request
+# it read in full to the stand-ins above, so the answers are the ones every other control
+# sees. No instance, no Docker, no env file of the repository.
+
+
+class EchterServer:
+    """An HTTP server on 127.0.0.1 that reads every request in full and counts it."""
+
+    def __init__(self, draht: Draht) -> None:
+        self.draht = draht
+        self.angekommen: list[dict[str, Any]] = []
+        dieser = self
+
+        class Bediener(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def bediene(self) -> None:
+                laenge = self.headers.get("Content-Length")
+                inhalt = self.rfile.read(int(laenge)) if laenge else b""
+                dieser.angekommen.append(
+                    {
+                        "methode": self.command,
+                        "pfad": self.path,
+                        "host": self.headers.get_all("Host") or [],
+                        "laenge": laenge,
+                        "stueckweise": self.headers.get("Transfer-Encoding"),
+                        "inhalt": inhalt,
+                    }
+                )
+                anfrage = httpx.Request(
+                    self.command,
+                    f"http://127.0.0.1:{dieser.port}{self.path}",
+                    headers=list(self.headers.items()),
+                    content=inhalt,
+                )
+                antwort = dieser.draht.behandle(anfrage)
+                rumpf = antwort.content
+                self.send_response(antwort.status_code)
+                for name, wert in antwort.headers.items():
+                    if name.lower() not in ("content-length", "transfer-encoding", "connection"):
+                        self.send_header(name, wert)
+                self.send_header("Content-Length", str(len(rumpf)))
+                self.end_headers()
+                self.wfile.write(rumpf)
+
+            do_GET = do_PUT = do_POST = do_DELETE = do_PROPFIND = do_MOVE = bediene
+
+            def log_message(self, *argumente: Any) -> None:
+                del argumente
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bediener)
+        self.server.daemon_threads = True
+        self.port: int = self.server.server_address[1]
+        self.faden = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.faden.start()
+
+    def basis(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def schliesse(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.faden.join(5)
+
+
+@pytest.fixture
+def echter_draht(welt: Welt, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The instance nc35 on the port of a real server, reached by the real transport."""
+    server = EchterServer(welt.draht)
+    eigene = dataclasses.replace(m.INSTANZEN["nc35"], port=server.port)
+    monkeypatch.setattr(m, "INSTANZEN", {**m.INSTANZEN, "nc35": eigene})
+    monkeypatch.setattr(httpx._client, "HTTPTransport", ECHTER_TRANSPORT)
+    welt.prozesse.port_zeile = f"127.0.0.1:{server.port}"
+    welt.prozesse.occ_apps = APPS_MIT_SPERRE
+    schreibe_env(
+        welt.basis,
+        NC_MCP_URL=server.basis(),
+        NC_MCP_EXAPP_BASE=f"{server.basis()}/exapps/mcp_connector",
+    )
+    yield server
+    server.schliesse()
+
+
+class Stueckweise(httpx.SyncByteStream):
+    """A body in steps, as the slow upload sends one, for the controls of the wire itself."""
+
+    def __init__(self, daten: bytes) -> None:
+        self.daten = daten
+
+    def __iter__(self) -> Any:
+        stueck = -(-len(self.daten) // 8)
+        for anfang in range(0, len(self.daten), stueck):
+            yield self.daten[anfang : anfang + stueck]
+
+
+def test_v0_positivkontrolle_der_echte_draht_haelt_eine_anfrage_ohne_host_an(
+    echter_draht: EchterServer, welt: Welt
+) -> None:
+    welt.rahmen()
+    dienst(welt)
+    ziel = f"{echter_draht.basis()}{DAV}/{NUTZER}{P43_DATEI}"
+    daten = b"0" * 65536
+
+    def von_hand(**kopf: str) -> httpx.Request:
+        return httpx.Request(
+            "PUT", ziel, headers={"Content-Length": "65536", **kopf}, stream=Stueckweise(daten)
+        )
+
+    # Built by hand with a stream, a request has no Host: the real transport refuses it
+    # before a byte goes out, under either login.
+    assert "host" not in von_hand().headers
+    with httpx.Client(transport=ECHTER_TRANSPORT(), trust_env=False) as client:
+        for anmeldung in (("u", "p"), None):
+            with pytest.raises(httpx.LocalProtocolError):
+                client.send(von_hand(), auth=anmeldung)
+    assert echter_draht.angekommen == []
+    # The same request with the header goes out whole, also through the client of the frame
+    # and its check before sending: the server is not what refuses.
+    with m.neuer_client() as client:
+        antwort = client.send(von_hand(Host=f"127.0.0.1:{echter_draht.port}"), auth=("u", "p"))
+    assert antwort.status_code == 201
+    assert [len(a["inhalt"]) for a in echter_draht.angekommen] == [65536]
+    # The mock transport of every other control takes the request without the header: why
+    # no control before this part saw the finding.
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(201))) as client:
+        assert client.send(von_hand()).status_code == 201
+
+
+@pytest.mark.parametrize("auth", ["basic", "appapi"])
+def test_v1_langsamer_upload_kommt_auf_dem_echten_draht_ganz_an(
+    echter_draht: EchterServer, welt: Welt, auth: str
+) -> None:
+    rahmen = welt.rahmen()
+    rahmen.aa_version = "35.0.0"
+    dienst(welt)
+    upload = m.transaktionale_sperre(rahmen, auth, P43_DATEI, groesse=65536, dauer_s=0.2)
+    assert upload.warte() == 201
+    assert upload.grund == ""
+    assert len(echter_draht.angekommen) == 1
+    ankunft = echter_draht.angekommen[0]
+    assert (ankunft["methode"], ankunft["pfad"]) == ("PUT", f"{DAV}/{NUTZER}{P43_DATEI}")
+    assert ankunft["host"] == [f"127.0.0.1:{echter_draht.port}"]
+    assert (ankunft["laenge"], ankunft["stueckweise"]) == ("65536", None)
+    # Every byte arrived, and these are the bytes the check read before sending.
+    assert len(ankunft["inhalt"]) == 65536
+    assert re.fullmatch(rb"[0-9a-f]{65536}", ankunft["inhalt"])
+    assert upload.rumpf.gesendet == 65536
+    assert rahmen.protokoll.abschliessen() == 0
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert "SPERRE-TRANSAKTIONAL ende status=201 grund=keiner" in roh
+
+
+@pytest.mark.parametrize("auth", ["basic", "appapi"])
+@pytest.mark.parametrize("konto", [1, 2])
+def test_v2_sperre_setzen_und_loesen_auf_dem_echten_draht(
+    echter_draht: EchterServer, welt: Welt, auth: str, konto: int
+) -> None:
+    rahmen = welt.rahmen()
+    rahmen.aa_version = "35.0.0"
+    antworter = dienst(welt)
+    nutzer = NUTZER if konto == 1 else NUTZER2
+    gesetzt = m.sperre(rahmen, auth, P43_DATEI, konto=konto)
+    assert gesetzt is not None
+    assert antworter.gesperrt == {4711}
+    assert m.entsperre(gesetzt)
+    assert antworter.gesperrt == set()
+    gesehen = [(a["methode"], a["pfad"]) for a in echter_draht.angekommen]
+    assert gesehen == [
+        ("PROPFIND", f"{DAV}/{nutzer}{P43_DATEI}"),
+        ("PUT", f"{SPERR}4711"),
+        ("DELETE", f"{SPERR}4711"),
+    ]
+    assert {tuple(a["host"]) for a in echter_draht.angekommen} == {
+        (f"127.0.0.1:{echter_draht.port}",)
+    }
+    assert echter_draht.angekommen[0]["inhalt"] == m._PROPFIND_DATEI_ID.encode()
+    assert zustand(welt, "sperren") is None
+    assert rahmen.protokoll.abschliessen() == 0
+
+
+def test_v3_freigabe_und_gewoehnliche_anfrage_auf_dem_echten_draht(
+    echter_draht: EchterServer, welt: Welt
+) -> None:
+    rahmen = welt.rahmen()
+    antworter = dienst(welt)
+    antwort = m.aufruf(rahmen, "direkt", "basic", "POST", FREIGABE, rumpf=freigabe_rumpf())
+    assert antwort.status == 200
+    assert ("nc35", "77") in m._FREIGABEN
+    assert m.aufruf(rahmen, "direkt", "basic", "DELETE", f"{FREIGABE}/77").status == 200
+    welt.draht.antworter = None
+    assert m.aufruf(rahmen, "direkt", "basic", "GET", f"{NOTES}/settings").status == 200
+    assert [a[0] for a in antworter.anfragen] == ["POST", "DELETE"]
+    anlage, entfernen, lesen = echter_draht.angekommen
+    assert json.loads(anlage["inhalt"]) == {**freigabe_rumpf(), "shareWith": NUTZER2}
+    assert (entfernen["methode"], entfernen["pfad"]) == ("DELETE", f"{FREIGABE}/77")
+    assert (lesen["methode"], lesen["pfad"]) == ("GET", f"{NOTES}/settings")
+    assert {tuple(a["host"]) for a in echter_draht.angekommen} == {
+        (f"127.0.0.1:{echter_draht.port}",)
+    }
+    assert rahmen.protokoll.abschliessen() == 0
+
+
+#: Header fields Host the check before sending refuses: a foreign host, the right host on a
+#: foreign port or with none, a second field, an empty one (BEFUND 43-25-01).
+V4_HOSTS: dict[str, list[tuple[str, str]]] = {
+    "fremd": [("Host", "fremd.example")],
+    "fremd-mit-port": [("Host", "fremd.example:{port}")],
+    "ohne-port": [("Host", "127.0.0.1")],
+    "anderer-port": [("Host", "127.0.0.1:1")],
+    "localhost": [("Host", "localhost:{port}")],
+    "zwei-felder": [("Host", "127.0.0.1:{port}"), ("Host", "fremd.example")],
+    "leer": [("Host", "")],
+    "mit-leerzeichen": [("Host", "127.0.0.1:{port} ")],
+}
+
+
+@pytest.mark.parametrize("art", sorted(V4_HOSTS))
+def test_v4_fremder_host_bricht_vor_dem_senden_ab(
+    echter_draht: EchterServer, welt: Welt, art: str
+) -> None:
+    welt.rahmen()
+    kopf = [(n, w.format(port=echter_draht.port)) for n, w in V4_HOSTS[art]]
+    with m.neuer_client() as client, pytest.raises(m.Abbruch) as halt:
+        client.request("GET", f"{echter_draht.basis()}{NOTES}/settings", headers=kopf)
+    assert str(halt.value) == "anfrage-host-nicht-die-instanz"
+    assert echter_draht.angekommen == []
+
+
+def test_v4_anfrage_ohne_host_bricht_vor_dem_senden_ab(
+    echter_draht: EchterServer, welt: Welt
+) -> None:
+    welt.rahmen()
+    ziel = f"{echter_draht.basis()}{DAV}/{NUTZER}{P43_DATEI}"
+    for anfrage in (
+        httpx.Request("PUT", ziel, stream=httpx.ByteStream(b"0" * 64)),
+        httpx.Request("GET", ziel, stream=httpx.ByteStream(b"")),
+    ):
+        assert "host" not in anfrage.headers
+        with pytest.raises(m.Abbruch) as halt:
+            m.pruefe_anfrage(anfrage)
+        assert str(halt.value) == "anfrage-host-nicht-die-instanz"
+    # The right host passes, and the check of the target still comes first.
+    m.pruefe_anfrage(httpx.Request("GET", ziel))
+    fremd = httpx.Request("GET", ziel.replace("127.0.0.1", "127.0.0.2"))
+    with pytest.raises(m.Abbruch) as halt:
+        m.pruefe_anfrage(fremd)
+    assert str(halt.value) == "anfrage-ziel-nicht-die-instanz-des-laufs"
+    # A caller of aufruf names the field as little as before.
+    rahmen = welt.rahmen()
+    with pytest.raises(m.Abbruch) as halt:
+        m.aufruf(rahmen, "direkt", "basic", "GET", f"{NOTES}/settings", kopf={"Host": "x"})
+    assert str(halt.value) == "aufruf-kopf-nennt-ein-anmeldefeld"
+    assert echter_draht.angekommen == []
+
+
+def test_v5_kontrolle_der_wege_fragt_auch_den_host(welt: Welt) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    assert m.kontrolle_wege(rahmen)
+    assert welt.draht.anfragen == []
+    rahmen.protokoll.abschliessen()
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert " host_fremd_oder_fehlend=abgelehnt " in roh
+
+
+@pytest.mark.parametrize("art", ["fremd", "fehlend"])
+def test_v5_kontrolle_der_wege_versagt_ohne_die_host_pruefung(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, art: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    echt = m.pruefe_anfrage
+
+    def ohne(anfrage: httpx.Request) -> None:
+        # Hand the check a request whose field Host is right, so that only the field is
+        # left out of the check: a frame that does not look at it says so here.
+        hosts = anfrage.headers.get_list("host")
+        if (art == "fremd" and hosts == ["fremd.example"]) or (art == "fehlend" and not hosts):
+            return
+        echt(anfrage)
+
+    monkeypatch.setattr(m, "pruefe_anfrage", ohne)
+    assert not m.kontrolle_wege(rahmen)
+    rahmen.protokoll.abschliessen()
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert " host_fremd_oder_fehlend=versagt " in roh
+    assert " kontrolle=versagt " in roh

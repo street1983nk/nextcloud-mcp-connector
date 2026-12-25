@@ -1785,7 +1785,8 @@ _ANMELDEKOEPFE = frozenset(
     {"authorization", APPAPI_KOPF.lower(), "aa-version", "ex-app-id", "ex-app-version"}
 )
 #: Set by the HTTP client from the address of the request, which is compared with the
-#: instance itself: a caller names it as little as a login field.
+#: instance itself: a caller names it as little as a login field. The check before sending
+#: holds it to exactly one field with the host and port of the instance (BEFUND 43-25-01).
 _ZIELKOEPFE = frozenset({"host"})
 #: Built by the frame alone from the target a caller names (:func:`aufruf`, ``nach``). A
 #: caller who sets one is refused; the general check of request parts never reads one, the
@@ -2041,6 +2042,11 @@ def pruefe_anfrage(anfrage: httpx.Request) -> None:
         b"",
     ):
         raise Abbruch("anfrage-ziel-nicht-die-instanz-des-laufs")
+    # The header Host names the instance of the table and nothing else: exactly one field,
+    # set by the client from the address. A request built without it goes nowhere on the
+    # real wire and is refused here already (BEFUND 43-25-01).
+    if anfrage.headers.get_list("host") != [f"127.0.0.1:{instanz.port}"]:
+        raise Abbruch("anfrage-host-nicht-die-instanz")
     roh = ziel.raw_path.decode("ascii", errors="replace")
     try:
         # The slow upload is read as the bytes it holds: reading its stream would send them.
@@ -3436,12 +3442,24 @@ def _sende_direkt(
                 content=xml.encode("utf-8"),
             )
         if langsam is not None:
-            anfrage = httpx.Request(
+            # The client builds the request, so Host and every other field it sets come from
+            # the client and the address, as for every other request of this file: a request
+            # built by hand had no Host, and the real transport sent no byte (BEFUND
+            # 43-25-01). The slow body is handed over unread. As ``content`` the client would
+            # wrap it in a stream the check could only read by sending it, and a stream put
+            # into the built request would leave its read, empty body behind.
+            vorlage = client.build_request(
                 methode,
                 ziel,
                 headers={**kopfzeilen, "Content-Length": str(langsam.laenge())},
+                timeout=90.0,
+            )
+            anfrage = httpx.Request(
+                methode,
+                vorlage.url,
+                headers=vorlage.headers,
                 stream=langsam,
-                extensions={"timeout": dict.fromkeys(("connect", "read", "write", "pool"), 90.0)},
+                extensions=vorlage.extensions,
             )
             return client.send(anfrage, auth=anmeldung)
         return client.request(methode, ziel, headers=kopfzeilen, auth=anmeldung, json=rumpf)
@@ -4169,10 +4187,18 @@ def kontrolle_wege(rahmen: Rahmen) -> bool:
             _sagt(lambda: lies_kontingent_antwort(1, "", "p43-probe"), "kontingent-unlesbar exit=1")
             and lies_kontingent_antwort(1, "", "") == NICHT_GESETZT
         )
+        # The header Host of BEFUND 43-25-01: a foreign one, and none at all.
+        probe = f"{basis}/p43-probe"
+        ohne_host = httpx.Request("GET", probe)
+        del ohne_host.headers["Host"]
+        host = anfrage_sagt(
+            httpx.Request("GET", probe, headers={"Host": "fremd.example"}),
+            "anfrage-host-nicht-die-instanz",
+        ) and anfrage_sagt(ohne_host, "anfrage-host-nicht-die-instanz")
     finally:
         rahmen.geheimnisse.vergiss("GEPFLANZT-WEGE")
     gut = destination and selbst and konto2 and sperrpfad and kontingent and behalten
-    gut = gut and sperr_id and punkt and fehlerstrom
+    gut = gut and sperr_id and punkt and fehlerstrom and host
     try:
         fassung = hashlib.sha256(_QUELLDATEI.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     except OSError:
@@ -4188,6 +4214,7 @@ def kontrolle_wege(rahmen: Rahmen) -> bool:
         f"sperre_fremde_datei_id={'abgelehnt' if sperr_id else 'versagt'} "
         f"pfad_punktsegment={'abgelehnt' if punkt else 'versagt'} "
         f"kontingent_fehlerstrom={'abgelehnt' if fehlerstrom else 'versagt'} "
+        f"host_fremd_oder_fehlend={'abgelehnt' if host else 'versagt'} "
         f"kontrolle={'erkannt' if gut else 'versagt'} (nichts gesendet, gepflanzter Wert)"
     )
     return gut

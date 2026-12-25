@@ -1,11 +1,14 @@
-# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-07 (Task 2, Fassung nach review-2), Stand 24.12.2026.
+# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-07 (Task 2, Fassung nach der dritten Nacharbeit, BEFUND 43-25-01), Stand 25.12.2026.
 # Eintragen darf nur die Hauptsitzung nach Freigabe des Owners (43-RULES G); dieser Plan schreibt die Liste nicht.
-# Grundlage: die zwei Textkopien raw/43-07-messrahmen.py.txt (sha256_lf 2671e51e40165b69a39dfbe99869f03baf9a96b5a0d8f118608d4968ad235912)
-# und raw/43-07-test-messrahmen.py.txt (sha256_lf 1b9e15f22108ca86d0d96f04c54559d2ad46af58477486eb1b151147c9881625).
+# Grundlage: die zwei Textkopien raw/43-07-messrahmen.py.txt (sha256_lf 8dee649a01348c4e1878634d5ee07bc98ff0f5a5c552200a85660e585daaf74f)
+# und raw/43-07-test-messrahmen.py.txt (sha256_lf 890cbaa1d70e530fd5747351a915188656d374617940ea0c7101b37e51f47b7e).
 # Gesucht wurde jede Zeile, die den Namen des AppAPI-Kopfes in beliebiger Schreibung trägt; Prüfsumme wie in der Liste:
 # SHA-256 über die Zeile in UTF-8, jede Folge von Leerraum zu einem Leerzeichen gefaltet, Leerraum an den Enden entfernt.
 # Ergebnis: sieben Nennungen, alle byte-gleich zu Zeilen, die für die Textkopien aus 43-02 schon benannt sind
 # (FREIGABE scan-ausnahmen-43-02). Die Erweiterung von 43-07 bringt keine neue Nennung des Kopfnamens.
+# Dritte Nacharbeit (BEFUND 43-25-01, Kopfzeile Host): neue Nennungen des Kopfnamens 0 im Rahmen, 0 in der Testdatei
+# und 0 in raw/43-07-mutationen.py.txt (sha256_lf 17cc4f193de70ce923e76e3c6f36098942681ada076d2eed0960eed131f64e32);
+# die sieben Zeilen tragen dieselben Zeilensummen, nur ihre Zeilennummern haben sich verschoben.
 # Gelesen hat die sieben Zeilen der Ausführer von 43-07, kein Mensch: zwei im Rahmen (die Konstante des Kopfnamens und
 # das Feld im Programm des Produktionswegs), fünf in der Testdatei (Kontrollen, die den Kopfnamen prüfen); hinter keiner
 # steht ein Wert. 43-RULES G verlangt vor dem Eintrag das Lesen durch einen Menschen; das steht noch aus.
