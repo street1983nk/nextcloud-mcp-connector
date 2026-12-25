@@ -1,15 +1,15 @@
-# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-26 (Task 2 und Task 3), Stand 25.12.2026.
+# Vorschlag für raw/43-scan-ausnahmen.txt aus Plan 43-26 (Task 2 und Task 3), Stand 25.12.2026, nachgezogen nach der Nacharbeit zu review-1.
 # Eintragen darf nur die Hauptsitzung nach Freigabe des Owners (43-RULES G); dieser Plan schreibt die Liste nicht.
-# Grundlage: die acht Textkopien dieses Plans, raw/43-26-messrahmen.py.txt (sha256_lf 89f18ffaf6fbbee5361d2462a2b2d57cdf9f4ff024cdc94003a7a27d8247684a),
-# raw/43-26-test-messrahmen.py.txt (sha256_lf a5b766de8f9e811d2f228d3c74c694981aa06deec86f07ea54cb9e3e5535356d),
-# raw/43-26-mutationen.py.txt (sha256_lf bc893035b3bcc59ce90cf813092a920e4de2942f833c497b3cb965b96fc87140),
+# Grundlage: die acht Textkopien dieses Plans, raw/43-26-messrahmen.py.txt (sha256_lf 8e4ea63d5384f9ee6ed8a8447101e689b612195147e106705fa831ba1766eb16),
+# raw/43-26-test-messrahmen.py.txt (sha256_lf 8aab4f05717a376681f459af005ce0cfe5e64d8b3d5c026baa4c5c12882a23cb),
+# raw/43-26-mutationen.py.txt (sha256_lf 2e42f0a36bb6e7f41ca7b123ca78d17236b79589814566a26a3aaf08dc2cf094),
 # raw/43-26-nc33.sh.txt, raw/43-26-appapi33.py.txt, raw/43-26-test-appapi33.py.txt, raw/43-26-mutationen-appapi33.py.txt
 # und raw/43-26-trockenlauf-nc33.py.txt (Prüfsummen in raw/43-ablauf.txt, Zeilen TEXTKOPIE 43-26).
 # Gesucht wurde jede Zeile, die den Namen des AppAPI-Kopfes in beliebiger Schreibung trägt; Prüfsumme wie in der Liste:
 # SHA-256 über die Zeile in UTF-8, jede Folge von Leerraum zu einem Leerzeichen gefaltet, Leerraum an den Enden entfernt.
 # Ergebnis: sieben Nennungen, zwei im Rahmen und fünf in seiner Testdatei, alle byte-gleich zu den sieben Zeilen, die für
 # die Textkopien aus 43-07 vorgeschlagen und benannt sind (FREIGABE scan-ausnahmen-43-07); nur ihre Zeilennummern haben
-# sich verschoben (Rahmen 279 und 2653, Testdatei 228, 1607, 1608, 2659 und 2944). Neue Nennungen des Kopfnamens: 0 in
+# sich verschoben (Rahmen 280 und 2654, Testdatei 229, 1608, 1609, 2660 und 2945; vor der Nacharbeit 279, 2653, 228, 1607, 1608, 2659, 2944). Neue Nennungen des Kopfnamens: 0 in
 # allen acht Textkopien; die Mutationsdateien, das Aufbauskript, das AppAPI-Programm, seine Testdatei und der Trockenlauf
 # nennen ihn nicht. Hinter keiner der sieben Zeilen steht ein Wert.
 # Gelesen hat die sieben Zeilen der Ausführer von 43-26, kein Mensch; 43-RULES G verlangt vor dem Eintrag das Lesen durch

@@ -90,8 +90,9 @@ its own. nc33 has never been driven by any version of this file; it does not exi
 its row in the table is what the build of plan 43-27 has to meet. (2) ``aufruf`` takes a
 time limit for exactly this one request (``zeitgrenze``, 0.5 to 30.0 seconds), on the direct
 way and for a plain request only; the frame sets it at the client of the request, and a
-request that runs out of it is the result ``abgebrochen`` with its measured duration, never
-an error of the run and never sent again. (3) One background request
+request that runs out of it is a result with its measured duration, never an error of the
+run and never sent again: ``abgebrochen`` only when it ran out while the answer was read,
+after the request was written (rework after 43-26-review-1, N48). (3) One background request
 (:func:`hintergrundanfrage`): exactly one PUT of the content of one note, sent through
 ``aufruf`` from a thread of the frame, never next to the slow upload and at most one at a
 time, awaited by every way out; a lock is set and released in the main thread only. The
@@ -2868,8 +2869,12 @@ class Antwort:
     kopf: dict[str, list[str]] = dataclasses.field(repr=False)
     rumpf: bytes = dataclasses.field(repr=False)
     httpx_version: str = dataclasses.field(repr=False)
-    #: ``abgebrochen`` when a request with a time limit of its own ran out of it (plan 43-26):
-    #: then nothing came back, ``status`` is 0 and the body and the headers are empty.
+    #: ``antwort``, or what a request with a time limit of its own was when it ran out of it
+    #: (plan 43-26; 43-26-review-1, N48): ``abgebrochen`` while the answer was read, after the
+    #: request was written; ``nicht-gesendet`` before a connection stood; ``gesendet-unklar``
+    #: while the request was written, so it may have reached the server in part or whole
+    #: (:func:`wort_des_zeitablaufs`). Then nothing came back, ``status`` is 0 and the body
+    #: and the headers are empty.
     ergebnis: str = dataclasses.field(default="antwort", repr=False)
     #: The measured duration of a request with a time limit of its own, in seconds; ``None``
     #: for every other request.
@@ -3109,6 +3114,30 @@ def pruefe_zeitgrenze(
     return float(cast("float", zeitgrenze))
 
 
+def wort_des_zeitablaufs(zeitablauf: httpx.TimeoutException) -> str | None:
+    """What a request that ran out of its own time limit was, by the phase httpx names.
+
+    Only a time out while the answer was read is ``abgebrochen``: httpx with the transport of
+    httpcore reads the answer after it has written the whole request, so the server got it
+    (43-26-review-1, N48). The one other way httpcore 1.0 comes to read is a write error it
+    swallows to read an early answer; that is a connection the server broke, and its read
+    ends with an error, not with a time out. A time out while connecting or while waiting
+    for a connection of the pool is ``nicht-gesendet``: no connection stood, no byte went
+    out. A time out while the request was written is ``gesendet-unklar``: the head and some
+    or all of the body may have reached the server, so neither "sent" nor "not sent" may be
+    read from it. The type is compared exactly; any other time out (``None``) stays an error
+    of the run.
+    """
+    art = type(zeitablauf)
+    if art is httpx.ReadTimeout:
+        return "abgebrochen"
+    if art is httpx.ConnectTimeout or art is httpx.PoolTimeout:
+        return "nicht-gesendet"
+    if art is httpx.WriteTimeout:
+        return "gesendet-unklar"
+    return None
+
+
 def aufruf(
     rahmen: Rahmen,
     weg: str,
@@ -3131,9 +3160,11 @@ def aufruf(
     fixed bounds, on the direct way and for a plain request only (:func:`pruefe_zeitgrenze`):
     no slow body, no move, no lock, no share, no PROPFIND of a file id. The frame sets it at
     the client it builds for the request. httpx applies it to each phase of the request
-    (connect, write, every read); the answer of a request the frame sends this way is short.
-    A request that runs out of it is the result ``abgebrochen`` with the measured duration,
-    and it is never sent again.
+    (connect, write, every read), not to the whole request: an answer that comes in small
+    steps, each within the limit, can take a multiple of it, and only the measured duration
+    shows that (43-26-review-1, N49). A request that runs out of it is a result with the
+    measured duration, and it is never sent again; the word says in which phase it ran out
+    (:func:`wort_des_zeitablaufs`), and only ``abgebrochen`` means the request was written.
 
     ``nach`` names the target of a move: a path that begins with the WebDAV root and the
     placeholder, and one of :data:`ZIEL_FORMEN`. The frame builds the header Destination
@@ -3308,8 +3339,12 @@ def aufruf(
                 antwort = _sende_direkt(
                     methode, ziel, kopfzeilen, anmeldung, rumpf, xml, langsam, grenze
                 )
-            except httpx.TimeoutException:
-                # Ran out of its own limit: a result of the measurement, never sent again.
+            except httpx.TimeoutException as zeitablauf:
+                # Ran out of its own limit: a result of the measurement, never sent again. The
+                # word names the phase; a time out httpx does not name stays an error (N48).
+                wort = wort_des_zeitablaufs(zeitablauf)
+                if wort is None:
+                    raise
                 return Antwort(
                     status=0,
                     basis="NC_MCP_URL",
@@ -3317,7 +3352,7 @@ def aufruf(
                     kopf={},
                     rumpf=b"",
                     httpx_version=httpx.__version__,
-                    ergebnis="abgebrochen",
+                    ergebnis=wort,
                     dauer_s=time.monotonic() - beginn,
                 )
         else:

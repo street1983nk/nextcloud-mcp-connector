@@ -418,6 +418,15 @@ Z3_DRAHT = "test_z3_hintergrund_mit_zeitgrenze_auf_dem_echten_draht"
 Z3_ENV = "test_z3_hintergrund_traegt_keinen_env_wert"
 Z4_FRAGT = "test_z4_kontrolle_der_wege_fragt_zeitgrenze_und_hintergrund"
 Z4_VERSAGT = "test_z4_kontrolle_der_wege_versagt_ohne_eine_der_neuen_sperren"
+# The rework after 43-26-review-1 (N48, N52).
+Z2_WORT = "test_z2_zeitablauf_traegt_das_wort_seiner_phase"
+Z2_OHNE_PHASE = "test_z2_zeitablauf_ohne_benannte_phase_bleibt_ein_fehler"
+Z2_PORT = "test_z2_port_ohne_hoerer_ist_nie_abgebrochen"
+Z2_NIE = "test_z2_server_der_nie_antwortet_gibt_abgebrochen_und_sah_die_anfrage_einmal"
+Z2_HINTEN_WORT = "test_z2_hintergrund_traegt_das_wort_des_zeitablaufs_in_seine_endzeile"
+Z3_NAME = "test_z3_sperre_nur_im_hauptfaden_gleich_wie_der_faden_heisst"
+Z3_KOPIE = "test_z3_hintergrund_sendet_den_rumpf_wie_er_beim_start_war"
+Z3_BEGRENZT = "test_z3_aufraeumen_wartet_begrenzt_und_der_faden_haelt_den_prozess_nicht"
 U_NC33 = s('''
     "nc33": Instanz(
         "nc33",
@@ -436,7 +445,13 @@ U_GRENZEN = s('''
     ):
         raise Abbruch("aufruf-zeitgrenze-ausserhalb-der-grenzen")
 ''')
-U_TIMEOUT = "            except httpx.TimeoutException:\n"
+U_TIMEOUT = "            except httpx.TimeoutException as zeitablauf:\n"
+U_WORT = s('''
+                wort = wort_des_zeitablaufs(zeitablauf)
+                if wort is None:
+                    raise
+''')
+U_LESEN = "    if art is httpx.ReadTimeout:\n"
 U_ART = s('''
     if grenze is not None and (freigabe or sperrziel is not None or xml is not None):
         raise Abbruch("aufruf-zeitgrenze-nur-fuer-eine-gewoehnliche-anfrage")
@@ -6371,7 +6386,71 @@ if not str(job.get("pfad", "")).startswith("/"):
         "u2-jeder-fehler-wird-abgebrochen",
         "43-26/zeitgrenze",
         [Z2_FEHLER],
-        [(U_TIMEOUT, "            except httpx.HTTPError:\n")],
+        [
+            (U_TIMEOUT, "            except httpx.HTTPError as zeitablauf:\n"),
+            (U_WORT, '                wort = "abgebrochen"\n'),
+        ],
+    ),
+    # The rework after 43-26-review-1, N48: the word of a time out.
+    M(
+        "u2-jeder-zeitablauf-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_OHNE_PHASE, Z2_PORT, Z2_HINTEN_WORT],
+        [(U_WORT, '                wort = "abgebrochen"\n')],
+        rot=["[verbinden]", "[pool]", "[schreiben]", "[basis]", "[unterklasse]", Z2_PORT],
+    ),
+    M(
+        "u2-verbinden-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_PORT, Z2_HINTEN_WORT],
+        [(U_LESEN, "    if art is httpx.ReadTimeout or art is httpx.ConnectTimeout:\n")],
+        rot=["[verbinden]", Z2_PORT],
+    ),
+    M(
+        "u2-pool-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_HINTEN_WORT],
+        [(U_LESEN, "    if art is httpx.ReadTimeout or art is httpx.PoolTimeout:\n")],
+        rot=["[pool]"],
+    ),
+    M(
+        "u2-schreiben-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_HINTEN_WORT],
+        [(U_LESEN, "    if art is httpx.ReadTimeout or art is httpx.WriteTimeout:\n")],
+        rot=["[schreiben]"],
+    ),
+    M(
+        "u2-schreiben-nicht-gesendet",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_HINTEN_WORT],
+        [
+            (
+                "    if art is httpx.ConnectTimeout or art is httpx.PoolTimeout:\n",
+                "    if art in (httpx.ConnectTimeout, httpx.PoolTimeout, httpx.WriteTimeout):\n",
+            )
+        ],
+        rot=["[schreiben]"],
+    ),
+    M(
+        "u2-lesen-nicht-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_WORT, Z2_NIE, Z2_AB, Z3_DRAHT, Z2_HINTEN_WORT],
+        [('        return "abgebrochen"\n', '        return "nicht-gesendet"\n')],
+        rot=["[lesen]", Z2_NIE, Z2_AB, Z3_DRAHT],
+    ),
+    M(
+        "u2-abgeleitete-klasse-zaehlt",
+        "43-26-review-1/N48",
+        [Z2_OHNE_PHASE],
+        [(U_LESEN, "    if isinstance(zeitablauf, httpx.ReadTimeout):\n")],
+        rot=["[unterklasse]"],
+    ),
+    M(
+        "u2-unbenannter-zeitablauf-abgebrochen",
+        "43-26-review-1/N48",
+        [Z2_OHNE_PHASE],
+        [('    return None\n\n\ndef aufruf(', '    return "abgebrochen"\n\n\ndef aufruf(')],
     ),
     M(
         "u2-produktionsweg-erlaubt",
@@ -6578,7 +6657,69 @@ if not str(job.get("pfad", "")).startswith("/"):
             )
         ],
     ),
-    M("u3-hauptfaden-egal", "43-26/hintergrund", [Z3_HAUPT], [(U_HAUPT, "    if False:\n")]),
+    M(
+        "u3-hauptfaden-egal",
+        "43-26/hintergrund",
+        [Z3_HAUPT, Z3_NAME],
+        [(U_HAUPT, "    if False:\n")],
+    ),
+    # The rework after 43-26-review-1, N52: four weakenings no control saw before.
+    M(
+        "u3-hauptfaden-am-namen-des-hintergrunds",
+        "43-26-review-1/N52",
+        [Z3_NAME],
+        [
+            (
+                U_HAUPT,
+                "    if sperrziel is not None and "
+                'threading.current_thread().name.startswith("p43-hintergrund"):\n',
+            )
+        ],
+        rot=["[ohne-namen]", "[name-des-hauptfadens]", "[name-des-uploads]"],
+    ),
+    M(
+        "u3-hauptfaden-am-namen-mainthread",
+        "43-26-review-1/N52",
+        [Z3_NAME],
+        [
+            (
+                U_HAUPT,
+                "    if sperrziel is not None and "
+                'threading.current_thread().name != "MainThread":\n',
+            )
+        ],
+        rot=["[name-des-hauptfadens]"],
+    ),
+    M(
+        "u3-rumpf-nicht-kopiert",
+        "43-26-review-1/N52",
+        [Z3_KOPIE],
+        [("    inhalt = dict(rumpf)\n", "    inhalt = rumpf\n")],
+    ),
+    M(
+        "u3-faden-kein-daemon",
+        "43-26-review-1/N52",
+        [Z3_BEGRENZT],
+        [
+            (
+                'name="p43-hintergrund", daemon=True)\n',
+                'name="p43-hintergrund", daemon=False)\n',
+            )
+        ],
+    ),
+    M(
+        "u3-aufraeumen-wartet-unbegrenzt",
+        "43-26-review-1/N52",
+        [Z3_BEGRENZT],
+        [
+            (
+                "                hinten.warte(_HINTERGRUND_WARTEN_HOECHSTENS)\n",
+                "                while hinten.faden.is_alive():\n"
+                "                    hinten.faden.join(1)\n"
+                "                hinten.warte(_HINTERGRUND_WARTEN_HOECHSTENS)\n",
+            )
+        ],
+    ),
     M(
         "u3-sendet-im-hauptfaden",
         "43-26/hintergrund",

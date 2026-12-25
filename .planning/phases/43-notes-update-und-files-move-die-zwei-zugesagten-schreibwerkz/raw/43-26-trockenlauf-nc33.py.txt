@@ -177,9 +177,30 @@ def lauf(
             "werte": werte,
             "compose": compose,
             "datei": datei,
+            "nebendateien": nebendateien_mit_wert(ordner, (zustand, bin_ordner, verbindung), werte),
         }
     finally:
         shutil.rmtree(ordner, ignore_errors=True)
+
+
+def nebendateien_mit_wert(ordner: Path, ausser: tuple[Path, ...], werte: list[str]) -> list[str]:
+    """Every file of the run that carries a value it saw, named relative to the run.
+
+    All files under the directory of the run are read (43-26-review-1, N51): the files the
+    script writes next to itself, anything under the repository directory, and whatever else
+    a changed script might write there. Left out are only the records of the stand-in and the
+    stand-in itself, and the connection file, which has to carry the two app passwords.
+    """
+    gefunden: list[str] = []
+    for pfad in sorted(ordner.rglob("*")):
+        if not pfad.is_file() or pfad == ausser[-1]:
+            continue
+        if any(pfad.is_relative_to(teil) for teil in ausser[:-1]):
+            continue
+        text = pfad.read_bytes().decode("utf-8", errors="replace")
+        if any(w in text for w in werte):
+            gefunden.append(pfad.relative_to(ordner).as_posix())
+    return gefunden
 
 
 def liste(wert: object) -> list[Any]:
@@ -231,6 +252,7 @@ def main() -> int:
     in_aus = len([w for w in werte if w in aus])
     in_argv = len([w for w in werte if any(w in teil for a in aufrufe for teil in a)])
     compose_env = "hp=64 admin=48" in str(r["compose"])
+    neben = liste(r["nebendateien"])
     erwartet_namen = [
         "NC_MCP_URL",
         "NC_MCP_TEST_USER",
@@ -267,6 +289,7 @@ def main() -> int:
         and werte_in_datei == 2
         and in_aus == 0
         and in_argv == 0
+        and not neben
         and compose_env
         and keep
         and mit_name
@@ -279,6 +302,7 @@ def main() -> int:
         f"up_genau_einmal={'ja' if up_gleich else 'nein'} pull={len(pull)} "
         f"env_namen={len(namen)} lf={'ja' if lf else 'nein'} werte_gesehen={len(werte)} "
         f"werte_in_ausgabe={in_aus} werte_in_argumenten={in_argv} "
+        f"werte_in_nebendateien={len(neben)} "
         f"compose_umgebung={'schluessel-64-admin-48' if compose_env else 'falsch'} "
         f"files_lock={'keep-disabled' if keep else 'falsch'} "
         f"app_passwort_name={'ja' if mit_name else 'nein'} "
@@ -289,6 +313,23 @@ def main() -> int:
     # writing docker calls allowed).
     proben: list[tuple[str, list[str], dict[str, str], int, str, int]] = [
         ("container-vorhanden", [], {"ATTRAPPE_CONTAINER": "nc33-mcp-nc"}, 1, "vorpruefung", 0),
+        # Every name with the prefix, not only the one of Nextcloud (43-26-review-1, N51).
+        (
+            "container-harp-vorhanden",
+            [],
+            {"ATTRAPPE_CONTAINER": "nc33-mcp-harp"},
+            1,
+            "vorpruefung",
+            0,
+        ),
+        (
+            "container-caddy-vorhanden",
+            [],
+            {"ATTRAPPE_CONTAINER": "nc33-mcp-caddy"},
+            1,
+            "vorpruefung",
+            0,
+        ),
         ("verbindungsdatei-vorhanden", [], {"VORHER_VERBINDUNGSDATEI": "1"}, 1, "vorpruefung", 0),
         ("image-vorhanden", [], {"ATTRAPPE_IMAGE_DA": "1"}, 0, "env-datei", -1),
         # Writing before the failed up: the one pull of the missing image, nothing after it.
@@ -315,7 +356,8 @@ def main() -> int:
         geschrieben = schreibend(aufrufe)
         teile = [t for a in aufrufe for t in a]
         verboten = [t for t in ("down", "rm", "prune", "stop", "start") if t in teile]
-        ok = r["exit"] == erwartet and zuletzt == schritt and not verboten
+        neben = liste(r["nebendateien"])
+        ok = r["exit"] == erwartet and zuletzt == schritt and not verboten and not neben
         if schreib >= 0:
             ok = ok and len(geschrieben) == schreib
         if name == "image-vorhanden":
@@ -326,12 +368,16 @@ def main() -> int:
             occ_teile = [a[6:] for a in geschrieben]
             ok = ok and occ_teile == [["app:enable", "files_lock"], ["app:list", "--output=json"]]
             ok = ok and "NC33 files_lock=33.0.7 aktiv=ja" in aus
-        if name in ("container-vorhanden", "verbindungsdatei-vorhanden", "up-gescheitert"):
+        if name.startswith("container-") or name in (
+            "verbindungsdatei-vorhanden",
+            "up-gescheitert",
+        ):
             ok = ok and r["datei"] in (None, b"")
         gut = gut and ok
         zeilen.append(
             f"TROCKENLAUF nc33.sh gegenprobe={name} exit={r['exit']} erwartet={erwartet} "
             f"schritt={zuletzt} aufrufe_ausser_ps_und_inspect={len(geschrieben)} "
+            f"werte_in_nebendateien={len(neben)} "
             f"ergebnis={'wie-erwartet' if ok else 'ABWEICHUNG'}"
         )
     # Positive control of the value check: a copy of the script that hands one account
@@ -352,6 +398,23 @@ def main() -> int:
     zeilen.append(
         f"TROCKENLAUF nc33.sh kontrolle=wert-im-argument werte_in_argumenten={gefunden} "
         f"ergebnis={'erkannt' if gefunden else 'BLIND'}"
+    )
+    # Positive control of the check of the side files (43-26-review-1, N51): a copy of the
+    # script that writes one account password into a file next to itself has to be seen.
+    r = lauf(
+        skript,
+        [],
+        {},
+        (
+            "  ANGELEGT=2\n",
+            '  printf \'%s\\n\' "$PW_A" >"${HIER}/nc33-probe.txt"\n  ANGELEGT=2\n',
+        ),
+    )
+    neben = liste(r["nebendateien"])
+    gut = gut and neben == ["skript/nc33-probe.txt"]
+    zeilen.append(
+        f"TROCKENLAUF nc33.sh kontrolle=wert-in-nebendatei werte_in_nebendateien={len(neben)} "
+        f"ergebnis={'erkannt' if neben == ['skript/nc33-probe.txt'] else 'BLIND'}"
     )
     raus.write_bytes(("\n".join(zeilen) + "\n").encode("utf-8"))
     print("\n".join(zeilen))

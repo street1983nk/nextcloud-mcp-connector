@@ -55,6 +55,7 @@ import json
 import logging
 import os
 import re
+import socket
 import socketserver
 import subprocess
 import sys
@@ -9154,11 +9155,16 @@ NOTIZ_PUT = f"{NOTES}/notes/41"
 
 
 class HaltenderServer:
-    """A TCP server on 127.0.0.1 that reads each request raw and answers after a delay."""
+    """A TCP server on 127.0.0.1 that reads each request raw and answers after a delay.
 
-    def __init__(self, verzoegerung_s: float, status: int = 200) -> None:
+    ``verzoegerung_s`` ``None``: it reads the request in full and never answers; the
+    connection stays open until the server is closed (43-26-review-1, N48).
+    """
+
+    def __init__(self, verzoegerung_s: float | None, status: int = 200) -> None:
         self.verzoegerung_s = verzoegerung_s
         self.status = status
+        self.halt = threading.Event()
         self.angekommen: list[dict[str, Any]] = []
         self.verbindungen = 0
         self.beantwortet = 0
@@ -9194,6 +9200,9 @@ class HaltenderServer:
                         "zeit": time.monotonic(),
                     }
                 )
+                if dieser.verzoegerung_s is None:
+                    dieser.halt.wait(60)
+                    return
                 time.sleep(dieser.verzoegerung_s)
                 rumpf = b'{"id": 41}'
                 antwort = (
@@ -9217,12 +9226,27 @@ class HaltenderServer:
         return f"http://127.0.0.1:{self.port}"
 
     def schliesse(self) -> None:
+        self.halt.set()
         self.server.shutdown()
         self.server.server_close()
         self.faden.join(5)
 
 
-def draht_nc33(welt: Welt, monkeypatch: pytest.MonkeyPatch, server: HaltenderServer) -> Any:
+class OhneHoerer:
+    """A port on 127.0.0.1 that had a listener a moment ago and has none now."""
+
+    def __init__(self) -> None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.port: int = probe.getsockname()[1]
+
+    def basis(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+
+def draht_nc33(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, server: HaltenderServer | OhneHoerer
+) -> Any:
     """The instance nc33 on the port of the holding server, reached by the real transport."""
     eigene = dataclasses.replace(m.INSTANZEN["nc33"], port=server.port)
     monkeypatch.setattr(m, "INSTANZEN", {**m.INSTANZEN, "nc33": eigene})
@@ -9528,6 +9552,135 @@ def test_z2_anderer_fehler_bleibt_ein_fehler(welt: Welt) -> None:
     assert len(welt.draht.anfragen) == 1
 
 
+# The word of a time out (43-26-review-1, N48): only a time out while the answer is read is
+# "abgebrochen", because only then was the request written. The two controls on the real wire
+# send through the real transport to a port without a listener and to a server that takes the
+# request in full and never answers.
+
+ZEITABLAUF_WORTE = [
+    pytest.param(httpx.ReadTimeout, "abgebrochen", id="lesen"),
+    pytest.param(httpx.ConnectTimeout, "nicht-gesendet", id="verbinden"),
+    pytest.param(httpx.PoolTimeout, "nicht-gesendet", id="pool"),
+    pytest.param(httpx.WriteTimeout, "gesendet-unklar", id="schreiben"),
+]
+
+
+@pytest.mark.parametrize(("art", "wort"), ZEITABLAUF_WORTE)
+def test_z2_zeitablauf_traegt_das_wort_seiner_phase(welt: Welt, art: Any, wort: str) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+
+    def laeuft_ab(request: httpx.Request) -> httpx.Response:
+        raise art("zeit", request=request)
+
+    welt.draht.antworter = laeuft_ab
+    antwort = m.aufruf(
+        rahmen, "direkt", "basic", "PUT", NOTIZ_PUT, rumpf={"content": "p43-x"}, zeitgrenze=1.0
+    )
+    assert (antwort.status, antwort.ergebnis) == (0, wort)
+    assert antwort.dauer_s is not None
+    assert (antwort.rumpf, antwort.kopf, antwort.namen) == (b"", {}, [])
+    # Reached the transport once and was not sent again, whatever the phase.
+    assert len(welt.draht.anfragen) == 1
+
+
+@pytest.mark.parametrize("art", ["basis", "unterklasse"])
+def test_z2_zeitablauf_ohne_benannte_phase_bleibt_ein_fehler(welt: Welt, art: str) -> None:
+    # The type is compared exactly: neither the base class nor a class derived from the read
+    # time out is a word of the measurement. The positive control is the case "lesen" above.
+    class Abgeleitet(httpx.ReadTimeout):
+        pass
+
+    fehler = httpx.TimeoutException if art == "basis" else Abgeleitet
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+
+    def laeuft_ab(request: httpx.Request) -> httpx.Response:
+        raise fehler("zeit", request=request)
+
+    welt.draht.antworter = laeuft_ab
+    with pytest.raises(fehler):
+        m.aufruf(
+            rahmen, "direkt", "basic", "PUT", NOTIZ_PUT, rumpf={"content": "p43-x"}, zeitgrenze=1.0
+        )
+    assert len(welt.draht.anfragen) == 1
+
+
+def test_z2_port_ohne_hoerer_ist_nie_abgebrochen(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ohne = OhneHoerer()
+    # Positive control of the setup: nothing listens on the port.
+    with socket.socket() as probe:
+        probe.settimeout(5.0)
+        with pytest.raises((ConnectionRefusedError, TimeoutError)):
+            probe.connect(("127.0.0.1", ohne.port))
+    rahmen = draht_nc33(welt, monkeypatch, ohne)
+    beginn = time.monotonic()
+    try:
+        antwort = m.aufruf(
+            rahmen, "direkt", "basic", "PUT", NOTIZ_PUT, rumpf={"content": "p43-x"}, zeitgrenze=0.5
+        )
+    except httpx.ConnectError:
+        # A host that refuses at once: an error of the run, never a result.
+        ergebnis = "ConnectError"
+    else:
+        # A host that tries again (Windows on loopback): the limit ends the connect.
+        ergebnis = antwort.ergebnis
+        assert antwort.status == 0
+        assert antwort.dauer_s is not None
+        assert antwort.dauer_s <= 1.5
+    assert ergebnis in ("nicht-gesendet", "ConnectError")
+    assert time.monotonic() - beginn <= 5.0
+
+
+def test_z2_server_der_nie_antwortet_gibt_abgebrochen_und_sah_die_anfrage_einmal(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = HaltenderServer(None)
+    try:
+        rahmen = draht_nc33(welt, monkeypatch, server)
+        antwort = m.aufruf(
+            rahmen, "direkt", "basic", "PUT", NOTIZ_PUT, rumpf={"content": "p43-x"}, zeitgrenze=0.5
+        )
+        assert (antwort.status, antwort.ergebnis) == (0, "abgebrochen")
+        assert antwort.dauer_s is not None
+        assert 0.5 <= antwort.dauer_s <= 1.5
+        # On the wire: the whole request, once, with its Host and its body.
+        assert len(server.angekommen) == 1
+        ankunft = server.angekommen[0]
+        assert (ankunft["methode"], ankunft["pfad"]) == ("PUT", NOTIZ_PUT)
+        assert ankunft["host"] == [f"127.0.0.1:{server.port}"]
+        assert json.loads(ankunft["inhalt"]) == {"content": "p43-x"}
+        time.sleep(1.0)
+        assert len(server.angekommen) == 1
+        assert (server.verbindungen, server.beantwortet) == (1, 0)
+    finally:
+        server.schliesse()
+
+
+@pytest.mark.parametrize(("art", "wort"), ZEITABLAUF_WORTE)
+def test_z2_hintergrund_traegt_das_wort_des_zeitablaufs_in_seine_endzeile(
+    welt: Welt, art: Any, wort: str
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+
+    def laeuft_ab(request: httpx.Request) -> httpx.Response:
+        raise art("zeit", request=request)
+
+    welt.draht.antworter = laeuft_ab
+    hinten = m.hintergrundanfrage(
+        rahmen, "basic", "PUT", NOTIZ_PUT, {"content": "p43-x"}, zeitgrenze=1.0
+    )
+    antwort = hinten.warte(5.0)
+    assert antwort is not None
+    assert antwort.ergebnis == wort
+    rahmen.protokoll.abschliessen()
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert f"HINTERGRUND ende status=keiner ergebnis={wort} grund=keiner " in roh
+
+
 # The one background request.
 
 HINTERGRUND_WORT = "hintergrundanfrage-nur-notes-put"
@@ -9776,6 +9929,102 @@ def test_z3_hintergrund_traegt_keinen_env_wert(welt: Welt) -> None:
         assert hinten.warte(5.0) is None
         assert hinten.grund.startswith("anfrage-rumpf-traegt-")
     assert welt.draht.anfragen == []
+
+
+# Four weakenings of the background request no control above saw (43-26-review-1, N52).
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(None, id="ohne-namen"),
+        pytest.param("p43-hintergrund", id="name-des-hintergrunds"),
+        pytest.param("MainThread", id="name-des-hauptfadens"),
+        pytest.param("p43-upload", id="name-des-uploads"),
+    ],
+)
+def test_z3_sperre_nur_im_hauptfaden_gleich_wie_der_faden_heisst(
+    welt: Welt, name: str | None
+) -> None:
+    # The rule asks for the main thread itself, not for a name: a thread without a name of
+    # its own, one named like the background request and one named like the main thread are
+    # all refused. The positive control is the main thread in test_z3_sperre_nur_im_hauptfaden.
+    rahmen = rahmen_mit_sperre(welt)
+    antworter = dienst(welt)
+    nummer = m.datei_id(rahmen, "basic", P43_DATEI)
+    gesehen: list[str] = []
+
+    def aus_fremdem_faden() -> None:
+        for probe in (
+            lambda: m.sperre(rahmen, "basic", P43_DATEI),
+            lambda: m.aufruf(rahmen, "direkt", "basic", "PUT", f"{SPERR}{nummer}"),
+        ):
+            try:
+                probe()
+                gesehen.append("durch")
+            except m.Abbruch as halt:
+                gesehen.append(str(halt))
+
+    faden = threading.Thread(target=aus_fremdem_faden, name=name)
+    assert faden is not threading.main_thread()
+    faden.start()
+    faden.join(10)
+    assert gesehen == ["sperre-nur-im-hauptfaden"] * 2
+    assert [a for a in antworter.anfragen if a[1].startswith(SPERR)] == []
+    assert antworter.gesperrt == set()
+    assert zustand(welt, "sperren") is None
+
+
+def test_z3_hintergrund_sendet_den_rumpf_wie_er_beim_start_war(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The caller changes its dictionary after the start, before the thread builds the request:
+    # what goes out is the content of the start and nothing else (D-43-03).
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.draht.antworter = LangsameNotiz(None, 0.0)
+    darf = threading.Event()
+    echt = m.aufruf
+
+    def wartet(*argumente: Any, **benannt: Any) -> Any:
+        if not darf.wait(5.0):
+            raise RuntimeError("nicht-freigegeben")
+        return echt(*argumente, **benannt)
+
+    monkeypatch.setattr(m, "aufruf", wartet)
+    rumpf = {"content": "p43-x"}
+    hinten = m.hintergrundanfrage(rahmen, "basic", "PUT", NOTIZ_PUT, rumpf)
+    rumpf["content"] = "p43-anders"
+    rumpf["title"] = "p43-titel"
+    darf.set()
+    antwort = hinten.warte(5.0)
+    assert antwort is not None
+    assert antwort.status == 200
+    assert [json.loads(a.content) for a in welt.draht.anfragen] == [{"content": "p43-x"}]
+
+
+def test_z3_aufraeumen_wartet_begrenzt_und_der_faden_haelt_den_prozess_nicht(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    schreibe_env(welt.basis)
+    rahmen = welt.rahmen()
+    welt.draht.antworter = LangsameNotiz(None, 2.5)
+    monkeypatch.setattr(m, "_HINTERGRUND_WARTEN_HOECHSTENS", 0.5)
+    hinten = m.hintergrundanfrage(rahmen, "basic", "PUT", NOTIZ_PUT, {"content": "p43-x"})
+    # A daemon: the end of the interpreter does not wait for it.
+    assert hinten.faden.daemon
+    beginn = time.monotonic()
+    assert m.raeume_auf() is False
+    assert time.monotonic() - beginn < 1.5
+    assert hinten.faden.is_alive()
+    # Positive control: once the request has ended, the same bounded wait is enough.
+    hinten.faden.join(10)
+    assert hinten.warte(0.5) is not None
+    assert m.raeume_auf()
+    rahmen.protokoll.abschliessen()
+    roh = welt.roh.read_bytes().decode("utf-8")
+    assert "HINTERGRUND ende laeuft_noch=ja" in roh
+    assert "HINTERGRUND ende status=200 ergebnis=antwort grund=keiner " in roh
 
 
 # The control of the run asks the three new guards too.

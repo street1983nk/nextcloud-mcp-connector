@@ -2,7 +2,7 @@
 phase: 43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz
 plan: 26
 subsystem: Messinstanz Nextcloud 33 (Vorprüfung, D-43-12, Rahmenfassung 43-26, Aufbauwerkzeuge)
-tags: [meas-01, d-43-11, d-43-12, nc33, messrahmen-89f18ffa, zeitgrenze, hintergrundanfrage, files_lock, appapi]
+tags: [meas-01, d-43-11, d-43-12, nc33, messrahmen-89f18ffa, messrahmen-8e4ea63d, zeitgrenze, hintergrundanfrage, files_lock, appapi]
 status: complete
 requires:
   - phase: 43-07
@@ -12,15 +12,15 @@ requires:
 provides:
   - lesende Vorprüfung für nc33 (Namen, Volumes, Netz, Subnetz 172.31.43.0/24, Port 8084 frei; Image 33.0.12-apache; Quellen zu occ, AppAPI v33.0.12 und files_lock)
   - Vorlage D-43-12 mit Owner-Entscheid (aufbau-wie-vorgeschlagen, messumfang wie-vorgeschlagen, rahmen-umfang ja)
-  - Rahmenfassung 43-26 (sha256_lf 89f18ffa...) mit nc33, Zeitgrenze für eine Anfrage und einer Hintergrundanfrage, 972 Kontrollen, 556 Mutationen
+  - Rahmenfassung 43-26 (sha256_lf 89f18ffa...) mit nc33, Zeitgrenze für eine Anfrage und einer Hintergrundanfrage, 972 Kontrollen, 556 Mutationen; nach review-1 ersetzt durch die Nacharbeit 8e4ea63d... mit 990 Kontrollen und 569 Mutationen (siehe Abschnitt Nacharbeit)
   - compose.nc33.yml und die .gitignore-Zeile der fünften Env-Datei
-  - Aufbauskript nc33.sh (869aa110...) mit Trockenlauf und zehn Gegenproben, AppAPI-Programm appapi33.py (3d40d6cc...) mit 23 Kontrollen und 25 Mutationen
+  - Aufbauskript nc33.sh (869aa110...) mit Trockenlauf und zehn Gegenproben (nach review-1 zwölf und eine zweite Positivkontrolle), AppAPI-Programm appapi33.py (3d40d6cc...) mit 23 Kontrollen und 25 Mutationen
   - Scan-Vorschlag ohne neue Nennung des AppAPI-Kopfes
 affects: [43-27 (unabhängige Prüfung, Laufreigabe, Aufbau, erster AppAPI-Lauf), 43-28 (Messung auf 33 und Gegenprobe auf 35), Hauptsitzung (STATE, ROADMAP, REQUIREMENTS, Scan-Ausnahmen)]
 tech-stack:
   added: []
   patterns:
-    - "Zeitgrenze einer Anfrage am Client des Rahmens, Zeitablauf als Ergebnis abgebrochen, nie wiederholt"
+    - "Zeitgrenze einer Anfrage am Client des Rahmens, Zeitablauf als Ergebnis nach seiner Phase (abgebrochen nur beim Lesen der Antwort, sonst nicht-gesendet oder gesendet-unklar), nie wiederholt"
     - "Drahtkontrolle gegen eigenen TCP-Server, der die Anfrage roh liest und seine Antwort absichtlich zurückhält"
     - "Trockenlauf eines Shell-Skripts mit Docker-Attrappe im PATH, die Argumente und Werte festhält, samt Positivkontrolle der Wertprüfung"
 key-files:
@@ -74,6 +74,16 @@ Rahmenfassung 89f18ffa kennt nc33, bricht eine Anfrage an einer festen Zeitgrenz
 4. Arbeitsort: eigener Worktree statt `main` (Anweisung der Hauptsitzung, D-43-05 abweichend), vermerkt in `GATE-EINGANG 43-26`.
 5. Die Ergebnisdateien der Mutationsläufe liegen nur im Scratch (sha256 in `raw/43-ablauf.txt`), nicht im Repo.
 6. Die Mutationsdatei trägt dieselben Ruff-Befunde wie ihre Vorlage aus 43-07 (E501, ISC004), nicht im Gate, weil außerhalb des Repo-Baums.
+
+## Nacharbeit nach review-1
+
+Die unabhängige Prüfung `raw/43-26-review-1.txt` urteilte für 89f18ffa `freigabe=nein nacharbeit=N48`; für 89f18ffa gibt es keine Laufreigabe. Die Nacharbeit ersetzt sie durch die Fassung **8e4ea63d** (sha256_lf `8e4ea63d5384f9ee6ed8a8447101e689b612195147e106705fa831ba1766eb16`, Testdatei `8aab4f05717a376681f459af005ce0cfe5e64d8b3d5c026baa4c5c12882a23cb`, Mutationen `2e42f0a36bb6e7f41ca7b123ca78d17236b79589814566a26a3aaf08dc2cf094`), die eine eigene unabhängige Prüfung `raw/43-26-review-2.txt` braucht.
+
+- **N48 behoben:** `abgebrochen` nur noch für `httpx.ReadTimeout`; `ConnectTimeout` und `PoolTimeout` sind `nicht-gesendet`, `WriteTimeout` ist `gesendet-unklar`, jeder andere Zeitablauf bleibt ein Fehler. Kontrollen auf dem echten Draht (Port ohne Hörer, Server, der nie antwortet) und über die Attrappe; die Mutation der Prüfstelle (jeder Zeitablauf ist abgebrochen) ist jetzt rot.
+- **N49:** nicht behoben, die Zeitgrenze bleibt je Phase; Docstring nachgezogen, Auflage B3 für 43-28.
+- **N50:** Befund, kein Eingriff; die Aussagen "kept nowhere" und "never stored" in `nc33.sh` und `compose.nc33.yml` sind im Ablauf berichtigt, die Dateien bleiben byte-gleich; Auflage A3.
+- **N51 behoben** im Trockenlauf (Nebendateien gegen alle Werte, zwei Gegenproben mehr, zweite Positivkontrolle); **N52 behoben** mit vier neuen Kontrollen und eigenen Mutationen.
+- Stand: 990 Kontrollen grün (Exit 0), 569 Mutationen ohne Abweichung (vorher 556), jede Kontrolle mindestens einmal rot; `nc33.sh`, `appapi33.py` und `compose.nc33.yml` byte-gleich (869aa110, 3d40d6cc, 9bd43637). Einzelheiten in `raw/43-ablauf.txt`, Zeilen ab `NACHARBEIT 43-26`.
 
 ## Threat Flags
 
