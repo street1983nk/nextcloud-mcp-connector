@@ -44,9 +44,10 @@ _EIGNER = 1  # the frame lets only the first account create a share (pruefe_frei
 _LESER = 2
 _KONTINGENT_WERT = "1B"
 _NOTIZ_GROSS = 4096
-_FASSUNG = "4"
+_FASSUNG = "5"
 _PROBE_S = 5.0
-_UPLOAD_S = 28.0
+#: Lock durations of the series on nc32 (owner line nachmessung-nc32-sperrdauer-reihe).
+_SPERREN_S = (8.0, 15.0, 25.0)
 # LangsamerRumpf sends 20 pieces with 19 pauses: a duration counts from 19/20 of the set one
 # (owner line FREIGABE dauerbedingung-19-zwanzigstel, finding 43-25-02).
 _ANTEIL = 19 / 20
@@ -520,14 +521,22 @@ def sperre_files_lock(rahmen: m.Rahmen, auth: str, rw: str, z: str) -> dict[str,
     return ergebnis
 
 
+def datei_hash_laenge(rahmen: m.Rahmen, auth: str, pfad: str, konto: int) -> tuple[int, str, int]:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", dav(pfad), konto=konto)
+    if antwort.status != 200:
+        return antwort.status, "keiner", -1
+    return antwort.status, _kurzhash(antwort.rumpf), len(antwort.rumpf)
+
+
 def _transaktional_runde(
-    rahmen: m.Rahmen, auth: str, rw: str, z: str, runde: int
+    rahmen: m.Rahmen, auth: str, rw: str, z: str, sperre_s: float, runde: int
 ) -> dict[str, str]:
-    """One round on nc32: control upload, then the lock with the reader's PUT and the owner's
-    checksum of the note while the upload still runs (owner line nachmessung-nc32-sperre-28s)."""
+    """One round on nc32 (owner line nachmessung-nc32-sperrdauer-reihe): control upload, then
+    the lock of ``sperre_s`` seconds with the reader's PUT, classified by whether the PUT came
+    back while the upload still ran, and the owner's checksum in every round."""
     protokoll = rahmen.protokoll
     nc = _nc(rahmen)
-    marke = f"{auth}-{runde}-{z}"
+    marke = f"{auth}-{int(sperre_s)}-{runde}-{z}"
     sp_name = f"{m.PRAEFIX}sp-{marke}"
     nb_name = f"{m.PRAEFIX}nb-{marke}"
     sp_pfad = f"/{rw}/{sp_name}.md"
@@ -539,6 +548,7 @@ def _transaktional_runde(
             raise m.Abbruch(f"sperre-datei-anlegen-status-{code}")
     sp_id, _ = notiz_in_liste(rahmen, auth, _LESER, sp_name)
     nb_id, _ = notiz_in_liste(rahmen, auth, _LESER, nb_name)
+    kopf = f"nc={nc} auth={auth} sperre_s={int(sperre_s)} runde={runde}"
     # Positive control (review-4, section 7, point 5): one slow upload alone first.
     probe = m.transaktionale_sperre(
         rahmen, auth, probe_pfad, konto=_EIGNER, groesse=65536, dauer_s=_PROBE_S
@@ -552,20 +562,25 @@ def _transaktional_runde(
         and not probe.faden.is_alive()
     )
     protokoll.zeile(
-        f"UPLOAD-KONTROLLE nc={nc} auth={auth} runde={runde} status={status_probe} "
-        f"grund={probe.grund or 'keiner'} dauer_s={probe_dauer:.2f} eingestellt_s={_PROBE_S:.2f} "
+        f"UPLOAD-KONTROLLE {kopf} status={status_probe} grund={probe.grund or 'keiner'} "
+        f"dauer_s={probe_dauer:.2f} eingestellt_s={_PROBE_S:.2f} "
         f"mindestens_s={_PROBE_S * _ANTEIL:.2f} ergebnis={'erfuellt' if probe_gut else 'abweichend'} "
         "(langsamer Upload allein auf eine eigene Datei derselben Freigabe, ohne konkurrierende "
         "Anfrage: 2xx, kein Grund, mindestens 19/20 der eingestellten Dauer)"
     )
     if not probe_gut:
-        raise m.Abbruch(f"upload-kontrolle-abweichend auth={auth} runde={runde}")
-    _, hash_vorher = datei_hash(rahmen, auth, sp_pfad, _EIGNER)
+        raise m.Abbruch(f"upload-kontrolle-abweichend auth={auth} sperre_s={int(sperre_s)}")
+    _, hash_vorher, laenge_vorher = datei_hash_laenge(rahmen, auth, sp_pfad, _EIGNER)
+    gesendet = neuer_inhalt(rahmen, f"sp2-{marke}")
+    hash_gesendet = _kurzhash(gesendet.encode("utf-8"))
     upload = m.transaktionale_sperre(
-        rahmen, auth, sp_pfad, konto=_EIGNER, groesse=65536, dauer_s=_UPLOAD_S
+        rahmen, auth, sp_pfad, konto=_EIGNER, groesse=65536, dauer_s=sperre_s
     )
-    seit_start = 0.0
-    lief_vorher = lief_nachher = lief_nach_hash = False
+    seit_start = dauer = 0.0
+    status_sp = lesen_sp = 0
+    etag = ""
+    lief_vorher = lief_nachher = False
+    hash_waehrend, laenge_waehrend, lesen_waehrend = "nicht-gelesen", -1, 0
     try:
         time.sleep(2.0)
         seit_start = time.monotonic() - upload.beginn if upload.beginn else 0.0
@@ -582,97 +597,114 @@ def _transaktional_runde(
             f"{m.NOTES_API}/notes/{sp_id}",
             konto=_LESER,
             kopf={"If-Match": etag},
-            rumpf={"content": neuer_inhalt(rahmen, f"sp2-{marke}")},
+            rumpf={"content": gesendet},
         )
         dauer = time.monotonic() - beginn
         status_sp = antwort.status
         lief_nachher = upload.faden.is_alive() and upload.status is None and not upload.grund
-        lesen_eig, hash_waehrend = datei_hash(rahmen, auth, sp_pfad, _EIGNER)
-        lief_nach_hash = upload.faden.is_alive() and upload.status is None and not upload.grund
-        status_nb, dauer_nb, _ = schreibe_gemessen(
-            rahmen, auth, nb_id, neuer_inhalt(rahmen, f"nb2-{marke}"), _LESER
-        )
-        laeuft_noch = upload.faden.is_alive()
+        if lief_nachher:
+            lesen_waehrend, hash_waehrend, laenge_waehrend = datei_hash_laenge(
+                rahmen, auth, sp_pfad, _EIGNER
+            )
     finally:
         status_upload = upload.warte()
     upload_dauer = upload.ende - upload.beginn if upload.ende else 0.0
-    gueltig = (
+    upload_gut = (
         lief_vorher
-        and lief_nachher
-        and lief_nach_hash
         and status_upload in (201, 204)
         and not upload.grund
-        and upload_dauer >= _UPLOAD_S * _ANTEIL
+        and upload_dauer >= sperre_s * _ANTEIL
     )
-    if not gueltig:
+    lesen_nach, hash_nach, laenge_nach = datei_hash_laenge(rahmen, auth, sp_pfad, _EIGNER)
+    etag8 = etag.strip(chr(34))[:8] or "keiner"
+    if not upload_gut:
         protokoll.zeile(
-            f"NOTES-SPERRE-UNGUELTIG nc={nc} auth={auth} runde={runde} status_put={status_sp} "
-            f"upload_status={status_upload} grund={upload.grund or 'keiner'} "
-            f"lief_vor_dem_put={ja(lief_vorher)} lief_nach_dem_put={ja(lief_nachher)} "
-            f"lief_nach_der_pruefsumme={ja(lief_nach_hash)} upload_dauer_s={upload_dauer:.2f} "
-            "(keine Messung nach review-4 Abschnitt 7 Punkt 5)"
+            f"NOTES-SPERRE-UNGUELTIG {kopf} status_put={status_sp} dauer_s={dauer:.1f} "
+            f"if_match=ja etag={etag8} upload_status={status_upload} "
+            f"grund={upload.grund or 'keiner'} lief_vor_dem_put={ja(lief_vorher)} "
+            f"lief_nach_dem_put={ja(lief_nachher)} upload_dauer_s={upload_dauer:.2f} (keine "
+            "Messung: der Upload lief beim PUT nicht nachweislich oder endete nicht mit 2xx)"
         )
-        raise m.Abbruch(f"sperre-transaktional-ungueltig auth={auth} runde={runde}")
-    unveraendert = hash_vorher != "keiner" and hash_waehrend == hash_vorher
-    protokoll.zeile(
-        f"NOTES-SPERRE nc={nc} status={status_sp} dauer_s={dauer:.1f} weg=transaktional auth={auth} "
-        f"runde={runde} if_match=ja etag={etag.strip(chr(34))[:8]} lesen_vorher={lesen_sp} "
-        f"beim_eigentuemer_unveraendert={ja(unveraendert)} lesen_eigentuemer={lesen_eig} "
-        f"hash_vorher={hash_vorher} hash_waehrend={hash_waehrend} upload_status={status_upload} "
-        f"upload_grund=keiner upload_lief_noch=ja upload_dauer_s={upload_dauer:.2f} "
-        f"put_nach_upload_start_s={seit_start:.1f} dauer_genau_s={dauer:.3f} eigentuemer=konto1 "
-        "empfaenger=konto2 (transaktionale Sperre durch einen langsamen PUT des Eigentümers, "
-        "65536 Byte eigener Inhalt in 20 Schritten über 28 s; der Empfänger schreibt mit If-Match "
-        "und dem ETag aus dem GET davor, gekürzt auf 8 Zeichen; die Wanduhr umschließt nur den "
-        "PUT; der Eigentümer liest die Datei danach, während der Upload noch läuft)"
+        raise m.Abbruch(f"sperre-transaktional-ungueltig auth={auth} sperre_s={int(sperre_s)}")
+    art = "waehrend" if lief_nachher else "wartet-bis-ende-der-sperre"
+    # Whether the PUT wrote: the owner reads the sent bytes, or (while the upload runs) the
+    # file still holds the bytes from before the PUT.
+    durch_put = hash_nach == hash_gesendet or hash_waehrend == hash_gesendet
+    unveraendert = (not durch_put) and (
+        hash_waehrend == hash_vorher if lief_nachher else laenge_nach == 65536
     )
     protokoll.zeile(
-        f"NOTES-SPERRE nachbar status={status_nb} dauer_s={dauer_nb:.1f} nc={nc} auth={auth} "
-        f"runde={runde} dauer_genau_s={dauer_nb:.3f} upload_lief_danach={ja(laeuft_noch)} "
-        "(nicht gesperrte Nachbarnotiz im selben Ordner)"
+        f"NOTES-SPERRE nc={nc} status={status_sp} dauer_s={dauer:.1f} weg=transaktional "
+        f"auth={auth} sperre_s={int(sperre_s)} runde={runde} art={art} if_match=ja etag={etag8} "
+        f"lesen_vorher={lesen_sp} geschrieben_durch_put={ja(durch_put)} "
+        f"beim_eigentuemer_unveraendert={ja(unveraendert)} hash_vorher={hash_vorher} "
+        f"laenge_vorher={laenge_vorher} hash_waehrend={hash_waehrend} "
+        f"laenge_waehrend={laenge_waehrend} lesen_waehrend={lesen_waehrend} "
+        f"hash_nach_upload={hash_nach} laenge_nach_upload={laenge_nach} lesen_nach={lesen_nach} "
+        f"hash_gesendet={hash_gesendet} upload_status={status_upload} upload_grund=keiner "
+        f"upload_dauer_s={upload_dauer:.2f} put_nach_upload_start_s={seit_start:.1f} "
+        f"dauer_genau_s={dauer:.3f} eigentuemer=konto1 empfaenger=konto2 (transaktionale "
+        "Sperre durch einen langsamen PUT des Eigentümers, 65536 Byte eigener Inhalt in 20 "
+        "Schritten; der Empfänger schreibt mit If-Match und dem ETag aus dem GET davor, gekürzt "
+        "auf 8 Zeichen; die Wanduhr umschließt nur den PUT; art=waehrend: der PUT kam zurück, "
+        "während der Upload noch lief, die Prüfsumme liest der Eigentümer dann sofort; "
+        "art=wartet-bis-ende-der-sperre: der PUT kam erst nach dem Ende des Uploads zurück, dann "
+        "zeigt die Prüfsumme nach dem Upload, ob die gesendeten Bytes stehen, und die Länge "
+        "65536, dass der Upload steht)"
     )
-    if status_sp != 200 and not unveraendert:
-        raise m.Abbruch(f"abgelehnter-put-hat-inhalt-geaendert auth={auth} runde={runde}")
-    _, hash_nach_upload = datei_hash(rahmen, auth, sp_pfad, _EIGNER)
+    if status_sp != 200 and (durch_put or not unveraendert):
+        raise m.Abbruch(
+            f"abgelehnter-put-hat-inhalt-geaendert auth={auth} sperre_s={int(sperre_s)} "
+            f"runde={runde}"
+        )
+    status_nb, dauer_nb, _ = schreibe_gemessen(
+        rahmen, auth, nb_id, neuer_inhalt(rahmen, f"nb2-{marke}"), _LESER
+    )
+    protokoll.zeile(
+        f"NOTES-SPERRE nachbar status={status_nb} dauer_s={dauer_nb:.1f} {kopf} "
+        f"dauer_genau_s={dauer_nb:.3f} (nicht gesperrte Nachbarnotiz im selben Ordner, nach dem PUT)"
+    )
     neu = neuer_inhalt(rahmen, f"sp3-{marke}")
     status_danach, dauer_danach, _ = schreibe_gemessen(rahmen, auth, sp_id, neu, _LESER)
-    _, hash_danach = datei_hash(rahmen, auth, sp_pfad, _EIGNER)
+    _, hash_danach, _ = datei_hash_laenge(rahmen, auth, sp_pfad, _EIGNER)
     angekommen = hash_danach == _kurzhash(neu.encode("utf-8"))
-    frei = status_upload in (201, 204) and status_danach == 200 and angekommen
+    frei = status_danach == 200 and angekommen and hash_danach != hash_nach
     protokoll.zeile(
-        f"SPERRE geloest={ja(frei)} nc={nc} auth={auth} runde={runde} weg=transaktional "
-        f"upload_beendet={ja(not upload.faden.is_alive())} schreiben_danach={status_danach} "
+        f"SPERRE geloest={ja(frei)} {kopf} weg=transaktional schreiben_danach={status_danach} "
         f"dauer_danach_s={dauer_danach:.1f} beim_eigentuemer_geschrieben={ja(angekommen)} "
-        f"hash_nach_upload={hash_nach_upload} hash_danach={hash_danach} "
-        f"pruefsumme_geaendert={ja(hash_danach != hash_vorher and hash_danach != hash_nach_upload)} "
+        f"hash_danach={hash_danach} pruefsumme_geaendert={ja(hash_danach != hash_nach)} "
         "(Positivkontrolle: nach dem Upload geht derselbe PUT des Empfängers durch, und die "
         "Prüfsumme beim Eigentümer wechselt auf die gesendeten Bytes)"
     )
     return {
         "status": str(status_sp),
+        "art": art,
+        "durch_put": ja(durch_put),
         "unveraendert": ja(unveraendert),
         "nachbar": str(status_nb),
         "geloest": ja(frei),
-        "wartet": ja(dauer >= 3.0),
         "dauer": f"{dauer:.1f}",
     }
 
 
 def sperre_transaktional(rahmen: m.Rahmen, auth: str, rw: str, z: str) -> dict[str, str]:
-    """Three rounds of the transactional lock under one login (nc32)."""
+    """Three rounds per lock duration under one login (nc32)."""
     # Files_lock is absent here: the frame says so in its own line and sends nothing.
     if m.sperre(rahmen, auth, f"/{rw}/{m.PRAEFIX}keine-{auth}-{z}.md", konto=_EIGNER) is not None:
         raise m.Abbruch("files-lock-unerwartet-vorhanden")
-    runden = [_transaktional_runde(rahmen, auth, rw, z, runde) for runde in (1, 2, 3)]
-    dauern = [float(r["dauer"]) for r in runden]
-    return {
-        "sperre.status": ",".join(r["status"] for r in runden),
-        "sperre.unveraendert": ",".join(r["unveraendert"] for r in runden),
-        "nachbar.status": ",".join(r["nachbar"] for r in runden),
-        "sperre.geloest": ",".join(r["geloest"] for r in runden),
-        "sperre.wartet": ",".join(r["wartet"] for r in runden),
-        "sperre.dauer": f"{min(dauern):.1f}-{max(dauern):.1f}",
-    }
+    ergebnis: dict[str, str] = {}
+    alle: list[dict[str, str]] = []
+    for sperre_s in _SPERREN_S:
+        for runde in (1, 2, 3):
+            werte = _transaktional_runde(rahmen, auth, rw, z, sperre_s, runde)
+            alle.append(werte)
+            for schluessel, wert in werte.items():
+                ergebnis[f"sperre.{int(sperre_s)}s.{runde}.{schluessel}"] = wert
+    dauern = [float(w["dauer"]) for w in alle]
+    ergebnis["sperre.dauer"] = f"{min(dauern):.1f}-{max(dauern):.1f}"
+    ergebnis["sperre.status"] = ",".join(w["status"] for w in alle)
+    ergebnis["nachbar.status"] = ",".join(w["nachbar"] for w in alle)
+    return ergebnis
 
 
 # --- the quota ----------------------------------------------------------------------------------
@@ -925,7 +957,13 @@ def kommando_fehlerfaelle(rahmen: m.Rahmen, auths: list[str]) -> int:
             f"praefix_geprueft=ja status={status} zeit={m.jetzt()} (Freigaben per OCS DELETE und "
             "Ordner per WebDAV DELETE von Konto 1, nur Pfade mit Präfix p43-, danach PROPFIND 404)"
         )
-    vergleich = [s for s in sorted(ergebnisse[auths[0]]) if s != "sperre.dauer"]
+    # Durations and the art of a round depend on timing: they stand in the line, not in
+    # the comparison (owner line nachmessung-nc32-sperrdauer-reihe).
+    vergleich = [
+        s
+        for s in sorted(ergebnisse[auths[0]])
+        if s != "sperre.dauer" and not s.endswith((".dauer", ".art"))
+    ]
     gleich = len(auths) == 2 and all(
         ergebnisse[auths[0]][s] == ergebnisse[auths[1]].get(s) for s in vergleich
     )
