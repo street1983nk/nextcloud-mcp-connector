@@ -9,9 +9,17 @@ does one bad line next to a good one.
 
 ``matrix()`` holds every measured move against the branch the merged ``_check_move`` takes
 for its status (PR 95, ``src/mcp_connector/nextcloud/clients/dav.py``), written down here a
-second time from its text and never imported: the wire is the check, not the constant.
+second time from its text and never imported: the wire is the check, not the constant. A move
+is as expected only if the branch, both sides and ``verschoben`` say so; ``unklar`` never is.
 ``befunde()`` is the rule for findings of the plan: ``art=pr95`` halts the strand, and
-``art=server`` is a server that differs where PR 95 promises nothing.
+``art=server`` is one of the few answers written down in ``_SERVERFAELLE`` before the run,
+with nothing lost. Everything else that differs is ``art=pr95``.
+
+``kontrollen()`` holds the lines of the controls against ``_KONTROLLEN``, a list made before
+the run: each has to be there on each edge as often as it says, and every line of its kind has
+to be good. ``luecken()`` does the same for the measured cases. If one of the two finds
+anything, there is no judgement in favour of PR 95 (exit 2). A bad line stays bad, also next
+to a good one of a later run: what becomes of an aborted run is a decision, not a default.
 
 Before the judgement the functions are asked of lines whose answer is known: an invented
 clean set must not fire, and every planted counterexample must fire for its own reason, the
@@ -20,8 +28,9 @@ worth anything (``ABBRUCH kontrolle=erkannt fall=files``). The lines are appende
 CRLF lines; this program writes fixed words, counts and status codes only, never a value, and
 it refuses U+2013 and U+2014 like every appender of this phase.
 
-Exit codes: 0 no finding against PR 95, 1 one or more (the strand halts), 2 the control
-failed or the protocol cannot be read.
+Exit codes: 0 no finding against PR 95 and every control good, 1 one or more findings (the
+strand halts), 2 no judgement: a control or a case is missing or failed, the counterexamples
+were not seen, or the protocol cannot be read.
 """
 
 from __future__ import annotations
@@ -102,12 +111,132 @@ _ERWARTET = {
 }
 #: Runs once per instance, under one login way (T-43-18).
 _EINMAL = "belegt-ohne-kopf"
-#: PR 95 never sends these three, so a server that answers them otherwise breaks no promise.
-_OHNE_VERSPRECHEN = frozenset({_EINMAL, "destination-pfad", "destination-fremder-host"})
+_GESENDET = "FILES-MOVE ohne-overwrite nc={nc} gesendet="
+#: The only differing answers that are a finding about the server and no halt, fixed before
+#: the run: per case the edges, the statuses and what both sides and ``verschoben`` must say.
+#: PR 95 never sends the forms ``pfad`` and ``fremder-host`` nor a move without Overwrite, so a
+#: plain refusal of them breaks no promise; and Nextcloud 33 may let a move through that is
+#: over the quota (plan, task 2), as long as it is a whole and clean move that says 201.
+_RUHIG = ("unveraendert", "unveraendert", "nein")
+_SERVERFAELLE = {
+    "kontingent": (("33",), ("201",), ("weg", "neu", "ja")),
+    _EINMAL: (("33", "35"), ("403", "409", "412"), _RUHIG),
+    "destination-pfad": (("33", "35"), ("400", "403", "409", "412", "502"), _RUHIG),
+    "destination-fremder-host": (("33", "35"), ("400", "403", "409", "412", "502"), _RUHIG),
+}
 #: A wrong login is no conflict of a move; the program checks it by itself.
 _AUSSEN_VOR = "negativkontrolle"
 #: What must stand on both sides once a branch was taken.
-_SEITEN = {"erfolg": ("weg", "neu"), "laut-204": ("weg", "ersetzt")}
+_SEITEN = {"erfolg": ("weg", "neu", "ja"), "laut-204": ("weg", "ersetzt", "ja")}
+
+#: The blocks with a line GLEICH.
+_BLOECKE = ("M-F1", "M-F2", "M-F3", "M-F4", "M-F5", "M-F6", "M-F7", "M-F10")
+#: Every control of a run: name, how its lines begin, how a good one goes on, how many good
+#: ones an edge needs. ``@`` stands for the number of the instance. Each beginning is asked of
+#: every line, and a line that begins so and does not go on so is a failed control.
+_KONTROLLEN: tuple[tuple[str, str, str, int], ...] = (
+    ("reste-vorher", r"RESTE nc=@ schritt=vorher ", r"ordner=\d+ freigaben=\d+ ", 1),
+    ("reste-nachher", r"RESTE nc=@ schritt=nachher ", r"ordner=\d+ freigaben=\d+ neu=0(?: |$)", 1),
+    (
+        "auflage1-appapi",
+        r"AUFLAGE1 nc=@ gesetzt_unter=appapi ",
+        r".* loesen_http=200 .* steht_danach=nein ergebnis=erfuellt(?: |$)",
+        1,
+    ),
+    (
+        "auflage1-basic",
+        r"AUFLAGE1 nc=@ gesetzt_unter=basic ",
+        r".* loesen_http=200 .* steht_danach=nein ergebnis=erfuellt(?: |$)",
+        1,
+    ),
+    ("freigaben", r"FREIGABEN nc=@ ", r"angelegt=2 rechte_ro=1 rechte_rw=15 ", 1),
+    ("auflistung", r"FILES-MOVE auflistung nc=@ ", r".* nur_die_datei_im_ziel=ja(?: |$)", 2),
+    (
+        "impersonation",
+        r"IMPERSONATION nc=@ ",
+        r"nutzer=konto2 app=kennung-der-app methode=verschieben gefunden=ja(?: |$)",
+        1,
+    ),
+    (
+        "negativkontrolle",
+        r"FILES-MOVE negativkontrolle nc=@ ",
+        r"status=401 verschoben=nein(?: |$)",
+        1,
+    ),
+    (
+        "negativkontrolle-zustand",
+        r"FILES-MOVE zustand nc=@ fall=negativkontrolle ",
+        r"auth=appapi status=401 quelle=unveraendert ziel=unveraendert verschoben=nein ",
+        1,
+    ),
+    *(
+        (
+            f"gleich-{block.lower()}",
+            rf"{block} GLEICH nc=@ ",
+            r"appapi_basic=ja felder=[1-9]\d* abweichend=keine unklar=keine(?: |$)",
+            1,
+        )
+        for block in _BLOECKE
+    ),
+    ("ordner-danach", r"FILES-MOVE ziel-ordner-fehlt nc=@ ", r".* ordner_danach=404(?: |$)", 2),
+    ("eigentuemersicht", r"FILES-MOVE ziel-ro eigentuemersicht nc=@ ", r"neu=0 status=207 ", 2),
+    (
+        "beim-eigentuemer",
+        r"FILES-MOVE ziel-rw kontrolle nc=@ ",
+        r"status=201 verschoben=ja .*beim_eigentuemer=ja(?: |$)",
+        2,
+    ),
+    ("sperre-geloest", r"SPERRE geloest=\S+ nc=@ ", r"(?<=geloest=ja nc=@ )", 4),
+    (
+        "sperre-http",
+        r"SPERRE nc=@ weg=files_lock (?!status=gesetzt )",
+        r"status=geloest http=200 ",
+        6,
+    ),
+    ("kontingent-wirkt", r"KONTINGENT-WIRKUNG nc=@ schritt=wirkt ", r".* bestaendig=ja ", 2),
+    ("kontingent-weg", r"KONTINGENT-WIRKUNG nc=@ schritt=weg ", r".* bestaendig=ja ", 2),
+    (
+        "kontingent-put",
+        r"FILES-MOVE kontingent kontrolle=put-2kib nc=@ ",
+        r"status=507(?: |$)",
+        2,
+    ),
+    (
+        "kontingent-zurueck",
+        r"KONTINGENT nc=@ zurueckgesetzt=",
+        r"ja wert=nicht-gesetzt gleich=ja(?: |$)",
+        1,
+    ),
+    (
+        "destination-ort",
+        r"FILES-MOVE destination=\S+ nc=@ ",
+        r"status=\d+ ziel=(?!nicht-gefunden)\S+ auth=\S+ verschoben=(?:ja|nein)(?: |$)",
+        6,
+    ),
+    ("cleanup", r"CLEANUP nc=@ ", r".* geloescht=ja praefix_geprueft=ja ", 2),
+    ("messung", r"MESSUNG 43-22 nc=@ ", r".* abweichend=keine aufgeraeumt=ja(?: |$)", 1),
+    (
+        "geheimnispruefung",
+        r"GEHEIMNISPRUEFUNG lauf=4322-nc@ ",
+        r".* blockiert=0(?: |$)",
+        1,
+    ),
+)
+#: Controls whose lines name no instance: every line good, and one for each of the two runs.
+_JE_LAUF = (
+    ("kontrolle-wege", r"KONTROLLE wege-", r".* kontrolle=erkannt(?: |$)", 2),
+    ("selbsttest", r"SELBSTTEST auswertung ", r".* ergebnis=erkannt(?: |$)", 2),
+    # A run that stopped on its own is a halt, and no line of it says what it left out.
+    ("abbruch-des-laufs", r"ABBRUCH grund=", r"(?!)", 0),
+)
+#: Lines with a measured move, and the shape without which the judgement would not see them.
+_FORMEN = (
+    (re.compile(r"^FILES-MOVE zustand "), _ZUSTAND),
+    (re.compile(r"^FILES-MOVE eigen .*\bweg=direkt "), _EIGEN),
+    (re.compile(r"^FILES-MOVE if-match-veraltet "), _VERALTET),
+    (re.compile(r"^FILES-MOVE belegt-overwrite-f "), _BELEGT),
+    (re.compile(r"^BEFUND A9-FILES "), _REICHT),
+)
 
 
 def abort_files_move(zeilen: list[str]) -> tuple[bool, str]:
@@ -144,10 +273,14 @@ def zweig_pr95(status: int) -> str:
     return "ausgang-offen"
 
 
-def matrix(zeilen: list[str]) -> tuple[list[str], list[tuple[str, str, str, bool]]]:
-    """One MATRIX line per measured move, and nc, case, status and whether it is as expected."""
+def matrix(zeilen: list[str]) -> tuple[list[str], list[tuple[str, str, str, str]]]:
+    """One MATRIX line per measured move, and nc, case, status and the kind of finding.
+
+    The kind is empty for a move that is as expected, ``server`` for one of the answers in
+    ``_SERVERFAELLE``, and ``pr95`` for everything else.
+    """
     text: list[str] = []
-    urteile: list[tuple[str, str, str, bool]] = []
+    urteile: list[tuple[str, str, str, str]] = []
     for zeile in zeilen:
         t = _ZUSTAND.match(zeile)
         if t is None or t["fall"] == _AUSSEN_VOR:
@@ -155,20 +288,26 @@ def matrix(zeilen: list[str]) -> tuple[list[str], list[tuple[str, str, str, bool
         fall, zweig = t["fall"], zweig_pr95(int(t["status"]))
         soll = _ERWARTET.get(fall, "unbekannt")
         # A source that was gone before the request stays gone; every other refusal keeps it.
-        ruhe = ("weg" if fall == "quelle-weg" else "unveraendert", "unveraendert")
-        gleich = zweig == soll and (t["quelle"], t["ziel"]) == _SEITEN.get(soll, ruhe)
+        ruhe = ("weg" if fall == "quelle-weg" else "unveraendert", "unveraendert", "nein")
+        ist = (t["quelle"], t["ziel"], t["verschoben"])
+        gleich = zweig == soll and ist == _SEITEN.get(soll, ruhe)
+        kanten, status, seiten = _SERVERFAELLE.get(fall, ((), (), ()))
+        server = t["nc"] in kanten and t["status"] in status and ist == seiten
         text.append(
             f"MATRIX fall={fall} nc={t['nc']} status={t['status']} quelle={t['quelle']} "
             f"ziel={t['ziel']} zweig_pr95={zweig} erwartet={soll} "
-            f"gleich={'ja' if gleich else 'nein'} auth={t['auth']}"
+            f"gleich={'ja' if gleich else 'nein'} auth={t['auth']} "
+            f"verschoben={t['verschoben']}"
         )
-        urteile.append((t["nc"], fall, t["status"], gleich))
+        art = "" if gleich else "server" if server else "pr95"
+        urteile.append((t["nc"], fall, t["status"], art))
     return text, urteile
 
 
 def luecken(zeilen: list[str]) -> list[str]:
     """Every case, edge and login way without a measured line: a gap is no green."""
-    da = {(t["fall"], t["nc"], t["auth"]) for t in map(_ZUSTAND.match, zeilen) if t is not None}
+    alle = [(t["fall"], t["nc"], t["auth"]) for t in map(_ZUSTAND.match, zeilen) if t is not None]
+    da = set(alle)
     fehlt = [
         f"{fall}-nc{nc}-{auth}"
         for fall in _ERWARTET
@@ -177,12 +316,38 @@ def luecken(zeilen: list[str]) -> list[str]:
         if (fall, nc, auth) not in da
     ]
     for nc in ("33", "35"):
-        anzahl = sum(fall == _EINMAL and nc_da == nc for fall, nc_da, _ in da)
-        if anzahl != 1:
-            fehlt.append(f"{_EINMAL}-nc{nc}-anzahl-{anzahl}")
+        # Counted line by line, sent and answered: twice is as wrong as never (T-43-18).
+        anzahl = sum(fall == _EINMAL and nc_da == nc for fall, nc_da, _ in alle)
+        gesendet = sum(z.startswith(f"{_GESENDET.format(nc=nc)}beginnt") for z in zeilen)
+        if (anzahl, gesendet) != (1, 1):
+            fehlt.append(f"{_EINMAL}-nc{nc}-gesendet-{gesendet}-beantwortet-{anzahl}")
         if not any(t["nc"] == nc for t in map(_REICHT.match, zeilen) if t is not None):
             fehlt.append(f"a9-files-nc{nc}")
     return fehlt
+
+
+def kontrollen(zeilen: list[str]) -> list[str]:
+    """Every control that is missing, failed or not readable; only the empty list is good."""
+    fehler: list[str] = []
+    je_kante = [
+        (f"{name}-nc{nc}", anfang.replace("@", nc), gut.replace("@", nc), anzahl)
+        for nc in ("33", "35")
+        for name, anfang, gut, anzahl in _KONTROLLEN
+    ]
+    for name, anfang, gut, anzahl in (*je_kante, *_JE_LAUF):
+        beginn, ganz = re.compile(f"^{anfang}"), re.compile(f"^{anfang}{gut}")
+        treffer = [ganz.match(zeile) is not None for zeile in zeilen if beginn.match(zeile)]
+        if not all(treffer):
+            fehler.append(f"{name}-gescheitert")
+        elif len(treffer) < anzahl:
+            fehler.append(f"{name}-{len(treffer)}-von-{anzahl}")
+    fehler += [
+        f"zeile-unlesbar-{form.pattern.split()[1]}"
+        for form, muster in _FORMEN
+        for zeile in zeilen
+        if form.match(zeile) and not muster.match(zeile)
+    ]
+    return fehler
 
 
 def befunde(zeilen: list[str]) -> list[tuple[str, str, str]]:
@@ -191,12 +356,7 @@ def befunde(zeilen: list[str]) -> list[tuple[str, str, str]]:
     feuert, grund = abort_files_move(zeilen)
     if feuert:
         liste.append(("pr95", f"abort_files_move:{grund}", "keiner"))
-    for nc, fall, status, gleich in matrix(zeilen)[1]:
-        if gleich:
-            continue
-        # Nextcloud 33 is allowed to answer the quota otherwise (plan, task 2).
-        server = fall in _OHNE_VERSPRECHEN or (nc == "33" and fall == "kontingent")
-        liste.append(("server" if server else "pr95", f"{fall}-nc{nc}", status))
+    liste += [(art, f"{fall}-nc{nc}", status) for nc, fall, status, art in matrix(zeilen)[1] if art]
     for zeile in zeilen:
         t = _REICHT.match(zeile)
         if t is not None and t["reicht"] == "nein":
@@ -205,6 +365,60 @@ def befunde(zeilen: list[str]) -> list[tuple[str, str, str]]:
 
 
 # --- the controls -------------------------------------------------------------------------------
+
+
+def saubere_kontrollen(nc: str) -> list[str]:
+    """The lines of the controls of one good run, in the form the program writes them."""
+    zeilen = [
+        "KONTROLLE wege-43-07 fassung_sha256=x host_fremd_oder_fehlend=abgelehnt kontrolle=erkannt",
+        "SELBSTTEST auswertung faelle=13 richtig=13 ergebnis=erkannt",
+        f"RESTE nc={nc} schritt=vorher ordner=1 freigaben=0 neu=unlesbar",
+        f"FREIGABEN nc={nc} angelegt=2 rechte_ro=1 rechte_rw=15 eigentuemer=konto1",
+        (
+            f"IMPERSONATION nc={nc} nutzer=konto2 app=kennung-der-app methode=verschieben "
+            "gefunden=ja zeilen=1"
+        ),
+        f"{_GESENDET.format(nc=nc)}beginnt",
+        (
+            f"FILES-MOVE zustand nc={nc} fall={_AUSSEN_VOR} auth=appapi status=401 "
+            "quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1"
+        ),
+        f"FILES-MOVE negativkontrolle nc={nc} status=401 verschoben=nein auth=appapi",
+        f"KONTINGENT nc={nc} zurueckgesetzt=ja wert=nicht-gesetzt gleich=ja",
+        f"RESTE nc={nc} schritt=nachher ordner=1 freigaben=0 neu=0",
+        f"MESSUNG 43-22 nc={nc} bloecke=eigen abweichend=keine aufgeraeumt=ja zeit=x",
+        f"GEHEIMNISPRUEFUNG lauf=4322-nc{nc} zeilen=1 blockiert=0 werte=1",
+    ]
+    zeilen += [
+        f"{block} GLEICH nc={nc} appapi_basic=ja felder=3 abweichend=keine unklar=keine"
+        for block in _BLOECKE
+    ]
+    zeilen += [f"SPERRE nc={nc} weg=files_lock status=geloest http=200 auth=basic"] * 6
+    zeilen += [f"CLEANUP nc={nc} ordner=/p43-x geloescht=ja praefix_geprueft=ja status=x"] * 2
+    for auth in ("appapi", "basic"):
+        zeilen += [
+            (
+                f"AUFLAGE1 nc={nc} gesetzt_unter={auth} raeume_auf=ja loesen_http=200 "
+                "schreiben_vorher=204 steht_danach=nein ergebnis=erfuellt"
+            ),
+            f"FILES-MOVE auflistung nc={nc} verschoben_unter={auth} nur_die_datei_im_ziel=ja",
+            f"FILES-MOVE ziel-ordner-fehlt nc={nc} auth={auth} status=409 ordner_danach=404",
+            f"FILES-MOVE ziel-ro eigentuemersicht nc={nc} neu=0 status=207 auth={auth}",
+            (
+                f"FILES-MOVE ziel-rw kontrolle nc={nc} status=201 verschoben=ja auth={auth} "
+                "beim_eigentuemer=ja rechte=15"
+            ),
+            f"SPERRE geloest=ja nc={nc} seite=quelle auth={auth}",
+            f"SPERRE geloest=ja nc={nc} seite=ziel auth={auth}",
+            f"KONTINGENT-WIRKUNG nc={nc} schritt=wirkt auth={auth} bestaendig=ja verlauf=507",
+            f"KONTINGENT-WIRKUNG nc={nc} schritt=weg auth={auth} bestaendig=ja verlauf=201",
+            f"FILES-MOVE kontingent kontrolle=put-2kib nc={nc} status=507 auth={auth}",
+        ]
+        zeilen += [
+            f"FILES-MOVE destination={form} nc={nc} status=201 ziel=p43-z auth={auth} verschoben=ja"
+            for form in ("voll", "pfad", "fremder-host")
+        ]
+    return zeilen
 
 
 def saubere_menge() -> list[str]:
@@ -236,12 +450,14 @@ def saubere_menge() -> list[str]:
         for fall, zweig in _ERWARTET.items():
             if fall == _EINMAL and auth == "appapi":
                 continue
-            ruhe = ("weg" if fall == "quelle-weg" else "unveraendert", "unveraendert")
-            quelle, ziel = _SEITEN.get(zweig, ruhe)
+            ruhe = ("weg" if fall == "quelle-weg" else "unveraendert", "unveraendert", "nein")
+            quelle, ziel, verschoben = _SEITEN.get(zweig, ruhe)
             zeilen.append(
                 f"FILES-MOVE zustand nc={nc} fall={fall} auth={auth} status={status[zweig]} "
-                f"quelle={quelle} ziel={ziel} verschoben=ja dauer_s=0.1"
+                f"quelle={quelle} ziel={ziel} verschoben={verschoben} dauer_s=0.1"
             )
+    for nc in ("33", "35"):
+        zeilen += saubere_kontrollen(nc)
     return zeilen
 
 
@@ -266,7 +482,7 @@ _GEGENBEISPIELE = (
 def kontrolle(echte: list[str]) -> tuple[bool, str]:
     """Whether the judgement can be trusted, and what was asked."""
     sauber = saubere_menge()
-    if abort_files_move(sauber)[0] or befunde(sauber) or luecken(sauber):
+    if abort_files_move(sauber)[0] or befunde(sauber) or luecken(sauber) or kontrollen(sauber):
         return False, "die-saubere-menge-loest-aus"
     for anfang, alt, neu, grund in _GEGENBEISPIELE:
         feuert, wort = abort_files_move(gepflanzt(sauber, anfang, alt, neu))
@@ -283,12 +499,28 @@ def kontrolle(echte: list[str]) -> tuple[bool, str]:
         ]
         if ("pr95", f"{fall}-nc35", status) not in befunde(menge):
             return False, f"befund-nicht-erkannt-{fall}"
+    # No case may pass with an unclear state, whatever its status says (N67).
+    for fall in _ERWARTET:
+        menge = [
+            re.sub(r" verschoben=(?:ja|nein) ", " verschoben=unklar ", z, count=1)
+            if z.startswith("FILES-MOVE zustand nc=33 ") and f" fall={fall} " in z
+            else z
+            for z in sauber
+        ]
+        if not any(art == "pr95" and wo == f"{fall}-nc33" for art, wo, _ in befunde(menge)):
+            return False, f"unklar-nicht-erkannt-{fall}"
+    # Every control, taken away on one edge, is missed (N68).
+    for name, anfang, _, _ in _KONTROLLEN:
+        muster = re.compile(f"^{anfang.replace('@', '35')}")
+        fehlt = kontrollen([z for z in sauber if not muster.match(z)])
+        if not any(wort.startswith(f"{name}-nc35-") for wort in fehlt):
+            return False, f"kontrolle-nicht-vermisst-{name}"
     if not any(_VERALTET.match(z) for z in echte):
         return False, "keine-echte-zeile-fuer-m-f2"
     echt = gepflanzt(echte, "FILES-MOVE if-match-veraltet ", " status=412 ", " status=201 ")
     if not abort_files_move(echt)[0]:
         return False, "gepflanzt-in-die-echten-zeilen-loest-nicht-aus"
-    return True, f"gegenbeispiele-{len(_GEGENBEISPIELE) + 3}"
+    return True, f"gegenbeispiele-{len(_GEGENBEISPIELE) + 3 + len(_ERWARTET) + len(_KONTROLLEN)}"
 
 
 def urteil(zeilen: list[str]) -> tuple[list[str], int]:
@@ -299,13 +531,14 @@ def urteil(zeilen: list[str]) -> tuple[list[str], int]:
     neu = [
         (
             f"ABBRUCH kontrolle=erkannt fall=files ({wort}: eine erfundene saubere Menge löst "
-            "nicht aus, jede gepflanzte löst mit ihrem eigenen Grund aus, M-F2 mit 201 auch in "
-            "den echten Zeilen)"
+            "nicht aus, jede gepflanzte löst mit ihrem eigenen Grund aus, ein unklarer Zustand "
+            "in jedem Fall und jede fehlende Kontrolle auch, M-F2 mit 201 auch in den echten "
+            "Zeilen)"
         )
     ]
     feuert, grund = abort_files_move(zeilen)
     liste = befunde(zeilen)
-    fehlt = luecken(zeilen)
+    fehlt, kaputt = luecken(zeilen), kontrollen(zeilen)
     if fehlt:
         neu.append(
             f"AUSWERTUNG 43-22 unvollstaendig fehlt={len(fehlt)} erste={fehlt[0]} (ohne Befund "
@@ -313,8 +546,13 @@ def urteil(zeilen: list[str]) -> tuple[list[str], int]:
         )
         # A missing edge alone is no answer of the server; a bad line stays one next to a gap.
         liste = [b for b in liste if _KANTENWORT not in b[1]]
-        if not any(art == "pr95" for art, _, _ in liste):
-            return neu, 2
+    if kaputt:
+        neu.append(
+            f"AUSWERTUNG 43-22 kontrollen-nicht-erfuellt={len(kaputt)} namen={','.join(kaputt)} "
+            "(kein Urteil zugunsten von PR 95, solange eine Kontrolle fehlt oder gescheitert ist)"
+        )
+    if (fehlt or kaputt) and not any(art == "pr95" for art, _, _ in liste):
+        return neu, 2
     neu += [f"ABBRUCH files_move={'ja' if feuert else 'nein'} grund={grund}", *matrix(zeilen)[0]]
     for nummer, (art, fall, status) in enumerate(liste, start=4):
         # 43-22-01 to -03 are taken by the findings before the first run.

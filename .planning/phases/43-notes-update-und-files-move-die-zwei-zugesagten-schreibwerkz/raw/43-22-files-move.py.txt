@@ -24,10 +24,16 @@ What it measures, RESEARCH.md section 10 part B, once per login way, in the form
 
 Account 1 owns, shares and locks; account 2 moves. Every file and folder this program makes
 carries the prefix ``p43-``, and it deletes only what it made after reading the prefix back.
-One function sends without ``Overwrite: F``, once per instance, and only onto a target whose
-content it has just compared with what this program wrote there. The wrong secret comes last,
+One function sends without ``Overwrite: F``, at most once per instance over all runs (a mark
+file is made before the request), and only onto a target whose content it has just compared
+with what this program wrote there. The wrong secret comes last,
 so that no brake after a failed login stretches a measured duration. No content reaches a
 line: only answers of a comparison, eight characters of an ETag, status codes and times.
+
+A block is good only if every move in it is clear: 201 with the file gone here and new there,
+204 with it gone here and replaced there, or a refusal that changed neither side. ``unklar``
+is never good, and neither is a control that did not answer what it must. Started as a program
+it compares the frame's checksum before it imports the frame.
 """
 
 from __future__ import annotations
@@ -37,9 +43,12 @@ import dataclasses
 import datetime as dt
 import hashlib
 import html
+import importlib.util
 import json
+import os
 import re
 import secrets
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -48,13 +57,39 @@ from urllib.parse import unquote
 
 import httpx
 
-import messrahmen as m
-
-_FASSUNG = "1"
 #: The one version of the frame this program runs on (FREIGABE lauf-mit-fassung-d6d54002-43-22).
 _RAHMEN_SOLL = "d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349"
+
+
+def _summe(datei: Path) -> str:
+    """SHA-256 of a text file over LF, the way every line of this phase names a version."""
+    return hashlib.sha256(datei.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def vor_dem_import(ordner: Path) -> str:
+    """Why the frame in this directory may not even be imported, or the empty text (N75)."""
+    datei = ordner / "messrahmen.py"
+    if not datei.is_file() or _summe(datei) != _RAHMEN_SOLL:
+        return "rahmen-nicht-die-freigegebene-fassung"
+    # A cached module would run in place of the source that was just compared.
+    if Path(importlib.util.cache_from_source(str(datei))).exists():
+        return "zwischenspeicher-des-rahmens-vorhanden"
+    return ""
+
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    _grund = vor_dem_import(Path(__file__).resolve().parent)
+    if _grund:
+        sys.stdout.write(f"ABBRUCH grund={_grund} schritt=vor-dem-import\n")
+        raise SystemExit(2)
+
+import messrahmen as m  # noqa: E402
+
+_FASSUNG = "2"
 _DAV = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}"
 _PAPIERKORB = f"/remote.php/dav/trashbin/{m.KONTO_PLATZHALTER}/trash"
+_GETEILTES = f"{m.FREIGABE_API}?shared_with_me=true&format=json"
 _EIGNER = 1  # the frame lets only the first account create a share
 _LESER = 2
 _AUTHS = ("appapi", "basic")
@@ -83,11 +118,6 @@ _HREF = re.compile(rf"<{_XML}href>([^<]{{1,2000}})</{_XML}href>".encode())
 _MELDUNG = re.compile(rf"<{_XML}message>([^<]{{1,1000}})</{_XML}message>".encode())
 _ETAG_FORM = re.compile(r'"[0-9A-Za-z_:-]{1,100}"')
 _VERSION = r"[0-9A-Za-z.+-]{1,20}"
-
-
-def _summe(datei: Path) -> str:
-    """SHA-256 of a text file over LF, the way every line of this phase names a version."""
-    return hashlib.sha256(datei.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _nc(rahmen: m.Rahmen) -> str:
@@ -252,6 +282,13 @@ class Versuch:
         ruhig = "unveraendert" if war_da else "weg"
         return "nein" if self.quelle() == ruhig and ziel == "unveraendert" else "unklar"
 
+    def klar(self) -> bool:
+        """Whether both sides say what the status says; everything else is no measurement."""
+        if self.status in (201, 204):
+            soll = "neu" if self.status == 201 else "ersetzt"
+            return self.verschoben() == "ja" and self.ziel() == soll
+        return self.verschoben() == "nein"
+
 
 def servertext(antwort: m.Antwort) -> str:
     """The message of sabre for a line: paths cut to the test prefix, then the secret check."""
@@ -356,6 +393,26 @@ def verschiebe(
 _ERSETZT: list[bool] = []
 
 
+def marke_ohne_overwrite(rahmen: m.Rahmen) -> Path:
+    """The file that says for later runs that the one move without Overwrite went out."""
+    return rahmen.protokoll.scratch / f"p43-ohne-overwrite-nc{_nc(rahmen)}.marke"
+
+
+def setze_marke(rahmen: m.Rahmen) -> None:
+    """Made before the request and only if it is not there: no way out sends a second one."""
+    try:
+        with marke_ohne_overwrite(rahmen).open("x", encoding="utf-8") as handle:
+            handle.write(f"FILES-MOVE ohne-overwrite nc={_nc(rahmen)} zeit={m.jetzt()}\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+    except OSError:
+        raise m.Abbruch("marke-ohne-overwrite-nicht-gesetzt") from None
+    rahmen.protokoll.zeile(
+        f"FILES-MOVE ohne-overwrite nc={_nc(rahmen)} gesendet=beginnt (Marke vor dem Senden "
+        "gesetzt; ein weiterer Lauf dieser Instanz sendet den Aufruf nicht noch einmal)"
+    )
+
+
 def ersetze_einmal(
     rahmen: m.Rahmen, auth: str, quelle: str, ziel: str, etag: str, ziel_summe: str
 ) -> Versuch:
@@ -365,13 +422,18 @@ def ersetze_einmal(
     if stand(rahmen, auth, ziel) != Stand(200, ziel_summe):
         raise m.Abbruch("wegwerfdatei-nicht-die-eigene")
     _ERSETZT.append(True)
+
+    def senden() -> tuple[m.Antwort, float]:
+        setze_marke(rahmen)
+        return _sende(rahmen, auth, quelle, ziel, {"If-Match": etag}, form="voll")
+
     return _miss(
         rahmen,
         "belegt-ohne-kopf",
         auth,
         quelle,
         ziel,
-        lambda: _sende(rahmen, auth, quelle, ziel, {"If-Match": etag}, form="voll"),
+        senden,
         "destination=voll overwrite=ohne",
     )
 
@@ -383,22 +445,34 @@ def meldungstext(rahmen: m.Rahmen, fall: str, auth: str, versuch: Versuch) -> No
     )
 
 
-def gleichheit(rahmen: m.Rahmen, block: str, felder: dict[str, dict[str, str]]) -> bool:
-    """<BLOCK> GLEICH nc=<n> appapi_basic=<ja|nein>: every field of both login ways."""
+def gleichheit(
+    rahmen: m.Rahmen,
+    block: str,
+    felder: dict[str, dict[str, str]],
+    kontrollen: dict[str, str] | None = None,
+) -> bool:
+    """<BLOCK> GLEICH nc=<n> appapi_basic=<ja|nein> ... unklar=<fields>: both login ways.
+
+    Good only if every field is the same on both ways, every move of the block is clear and
+    every control named in ``kontrollen`` gave its one good answer on both ways.
+    """
     eins, zwei = (felder.get(auth, {}) for auth in _AUTHS)
     ab = sorted(name for name in {*eins, *zwei} if eins.get(name) != zwei.get(name))
     gleich = bool(eins) and not ab
+    soll = {name: "ja" for name in {*eins, *zwei} if name.endswith(".klar")} | (kontrollen or {})
+    unklar = sorted(n for n, wert in soll.items() if (eins.get(n), zwei.get(n)) != (wert, wert))
     rahmen.protokoll.zeile(
         f"{block} GLEICH nc={_nc(rahmen)} appapi_basic={ja(gleich)} felder={len(eins)} "
-        f"abweichend={','.join(ab) or 'keine'}"
+        f"abweichend={','.join(ab) or 'keine'} unklar={','.join(unklar) or 'keine'}"
     )
-    return gleich
+    return gleich and not unklar
 
 
 def felder_von(name: str, versuch: Versuch) -> dict[str, str]:
     return {
         f"{name}.status": str(versuch.status),
         f"{name}.verschoben": versuch.verschoben(),
+        f"{name}.klar": ja(versuch.klar()),
         f"{name}.text": hashlib.sha256(
             re.sub(rf"{m.PRAEFIX}\S*", "p43", versuch.text).encode("utf-8")
         ).hexdigest(),
@@ -421,6 +495,8 @@ class Haushalt:
         self.rechte: dict[str, int] = {}
         self.angelegt: list[tuple[int, str]] = []
         self.nummern: list[str] = []
+        #: A share was asked for and no answer said whether it exists (N73).
+        self.ungewiss = False
 
     def lege_ordner(self, pfad: str, konto: int) -> None:
         # Recorded before the request: a folder whose answer got lost is taken away as well.
@@ -434,6 +510,7 @@ class Haushalt:
 
     def teile(self, pfad: str, rechte: int) -> None:
         self.lege_ordner(pfad, _EIGNER)
+        self.ungewiss = True
         antwort = m.aufruf(
             self.rahmen,
             "direkt",
@@ -453,6 +530,7 @@ class Haushalt:
             nummer = str(daten["ocs"]["data"]["id"])  # type: ignore[index]
         except (KeyError, TypeError):
             nummer = ""
+        self.ungewiss = not (nummer.isdigit() or 400 <= antwort.status < 500)
         if antwort.status != 200 or not nummer.isdigit():
             raise m.Abbruch(f"freigabe-anlegen-status-{antwort.status}")
         self.nummern.append(nummer)
@@ -464,7 +542,7 @@ class Haushalt:
             "direkt",
             "basic",
             "GET",
-            f"{m.FREIGABE_API}?shared_with_me=true&format=json",
+            _GETEILTES,
             konto=_LESER,
         )
         daten: Any = antwort.json()
@@ -532,7 +610,9 @@ class Haushalt:
                 self.angelegt.remove((konto, pfad))
             else:
                 gut = False
-        gut = gut and not self.angelegt and not self.nummern
+        if self.ungewiss:
+            status.append("f-ungewiss")
+        gut = gut and not self.angelegt and not self.nummern and not self.ungewiss
         self.rahmen.protokoll.zeile(
             f"CLEANUP nc={_nc(self.rahmen)} ordner={self.wurzel} freigaben={freigaben} "
             f"geloescht={ja(gut)} praefix_geprueft=ja status={','.join(status) or 'keine'} "
@@ -541,6 +621,52 @@ class Haushalt:
             "Messkonten)"
         )
         return gut
+
+
+def eigene_eintraege(rahmen: m.Rahmen) -> set[str] | None:
+    """Every entry with the prefix in the roots of both accounts and in the shares of account 2.
+
+    ``None`` if one of the three cannot be read. The names stay in the process: a line gets
+    their number only.
+    """
+    eintraege: set[str] = set()
+    try:
+        for konto in (_EIGNER, _LESER):
+            status, namen = namen_darin(rahmen, "basic", _DAV, konto)
+            if status != 207:
+                return None
+            eintraege |= {f"konto{konto}:{n}" for n in namen if n.startswith(m.PRAEFIX)}
+        antwort = m.aufruf(rahmen, "direkt", "basic", "GET", _GETEILTES, konto=_LESER)
+        daten: Any = antwort.json()
+        liste = daten["ocs"]["data"]
+        if antwort.status != 200 or not isinstance(liste, list):
+            return None
+        ziele = [str(eintrag["file_target"]).strip("/") for eintrag in liste]
+    except (m.Abbruch, httpx.HTTPError, KeyError, TypeError, ValueError):
+        return None
+    return eintraege | {f"freigabe:{ziel}" for ziel in ziele if ziel.startswith(m.PRAEFIX)}
+
+
+def melde_reste(rahmen: m.Rahmen, schritt: str, vorher: set[str] | None) -> set[str] | None:
+    """What carries the prefix before the run, and what of it is new after it (N73, N74).
+
+    The frame deletes only a share this process knows the number of, so a share whose answer
+    got lost cannot be taken away here; it is seen and said, and the run is not clean.
+    """
+    da = eigene_eintraege(rahmen)
+    if da is None:
+        werte = "ordner=unlesbar freigaben=unlesbar neu=unlesbar"
+    else:
+        freigaben = sum(e.startswith("freigabe:") for e in da)
+        neu = "unlesbar" if vorher is None else str(len(da - vorher))
+        werte = f"ordner={len(da) - freigaben} freigaben={freigaben} neu={neu}"
+    rahmen.protokoll.zeile(
+        f"RESTE nc={_nc(rahmen)} schritt={schritt} {werte} (Einträge mit Präfix p43- in den "
+        "Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)"
+    )
+    if schritt == "vorher" and da:
+        m.ausgabe(f"HINWEIS reste-aus-frueherem-lauf anzahl={len(da)}")
+    return da
 
 
 # --- the lead-in --------------------------------------------------------------------------------
@@ -607,17 +733,33 @@ def selbsttest(protokoll: m.Protokoll) -> bool:
         ((a, zu, weg, weg), ("unlesbar", "unveraendert", "unklar")),
         ((a, a, weg, zu), ("unveraendert", "unlesbar", "unklar")),
     ]
-    richtig = 0
+    richtig = klar = 0
     for (q_vor, q_nach, z_vor, z_nach), soll in faelle:
         v = Versuch(0, 0.0, "", q_vor, q_nach, z_vor, z_nach)
         richtig += (v.quelle(), v.ziel(), v.verschoben()) == soll
-    gut = richtig == len(faelle)
+        # Clear under exactly the one status that fits, and never if the state is unclear.
+        passend = {("ja", "neu"): 201, ("ja", "ersetzt"): 204}.get((soll[2], soll[1]))
+        for status in (201, 204, 412, 500):
+            erlaubt = status == passend if passend else soll[2] == "nein" and status > 299
+            klar += dataclasses.replace(v, status=status).klar() is erlaubt
+    gut = richtig == len(faelle) and klar == 4 * len(faelle)
     protokoll.zeile(
         f"SELBSTTEST auswertung faelle={len(faelle)} richtig={richtig} gegenbeispiele=8 "
+        f"klar_geprueft={klar} "
         f"ergebnis={'erkannt' if gut else 'versagt'} (erfundene Zustände vor und nach einem "
         "Aufruf, nichts gesendet)"
     )
     return gut
+
+
+def loese_status(protokoll: m.Protokoll, ab: int) -> str:
+    """What files_lock answered to the one release since ``ab``: the line of the frame says it.
+
+    ``raeume_auf`` takes 200 and 412 for released, the requirement takes 200 alone (N70).
+    """
+    neu = protokoll.stufe.read_bytes()[ab:].decode("utf-8")
+    funde = re.findall(r"^SPERRE nc=[0-9]+ weg=files_lock status=\S+ http=([0-9]+) ", neu, re.M)
+    return funde[0] if len(funde) == 1 else f"anzahl-{len(funde)}"
 
 
 def auflage1(rahmen: m.Rahmen) -> None:
@@ -645,7 +787,9 @@ def auflage1(rahmen: m.Rahmen) -> None:
             if gesetzt is None:
                 raise m.Abbruch(f"auflage1-sperre-nicht-gesetzt auth={auth}")
             gesperrt = schreibe("a1-gesperrt")
+            bisher = protokoll.stufe.stat().st_size
             aufgeraeumt = m.raeume_auf()
+            loesen = loese_status(protokoll, bisher)
             danach = schreibe("a1-danach")
             # 412: files_lock itself says that no lock is left on this file id.
             nochmal = m.aufruf(
@@ -657,10 +801,11 @@ def auflage1(rahmen: m.Rahmen) -> None:
                 konto=_EIGNER,
             ).status
             frei = danach in (201, 204) and nochmal == 412
-            gut = vorher in (201, 204) and gesperrt == 423 and aufgeraeumt and frei
+            geloest = aufgeraeumt and loesen == "200"
+            gut = vorher in (201, 204) and gesperrt == 423 and geloest and frei
             protokoll.zeile(
                 f"AUFLAGE1 nc={nc} gesetzt_unter={auth} geloest_ueber=raeume_auf-basic "
-                f"raeume_auf={ja(aufgeraeumt)} schreiben_vorher={vorher} "
+                f"raeume_auf={ja(aufgeraeumt)} loesen_http={loesen} schreiben_vorher={vorher} "
                 f"schreiben_gesperrt={gesperrt} schreiben_danach={danach} "
                 f"loesen_nochmal={nochmal} steht_danach={ja(not frei)} "
                 f"ergebnis={'erfuellt' if gut else 'abweichend'} (Konto 1 sperrt die eigene "
@@ -678,6 +823,21 @@ def auflage1(rahmen: m.Rahmen) -> None:
 # --- the blocks ---------------------------------------------------------------------------------
 
 
+def eintrag_des_protokolls(zeile: str) -> dict[str, Any] | None:
+    try:
+        eintrag: Any = json.loads(zeile)
+    except ValueError:
+        return None
+    return eintrag if isinstance(eintrag, dict) else None
+
+
+def feld_ist(rahmen: m.Rahmen, name: str, wert: Any) -> bool:
+    """Whether one field of the log is the env value ``name``, the whole of it (N76)."""
+    # As JSON a quote inside the field is escaped, so the two quotes are its two ends.
+    text = json.dumps(wert, ensure_ascii=False) if isinstance(wert, str) else ""
+    return rahmen.env.in_text(name, text, '"', '"')
+
+
 def impersonation(rahmen: m.Rahmen, dateiname: str) -> bool:
     """Whether Nextcloud itself logged this move for account 2; no line of the log is shown."""
     code, aus, _ = m.docker(
@@ -688,18 +848,23 @@ def impersonation(rahmen: m.Rahmen, dateiname: str) -> bool:
         "400",
         "/var/www/html/data/exapp_impersonation.log",
     )
-    zeilen = [zeile for zeile in aus.splitlines() if dateiname in zeile and '"MOVE"' in zeile]
-    nutzer, app = m.KONTEN[_LESER][0], "APP_ID"
+    eintraege = [eintrag_des_protokolls(z) for z in aus.splitlines() if dateiname in z]
+    eigene = [e for e in eintraege if e is None or e.get("method") == "MOVE"]
     treffer = sum(
-        rahmen.env.in_text(nutzer, zeile, '"', '"') and rahmen.env.in_text(app, zeile, '"', '"')
-        for zeile in zeilen
+        e is not None
+        and feld_ist(rahmen, m.KONTEN[_LESER][0], e.get("user"))
+        and feld_ist(rahmen, "APP_ID", e.get("app"))
+        and unquote(str(e.get("url")).split("?", 1)[0]).endswith(f"/{dateiname}")
+        for e in eigene
     )
-    gefunden = code == 0 and treffer == 1
+    # One entry for this move and no second one, whoever it names.
+    gefunden = code == 0 and treffer == 1 and len(eigene) == 1
     rahmen.protokoll.zeile(
         f"IMPERSONATION nc={_nc(rahmen)} nutzer=konto2 app=kennung-der-app methode=verschieben "
-        f"gefunden={ja(gefunden)} zeilen={treffer} exit={code} (exapp_impersonation.log: genau "
-        "eine Zeile mit diesem Dateinamen, der Methode, der Kennung von Konto 2 und der "
-        "App-Kennung, beide im Speicher verglichen; der Rahmen lässt keine von beiden hinaus)"
+        f"gefunden={ja(gefunden)} zeilen={len(eigene)} passend={treffer} exit={code} "
+        "(exapp_impersonation.log: genau eine Zeile zu diesem Dateinamen und dieser Methode, "
+        "und in ihr die Felder user und app gleich Konto 2 und der App-Kennung, im Speicher "
+        "verglichen; der Rahmen lässt keine von beiden hinaus)"
     )
     return gefunden
 
@@ -745,7 +910,7 @@ def block_eigen(rahmen: m.Rahmen, haus: Haushalt) -> bool:
             "etag_gleich": ja(etag == etag_nach),
             "gelistet": ja(gelistet),
         }
-        gut = gut and gelistet and v.status == 201 and v.verschoben() == "ja"
+        gut = gut and v.status == 201
     if nc == "35":
         protokoll.zeile(
             "FILES-MOVE eigen nc=35 auth=appapi weg=produktion status=nicht-messbar "
@@ -756,7 +921,8 @@ def block_eigen(rahmen: m.Rahmen, haus: Haushalt) -> bool:
             f"FILES-MOVE eigen nc={nc} weg=produktion status=entfaellt "
             "grund=d-43-12-ohne-exapp-container"
         )
-    return gleichheit(rahmen, "M-F1", felder) and gut
+    kontrollen = {"fileid_gleich": "ja", "gelistet": "ja"}
+    return gleichheit(rahmen, "M-F1", felder, kontrollen) and gut
 
 
 def block_veraltet(rahmen: m.Rahmen, haus: Haushalt) -> bool:
@@ -812,11 +978,18 @@ def papierkorb(rahmen: m.Rahmen, name: str) -> int:
 
 
 def schon_ersetzt(rahmen: m.Rahmen) -> bool:
-    """Whether the raw protocol already holds the one move without Overwrite of this instance."""
-    ziel = rahmen.protokoll.ziel
-    marke = f"FILES-MOVE belegt-ohne-kopf nc={_nc(rahmen)} "
+    """Whether the one move without Overwrite of this instance was ever sent, answered or not."""
+    if marke_ohne_overwrite(rahmen).exists():
+        return True
+    # The scratch directory may be a new one: the lines of the raw protocol say it as well.
+    nc, ziel = _nc(rahmen), rahmen.protokoll.ziel
+    anfaenge = (
+        f"FILES-MOVE ohne-overwrite nc={nc} gesendet=beginnt",
+        f"FILES-MOVE zustand nc={nc} fall=belegt-ohne-kopf ",
+        f"FILES-MOVE belegt-ohne-kopf nc={nc} ",
+    )
     return ziel.exists() and any(
-        zeile.startswith(marke) for zeile in ziel.read_text(encoding="utf-8").splitlines()
+        zeile.startswith(anfaenge) for zeile in ziel.read_text(encoding="utf-8").splitlines()
     )
 
 
@@ -865,7 +1038,7 @@ def block_belegt(rahmen: m.Rahmen, haus: Haushalt) -> bool:
         f"papierkorb_vorher={vorher} papierkorb_nachher={nachher} verschoben={v.verschoben()} "
         "(der eine Aufruf ohne Overwrite dieser Instanz, auf eine eigens angelegte Wegwerfdatei)"
     )
-    return gleich
+    return gleich and v.klar()
 
 
 def block_ordner(rahmen: m.Rahmen, haus: Haushalt) -> bool:
@@ -895,7 +1068,7 @@ def block_ordner(rahmen: m.Rahmen, haus: Haushalt) -> bool:
                 f"verschoben={w.verschoben()} auth={auth}"
             )
             felder[auth] |= felder_von("angelegt", w)
-    return gleichheit(rahmen, "M-F4", felder)
+    return gleichheit(rahmen, "M-F4", felder, {"ordner_danach": "404"})
 
 
 def block_rechte(rahmen: m.Rahmen, haus: Haushalt) -> bool:
@@ -934,7 +1107,7 @@ def block_rechte(rahmen: m.Rahmen, haus: Haushalt) -> bool:
         f"FILES-MOVE ziel-fremd nc={nc} status=nicht-messbar "
         "grund=kennung-zweites-konto-nur-in-shareWith"
     )
-    return gleichheit(rahmen, "M-F5", felder)
+    return gleichheit(rahmen, "M-F5", felder, {"ro_neu": "0", "rw_eigentuemer": "ja"})
 
 
 def lies_timeout(protokoll: m.Protokoll) -> float:
@@ -1047,9 +1220,7 @@ def block_sperre(rahmen: m.Rahmen, haus: Haushalt) -> bool:
         "(je Seite die längere Dauer beider Anmeldewege; die Sperre eines laufenden Uploads ist "
         "hier nicht gemessen)"
     )
-    return gleichheit(rahmen, "M-F6", felder) and all(
-        teil[f"{seite}.frei"] == "ja" for teil in felder.values() for seite in dauer
-    )
+    return gleichheit(rahmen, "M-F6", felder, {f"{seite}.frei": "ja" for seite in dauer})
 
 
 def occ_antwort(rahmen: m.Rahmen, schluessel: str) -> tuple[int, int, bool, str]:
@@ -1246,7 +1417,7 @@ def negativkontrolle(rahmen: m.Rahmen, haus: Haushalt) -> bool:
         f"FILES-MOVE negativkontrolle nc={_nc(rahmen)} status={v.status} "
         f"verschoben={v.verschoben()} auth=appapi secret=falsch weg=direkt"
     )
-    return v.status == 401 and v.verschoben() == "nein"
+    return v.status == 401 and v.klar()
 
 
 BLOECKE: dict[str, Callable[[m.Rahmen, Haushalt], bool]] = {
@@ -1263,25 +1434,30 @@ BLOECKE: dict[str, Callable[[m.Rahmen, Haushalt], bool]] = {
 
 def messe(rahmen: m.Rahmen, bloecke: list[str]) -> int:
     """The chosen blocks in their fixed order; every way out takes away what was made."""
-    if app_files_lock(rahmen) and "sperre" in bloecke:
-        auflage1(rahmen)
-    haus = Haushalt(rahmen)
+    vorher = melde_reste(rahmen, "vorher", None)
     offen: list[str] = []
     sauber = False
     try:
-        haus.richte_ein()
-        for name in bloecke:
-            if not BLOECKE[name](rahmen, haus):
-                offen.append(name)
-        if "eigen" in bloecke and not negativkontrolle(rahmen, haus):
-            offen.append("negativkontrolle")
+        if app_files_lock(rahmen) and "sperre" in bloecke:
+            auflage1(rahmen)
+        haus = Haushalt(rahmen)
+        try:
+            haus.richte_ein()
+            for name in bloecke:
+                if not BLOECKE[name](rahmen, haus):
+                    offen.append(name)
+            if "eigen" in bloecke and not negativkontrolle(rahmen, haus):
+                offen.append("negativkontrolle")
+        finally:
+            sauber = haus.raeume_ab()
     finally:
-        sauber = haus.raeume_ab()
+        nachher = melde_reste(rahmen, "nachher", vorher)
+    sauber = sauber and vorher is not None and nachher is not None and nachher <= vorher
     rahmen.protokoll.zeile(
         f"MESSUNG 43-22 nc={_nc(rahmen)} bloecke={','.join(bloecke)} "
         f"abweichend={','.join(offen) or 'keine'} aufgeraeumt={ja(sauber)} zeit={m.jetzt()} "
-        "(abweichend: Anmeldewege ungleich oder eine Kontrolle nicht erfüllt; das Urteil über "
-        "die Statuszahlen fällt die Abbruchfunktion)"
+        "(abweichend: Anmeldewege ungleich, ein Verschieben nicht eindeutig oder eine Kontrolle "
+        "nicht erfüllt; das Urteil über die Statuszahlen fällt die Abbruchfunktion)"
     )
     return 0 if sauber and not offen else 1
 

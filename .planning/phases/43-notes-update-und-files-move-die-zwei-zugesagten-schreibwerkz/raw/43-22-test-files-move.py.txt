@@ -15,8 +15,10 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import http.server
+import importlib.util
 import json
 import re
+import runpy
 import secrets
 import subprocess
 import sys
@@ -37,6 +39,7 @@ sys.modules["messrahmen"] = m
 import abbruch_files as ab  # noqa: E402
 import files_move as f  # noqa: E402
 
+_ZEITEN = (f._WIRKUNG_HOECHSTENS_S, f._WIRKUNG_TAKT_S, f._BESTAENDIG_S)
 welt = tm.welt
 Welt = tm.Welt
 DAV = "/remote.php/dav/files/"
@@ -73,6 +76,9 @@ class Wolke:
         self.wirksam: str | None = None
         #: Name of a planted fault, see ``fehler`` in the controls.
         self.fehler = ""
+        #: Whether the quota acts, request by request, before it follows ``verzug`` again.
+        self.flattern: list[bool] = []
+        self.geloest: set[int] = set()
 
     # - the tree -
 
@@ -110,6 +116,8 @@ class Wolke:
     def kontingent_wirkt(self) -> bool:
         """The quota the stand-in for occ holds, seen by the server some requests late."""
         jetzt = self.welt.prozesse.kontingent
+        if jetzt is not None and self.flattern:
+            return self.flattern.pop(0)
         if jetzt != self.letztes_kontingent:
             self.letztes_kontingent, self.kontingent_seit = jetzt, 0
         self.kontingent_seit += 1
@@ -131,19 +139,19 @@ class Wolke:
     ) -> httpx.Response:
         konto, per_appapi = self.welt.server.konto(kopf)
         pfad = unquote(roh.split("?")[0])
+        if konto is None and self.fehler == "falsches-secret-egal":
+            konto = LESER
         if konto is None:
             return self.fehlerantwort(401, "Cannot authenticate over ajax calls")
         if per_appapi:
-            self.welt.prozesse.log_zusatz.append(
-                json.dumps(
-                    {"user": konto, "app": "mcp_connector", "method": methode, "url": pfad}
-                ).replace('": "', '":"')
-            )
+            self.protokolliere(konto, methode, pfad)
         if pfad.startswith(f"{DAV}{konto}"):
             stelle = pfad[len(f"{DAV}{konto}") :].rstrip("/")
             return self.dateien(methode, konto, stelle, kopf, inhalt)
         if pfad.startswith(KORB):
             namen = [name for wer, name in self.korb if wer == konto]
+            if self.fehler == "papierkorb-stirbt" and namen:
+                raise httpx.ReadTimeout("verloren")
             if self.fehler == "papierkorb-unlesbar":
                 return httpx.Response(404)
             return self.multistatus([pfad, *(f"{pfad}/{name}" for name in namen)])
@@ -152,10 +160,17 @@ class Wolke:
             assert daten["shareWith"] == LESER
             self.nummer += 1
             self.freigaben[self.nummer] = (daten["path"], daten["permissions"])
+            if self.fehler == "freigabe-antwort-verloren":
+                raise httpx.ReadTimeout("verloren")
             return self.ocs({"id": self.nummer})
         if pfad == tm.FREIGABE:
             liste = [
-                {"file_target": ordner, "permissions": rechte}
+                {
+                    "file_target": ordner,
+                    "permissions": 31
+                    if self.fehler == "rechte-zu-viel" and "-ro-" in ordner
+                    else rechte,
+                }
                 for ordner, rechte in self.freigaben.values()
             ]
             return self.ocs(liste)
@@ -170,6 +185,20 @@ class Wolke:
             return self.ocs({"id": konto, "quota": {"free": -74, "used": 75, "quota": 1}})
         return httpx.Response(404, content=b"[]")
 
+    def protokolliere(self, konto: str, methode: str, pfad: str) -> None:
+        """One line of exapp_impersonation.log in the form of docs/spike-dav.md."""
+        eintrag = {
+            "time": "2026-12-26T06:00:00+00:00",
+            "user": EIGNER if self.fehler == "log-nutzer" else konto,
+            "app": "andere_app" if self.fehler.startswith("log-app") else "mcp_connector",
+            "method": methode,
+            "url": pfad,
+            "message": "mcp_connector" if self.fehler == "log-app-message" else "impersonation",
+        }
+        zeile = json.dumps(eintrag, separators=(",", ":"))
+        anzahl = {"log-fehlt": 0, "log-doppelt": 2}.get(self.fehler, 1)
+        self.welt.prozesse.log_zusatz.extend([zeile] * anzahl)
+
     def sperren(self, methode: str, nummer: int) -> httpx.Response:
         if methode == "PUT":
             self.gesperrt.add(nummer)
@@ -179,7 +208,8 @@ class Wolke:
         if nummer not in self.gesperrt:
             return httpx.Response(412)
         self.gesperrt.discard(nummer)
-        return self.ocs({})
+        self.geloest.add(nummer)
+        return httpx.Response(412) if self.fehler == "loesen-412" else self.ocs({})
 
     def dateien(
         self, methode: str, konto: str, pfad: str, kopf: dict[str, str], inhalt: bytes
@@ -237,6 +267,8 @@ class Wolke:
         ziel = unquote(urlsplit(kopf["destination"]).path)[len(f"{DAV}{konto}") :]
         fremd = kopf["destination"].startswith(tm.FREMD)
         dort = self.knoten(konto, ziel)
+        if self.fehler == "nach-loesen-403" and da.nummer in self.geloest:
+            return self.fehlerantwort(403, "Forbidden")
         if self.fehler == "nur-status-201":
             return httpx.Response(201)
         if self.fehler != "if-match-egal" and kopf["if-match"] != f'"{da.etag}"':
@@ -252,9 +284,16 @@ class Wolke:
         if dort and kopf.get("overwrite") == "F" and self.fehler != "overwrite-egal":
             return self.fehlerantwort(412, "The destination node already exists")
         eigner, stelle, zielrechte = self.ort(konto, ziel)
+        if not zielrechte & 4 and self.fehler == "403-legt-ab":
+            self.baum[(eigner, stelle + ".part")] = dataclasses.replace(da)
         if not zielrechte & 4:
             return self.fehlerantwort(403, f"No create permission in {DAV}{konto}{ziel}")
         if self.kontingent_wirkt() and self.fehler != "kontingent-egal":
+            if self.fehler == "507-verschiebt":
+                self.entferne(konto, pfad, korb=False)
+                self.baum[(eigner, stelle)] = da
+            if self.fehler == "kontingent-500":
+                return self.fehlerantwort(500, "Internal Server Error")
             return self.fehlerantwort(507, f"Insufficient space in {ziel}, 4 > 1")
         if dort:
             self.entferne(konto, ziel, korb=self.fehler != "ohne-papierkorb")
@@ -262,8 +301,9 @@ class Wolke:
         neu = dataclasses.replace(da)
         if self.fehler == "neue-nummer":
             neu.nummer += 5000
-        if self.fehler == "inhalt-verdorben":
-            neu.inhalt = b"x"
+        art, _, wo = self.fehler.partition(":")
+        if self.fehler == "inhalt-verdorben" or (art == "leer" and wo in f"{pfad} {ziel}"):
+            neu.inhalt = b""
         self.baum[(eigner, stelle)] = neu
         return httpx.Response(204 if dort else 201)
 
@@ -459,10 +499,11 @@ def test_ganzer_lauf_auf_dem_echten_draht_gegen_die_muster_des_plans(
     menge = zeilen(welt)
     assert code == 0, [z for z in menge if "ABBRUCH" in z or "nein" in z]
     offen = offene_muster(aufgabe, menge)
-    # BEFUND: the frame holds back a line that names the app id, so the pattern for
-    # IMPERSONATION of task 1 cannot be met by any program on this frame.
-    assert [o for o in offen if "IMPERSONATION" not in o] == []
-    assert len(offen) == (1 if instanz == "nc35" else 0)
+    assert offen == []
+    # And every control the judgement asks for is there, in the form the program writes it.
+    andere = "33" if instanz == "nc35" else "35"
+    fehlt = [w for w in ab.kontrollen(menge) if f"-nc{andere}-" not in w]
+    assert fehlt == ["kontrolle-wege-1-von-2", "selbsttest-1-von-2"]
     assert "GEHEIMNISPRUEFUNG" in menge[-1]
     assert " blockiert=0 " in menge[-1]
     # Nothing is left behind on either account, no lock, no share, no quota.
@@ -630,6 +671,369 @@ def test_jede_fehlende_zeile_loest_aus(nr: int, kante: tuple[str, str]) -> None:
     assert ab.abort_files_move(menge)[0]
 
 
+# N67: whatever is not clearly moved or clearly refused turns the judgement red, in every block.
+_LEER = {
+    "leer:p43-veraltet": ("veraltet", "if-match-frisch"),
+    "leer:p43-wegwerf": ("belegt", "belegt-ohne-kopf"),
+    "leer:p43-fehlt": ("ordner", "ziel-ordner-angelegt"),
+    "leer:p43-rechte-": ("rechte", "ziel-rw"),
+    "leer:p43-nachbar": ("sperre", "nachbar-quelle"),
+    "leer:p43-kontingent": ("kontingent", "kontingent-unbegrenzt"),
+    "leer:p43-voll": ("destination", "destination-voll"),
+    "leer:p43-pfad": ("destination", "destination-pfad"),
+    "leer:p43-fremder-host": ("destination", "destination-fremder-host"),
+}
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize("fehler", sorted(_LEER))
+def test_zerstoerter_inhalt_ist_in_jedem_block_rot(welt: Welt, instanz: str, fehler: str) -> None:
+    """N67: 201, and the content is gone. The run says so and the judgement does as well."""
+    block, fall = _LEER[fehler]
+    richte(welt, instanz).fehler = fehler
+    assert fahre(welt, instanz, "--block", block) == 1
+    assert f" abweichend={block} " in eine(welt, "MESSUNG ")
+    nc = instanz.removeprefix("nc")
+    menge = [
+        *(z for z in ab.saubere_menge() if not z.startswith("FILES-MOVE zustand ")),
+        *(z for z in zeilen(welt) if z.startswith("FILES-MOVE zustand ")),
+    ]
+    status = "204" if fall == "belegt-ohne-kopf" else "201"
+    assert ("pr95", f"{fall}-nc{nc}", status) in ab.befunde(menge)
+
+
+@pytest.mark.parametrize("fall", sorted(ab._ERWARTET))
+@pytest.mark.parametrize("nc", ["33", "35"])
+@pytest.mark.parametrize("feld", ["verschoben=unklar", "quelle=geaendert", "ziel=verschwunden"])
+def test_jeder_unklare_zustand_ist_ein_befund(fall: str, nc: str, feld: str) -> None:
+    name = feld.split("=")[0]
+    menge = [
+        re.sub(rf" {name}=[a-z]+ ", f" {feld} ", z, count=1)
+        if z.startswith(f"FILES-MOVE zustand nc={nc} fall={fall} ")
+        else z
+        for z in ab.saubere_menge()
+    ]
+    neu, code = ab.urteil(menge)
+    assert code == 1
+    assert [z for z in neu if re.match(rf"BEFUND 43-22-\d+ art=pr95 fall={fall}-nc{nc} ", z)]
+    assert not [z for z in neu if "pr95_haelt=ja" in z]
+
+
+# N68: a control that failed or is not there takes the judgement away.
+
+
+@pytest.mark.parametrize("nc", ["33", "35"])
+@pytest.mark.parametrize("name", [name for name, *_ in ab._KONTROLLEN])
+def test_jede_fehlende_kontrolle_nimmt_das_urteil(name: str, nc: str) -> None:
+    anfang = next(a for n, a, *_ in ab._KONTROLLEN if n == name).replace("@", nc)
+    menge = [z for z in ab.saubere_menge() if not re.match(anfang, z)]
+    assert len(menge) < len(ab.saubere_menge())
+    neu, code = ab.urteil(menge)
+    assert code == 2
+    assert neu[0].startswith("ABBRUCH kontrolle=erkannt ")
+    assert f"{name}-nc{nc}-0-von-" in " ".join(neu)
+    assert not [z for z in neu if "pr95_haelt=ja" in z]
+
+
+@pytest.mark.parametrize(
+    "zeile",
+    [
+        "IMPERSONATION nc=33 nutzer=konto2 app=kennung-der-app methode=verschieben gefunden=nein",
+        "FILES-MOVE negativkontrolle nc=33 status=201 verschoben=ja auth=appapi",
+        "FILES-MOVE negativkontrolle nc=35 status=401 verschoben=unklar auth=appapi",
+        "M-F2 GLEICH nc=33 appapi_basic=nein felder=9 abweichend=frisch.status unklar=keine",
+        "M-F5 GLEICH nc=33 appapi_basic=ja felder=9 abweichend=keine unklar=rw.klar",
+        "M-F5 GLEICH nc=33 appapi_basic=ja felder=9 abweichend=keine",
+        "CLEANUP nc=33 ordner=/p43-x freigaben=2 geloescht=nein praefix_geprueft=ja status=x",
+        "KONTINGENT nc=33 zurueckgesetzt=nein wert=1B gleich=nein",
+        "MESSUNG 43-22 nc=33 bloecke=eigen abweichend=eigen aufgeraeumt=ja zeit=x",
+        "MESSUNG 43-22 nc=33 bloecke=eigen abweichend=keine aufgeraeumt=nein zeit=x",
+        "FILES-MOVE ziel-ro eigentuemersicht nc=33 neu=1 status=207 auth=basic",
+        (
+            "FILES-MOVE ziel-rw kontrolle nc=33 status=201 verschoben=ja auth=basic "
+            "beim_eigentuemer=nein rechte=15"
+        ),
+        "FILES-MOVE destination=voll nc=35 status=201 ziel=nicht-gefunden auth=basic verschoben=ja",
+        (
+            "AUFLAGE1 nc=33 gesetzt_unter=basic raeume_auf=ja loesen_http=412 schreiben_vorher=204 "
+            "steht_danach=nein ergebnis=erfuellt"
+        ),
+        "SPERRE nc=33 weg=files_lock status=geloest http=412 auth=basic konto=1",
+        "SPERRE nc=33 weg=files_lock status=NICHT-GELOEST http=500 auth=basic konto=1",
+        "SPERRE geloest=nein nc=33 seite=ziel auth=basic",
+        "RESTE nc=33 schritt=nachher ordner=1 freigaben=1 neu=1 (x)",
+        "RESTE nc=33 schritt=nachher ordner=unlesbar freigaben=unlesbar neu=unlesbar (x)",
+        "SELBSTTEST auswertung faelle=13 richtig=12 ergebnis=versagt (x)",
+        "KONTROLLE wege-43-07 fassung_sha256=x kontrolle=versagt",
+        "GEHEIMNISPRUEFUNG lauf=4322-nc33 zeilen=1 blockiert=1 werte=1",
+        "ABBRUCH grund=http-fehler-ReadTimeout zeit=x",
+        "FILES-MOVE zustand nc=33 fall=ziel-rw auth=basic status=201",
+        "FILES-MOVE eigen nc=33 auth=basic weg=direkt status=201 quelle_danach=404",
+    ],
+)
+def test_eine_gescheiterte_kontrolle_neben_den_guten_nimmt_das_urteil(zeile: str) -> None:
+    neu, code = ab.urteil([*ab.saubere_menge(), zeile])
+    assert code == 2
+    # The judgement itself was in order; it is this one line that takes it away.
+    assert neu[0].startswith("ABBRUCH kontrolle=erkannt ")
+    assert neu[1].startswith("AUSWERTUNG 43-22 kontrollen-nicht-erfuellt=")
+    assert not [z for z in neu if "pr95_haelt=ja" in z]
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    ("fehler", "wo"),
+    [
+        ("log-fehlt", "eigen"),
+        ("log-nutzer", "eigen"),
+        ("log-app", "eigen"),
+        ("log-app-message", "eigen"),
+        ("log-doppelt", "eigen"),
+        ("falsches-secret-egal", "negativkontrolle"),
+        ("403-legt-ab", "rechte"),
+        ("nach-loesen-403", "sperre"),
+    ],
+)
+def test_eine_gescheiterte_kontrolle_macht_den_lauf_rot(
+    welt: Welt, instanz: str, fehler: str, wo: str
+) -> None:
+    """N68, N72, N76: the run ends with 1 and names the block, on both edges."""
+    richte(welt, instanz).fehler = fehler
+    block = "eigen" if wo == "negativkontrolle" else wo
+    assert fahre(welt, instanz, "--block", block) == 1
+    assert f" abweichend={wo} " in eine(welt, "MESSUNG ")
+    assert ab.kontrollen([*ab.saubere_menge(), *zeilen(welt)])
+
+
+@pytest.mark.parametrize("fehler", ["log-fehlt", "403-legt-ab"])
+def test_ganze_laeufe_mit_gescheiterter_kontrolle_geben_kein_urteil(
+    welt: Welt, fehler: str
+) -> None:
+    beide(welt, fehler33=fehler)
+    assert ab.main([str(welt.roh)]) == 2
+    assert not [z for z in zeilen(welt) if "pr95_haelt=ja" in z]
+
+
+# N69: on Nextcloud 33 only the one answer written down before the run is no halt.
+
+
+@pytest.mark.parametrize(("fehler", "status"), [("507-verschiebt", 507), ("kontingent-500", 500)])
+def test_nc33_kontingent_ausser_201_ist_ein_befund_mit_halt(
+    welt: Welt, fehler: str, status: int
+) -> None:
+    beide(welt, fehler33=fehler)
+    assert ab.main([str(welt.roh)]) == 1
+    assert f"BEFUND 43-22-04 art=pr95 fall=kontingent-nc33 status={status}" in zeilen(welt)
+    assert not [z for z in zeilen(welt) if "pr95_haelt=ja" in z]
+
+
+@pytest.mark.parametrize(
+    ("fall", "nc", "status", "seiten", "art"),
+    [
+        ("kontingent", "33", "201", "weg neu ja", "server"),
+        ("kontingent", "35", "201", "weg neu ja", "pr95"),
+        ("kontingent", "33", "201", "weg neu unklar", "pr95"),
+        ("kontingent", "33", "204", "weg neu ja", "pr95"),
+        ("kontingent", "33", "412", "unveraendert unveraendert nein", "pr95"),
+        ("destination-pfad", "33", "502", "unveraendert unveraendert nein", "server"),
+        ("destination-pfad", "35", "500", "unveraendert unveraendert nein", "pr95"),
+        ("destination-fremder-host", "35", "201", "weg unveraendert unklar", "pr95"),
+        ("destination-fremder-host", "35", "403", "weg neu ja", "pr95"),
+        ("belegt-ohne-kopf", "35", "412", "unveraendert unveraendert nein", "server"),
+        ("belegt-ohne-kopf", "33", "204", "weg ersetzt unklar", "pr95"),
+        ("ziel-rw", "33", "403", "unveraendert unveraendert nein", "pr95"),
+    ],
+)
+def test_serverbefund_nur_fuer_die_festgelegten_antworten(
+    fall: str, nc: str, status: str, seiten: str, art: str
+) -> None:
+    quelle, ziel, verschoben = seiten.split()
+    zeile = (
+        f"FILES-MOVE zustand nc={nc} fall={fall} auth=basic status={status} quelle={quelle} "
+        f"ziel={ziel} verschoben={verschoben} dauer_s=0.1"
+    )
+    assert ab.befunde([*ab.saubere_menge(), zeile]) == [(art, f"{fall}-nc{nc}", status)]
+
+
+# N70 and N71.
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+def test_auflage1_nimmt_nur_200_beim_loesen(welt: Welt, instanz: str) -> None:
+    wolke = richte(welt, instanz)
+    wolke.fehler = "loesen-412"
+    assert fahre(welt, instanz) == 2
+    assert " loesen_http=412 " in eine(welt, "AUFLAGE1 ")
+    assert " ergebnis=abweichend " in eine(welt, "AUFLAGE1 ")
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+
+
+def ohne_overwrite(wolke: Wolke) -> int:
+    return sum(e[0] == "MOVE" and "overwrite" not in e[2] for e in wolke.protokoll)
+
+
+@pytest.mark.parametrize("scratch_neu", [False, True])
+def test_ohne_overwrite_auch_nach_abbruch_nur_einmal(
+    welt: Welt, tmp_path: Path, scratch_neu: bool
+) -> None:
+    """N71: the trash does not answer after the move, the run stops, a second one starts."""
+    wolke = richte(welt, "nc35")
+    wolke.fehler = "papierkorb-stirbt"
+    assert fahre(welt, "nc35", "--block", "belegt") == 2
+    assert ohne_overwrite(wolke) == 1
+    wolke.fehler = ""
+    m._LAUF_INSTANZ = None
+    f._ERSETZT.clear()
+    if scratch_neu:
+        welt.scratch = tmp_path / "neu"
+        welt.scratch.mkdir()
+    assert fahre(welt, "nc35", "--block", "belegt") == 0
+    assert ohne_overwrite(wolke) == 1
+
+
+def test_ohne_overwrite_nach_verlorenem_protokoll_nur_einmal(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """N71: nothing of the first run was taken over (exit 4, or a killed process)."""
+    wolke = richte(welt, "nc35")
+    assert fahre(welt, "nc35", "--block", "belegt") == 0
+    welt.roh.unlink()
+    m._LAUF_INSTANZ = None
+    f._ERSETZT.clear()
+    assert fahre(welt, "nc35", "--block", "belegt") == 0
+    assert ohne_overwrite(wolke) == 1
+    # Without its answer in the protocol there is no judgement either.
+    assert [w for w in ab.luecken(zeilen(welt)) if w.startswith("belegt-ohne-kopf-nc35-")]
+    # The mark itself refuses a second one, whatever asked before.
+    monkeypatch.setattr(f, "schon_ersetzt", lambda _: False)
+    m._LAUF_INSTANZ = None
+    f._ERSETZT.clear()
+    assert fahre(welt, "nc35", "--block", "belegt") == 2
+    assert [z for z in zeilen(welt) if "grund=marke-ohne-overwrite-nicht-gesetzt" in z]
+    assert ohne_overwrite(wolke) == 1
+
+
+def test_zwei_aufrufe_ohne_overwrite_geben_kein_urteil() -> None:
+    sauber = ab.saubere_menge()
+    zustand = next(z for z in sauber if " nc=35 fall=belegt-ohne-kopf " in z)
+    gesendet = "FILES-MOVE ohne-overwrite nc=35 gesendet=beginnt"
+    for mehr in ([zustand], [gesendet], [zustand, gesendet]):
+        neu, code = ab.urteil([*sauber, *mehr])
+        assert code == 2
+        assert not [z for z in neu if "pr95_haelt=ja" in z]
+
+
+# N72: checks of the program that no control held.
+
+
+def test_freigabe_mit_zu_viel_recht_haelt_an(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.fehler = "rechte-zu-viel"
+    assert fahre(welt, "nc35", "--block", "rechte") == 2
+    assert eine(welt, "ABBRUCH grund=freigaben-beim-empfaenger-nicht-wie-angelegt")
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+
+
+def test_eine_kurze_wirkung_des_kontingents_genuegt_nicht(welt: Welt) -> None:
+    """Both ways see 507 once, then the quota is gone again and comes back later."""
+    wolke = richte(welt, "nc35")
+    wolke.flattern = [True, True, False, False]
+    wolke.verzug = 0
+    assert fahre(welt, "nc35", "--block", "kontingent") == 0
+    wirkung = [z for z in zeilen(welt) if " schritt=wirkt " in z]
+    assert len(wirkung) == 2
+    assert all(" verlauf=507,201,507" in z for z in wirkung)
+
+
+def test_vor_dem_verschieben_steht_noch_eine_507(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.verzug = 10**6
+    monkeypatch.setattr(f, "warte_auf", lambda *_: None)
+    assert fahre(welt, "nc35", "--block", "kontingent") == 2
+    assert eine(welt, "ABBRUCH grund=kontingent-wirkt-nicht-vor-dem-verschieben")
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+
+
+def test_die_zeiten_des_kontingents_sind_die_der_auflage() -> None:
+    assert _ZEITEN == (120.0, 2.0, 6.0)
+
+
+def test_reicht_nein_ist_ein_befund() -> None:
+    menge = [z.replace("reicht=ja", "reicht=nein") for z in ab.saubere_menge()]
+    neu, code = ab.urteil(menge)
+    assert code == 1
+    assert "BEFUND 43-22-04 art=pr95 fall=a9-files-nc33 status=keiner" in neu
+
+
+def test_die_abbruchfunktion_allein_gibt_einen_befund() -> None:
+    menge = ab.gepflanzt(
+        ab.saubere_menge(), "FILES-MOVE eigen ", "fileid_gleich=ja", "fileid_gleich=nein"
+    )
+    assert ab.urteil(menge)[1] == 1
+    assert [b for b in ab.befunde(menge) if b[1].startswith("abort_files_move:m-f1-nummer")]
+
+
+# N73, N74 and N75.
+
+
+def test_freigabe_ohne_antwort_wird_gemeldet(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.fehler = "freigabe-antwort-verloren"
+    assert fahre(welt, "nc35", "--block", "ordner") == 2
+    menge = zeilen(welt)
+    # The first share is the one of requirement 1 or of the run; both are said not to be clean.
+    assert [z for z in menge if z.startswith("CLEANUP ") and " geloescht=nein " in z]
+    assert " freigaben=1 neu=1 " in eine(welt, "RESTE nc=35 schritt=nachher")
+    assert len(wolke.freigaben) == 1
+
+
+def test_reste_eines_frueheren_laufs_werden_gemeldet_und_nicht_angefasst(
+    welt: Welt, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.lege(EIGNER, "/p43-alt", True)
+    wolke.lege(LESER, "/p43-alt", True)
+    wolke.lege(LESER, "/Dokumente", True)
+    assert fahre(welt, "nc35", "--block", "ordner") == 0
+    assert " ordner=2 freigaben=0 " in eine(welt, "RESTE nc=35 schritt=vorher")
+    assert " ordner=2 freigaben=0 neu=0 " in eine(welt, "RESTE nc=35 schritt=nachher")
+    assert "HINWEIS reste-aus-frueherem-lauf anzahl=2" in capsys.readouterr().out
+    assert sorted(wolke.baum) == sorted(
+        [(EIGNER, "/p43-alt"), (LESER, "/p43-alt"), (LESER, "/Dokumente")]
+    )
+
+
+@pytest.mark.parametrize("was", ["veraendert", "zwischenspeicher", "fehlt"])
+def test_der_rahmen_wird_vor_dem_import_verglichen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], was: str
+) -> None:
+    """N75: a changed frame does not get to run a single statement."""
+    ort = tmp_path / "lauf"
+    ort.mkdir()
+    (ort / "files_move.py").write_bytes(Path(f.__file__).read_bytes())
+    spur = ort / "gelaufen"
+    falle = f"from pathlib import Path\nPath({str(spur)!r}).write_text('x')\n"
+    if was == "zwischenspeicher":
+        (ort / "messrahmen.py").write_bytes(Path(m.__file__).read_bytes())
+        cache = Path(importlib.util.cache_from_source(str(ort / "messrahmen.py")))
+        cache.parent.mkdir()
+        cache.write_bytes(b"x")
+    elif was == "veraendert":
+        (ort / "messrahmen.py").write_text(falle, encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "messrahmen")
+    monkeypatch.syspath_prepend(str(ort))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.setattr(sys, "argv", ["files_move.py"])
+    with pytest.raises(SystemExit) as halt:
+        runpy.run_path(str(ort / "files_move.py"), run_name="__main__")
+    assert halt.value.code == 2
+    assert "schritt=vor-dem-import" in capsys.readouterr().out
+    assert not spur.exists()
+    assert "messrahmen" not in sys.modules
+
+
 @pytest.mark.parametrize("fall", sorted(ab._ERWARTET))
 def test_ein_fehlender_fall_gibt_kein_urteil(fall: str) -> None:
     menge = [z for z in ab.saubere_menge() if f" fall={fall} " not in z]
@@ -645,7 +1049,7 @@ def test_eine_schlechte_zeile_neben_einer_guten_loest_aus() -> None:
     assert ab.abort_files_move(menge)[0]
 
 
-@pytest.mark.parametrize("name", ["abort_files_move", "befunde", "luecken"])
+@pytest.mark.parametrize("name", ["abort_files_move", "befunde", "luecken", "kontrollen"])
 def test_eine_blinde_auswertung_faellt_in_der_kontrolle_auf(
     monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
@@ -655,6 +1059,7 @@ def test_eine_blinde_auswertung_faellt_in_der_kontrolle_auf(
         "abort_files_move": lambda _: (False, "blind"),
         "befunde": lambda _: [],
         "luecken": lambda _: ["blind"],
+        "kontrollen": lambda _: [],
     }
     monkeypatch.setattr(ab, name, blind[name])
     assert ab.kontrolle(sauber)[0] is False
