@@ -1,0 +1,90 @@
+"""abort_notes_if_match() over the whole raw set of Part A with Nextcloud 33 (plan 43-29, task 2).
+
+Usage: abbruch_gesamt.py <raw-dir>
+Extends raw/43-06-abbruch-gesamt.py.txt: the function is loaded unchanged from
+raw/43-03-abbruch.py.txt after its sha256 is compared with the value fixed below (only the
+function and its planted counterexample are used; the module's own main(), which appends to
+the 43-03 protocol, is never called). It is fired once at the planted counterexample of 43-03
+built over the whole raw set, once more at a counterexample planted only on the Nextcloud 33
+lines, and then evaluated over the real lines of all eight raw files of the Notes part,
+the files of 43-27 and 43-28 included. Prints protocol lines only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import sys
+from pathlib import Path
+
+QUELLE_SHA256 = "de8e6ff216f7c28ab2fad7a349f7bb35efa7c89cefcb72971a3ed7966d086325"
+
+DATEIEN = [
+    "43-01-notes-etag.txt",
+    "43-02-instanzen.txt",
+    "43-03-notes-ifmatch.txt",
+    "43-04-notes-sekunde.txt",
+    "43-05-notes-nebenwirkung.txt",
+    "43-05-notes-fehlerfaelle.txt",
+    "43-27-instanzen.txt",
+    "43-28-notes-nc33.txt",
+]
+
+
+def _nur_nc33_gepflanzt(zeilen: list[str]) -> list[str]:
+    """Counterexample on the Nextcloud 33 edge only: its stale PUTs claim 200."""
+    return [
+        zeile.replace(" status=412 ", " status=200 ", 1)
+        if zeile.startswith("NOTES-IF-MATCH veraltet nc=33 ")
+        else zeile
+        for zeile in zeilen
+    ]
+
+
+def main() -> int:
+    raw = Path(sys.argv[1])
+    quelle = raw / "43-03-abbruch.py.txt"
+    sha = hashlib.sha256(quelle.read_bytes()).hexdigest()
+    if sha != QUELLE_SHA256:
+        print(f"ABBRUCH grund=quelle-veraendert quelle_sha256={sha[:8]}")
+        return 2
+    loader = importlib.machinery.SourceFileLoader("abbruch4303", str(quelle))
+    spec = importlib.util.spec_from_loader("abbruch4303", loader)
+    assert spec is not None
+    modul = importlib.util.module_from_spec(spec)
+    loader.exec_module(modul)
+    zeilen: list[str] = []
+    for name in DATEIEN:
+        zeilen += [z.rstrip("\r") for z in (raw / name).read_text(encoding="utf-8").split("\n")]
+    kanten = sorted(
+        {(t.group("nc"), t.group("auth")) for z in zeilen if (t := modul._AKTUELL.match(z))}
+    )
+    namen = ",".join(f"nc{nc}-{auth}" for nc, auth in kanten)
+    kontrolle, kgrund = modul.abort_notes_if_match(modul._gepflanzt(zeilen))
+    kontrolle33, kgrund33 = modul.abort_notes_if_match(_nur_nc33_gepflanzt(zeilen))
+    gut = kontrolle and kontrolle33 and "nc33" in kgrund33
+    print(
+        f"ABBRUCH kontrolle={'erkannt' if gut else 'versagt'} umfang=teil-a-gesamt-mit-nc33 "
+        f"dateien={len(DATEIEN)} zeilen={len(zeilen)} grund={kgrund} "
+        f"nur_nc33_gepflanzt={'erkannt' if kontrolle33 else 'versagt'} grund_nc33={kgrund33} "
+        f"quelle_sha256={sha[:8]} (gepflanzte Zeilenmenge wie in 43-03: jede veraltet-Zeile auf "
+        "status=200 gesetzt, über alle acht Rohdateien des Notes-Teils; zweite Kontrolle nur "
+        "auf den veraltet-Zeilen mit nc=33, damit die Kante 33 selbst ausgewertet wird)"
+    )
+    if not gut:
+        return 2
+    ausgeloest, grund = modul.abort_notes_if_match(zeilen)
+    print(
+        f"ABBRUCH notes_if_match={'ja' if ausgeloest else 'nein'} umfang=teil-a-gesamt-mit-nc33 "
+        f"kanten={len(kanten)} grund={grund} kanten_namen={namen} (Funktion unverändert aus "
+        f"raw/43-03-abbruch.py.txt, sha256 {sha[:8]} vorher verglichen, über die Zeilen von "
+        "43-01-notes-etag, 43-02-instanzen, 43-03-notes-ifmatch, 43-04-notes-sekunde, "
+        "43-05-notes-nebenwirkung, 43-05-notes-fehlerfaelle, 43-27-instanzen und "
+        "43-28-notes-nc33)"
+    )
+    return 1 if ausgeloest else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

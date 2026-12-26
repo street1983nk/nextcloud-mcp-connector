@@ -1,0 +1,172 @@
+"""Completeness check of Part A with the lower edge Nextcloud 33 (plan 43-29, task 2).
+
+Usage: teil_a_check.py <doc> <raw-dir>
+Extends the check of plan 43-06 (raw/43-06-teil-a-check.py.txt) instead of replacing it.
+For each of the eight measurement ids the program looks for
+  1. the subsection heading in the document with a reference to its raw file (as in 43-06),
+  2. at least one matching raw line of Nextcloud 35 (and 32) in the raw set (as in 43-06),
+  3. for Nextcloud 33 either a bullet "Measured, Nextcloud 33" in the subsection that cites
+     the raw file of 43-27 or 43-28 AND every fixed nc33 marker of that id in that raw file,
+     or, for the ids the owner left out on 33, the sentence "Nextcloud 33: not measured"
+     followed by a reason.
+It does not read anything the author wrote about completeness; the ids, which ids are
+measured on 33, and every raw marker are fixed here. Prints protocol lines only, no values.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ERWARTET: dict[str, tuple[str, str]] = {
+    "M-N1": ("43-01-notes-etag.txt", r"^MESSUNG M-N1 instanz=nc35 .*erwartung=erfuellt"),
+    "M-N2": ("43-03-notes-ifmatch.txt", r"^NOTES-IF-MATCH aktuell nc=[0-9]+ auth=\w+ status=200 "),
+    "M-N3": ("43-03-notes-ifmatch.txt", r"^NOTES-IF-MATCH veraltet nc=[0-9]+ auth=\w+ status=412 "),
+    "M-N4": ("43-03-notes-ifmatch.txt", r"^NOTES-PUT (if-match-stern|ohne-if-match) nc=[0-9]+ status="),
+    "M-N5": ("43-04-notes-sekunde.txt", r"^NOTES-SEKUNDE SUMME nc=[0-9]+ laeufe=40 "),
+    "M-N6": ("43-05-notes-nebenwirkung.txt", r"^MESSUNG M-N6 instanz=nc3[25] "),
+    "M-N7": ("43-05-notes-fehlerfaelle.txt", r"^MESSUNG M-N7 instanz=nc3[25] "),
+    "M-N8": ("43-02-instanzen.txt", r"^NOTES-VERSION nc=3[25] notes="),
+}
+
+NC33_DATEI_28 = "43-28-notes-nc33.txt"
+NC33_DATEI_27 = "43-27-instanzen.txt"
+
+#: Nextcloud 33, measured: id -> (raw file, every marker that must be there).
+NC33_GEMESSEN: dict[str, tuple[str, tuple[str, ...]]] = {
+    "M-N1": (NC33_DATEI_28, (r"^MESSUNG M-N1 instanz=nc33 .*erwartung=erfuellt",
+                             r"^NOTES-ETAG gelesen nc=33 auth=appapi status=200 ",
+                             r"^NOTES-ETAG gelesen nc=33 auth=basic status=200 ")),
+    "M-N2": (NC33_DATEI_28, (r"^NOTES-IF-MATCH aktuell nc=33 auth=appapi status=200 ",
+                             r"^NOTES-IF-MATCH aktuell nc=33 auth=basic status=200 ",
+                             r"^MESSUNG M-N2-M-N3 instanz=nc33 .*erwartung=erfuellt")),
+    "M-N3": (NC33_DATEI_28, (r"^NOTES-IF-MATCH veraltet nc=33 auth=appapi status=412 ",
+                             r"^NOTES-IF-MATCH veraltet nc=33 auth=basic status=412 ")),
+    "M-N4": (NC33_DATEI_28, (r"^NOTES-PUT if-match-stern nc=33 status=",
+                             r"^NOTES-PUT ohne-if-match nc=33 status=",
+                             r"^MESSUNG M-N4-412-RUMPF instanz=nc33 .*erwartung=erfuellt")),
+    "M-N7": (NC33_DATEI_28, (r"^NOTES-READONLY nc=33 status=403 ",
+                             r"^REIHE 43-28 nc33 weg=transaktional ",
+                             r"^NOTES-SPERRE nc=33 status=423 .*weg=files_lock ",
+                             r"^MESSUNG M-N7-C instanz=nc33 .*erwartung=erfuellt",
+                             r"^REIHE 43-28 nc35 weg=transaktional ")),
+    "M-N8": (NC33_DATEI_27, (r"^MESSUNG M-N8 instanz=nc33 .*erwartung=erfuellt",
+                             r"^NOTES-VERSION nc=33 notes=")),
+}
+
+#: Nextcloud 33, left out by the owner (FREIGABE messumfang-nc33): the reason must stand.
+NC33_GRUND = ("M-N5", "M-N6")
+
+_GEMESSEN_PUNKT = re.compile(
+    r"^- \*\*Measured, Nextcloud 33\b.*raw/(43-28-notes-nc33|43-27-instanzen)\.txt", re.M
+)
+_GRUND_SATZ = re.compile(r"Nextcloud 33: not measured\.?\*?\*?\s+Reason: \S")
+
+
+def abschnitte(doc_text: str) -> dict[str, str]:
+    """Map each '### M-Nn' heading to the text of its subsection (as in 43-06)."""
+    teile: dict[str, str] = {}
+    aktuell = None
+    puffer: list[str] = []
+    for zeile in doc_text.splitlines():
+        kopf = re.match(r"^### (M-N[1-8])\b", zeile)
+        if kopf or zeile.startswith("## ") or (zeile.startswith("### ") and aktuell):
+            if aktuell:
+                teile[aktuell] = "\n".join(puffer)
+            aktuell = kopf.group(1) if kopf else None
+            puffer = []
+            continue
+        if aktuell:
+            puffer.append(zeile)
+    if aktuell:
+        teile[aktuell] = "\n".join(puffer)
+    return teile
+
+
+def _zeilen(pfad: Path) -> list[str]:
+    if not pfad.exists():
+        return []
+    return [z.rstrip("\r") for z in pfad.read_text(encoding="utf-8").split("\n")]
+
+
+def pruefe(doc: Path, raw: Path) -> tuple[int, int, int, int, list[str]]:
+    teile = abschnitte(doc.read_text(encoding="utf-8"))
+    in_doku = mit_roh = nc33_roh = nc33_grund = 0
+    fehlend: list[str] = []
+    for kennung, (datei, muster) in ERWARTET.items():
+        teil = teile.get(kennung)
+        ok_doku = teil is not None and f"raw/{datei}" in teil
+        ok_roh = any(re.match(muster, z) for z in _zeilen(raw / datei))
+        in_doku += int(ok_doku)
+        mit_roh += int(ok_roh)
+        mangel = ("" if ok_doku else ":doku") + ("" if ok_roh else ":roh")
+        if kennung in NC33_GEMESSEN:
+            datei33, marker = NC33_GEMESSEN[kennung]
+            zeilen33 = _zeilen(raw / datei33)
+            ok_punkt = teil is not None and _GEMESSEN_PUNKT.search(teil) is not None
+            ok_marker = all(any(re.match(m, z) for z in zeilen33) for m in marker)
+            if ok_punkt and ok_marker:
+                nc33_roh += 1
+            else:
+                mangel += ":nc33"
+        elif kennung in NC33_GRUND:
+            if teil is not None and _GRUND_SATZ.search(teil) is not None:
+                nc33_grund += 1
+            else:
+                mangel += ":nc33grund"
+        else:
+            mangel += ":nc33-unbekannt"
+        if mangel:
+            fehlend.append(kennung + mangel)
+    return in_doku, mit_roh, nc33_roh, nc33_grund, fehlend
+
+
+def main() -> int:
+    doc = Path(sys.argv[1])
+    raw = Path(sys.argv[2])
+    in_doku, mit_roh, nc33_roh, nc33_grund, fehlend = pruefe(doc, raw)
+    print(
+        f"VOLLSTAENDIG notes-33 erwartet={len(ERWARTET)} in_doku={in_doku} "
+        f"nc33_rohzeile={nc33_roh} nc33_grund={nc33_grund} "
+        f"fehlend={','.join(fehlend) if fehlend else 'keine'} mit_rohzeile_35={mit_roh} "
+        "(je Kennung Unterabschnitt mit Verweis auf seine Rohdatei und eine Rohzeile wie in "
+        "43-06, dazu für Nextcloud 33 ein Punkt Measured, Nextcloud 33 mit Verweis auf die "
+        "Rohdatei von 43-27 oder 43-28 und alle festen nc33-Marker dieser Kennung dort, oder "
+        "für M-N5 und M-N6 der Satz Nextcloud 33: not measured mit Grund; Kennungen und "
+        "Marker stehen fest im Prüfprogramm)"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        text = doc.read_text(encoding="utf-8")
+        kopf = text.index("### M-N2")
+        ende = text.index("### M-N3")
+        abschnitt = re.sub(r"(?m)^- \*\*Measured, Nextcloud 33\b.*\r?\n", "", text[kopf:ende])
+        ohne = text[:kopf] + abschnitt + text[ende:]
+        kopie = Path(tmp) / "ohne-nc33-in-m-n2.md"
+        kopie.write_text(ohne, encoding="utf-8")
+        _, _, _, _, fehlend_doku = pruefe(kopie, raw)
+        roh_ohne = Path(tmp) / "roh-ohne-43-28"
+        roh_ohne.mkdir()
+        benoetigt = {d for d, _ in ERWARTET.values()} | {d for d, _ in NC33_GEMESSEN.values()}
+        for name in sorted(benoetigt - {NC33_DATEI_28}):
+            shutil.copyfile(raw / name, roh_ohne / name)
+        _, _, _, _, fehlend_roh = pruefe(doc, roh_ohne)
+    erwartet_roh = [f"{k}:nc33" for k, (d, _) in NC33_GEMESSEN.items() if d == NC33_DATEI_28]
+    erkannt = fehlend_doku == ["M-N2:nc33"] and fehlend_roh == erwartet_roh
+    print(
+        f"VOLLSTAENDIG kontrolle-33={'erkannt' if erkannt else 'versagt'} "
+        f"ohne_nc33_punkt_in_m_n2_fehlend={','.join(fehlend_doku) or 'keine'} "
+        f"rohbestand_ohne_43_28_fehlend={','.join(fehlend_roh) or 'keine'} "
+        f"rohbestand_ohne_43_28_erwartet={','.join(erwartet_roh)} "
+        "(dasselbe Programm gegen eine Kopie der Doku ohne den Punkt Measured, Nextcloud 33 in "
+        "M-N2 und gegen einen Rohbestand ohne raw/43-28-notes-nc33.txt; erwartet ist genau "
+        "M-N2:nc33 und genau jede Kennung, deren nc33-Marker in der Datei von 43-28 stehen, "
+        "M-N8 steht in der Datei von 43-27)"
+    )
+    return 0 if (not fehlend and erkannt) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
