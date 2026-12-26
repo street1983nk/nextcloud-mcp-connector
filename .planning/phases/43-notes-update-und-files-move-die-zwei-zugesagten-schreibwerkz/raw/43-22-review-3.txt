@@ -1,0 +1,89 @@
+# 43-22 Prüfung 3: Messprogramm files_move, Fassung 3 (Commit d3897c5b)
+
+Datum 26.12.2026. Unabhängige Prüfung, beschränkt auf den Unterschied zu 8300f8d1. Ohne Instanz, ohne Docker, ohne Env-Dateien, ohne Internet. Belegordner: `<scratch>/p4322review3`.
+
+## 1. Prüflinge
+
+| Datei | sha256 über LF | Stand |
+|---|---|---|
+| 43-22-files-move.py.txt | 02e86ed1d9d37c4b3a7ba33821d08de0bac02a64835174d1561cd8e8e1978fa3 | gleich Auftrag |
+| 43-22-abbruch-files.py.txt | b42f60bc57b1b890fde500e653defbcb6b38ba8be0aab631ff384eab1319d406 | gleich Auftrag, seit Fassung 2 unverändert |
+| 43-22-test-files-move.py.txt | 967f9b1c86c8b832805e8e9519b3744b96700051649cfcd4d04d3544eacb76da | gleich Auftrag |
+| Rahmen 43-28-messrahmen.py.txt | d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 | unverändert |
+| Rahmentests | eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776 | unverändert |
+
+## 2. Was gelaufen ist
+
+Drei gleichzeitige Teile in eigenen Ordnern, jeder Fall genau einmal, alle zwölf Läufe Exit 0:
+
+| Satz | Fälle | Ergebnis |
+|---|---|---|
+| Kontrollen des Autors | 435 | 435 bestanden |
+| Server und Fälle aus Prüfung 1 | 69 | 69 bestanden |
+| Server und Fälle aus Prüfung 2 | 33 | 33 bestanden |
+| Neue Sperrfälle dieser Prüfung, 18 Zustände mal 2 Kanten | 36 | 36 bestanden, jeder mit vorher festgelegtem Urteil |
+
+In allen Läufen der Matrizen: Fremdes unberührt, 0 Lecks, keine Sperre und kein Kontingent stehen geblieben.
+
+## 3. Antworten
+
+**1. N77 und N78 sind geschlossen, in beide Richtungen.** Je auf NC33 und NC35, beide Läufe und Auswertung:
+
+| Server | Urteil |
+|---|---|
+| richtig: ETag wechselt beim Sperren und Lösen | 0 |
+| richtig: ETag wechselt nur beim Sperren | 0 |
+| richtig: zufällige Kennung im 423-Text | 0 |
+| richtig: beides zusammen | 0 |
+| richtig: leerer 423-Text | 0 |
+| falsch: 412 trotz frischem ETag, mit und ohne Wechsel | 1, `art=pr95`, Quelle und Ziel |
+| falsch: 423 und doch verschoben, bei wechselndem ETag | 1 |
+| falsch: 423 und Quelle geleert, bei zufälligem Text | 1 |
+| falsch: 423 und Ziel ersetzt | 1 |
+| falsch: 423 nur mit App-Passwort, AppAPI bekommt 409 | 1 |
+| falsch: 423 nur unter AppAPI, mit App-Passwort geht es durch | 1 |
+| falsch: Sperre wirkt nach dem Lösen weiter | 1 |
+| falsch: 423 legt eine Nebendatei ab | 2 |
+| Geheimnis im 423-Text, mit und ohne Wechsel | 2, 0 Lecks |
+
+Am Quelltext: der ETag wird innerhalb des Abschnitts gelesen, der die Sperre in jedem Ausgang löst; scheitert das Lesen, wird trotzdem gelöst. Die Dauermessung umfasst weiter nur den Aufruf selbst.
+
+**2. Der Unterschied schwächt nichts anderes.**
+- Die 58 Matrixläufe aus Prüfung 1 haben in Exit und Urteil dasselbe Ergebnis wie bei Fassung 2.
+- Von den 24 aus Prüfung 2 haben sich vier Arten geändert, alle gewollt: wechselnder ETag und zufälliger Text jetzt Urteil 0, Nebendatei bei 412 und Geheimnis in jeder Ablehnung jetzt Urteil 2.
+- "Höchstens einmal" hält in denselben sieben Fällen wie vorher.
+- Bei jedem anderen Status bleibt der Text im Vergleich (Kontrolle des Autors mit 403, 409, 412, 507).
+- Das neue Feld `daneben` erzeugt an keinem richtigen Server ein Rot, auch nicht bei fehlendem Zielordner und in den Freigaben. Es behebt N81.
+
+**3. Plan und Auflagen.**
+- Der Plan ist nur strenger: kein Muster entfallen, neu sind je Aufgabe eigene Laufdatei, alle Zeilen in der Rohdatei und genau eine Zeile MESSUNG. Mit erfundenen Dateien nachgefahren: gut und gut neben einem Abbruch grün; gestrichene Zeile, doppelter Lauf, fehlende Laufdatei, leere oder fehlende Rohdatei rot.
+- L1 bis L9 stehen Zeichen für Zeichen wie in Abschnitt 5 von Prüfung 2 (ohne Fettschrift, maschinell verglichen). Sie sind abarbeitbar.
+- Der HINWEIS des Autors stimmt: mit einer eigenen Datei je Lauf hält nur noch die Marke im Laufordner den zweiten Aufruf ohne Overwrite auf. Deshalb L1 ohne Ausnahme außer L8.
+
+## 4. Funde
+
+Keiner ist ein Hindernis.
+
+**N82 (INFO). Nennt der echte 423-Text den Namen des sperrenden Kontos, endet ein richtiger Lauf ohne Urteil.** Der Rahmen hält den Namen zurück, der Vergleich wertet das als nicht gut: Exit 1, Urteil 2, kein Befund gegen PR 95, kein Leck. Ob files_lock den Namen nennt, ist ungemessen. Das ist die sichere Richtung, kostet aber einen Lauf. Auflage L10.
+
+**N83 (INFO). `daneben` sagt 0, wenn der Zielordner vorher und nachher mit demselben Fehler antwortet.** Verglichen wird nur, ob beide Status gleich sind. Bei 404 vor und nach ist das richtig, bei 500 vor und nach wäre es blind. Aus dem Quelltext gelesen, nicht gefahren. Quelle und Ziel werden davon unabhängig gelesen.
+
+**N84 (INFO). Das verify von Task 1 und 2 bleibt grün, wenn zusätzlich die Zeilen eines abgebrochenen Laufs in der Rohdatei stehen.** Die Auswertung fängt es ab, sie gibt dann Exit 2 (Fall "wiederholung"). L7 verbietet es ohnehin.
+
+## 5. Geltende Auflagen
+
+- L1 bis L9 aus raw/43-22-review-2.txt Abschnitt 5, wie sie in raw/43-ablauf.txt stehen. Dazu alle Auflagen der Zeile VORGABE 43-27,43-28,43-22 fassung=d6d54002.
+- **L9, Klarstellung.** Seit Fassung 3 trägt der Aufruf den ETag, der unter der Sperre gelesen ist. Kommt trotzdem 412, gilt der Befund `art=pr95` mit Halt; die Zeile `etag_gewechselt` gehört in den Bericht an den Owner.
+- **L10 (neu). Zurückgehaltener Sperrtext.** Steht bei `sperre-quelle` oder `sperre-ziel` status=423 und in der Zeile meldungstext `AUSGABE zurueckgehalten`, anhalten. Das ist kein Befund gegen PR 95 und kein Beleg für ihn. Den Text nicht auf anderem Weg ansehen oder ausgeben. Nur Status, `verschoben` und die Zeile GLEICH melden; ob der Vergleich angepasst wird, entscheidet eine neue Fassung mit Prüfung.
+- Reihenfolge: erst NC35 ganz bis L3, dann erst NC33. Hält NC35 an, NC33 nicht starten.
+- Diese Freigabe gilt nur für die Prüfsummen 02e86ed1 (Programm), b42f60bc (Auswertung) und d6d54002 (Rahmen).
+
+## 6. Nicht geprüft
+
+- Nichts gegen eine echte Instanz. Ob files_lock den ETag wechselt, wie sein 423-Text lautet und ob 423 auf der Zielseite einer Freigabe kommt, zeigt erst der Lauf.
+- Die 74 Mutanten des Autors habe ich nicht wiederholt und keine neuen eigenen gefahren.
+- Die Suche nach Geheimnissen mit scharfer Blindheitsprüfung lief nur gegen Fassung 2; gegen Fassung 3 lief sie ohne.
+- N83 mit einem eigenen Fall, Sonderzeichen in Namen, der Rahmen selbst samt Scan, das Vorgehen L8.
+- Was außerhalb des Zielordners neu entsteht, sieht das Programm nicht.
+
+URTEIL freigabe=ja
