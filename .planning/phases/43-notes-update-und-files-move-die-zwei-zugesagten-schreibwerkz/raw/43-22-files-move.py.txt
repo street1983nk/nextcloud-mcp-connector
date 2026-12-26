@@ -19,16 +19,17 @@ What it measures, RESEARCH.md section 10 part B, once per login way, in the form
 * ``ordner``      M-F4: a missing target folder, then the same request with the folder there
 * ``rechte``      M-F5: a share without and one with write permission
 * ``sperre``      M-F6: files_lock on the source, then on a file of that name at the target
-* ``kontingent``  M-F7: the quota, set, proven, measured, reset and proven to be gone
+* ``kontingent``  M-F7: the quota, set, proven, measured, reset and proven to be gone; both
+  sides are read by their properties while it acts, and by their content once it is gone
 * ``destination`` M-F10: three forms of the header Destination, and the version of sabre
 
 Account 1 owns, shares and locks; account 2 moves. Every file and folder this program makes
 carries the prefix ``p43-``, and it deletes only what it made after reading the prefix back.
 One function sends without ``Overwrite: F``, at most once per instance over all runs (a mark
-file is made before the request), and only onto a target whose content it has just compared
-with what this program wrote there. The wrong secret comes last,
-so that no brake after a failed login stretches a measured duration. No content reaches a
-line: only answers of a comparison, eight characters of an ETag, status codes and times.
+file is made before the request; one more needs a line of the owner), and only onto a target
+whose content it has just compared with what this program wrote there. The wrong secret comes
+last, so that no brake after a failed login stretches a measured duration. No content reaches
+a line: only answers of a comparison, eight characters of an ETag, status codes and times.
 
 A block is good only if every move in it is clear: 201 with the file gone here and new there,
 204 with it gone here and replaced there, or a refusal that changed neither side. ``unklar``
@@ -86,7 +87,7 @@ if __name__ == "__main__":
 
 import messrahmen as m  # noqa: E402
 
-_FASSUNG = "3"
+_FASSUNG = "4"
 _DAV = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}"
 _PAPIERKORB = f"/remote.php/dav/trashbin/{m.KONTO_PLATZHALTER}/trash"
 _GETEILTES = f"{m.FREIGABE_API}?shared_with_me=true&format=json"
@@ -105,6 +106,11 @@ _WIRKUNG_TAKT_S = 2.0
 _BESTAENDIG_S = 6.0
 #: What 43-02 (nc35) and 43-27 (nc33) read from composer.lock.
 _SABRE_FRUEHER = {"35": ("43-02", "4.7.0"), "33": ("43-27", "4.7.0")}
+#: What the owner allowed; this program reads one line there and writes nothing (L8).
+_FREIGABEN = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/"
+    "43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw/43-freigaben.txt"
+)
 #: Where the shared client of the product gets its timeouts; read, never remembered.
 _PRODUKT = Path("C:/Users/Student/nextcloud-mcp-connector/src/mcp_connector/nextcloud")
 _ZEITGRENZE = re.compile(
@@ -164,10 +170,24 @@ def dav(pfad: str) -> str:
 
 @dataclasses.dataclass(frozen=True)
 class Stand:
-    """One path as a GET found it: the status, and the hash only if the read answered 200."""
+    """One path as it was found: 200 with a hash if it was read, 404 if it is not there.
+
+    ``stand`` reads the content, ``eigenschaften`` what the server lists about the file. Two
+    states are the same if the hash is; after a whole move ``stueck`` has to be the same.
+    """
 
     status: int
     summe: str = ""
+    #: What a move carries along, if that is less than the hash holds.
+    stueck: str = dataclasses.field(default="", compare=False)
+    #: What the server answered, if ``status`` is not that already.
+    code: int = dataclasses.field(default=0, compare=False)
+
+    def antwort(self) -> int:
+        return self.code or self.status
+
+    def getragen(self) -> str:
+        return self.stueck or self.summe
 
 
 def stand(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> Stand:
@@ -175,6 +195,30 @@ def stand(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> Stand:
     if antwort.status != 200:
         return Stand(antwort.status)
     return Stand(200, hashlib.sha256(antwort.rumpf).hexdigest())
+
+
+def eigenschaften(rahmen: m.Rahmen, auth: str, pfad: str) -> Stand:
+    """One own file without its content: ETag, length and file id, read with PROPFIND.
+
+    For the time the quota acts: Nextcloud 35.0.0 may refuse a GET then (BEFUND 43-22-05).
+    Whatever is not a whole answer is unreadable, never the same and never gone.
+    """
+    antwort = m.aufruf(
+        rahmen, "direkt", auth, "PROPFIND", dav(pfad), konto=_LESER, kopf={"Depth": "0"}
+    )
+    if antwort.status == 404:
+        return Stand(404)
+    etags, laengen = _ETAG.findall(antwort.rumpf), _LAENGE.findall(antwort.rumpf)
+    if antwort.status != 207 or len(etags) != 1 or len(laengen) != 1:
+        return Stand(0, code=antwort.status)
+    try:
+        stueck = f"{m.datei_id(rahmen, auth, pfad, konto=_LESER)}:{int(laengen[0])}"
+    except m.Abbruch as halt:
+        if not str(halt).startswith("datei-id-unlesbar "):
+            raise
+        return Stand(0, code=antwort.status)
+    summe = hashlib.sha256(f"{stueck}:".encode() + etags[0]).hexdigest()
+    return Stand(200, summe, stueck, 207)
 
 
 def lies_etag(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> tuple[str, int]:
@@ -258,6 +302,8 @@ class Versuch:
     ziel_nach: Stand
     #: New entries in the folder of the target besides the target itself (N81).
     daneben: str = "0"
+    #: A GET of both sides while the quota acted; what it says about the server is no judgement.
+    get: tuple[Stand, Stand] | None = None
 
     def quelle(self) -> str:
         if self.quelle_nach.status == 404:
@@ -281,7 +327,7 @@ class Versuch:
         ziel = self.ziel()
         war_da = self.quelle_vor.status == 200
         if war_da and self.quelle() == "weg" and ziel in ("neu", "ersetzt"):
-            return "ja" if self.ziel_nach.summe == self.quelle_vor.summe else "unklar"
+            return "ja" if self.ziel_nach.getragen() == self.quelle_vor.getragen() else "unklar"
         ruhig = "unveraendert" if war_da else "weg"
         return "nein" if self.quelle() == ruhig and ziel == "unveraendert" else "unklar"
 
@@ -341,6 +387,11 @@ def neben(rahmen: m.Rahmen, auth: str, ziel: str) -> tuple[int, set[str]]:
     return status, set(namen) - {name}
 
 
+def _reihe(codes: list[int]) -> str:
+    """Status codes for a line: the source first, then the target, each before and after."""
+    return ",".join(map(str, codes))
+
+
 def _miss(
     rahmen: m.Rahmen,
     fall: str,
@@ -349,28 +400,39 @@ def _miss(
     ziel: str,
     senden: Callable[[], tuple[m.Antwort, float]],
     zusatz: str,
+    *,
+    kontingent: bool = False,
 ) -> Versuch:
-    quelle_vor, ziel_vor = stand(rahmen, auth, quelle), stand(rahmen, auth, ziel)
+    lies = eigenschaften if kontingent else stand
+    quelle_vor, ziel_vor = lies(rahmen, auth, quelle), lies(rahmen, auth, ziel)
     if quelle_vor.status == 200 and quelle_vor == ziel_vor:
         # Two equal contents could not show whether the target was replaced.
         raise m.Abbruch(f"quelle-und-ziel-gleich fall={fall}")
     status_vor, da_vor = neben(rahmen, auth, ziel)
     antwort, dauer = senden()
     status_nach, da_nach = neben(rahmen, auth, ziel)
+    # A folder that is missing before and after has nothing in it; any other answer is blind.
+    lesbar = status_nach == status_vor and status_nach in (207, 404)
     versuch = Versuch(
         status=antwort.status,
         dauer=dauer,
         text=servertext(antwort),
         quelle_vor=quelle_vor,
-        quelle_nach=stand(rahmen, auth, quelle),
+        quelle_nach=lies(rahmen, auth, quelle),
         ziel_vor=ziel_vor,
-        ziel_nach=stand(rahmen, auth, ziel),
-        daneben=str(len(da_nach - da_vor)) if status_nach == status_vor else "unlesbar",
+        ziel_nach=lies(rahmen, auth, ziel),
+        daneben=str(len(da_nach - da_vor)) if lesbar else "unlesbar",
+        # Last, so that a GET the server refuses cannot disturb what was measured.
+        get=(stand(rahmen, auth, quelle), stand(rahmen, auth, ziel)) if kontingent else None,
     )
+    codes = [s.antwort() for s in (quelle_vor, versuch.quelle_nach, ziel_vor, versuch.ziel_nach)]
+    gelesen = f"gelesen_per={'propfind' if kontingent else 'get'} antworten={_reihe(codes)}"
+    if versuch.get:
+        gelesen += f" get_unter_kontingent={_reihe([s.antwort() for s in versuch.get])}"
     rahmen.protokoll.zeile(
         f"FILES-MOVE zustand nc={_nc(rahmen)} fall={fall} auth={auth} status={versuch.status} "
         f"quelle={versuch.quelle()} ziel={versuch.ziel()} verschoben={versuch.verschoben()} "
-        f"dauer_s={dauer:.1f} {zusatz} daneben={versuch.daneben}"
+        f"dauer_s={dauer:.1f} {zusatz} {gelesen} daneben={versuch.daneben}"
     )
     return versuch
 
@@ -385,6 +447,7 @@ def verschiebe(
     *,
     form: str = "voll",
     falsches_secret: bool = False,
+    kontingent: bool = False,
 ) -> Versuch:
     """One move as PR 95 sends it: ``Overwrite: F`` always, the caller cannot leave it out."""
     return _miss(
@@ -403,6 +466,7 @@ def verschiebe(
             falsches_secret=falsches_secret,
         ),
         f"destination={form} overwrite=F",
+        kontingent=kontingent,
     )
 
 
@@ -746,6 +810,7 @@ def vorspann(rahmen: m.Rahmen) -> None:
 def selbsttest(protokoll: m.Protokoll) -> bool:
     """The reading of a move, asked of invented states before anything is measured."""
     a, b, weg, zu = Stand(200, "a"), Stand(200, "b"), Stand(404), Stand(403)
+    c, d, e = Stand(200, "c", "1:5"), Stand(200, "d", "1:5"), Stand(200, "e", "2:5")
     faelle = [
         ((a, weg, weg, a), ("weg", "neu", "ja")),
         ((a, weg, b, a), ("weg", "ersetzt", "ja")),
@@ -761,6 +826,10 @@ def selbsttest(protokoll: m.Protokoll) -> bool:
         ((a, b, weg, weg), ("geaendert", "unveraendert", "unklar")),
         ((a, zu, weg, weg), ("unlesbar", "unveraendert", "unklar")),
         ((a, a, weg, zu), ("unveraendert", "unlesbar", "unklar")),
+        # Read by properties: a move may give a new ETag, never another file or length.
+        ((c, weg, weg, d), ("weg", "neu", "ja")),
+        ((c, weg, weg, e), ("weg", "neu", "unklar")),
+        ((c, d, weg, weg), ("geaendert", "unveraendert", "unklar")),
     ]
     richtig = klar = 0
     for (q_vor, q_nach, z_vor, z_nach), soll in faelle:
@@ -773,7 +842,7 @@ def selbsttest(protokoll: m.Protokoll) -> bool:
             klar += dataclasses.replace(v, status=status).klar() is erlaubt
     gut = richtig == len(faelle) and klar == 4 * len(faelle)
     protokoll.zeile(
-        f"SELBSTTEST auswertung faelle={len(faelle)} richtig={richtig} gegenbeispiele=8 "
+        f"SELBSTTEST auswertung faelle={len(faelle)} richtig={richtig} gegenbeispiele=10 "
         f"klar_geprueft={klar} "
         f"ergebnis={'erkannt' if gut else 'versagt'} (erfundene Zustände vor und nach einem "
         "Aufruf, nichts gesendet)"
@@ -1006,20 +1075,51 @@ def papierkorb(rahmen: m.Rahmen, name: str) -> int:
     return sum(eintrag.startswith(f"{name}.d") for eintrag in namen) if status == 207 else -1
 
 
+def zweiter_aufruf_erlaubt(rahmen: m.Rahmen) -> bool:
+    """Whether the owner allowed this instance one more move without Overwrite (L8).
+
+    Exactly one line of that name, and it says yes to exactly one more for this instance.
+    That it holds for the checked version only is what ``--geprueft`` asks at the start.
+    """
+    name = f"FREIGABE 43-22-zweiter-aufruf-ohne-overwrite-nc{_nc(rahmen)} "
+    try:
+        zeilen = _FREIGABEN.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return False
+    treffer = [zeile.split(" ") for zeile in zeilen if zeile.startswith(name)]
+    umfang = "umfang=genau-ein-weiterer-move-ohne-overwrite"
+    return len(treffer) == 1 and (
+        {"antwort=ja", f"instanz=nc{_nc(rahmen)}"} <= set(treffer[0])
+        and any(wort.split(",")[0] == umfang for wort in treffer[0])
+    )
+
+
 def schon_ersetzt(rahmen: m.Rahmen) -> bool:
-    """Whether the one move without Overwrite of this instance was ever sent, answered or not."""
+    """Whether this instance got every move without Overwrite it may get, answered or not.
+
+    A mark that stands forbids one, whatever the owner allowed: it is kept with the evidence
+    and taken away by hand first (L8). The scratch directory may be a new one, so the lines
+    of the raw protocol and of every run file beside it (L7) are counted as well.
+    """
     if marke_ohne_overwrite(rahmen).exists():
         return True
-    # The scratch directory may be a new one: the lines of the raw protocol say it as well.
     nc, ziel = _nc(rahmen), rahmen.protokoll.ziel
     anfaenge = (
         f"FILES-MOVE ohne-overwrite nc={nc} gesendet=beginnt",
         f"FILES-MOVE zustand nc={nc} fall=belegt-ohne-kopf ",
         f"FILES-MOVE belegt-ohne-kopf nc={nc} ",
     )
-    return ziel.exists() and any(
-        zeile.startswith(anfaenge) for zeile in ziel.read_text(encoding="utf-8").splitlines()
-    )
+    gesendet = 0
+    for datei in {ziel, *ziel.parent.glob("43-22-lauf-*.txt")}:
+        zeilen = datei.read_text(encoding="utf-8").splitlines() if datei.exists() else []
+        gesendet += max(sum(zeile.startswith(anfang) for zeile in zeilen) for anfang in anfaenge)
+    if gesendet:
+        rahmen.protokoll.zeile(
+            f"FILES-MOVE ohne-overwrite nc={nc} frueher={gesendet} "
+            f"freigabe_zweiter_aufruf={ja(zweiter_aufruf_erlaubt(rahmen))} (gezählt in dieser "
+            "Datei und in den Laufdateien daneben)"
+        )
+    return gesendet >= (2 if zweiter_aufruf_erlaubt(rahmen) else 1)
 
 
 def block_belegt(rahmen: m.Rahmen, haus: Haushalt) -> bool:
@@ -1350,11 +1450,50 @@ def warte_auf(rahmen: m.Rahmen, haus: Haushalt, soll: int, was: str) -> None:
         raise m.Abbruch(f"kontingent-{was}-nicht-binnen-120s")
 
 
+def beobachte_lesen(
+    rahmen: m.Rahmen, haus: Haushalt, auth: str, versuch: Versuch, inhalt: str
+) -> None:
+    """Whether an account whose quota is used up can read its own file (BEFUND 43-22-05).
+
+    An observation about the server and no part of the judgement: it goes into no comparison.
+    It counts only if the quota still acts right after the GET.
+    """
+    ort = "quelle" if versuch.quelle_nach.status == 200 else "ziel"
+    gets = versuch.get or (Stand(0), Stand(0))
+    da = gets[0] if ort == "quelle" else gets[1]
+    danach = probe_put(rahmen, haus, auth)
+    lesbar = "unklar" if danach != 507 else ja(da == Stand(200, inhalt))
+    rahmen.protokoll.zeile(
+        f"BEOBACHTUNG kontingent-lesen nc={_nc(rahmen)} auth={auth} ort={ort} get={da.antwort()} "
+        f"lesbar={lesbar} put_danach={danach} (Konto 2 liest seine eigene Datei per GET, während "
+        "sein Kontingent erschöpft ist; eine Beobachtung über den Server, kein Urteil über "
+        "PR 95)"
+    )
+
+
+def inhalt_danach(
+    rahmen: m.Rahmen, auth: str, quelle: str, ziel: str, versuch: Versuch, inhalt: str
+) -> str:
+    """After the reset: the content stands whole where the properties said the file is."""
+    da = stand(rahmen, auth, quelle), stand(rahmen, auth, ziel)
+    hier, dort = da if versuch.verschoben() != "ja" else da[::-1]
+    gleich = ja(hier == Stand(200, inhalt) and dort == Stand(404))
+    rahmen.protokoll.zeile(
+        f"FILES-MOVE kontingent-inhalt nc={_nc(rahmen)} auth={auth} "
+        f"get={_reihe([s.antwort() for s in da])} inhalt_gleich={gleich} (Quelle und Ziel per GET "
+        "nach dem Zurücksetzen: der Inhalt von vor dem Kontingent steht genau dort, wo die "
+        "Eigenschaften die Datei zeigten)"
+    )
+    return gleich
+
+
 def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
     """M-F7: the quota is proven before the move and proven to be gone after it."""
     protokoll, nc = rahmen.protokoll, _nc(rahmen)
     felder: dict[str, dict[str, str]] = {}
     dateien: dict[str, tuple[str, str, str]] = {}
+    inhalte: dict[str, str] = {}
+    versuche: dict[str, Versuch] = {}
     bytes_je: set[int] = set()
     if occ_antwort(rahmen, "vor-dem-setzen")[:3] != (1, 0, True):
         raise m.Abbruch("kontingent-occ-antwort-abweichend")
@@ -1363,7 +1502,7 @@ def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
             raise m.Abbruch(f"kontingent-kontrolle-ohne-kontingent auth={auth}")
         feld = haus.feld("kontingent", auth)
         quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.bin" for s in "qz")
-        neue_datei(rahmen, auth, quelle, "kontingent", laenge=_DATEI_GROSS)
+        inhalte[auth] = neue_datei(rahmen, auth, quelle, "kontingent", laenge=_DATEI_GROSS)
         etag, laenge = lies_etag(rahmen, auth, quelle)
         bytes_je.add(laenge)
         dateien[auth] = (quelle, ziel, etag)
@@ -1387,13 +1526,15 @@ def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
             )
             if status != 507:
                 raise m.Abbruch(f"kontingent-wirkt-nicht-vor-dem-verschieben auth={auth}")
-            v = verschiebe(rahmen, "kontingent", auth, *dateien[auth])
+            v = verschiebe(rahmen, "kontingent", auth, *dateien[auth], kontingent=True)
+            versuche[auth] = v
             protokoll.zeile(
                 f"FILES-MOVE kontingent nc={nc} status={v.status} verschoben={v.verschoben()} "
                 f"erwartet=507 auth={auth}"
             )
             meldungstext(rahmen, "kontingent", auth, v)
             felder[auth] = felder_von("kontingent", v)
+            beobachte_lesen(rahmen, haus, auth, v, inhalte[auth])
     finally:
         zurueck = m.kontingent_zuruecksetzen(rahmen)
         code, zeilen, leer, wert = occ_antwort(rahmen, "nach-dem-zuruecksetzen")
@@ -1407,6 +1548,9 @@ def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
     warte_auf(rahmen, haus, 201, "weg")
     for auth in _AUTHS:
         quelle, ziel, etag = dateien[auth]
+        felder[auth]["inhalt_danach"] = inhalt_danach(
+            rahmen, auth, quelle, ziel, versuche[auth], inhalte[auth]
+        )
         if felder[auth]["kontingent.verschoben"] == "ja":
             # It went through under the quota: the control moves the file on from there.
             quelle, ziel = ziel, quelle
@@ -1417,7 +1561,7 @@ def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
             f"verschoben={w.verschoben()} auth={auth}"
         )
         felder[auth] |= felder_von("unbegrenzt", w)
-    return gleichheit(rahmen, "M-F7", felder)
+    return gleichheit(rahmen, "M-F7", felder, {"inhalt_danach": "ja"})
 
 
 def block_destination(rahmen: m.Rahmen, haus: Haushalt) -> bool:

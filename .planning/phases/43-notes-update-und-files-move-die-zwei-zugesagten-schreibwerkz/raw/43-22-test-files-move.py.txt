@@ -76,6 +76,8 @@ class Wolke:
         self.wirksam: str | None = None
         #: Name of a planted fault, see ``fehler`` in the controls.
         self.fehler = ""
+        #: Whether a GET is refused with 503 while the quota acts, as Nextcloud 35.0.0 does.
+        self.lesen_503 = False
         #: Whether the quota acts, request by request, before it follows ``verzug`` again.
         self.flattern: list[bool] = []
         self.geloest: set[int] = set()
@@ -244,6 +246,8 @@ class Wolke:
         if da is None:
             return self.fehlerantwort(404, f"File with name {pfad} could not be located")
         if methode == "GET":
+            if self.lesen_503 and konto == LESER and self.wirksam is not None:
+                return self.fehlerantwort(503, f"Could not open file: {pfad}")
             return httpx.Response(200, headers={"ETag": f'"{da.etag}"'}, content=da.inhalt)
         if methode == "DELETE":
             if self.fehler == "ordner-bleibt" and da.ordner:
@@ -251,7 +255,14 @@ class Wolke:
             self.entferne(konto, pfad)
             return httpx.Response(204)
         if methode == "PROPFIND":
+            art, _, wo = self.fehler.partition(":")
+            if art == "ordner-500" and kopf.get("depth") == "1" and wo in pfad:
+                return self.fehlerantwort(500, "Internal Server Error")
+            if art == "liste-500-voll" and konto == LESER and self.wirksam is not None:
+                return self.fehlerantwort(500, "Internal Server Error")
             if inhalt:
+                if art == "nummer-500-voll" and konto == LESER and self.wirksam is not None:
+                    return self.fehlerantwort(500, "Internal Server Error")
                 rumpf = f"<oc:fileid>{da.nummer}</oc:fileid>"
                 return httpx.Response(207, content=rumpf.encode())
             wurzel = f"{DAV}{konto}{pfad}"
@@ -322,10 +333,11 @@ class Wolke:
             self.baum[(eigner, stelle + ".part")] = dataclasses.replace(da)
         if not zielrechte & 4:
             return self.fehlerantwort(403, f"No create permission in {DAV}{konto}{ziel}")
-        if self.kontingent_wirkt() and self.fehler != "kontingent-egal":
+        if self.kontingent_wirkt() and not self.fehler.startswith("kontingent-egal"):
             if self.fehler == "507-verschiebt":
                 self.entferne(konto, pfad, korb=False)
                 self.baum[(eigner, stelle)] = da
+            self.verdirbt_trotz_507(da, (konto, pfad), (eigner, stelle))
             if self.fehler == "kontingent-500":
                 return self.fehlerantwort(500, "Internal Server Error")
             return self.fehlerantwort(507, f"Insufficient space in {ziel}, 4 > 1")
@@ -335,11 +347,34 @@ class Wolke:
         neu = dataclasses.replace(da)
         if self.fehler == "neue-nummer":
             neu.nummer += 5000
+        if self.fehler == "kontingent-egal-neuer-etag":
+            neu.etag = secrets.token_hex(16)
+        if self.fehler == "verschoben-verdirbt-still":
+            neu.inhalt = neu.inhalt[::-1]
         art, _, wo = self.fehler.partition(":")
         if self.fehler == "inhalt-verdorben" or (art == "leer" and wo in f"{pfad} {ziel}"):
             neu.inhalt = b""
         self.baum[(eigner, stelle)] = neu
         return httpx.Response(204 if dort else 201)
+
+    def verdirbt_trotz_507(
+        self, da: Knoten, quelle: tuple[str, str], ziel: tuple[str, str]
+    ) -> None:
+        """What a server can do wrong and still answer 507."""
+        if self.fehler == "507-kopiert":
+            self.nummer += 1
+            self.baum[ziel] = dataclasses.replace(da, nummer=self.nummer)
+        if self.fehler == "507-loescht":
+            del self.baum[quelle]
+        if self.fehler == "507-aendert":
+            da.inhalt, da.etag = da.inhalt[::-1], secrets.token_hex(16)
+        if self.fehler == "507-kuerzt":
+            da.inhalt = b""
+        if self.fehler == "507-verdirbt-still":
+            da.inhalt = da.inhalt[::-1]
+        if self.fehler == "507-neue-nummer":
+            self.nummer += 1
+            da.nummer = self.nummer
 
     @staticmethod
     def ocs(daten: Any) -> httpx.Response:
@@ -415,7 +450,11 @@ class Horcher:
 
 
 @pytest.fixture(autouse=True)
-def schnell(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+def schnell(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, tmp_path: Path
+) -> None:
+    # The real file holds a real line of the owner: no control may read it.
+    monkeypatch.setattr(f, "_FREIGABEN", tmp_path / "keine-freigaben.txt")
     if "horcher" not in request.fixturenames:
         # The seal over every held value is the frame's own check, proven in its own tests; on
         # the real wire it stays on. Everywhere else it only makes these controls slow.
@@ -1010,6 +1049,290 @@ def test_die_abbruchfunktion_allein_gibt_einen_befund() -> None:
     )
     assert ab.urteil(menge)[1] == 1
     assert [b for b in ab.befunde(menge) if b[1].startswith("abort_files_move:m-f1-nummer")]
+
+
+# Version 4, BEFUND 43-22-04 and -05: the quota, and a server that refuses to read under it.
+
+
+def zustand_von(welt: Welt, fall: str) -> list[str]:
+    muster = re.compile(rf"^FILES-MOVE zustand nc=\d\d fall={fall} ")
+    return [z for z in zeilen(welt) if muster.match(z)]
+
+
+def beobachtet(welt: Welt) -> list[tuple[str, str, str, str]]:
+    muster = re.compile(
+        r"^BEOBACHTUNG kontingent-lesen nc=\d\d auth=(appapi|basic) ort=(quelle|ziel) "
+        r"get=(\d+) lesbar=(ja|nein|unklar) put_danach="
+    )
+    return [t.groups() for t in map(muster.match, zeilen(welt)) if t]  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize("lesen_503", [False, True])
+def test_kontingent_ist_gruen_ob_der_server_lesen_laesst_oder_nicht(
+    welt: Welt, instanz: str, lesen_503: bool
+) -> None:
+    richte(welt, instanz).lesen_503 = lesen_503
+    assert fahre(welt, instanz, "--block", "kontingent") == 0
+    menge = zeilen(welt)
+    assert " abweichend=keine unklar=keine" in eine(welt, "M-F7 GLEICH ")
+    get, lesbar = ("503", "nein") if lesen_503 else ("200", "ja")
+    assert beobachtet(welt) == [(auth, "quelle", get, lesbar) for auth in f._AUTHS]
+    zustand = zustand_von(welt, "kontingent")
+    assert len(zustand) == 2
+    assert all(
+        " status=507 quelle=unveraendert ziel=unveraendert verschoben=nein " in z
+        and " gelesen_per=propfind antworten=207,207,404,404 " in z
+        and f" get_unter_kontingent={get},404 " in z
+        for z in zustand
+    )
+    assert sum(z.startswith("FILES-MOVE kontingent-inhalt ") for z in menge) == 2
+    assert sum(" get=200,404 inhalt_gleich=ja " in z for z in menge) == 2
+    # Whatever is not under the quota is read by its content, and the line says with what answer.
+    for z in menge:
+        if z.startswith("FILES-MOVE zustand ") and " fall=kontingent " not in z:
+            assert re.search(r" gelesen_per=get antworten=\d+,\d+,\d+,\d+ daneben=0$", z)
+
+
+def test_die_beobachtung_aendert_das_urteil_nicht(welt: Welt) -> None:
+    """One edge refuses to read, the other does not: no finding, and the lines are read."""
+    for instanz, zu in (("nc35", True), ("nc33", False)):
+        m._LAUF_INSTANZ = None
+        f._ERSETZT.clear()
+        richte(welt, instanz).lesen_503 = zu
+        assert fahre(welt, instanz) == 0
+    assert ab.main([str(welt.roh)]) == 0
+    assert eine(welt, "BEFUND 43-22 keiner pr95_haelt=ja")
+    assert [b[2:] for b in beobachtet(welt)] == [("503", "nein")] * 2 + [("200", "ja")] * 2
+
+
+@pytest.mark.parametrize("lesen_503", [False, True])
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    ("fehler", "seiten"),
+    [
+        ("507-verschiebt", "quelle=weg ziel=neu verschoben=ja"),
+        ("507-kopiert", "quelle=unveraendert ziel=neu verschoben=unklar"),
+        ("507-loescht", "quelle=weg ziel=unveraendert verschoben=unklar"),
+        ("507-aendert", "quelle=geaendert ziel=unveraendert verschoben=unklar"),
+        ("507-kuerzt", "quelle=geaendert ziel=unveraendert verschoben=unklar"),
+        ("507-neue-nummer", "quelle=geaendert ziel=unveraendert verschoben=unklar"),
+        ("liste-500-voll", "quelle=unlesbar ziel=unveraendert verschoben=unklar"),
+        ("nummer-500-voll", "quelle=unlesbar ziel=unveraendert verschoben=unklar"),
+    ],
+)
+def test_ein_507_das_etwas_tut_ist_rot(
+    welt: Welt, instanz: str, fehler: str, seiten: str, lesen_503: bool
+) -> None:
+    wolke = richte(welt, instanz)
+    wolke.fehler, wolke.lesen_503 = fehler, lesen_503
+    assert fahre(welt, instanz, "--block", "kontingent") in (1, 2)
+    zustand = zustand_von(welt, "kontingent")
+    assert zustand
+    assert all(f" status=507 {seiten} " in z for z in zustand)
+    # The evaluation takes the line for a finding, whatever the run said by itself.
+    menge = [z for z in ab.saubere_menge() if " fall=kontingent " not in z]
+    nc = instanz.removeprefix("nc")
+    assert ("pr95", f"kontingent-nc{nc}", "507") in ab.befunde([*menge, *zustand])
+    assert ab.urteil([*ab.saubere_menge(), *zustand])[1] == 1
+
+
+@pytest.mark.parametrize("lesen_503", [False, True])
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+def test_ein_still_verdorbener_inhalt_faellt_nach_dem_zuruecksetzen_auf(
+    welt: Welt, instanz: str, lesen_503: bool
+) -> None:
+    """Same id, length and ETag, another content: no property shows it, the GET after does."""
+    wolke = richte(welt, instanz)
+    wolke.fehler, wolke.lesen_503 = "507-verdirbt-still", lesen_503
+    assert fahre(welt, instanz, "--block", "kontingent") == 1
+    menge = zeilen(welt)
+    assert sum(z.startswith("FILES-MOVE kontingent-inhalt ") for z in menge) == 2
+    assert sum(" get=200,404 inhalt_gleich=nein " in z for z in menge) == 2
+    assert eine(welt, "M-F7 GLEICH ").endswith(" unklar=inhalt_danach")
+    neu, code = ab.urteil([*ab.saubere_menge(), eine(welt, "M-F7 GLEICH ")])
+    assert code == 2
+    assert not [z for z in neu if "pr95_haelt=ja" in z]
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+def test_ohne_kontingent_zaehlt_der_inhalt_und_nicht_die_eigenschaften(
+    welt: Welt, instanz: str
+) -> None:
+    """Moved with the same id, length and ETag but another content: only a GET shows it."""
+    richte(welt, instanz).fehler = "verschoben-verdirbt-still"
+    assert fahre(welt, instanz, "--block", "eigen") == 1
+    zustand = zustand_von(welt, "eigen")
+    assert len(zustand) == 2
+    assert all(" verschoben=unklar " in z and " gelesen_per=get " in z for z in zustand)
+
+
+@pytest.mark.parametrize("lesen_503", [False, True])
+@pytest.mark.parametrize("fehler", ["kontingent-egal", "kontingent-egal-neuer-etag"])
+def test_ein_ganzes_verschieben_unter_dem_kontingent_bleibt_ein_serverbefund_auf_nc33(
+    welt: Welt, fehler: str, lesen_503: bool
+) -> None:
+    wolke = richte(welt, "nc33")
+    wolke.fehler, wolke.lesen_503 = fehler, lesen_503
+    assert fahre(welt, "nc33", "--block", "kontingent") == 0
+    zustand = zustand_von(welt, "kontingent")
+    assert all(" status=201 quelle=weg ziel=neu verschoben=ja " in z for z in zustand)
+    assert {b[1] for b in beobachtet(welt)} == {"ziel"}
+    assert sum(" get=404,200 inhalt_gleich=ja " in z for z in zeilen(welt)) == 2
+
+
+def test_die_beobachtung_gilt_nur_solange_das_kontingent_wirkt(welt: Welt) -> None:
+    """The quota is gone right after the GET: nothing is known about reading under it."""
+    wolke = richte(welt, "nc35")
+    wolke.verzug = 0
+    # Two rounds of the wait, then per login way: PUT, MOVE, PUT after the GET.
+    wolke.flattern = [True] * 4 + [True, True, False] * 2
+    f._BESTAENDIG_S = 0.02
+    fahre(welt, "nc35", "--block", "kontingent")
+    menge = beobachtet(welt)
+    assert menge
+    assert "unklar" in {b[3] for b in menge}
+
+
+def test_unter_dem_kontingent_haengt_nichts_am_lesen_des_inhalts(welt: Welt) -> None:
+    """Off the requests: before and after the move only PROPFIND, the GETs come last."""
+    wolke = richte(welt, "nc35")
+    wolke.lesen_503 = True
+    assert fahre(welt, "nc35", "--block", "kontingent") == 0
+    for auth in ("appapi", "basic"):
+        folge = [e for e in wolke.protokoll if f"/p43-kontingent-{auth}/" in e[1]]
+        nr = next(i for i, e in enumerate(folge) if e[0] == "MOVE" and e[3] == 507)
+        vorher = [e[0] for e in folge[nr - 5 : nr]]
+        assert "GET" not in vorher[1:]
+        danach = [(e[0], e[3]) for e in folge[nr + 1 : nr + 8]]
+        gets = [i for i, e in enumerate(danach) if e[0] == "GET"]
+        assert danach[gets[0]] == ("GET", 503)
+        assert {e[0] for e in danach[: gets[0]]} == {"PROPFIND"}
+        assert gets[0] >= 4
+
+
+# N83: a folder that answers the same error before and after says nothing about what is in it.
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    ("ort", "block", "fall"),
+    [
+        ("/p43-belegt-", "belegt", "belegt-overwrite-f"),
+        ("/p43-share-ro-", "rechte", "ziel-ro"),
+        ("/p43-kontingent-", "kontingent", "kontingent"),
+    ],
+)
+def test_ein_unlesbarer_zielordner_ist_nicht_leer(
+    welt: Welt, instanz: str, ort: str, block: str, fall: str
+) -> None:
+    richte(welt, instanz).fehler = f"ordner-500:{ort}"
+    assert fahre(welt, instanz, "--block", block) == 1
+    assert f" abweichend={block} " in eine(welt, "MESSUNG ")
+    betroffen = zustand_von(welt, fall)
+    assert len(betroffen) == 2
+    assert all(z.endswith(" daneben=unlesbar") for z in betroffen)
+
+
+def test_ein_ordner_der_vorher_und_nachher_fehlt_ist_leer(welt: Welt) -> None:
+    richte(welt, "nc35")
+    assert fahre(welt, "nc35", "--block", "ordner") == 0
+    fehlt = zustand_von(welt, "ziel-ordner-fehlt")
+    assert [z.endswith(" daneben=0") for z in fehlt] == [True, True]
+
+
+# L8: a second move without Overwrite needs the one line of the owner, and the mark put away.
+
+_JA = (
+    "FREIGABE 43-22-zweiter-aufruf-ohne-overwrite-nc35 antwort=ja datum=2026-12-26 instanz=nc35 "
+    "umfang=genau-ein-weiterer-move-ohne-overwrite,nur-auf-neue-eigene-wegwerfdateien "
+    "bedingung=x auflage=l8"
+)
+
+
+def lauf_belegt(welt: Welt, nr: int, instanz: str = "nc35") -> int:
+    """One more run as a new process, into a run file of its own (L7)."""
+    m._LAUF_INSTANZ = None
+    f._ERSETZT.clear()
+    welt.roh = welt.roh.with_name(f"43-22-lauf-{instanz}-{nr}.txt")
+    return fahre(welt, instanz, "--block", "belegt")
+
+
+def test_ein_zweiter_aufruf_nur_mit_freigabe_und_weggelegter_marke(
+    welt: Welt, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wolke = richte(welt, "nc35")
+    marke = welt.scratch / "p43-ohne-overwrite-nc35.marke"
+    freigaben = tmp_path / "43-freigaben.txt"
+    monkeypatch.setattr(f, "_FREIGABEN", freigaben)
+    assert lauf_belegt(welt, 1) == 0
+    assert ohne_overwrite(wolke) == 1
+    # The mark is gone, the owner said nothing: the lines of the first run file still hold.
+    marke.unlink()
+    assert lauf_belegt(welt, 2) == 0
+    assert ohne_overwrite(wolke) == 1
+    assert " frueher=1 freigabe_zweiter_aufruf=nein " in "\n".join(zeilen(welt))
+    # The owner said yes, the mark stands: still nothing.
+    freigaben.write_text(f"FREIGABE a antwort=ja\r\n{_JA}\r\n", encoding="utf-8")
+    marke.write_text("x", encoding="utf-8")
+    assert lauf_belegt(welt, 3) == 0
+    assert ohne_overwrite(wolke) == 1
+    # Both: exactly one more, onto a new file, and it sets the mark again.
+    marke.unlink()
+    assert lauf_belegt(welt, 4) == 0
+    assert ohne_overwrite(wolke) == 2
+    assert marke.exists()
+    assert " frueher=1 freigabe_zweiter_aufruf=ja " in "\n".join(zeilen(welt))
+    assert eine(welt, "FILES-MOVE ohne-overwrite nc=35 gesendet=beginnt")
+    assert " status=204 ueberschrieben=ja " in eine(welt, "FILES-MOVE belegt-ohne-kopf nc=35 ")
+    ziele = [
+        e[2]["destination"] for e in wolke.protokoll if e[0] == "MOVE" and "overwrite" not in e[2]
+    ]
+    assert len(set(ziele)) == 2
+    # Never a third one, also not if the mark were put away once more.
+    marke.unlink()
+    assert lauf_belegt(welt, 5) == 0
+    assert ohne_overwrite(wolke) == 2
+
+
+@pytest.mark.parametrize(
+    "zeile",
+    [
+        "",
+        _JA.replace("antwort=ja", "antwort=nein"),
+        _JA.replace("instanz=nc35", "instanz=nc33"),
+        _JA.replace("-nc35 ", "-nc33 ").replace("instanz=nc35", "instanz=nc33"),
+        _JA.replace("genau-ein-weiterer", "keiner"),
+        _JA.replace("umfang=", "bemerkung="),
+        f"#{_JA}",
+        f"{_JA}\n{_JA}",
+        f"{_JA}\n{_JA.replace('antwort=ja', 'antwort=nein')}",
+    ],
+)
+def test_eine_andere_zeile_ist_keine_freigabe(
+    welt: Welt, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, zeile: str
+) -> None:
+    richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    freigaben = tmp_path / "43-freigaben.txt"
+    monkeypatch.setattr(f, "_FREIGABEN", freigaben)
+    assert f.zweiter_aufruf_erlaubt(rahmen) is False
+    freigaben.write_text(_JA + "\n", encoding="utf-8")
+    assert f.zweiter_aufruf_erlaubt(rahmen) is True
+    freigaben.write_text(zeile + "\n", encoding="utf-8")
+    assert f.zweiter_aufruf_erlaubt(rahmen) is False
+
+
+def test_die_echte_zeile_des_owners_wird_gelesen_wie_sie_steht(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The file as it is under raw/; a copy, so that no control ever holds the real path."""
+    richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    kopie = welt.scratch / "freigaben-kopie.txt"
+    kopie.write_bytes((PLAN.parent / "raw" / "43-freigaben.txt").read_bytes())
+    monkeypatch.setattr(f, "_FREIGABEN", kopie)
+    assert f.zweiter_aufruf_erlaubt(rahmen) is True
 
 
 # N77: the lock may give the file a new ETag; N78: the text of a 423 may name the lock.

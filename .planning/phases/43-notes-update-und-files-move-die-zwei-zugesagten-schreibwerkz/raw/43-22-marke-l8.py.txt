@@ -1,0 +1,68 @@
+"""Requirement L8 of plan 43-22: keep the mark of an aborted run, only then take it away.
+
+Usage: python -B marke4322.py <run folder> <raw folder> nc35 <aborted run> [--ausfuehren]
+
+Without ``--ausfuehren`` it only says what it would do. It needs the one line of the owner,
+the run file of the aborted run with a sent move, no complete run of the instance and no copy
+of that name yet. It copies on bytes, reads the copy back, and removes the mark only if both
+are the same. Nothing else is ever removed. Run it immediately before the run.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+
+def main(argv: list[str]) -> int:
+    tun = argv[-1:] == ["--ausfuehren"]
+    ordner, raw, instanz, nr = (argv[:-1] if tun else argv)[:4]
+    if instanz not in ("nc33", "nc35") or not nr.isdigit():
+        print("HALT grund=aufruf")
+        return 2
+    nc = instanz.removeprefix("nc")
+    marke = Path(ordner) / f"p43-ohne-overwrite-{instanz}.marke"
+    lauf = Path(raw) / f"43-22-lauf-{instanz}-{nr}.txt"
+    ablage = Path(raw) / f"43-22-marke-{instanz}-{nr}.txt"
+    freigaben = (Path(raw) / "43-freigaben.txt").read_text(encoding="utf-8").splitlines()
+    name = f"FREIGABE 43-22-zweiter-aufruf-ohne-overwrite-{instanz} "
+    treffer = [z.split(" ") for z in freigaben if z.startswith(name)]
+    laeufe = sorted(Path(raw).glob(f"43-22-lauf-{instanz}-*.txt"))
+    zeilen = [z for d in laeufe for z in d.read_text(encoding="utf-8").splitlines()]
+    gesendet = sum(
+        z.startswith(f"FILES-MOVE ohne-overwrite nc={nc} gesendet=beginnt") for z in zeilen
+    )
+    ganz = re.compile(rf"^MESSUNG 43-22 nc={nc} .* abweichend=keine aufgeraeumt=ja(?: |$)")
+    pruefungen = {
+        "freigabe": len(treffer) == 1 and "antwort=ja" in treffer[0],
+        "marke-liegt": marke.is_file(),
+        "laufdatei-liegt": lauf.is_file(),
+        "genau-einmal-gesendet": gesendet == 1,
+        "kein-vollstaendiger-lauf": not any(ganz.match(z) for z in zeilen),
+        "ablage-frei": not ablage.exists(),
+    }
+    for was, gut in pruefungen.items():
+        print(f"{was}={'ja' if gut else 'NEIN'}")
+    if not all(pruefungen.values()):
+        print("HALT nichts angefasst")
+        return 1
+    inhalt = marke.read_bytes()
+    summe = hashlib.sha256(inhalt).hexdigest()
+    if not tun:
+        print(f"BEREIT marke={marke.name} sha256={summe} ablage={ablage.name}")
+        return 0
+    with ablage.open("xb") as handle:
+        handle.write(inhalt)
+    if ablage.read_bytes() != inhalt or marke.read_bytes() != inhalt:
+        print("HALT kopie-ungleich, marke bleibt")
+        return 1
+    marke.unlink()
+    weg = "nein" if marke.exists() else "ja"
+    print(f"MARKE gesichert={ablage.name} entfernt={weg} sha256={summe}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
