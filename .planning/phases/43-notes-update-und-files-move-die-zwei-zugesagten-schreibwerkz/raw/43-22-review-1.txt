@@ -1,0 +1,160 @@
+# Prüfbericht 43-22-review-1: Messprogramm files_move.py, Abbruchfunktion abbruch_files.py und ihre Kontrollen (Commit 014b9364)
+
+Stand: 26.12.2026. Unabhängige Stelle; keine der geprüften Dateien stammt von mir. Keine echte Instanz, kein Docker, keine echte Env-Datei geöffnet oder als Operand genannt, kein Internet, kein python -c, keine weiteren Agenten. Im Repo ist nur diese Datei neu, nicht committet. Die Prüflinge und der Ordner p43 des Autors sind unverändert.
+
+## 0. Gegenstand
+
+Branch main, HEAD 33e43593. Summen über LF aus `git show HEAD:<pfad>`, selbst gebildet, alle gleich dem Auftrag:
+
+| Datei | Zeilen | sha256 LF |
+|---|---|---|
+| raw/43-22-files-move.py.txt | 1371 | a3dbad643a36d8229ba8fcab8892d80c88e782131be0bdaec989cc13c4d5f645 |
+| raw/43-22-abbruch-files.py.txt | 362 | c2dcbfcc2f8d9ed5af15c00214f4b0d7d91a02e17b71e363436600a13ea177f2 |
+| raw/43-22-test-files-move.py.txt | 1004 | e23811a6959e9a2a508a4270b9d54fdf48f9546af772768703680b1962408033 |
+| raw/43-28-messrahmen.py.txt (Rahmen, schon freigegeben) | 6060 | d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 |
+| raw/43-28-test-messrahmen.py.txt | 10164 | eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776 |
+
+Die höchste Nummer früherer Prüfberichte ist N66; neue Funde beginnen bei N67.
+
+## 1. Gesamturteil
+
+**Nein.** Das Messprogramm selbst ist im Umgang mit der Instanz sicher: in keinem meiner Fehlerfälle ging eine Anfrage an eine andere Adresse, wurde Fremdes berührt, blieb eine Sperre oder ein Kontingent stehen oder trat ein Geheimnis aus. Die Auswertung gibt aber ein grünes Gesamturteil, obwohl ein Verschieben den Inhalt der Datei vernichtet hat (N67), obwohl Kontrollen des Laufs gescheitert sind (N68) und obwohl ein Server auf NC33 507 antwortet und trotzdem verschiebt (N69). Damit ist die Aussage der Messung gefährdet. N67 und N68 liegen in abbruch_files.py, N67 auch in files_move.py: `MESSUNG ... abweichend=keine` und Exit 0. Die Nacharbeit ist klein.
+
+## 2. Was ich ausgeführt habe
+
+Arbeitsordner `C:/Users/Student/AppData/Local/Temp/claude/s/002896005712/scratchpad/p4322review1` (im Folgenden <w>), Python aus der venv des Connector-Repos.
+
+1. **Kontrollen des Autors unverändert** (autor-lauf.txt, Exit-Code in autor-exit.txt): **99 bestanden, 1 rot**, Exit 1, 189 s. Rot ist nur der ganze Lauf für nc35, weil der Test noch ein unerfüllbares Muster erwartet und das verify seit 33e43593 erfüllbar ist (N72). Mit dieser einen Erwartung auf 0 gestellt: 100 bestanden. Das Programm erfüllt also alle verify-Muster beider Aufgaben auf die Rohdatei.
+2. **Eigener Loopback-Server** (eigen/server.py, eigene Zustandshaltung, echter Socket auf 127.0.0.1, Reihenfolge der Prüfungen nach RESEARCH 2.1 bis 2.4) mit eigenem Prüfprogramm (eigen/test_eigen.py). Vom Autor des Rahmens stammt nur die Abschirmung `welt` mit erfundenen Env-Werten und den Attrappen für Docker und occ. 29 Zustände mal zwei Kanten, je beide Läufe und danach abbruch_files.py: 58 Fälle, Exit 0, 1578 s (matrix-voll.txt). Geprüft je Fall: Host jeder Anfrage, jeder schreibende DAV-Pfad nur unter p43-, vorher gelegte fremde Dateien und Ordner (auch einer mit Präfix p43-) unverändert, keine Anfrage an das Ziel einer Umleitung, kein Geheimnis in stdout, stderr oder einer Datei.
+3. **Eigene Einzelprüfungen** (sieben Fälle in test_eigen.py, vier in test_eigen2.py, davon einer nach Berichtigung meines Servers wiederholt): Zeitüberschreitung im MOVE unter Sperre und unter Kontingent, Strg-C in beiden Blöcken, einmal scheiterndes Löschen des Kontingents, Wartezeit mit eigener Uhr, Kennung und Nutzer im Protokoll, Kopfvergleich gegen `dav.move_file`, 412 statt 200 beim Lösen, verlorene Antwort des Papierkorbs, Geheimnis in der Servermeldung mit scharfer Blindheitsprüfung des Rahmens, harter Prozessabbruch und nächster Start. Alle durchgelaufen, Ergebnisse unten.
+4. **Auswertung allein** (pruef_abbruch.py): abgewandelte Zeilenmengen durch `urteil()`.
+5. **Eigene Mutanten** (mutanten.py, Ergebnisse mutanten-teil1.txt und mutanten2.txt), je gegen die ganze Testdatei des Autors mit der Berichtigung aus N72:
+
+| Mutant | Kontrollen des Autors |
+|---|---|
+| p2 Inhalt zählt nicht bei verschoben | rot |
+| p3 Hash auch ohne 200 | rot |
+| p4 Protokoll ohne Vergleich der App-Kennung | rot |
+| p5 Env-Datei vor --geprueft geladen | rot |
+| p6 Aufräumen glaubt dem DELETE | rot |
+| p12 Dauer immer 0 | rot |
+| p15 Auflage 1 ohne 423 | rot |
+| p17 fremder Ordner (405) wird mitgelöscht | rot |
+| a3 nur die erste Zeile je Kante zählt | rot |
+| a6 Kontingent auf nc35 nur Serverbefund | rot |
+| a7 Anzahl des Aufrufs ohne Overwrite egal | rot |
+| p1 Lösen der Sperre nicht im finally | überlebt; gleichwertig für die Sicherheit, `raeume_auf` löst danach |
+| p8 Rechte der Freigaben nicht geprüft | **überlebt** |
+| p10 Negativkontrolle immer gut | **überlebt** |
+| p18 Zustand nach dem Lösen egal | **überlebt** |
+| p19 Ergebnis der Protokollkontrolle nicht gewertet | **überlebt** |
+| p20 keine Beständigkeit bei 507 | **überlebt** |
+| a1 MATRIX ohne Blick auf Quelle und Ziel | **überlebt** |
+| a2 `reicht=nein` kein Befund | **überlebt** |
+
+   Acht vorbereitete Mutanten (p7, p9, p11, p13, p14, p16, a4, a5) habe ich aus Zeitgründen nicht laufen lassen.
+
+## 3. Die Prüffragen
+
+**1. Sicherheit des Laufs. Hält, mit N70, N71, N73, N74 und N75.**
+- Weg der Anfragen: files_move.py baut keinen Client und ruft nur `aufruf` und Helfer des Rahmens, immer mit weg=direkt. Bei 307 mit fremder Adresse folgt keine Anfrage (Zähler am zweiten Server 0), der Fall wird rot.
+- Geheimnisse: ein Server, der Secret, App-Passwort, Kontoname und Anmeldewert in die Meldung schreibt, erzeugt nur `text="AUSGABE zurueckgehalten"`; 0 Lecks in allen Fällen, auch mit scharfer Blindheitsprüfung.
+- Löschen: nur selbst angelegte Ordner und selbst erhaltene Freigabenummern. Nach jedem Abbruch waren die eigenen Ordner weg und Fremdes unverändert. Eine Freigabe blieb nur im Fall N73 stehen.
+- Zurücksetzen: Zeitüberschreitung, Strg-C, verlorene Antwort auf das Setzen der Sperre, 500 beim ersten Lösen und Exit 1 beim ersten Löschen des Kontingents enden mit Exit 2 und mit 0 Sperren und ohne Kontingent. Nach hartem Prozessende löst der nächste Start Sperre und Kontingent aus den Zustandsdateien.
+- `--geprueft` und die Rahmensumme greifen vor `lade_env` und vor jeder Anfrage; bei Abweichung ist nichts geladen, nichts gesendet, nichts geschrieben (Quelltext, Test des Autors, Mutant p5 rot).
+
+**2. Aussagekraft. Hält nicht (N67, N68, N69).**
+- Die Rohzeilen sind ehrlich: beide Seiten werden vor und nach jedem Aufruf gelesen, `verschoben` unterscheidet ja, nein und unklar. Die Auswertung benutzt `verschoben` nicht.
+- Richtig rot wurden: 412 mit Verschieben, 412 mit überschriebenem Ziel, 423 mit Verschieben, 423 mit geleerter Quelle, 507 mit Verschieben auf NC35, zerstörter Inhalt im Block eigen, Umleitung, ungleiche Anmeldewege bei M-F2. Kein Urteil (Exit 2) gab es bei gleichbleibendem ETag, falschen Rechten, verlorenen Antworten und einem Kontingent, das nur unter einem Anmeldeweg wirkt.
+- MOVE gegen Produkt, beide am selben Server, je mit App-Passwort: gleiche Kopfnamen bis auf den zusätzlichen Kopf OCS-APIRequest; verschiedene Werte bei Accept (application/json statt */*) und User-Agent, sonst nur die erwarteten Unterschiede in ETag und Zielpfad; kein Depth, `Overwrite: F` gleich, kein Rumpf. Eine Verfälschung sehe ich nicht: die sabre-Stellen in RESEARCH 2.1 und 2.2 lesen keinen der drei Köpfe. Dass OCS-APIRequest nur die CSRF-Prüfung einer Cookie-Sitzung berührt und keine Cookies gesendet werden, ist meine Lesart, nicht gemessen.
+- Kontingent: mit eigener Uhr und den echten Konstanten geht der Lauf bei Wirkung nach 0, 50 und 112 s weiter und hält bei 116, 119, 121 s und nie an, Ende je bei rund 120 s. Der letzte Durchgang darf die Grenze um seine eigenen Anfragen überschreiten. Unmittelbar vor jedem Verschieben steht noch eine 507-Kontrolle.
+
+**3. abort_files_move(). Hält für ihren engen Umfang, die Auswertung als Ganzes nicht.** Die Funktion verlangt M-F1, M-F2 und M-F3 auf allen vier Kanten, eine fehlende Zeile löst aus, eine schlechte neben einer guten auch. `luecken()` verhindert ein Urteil bei fehlenden Fällen. Nicht erkannt werden zerstörter Inhalt außerhalb von M-F1 (N67), gescheiterte Kontrollen (N68) und 507 mit Verschieben auf NC33 (N69).
+
+**4. BEFUND 43-22-03. Belegt, die Marke ist zulässig.** `impersonation()` sucht Zeilen mit dem eigenen Dateinamen und der Methode MOVE und vergleicht die Werte von Konto 2 und der App-Kennung aus der Env-Datei, je in Anführungszeichen, im Speicher. Mit Zeilen in der Form aus docs/spike-dav.md: richtige Zeile gefunden=ja; Kennung mit angehängtem oder vorangestelltem Zeichen, leer oder in Großbuchstaben, falscher Nutzer, Nutzer mit angehängtem Zeichen, andere Methode, keine Zeile, zwei gleiche Zeilen: je gefunden=nein. Die Zeile und der Rückgabewert stimmen immer überein. Zwei Grenzen: der Vergleich gilt der ganzen Zeile, nicht dem Feld app (N76), und auf NC33 wertet niemand die Zeile aus (N68).
+
+**5. Auflagen aus der VORGABE.**
+
+| Auflage | Stand |
+|---|---|
+| 43-28 A1 Kopien bauen und hashen, Zeile ARBEITSKOPIE | Sache der Ausführung; das Programm vergleicht beide Summen selbst; N75 |
+| 43-28 A1 unbehandelte Ausnahme ist Halt | erfüllt, Exit 2, keine Wiederholung |
+| 43-28 A2 SELBSTTEST vor der ersten Messung | erfüllt |
+| 43-28 A3 Hash nur bei 200 | erfüllt, Mutant p3 rot |
+| 43-28 A4 Scan vor dem Commit | Sache der Ausführung |
+| review-3 1, review-4 1: Auflage 1 je Instanz vor jeder Sperrmessung | erfüllt bis auf den Status 200 beim Lösen, N70 |
+| review-3 2, review-4 2: ein Faden, nie zwei Sperren derselben Datei | erfüllt, Sperren laufen nacheinander |
+| review-4 3: kein zur_pruefung, keine Felder des Rahmens | erfüllt |
+| review-4 4, 43-26 B1: kontrolle_wege zu Beginn, Fassung, Host | erfüllt; versagt sie, hält der Lauf vor der ersten Messung an |
+| review-4 5, 19/20, B2 bis B6, B8 | nicht berührt: kein langsamer Upload, kein Hintergrund, keine Zeitgrenze je Anfrage |
+| review-4 6: nichts an aufruf vorbei, keine Erweiterungen | erfüllt |
+| review-3 3 und 4, review-4 7 und 8, B7 | Fassung d6d54002 fest im Programm, Rahmen unverändert |
+| 43-26 A1 bis A6 | betreffen Aufbau und 43-27, das Programm berührt sie nicht |
+| T-43-18: genau einmal ohne Overwrite je Instanz | nicht in jedem Ausgang, N71 |
+
+**6. Eigene Mutanten und eigener Server.** Abschnitt 2.
+
+## 4. Funde
+
+**N67 (HOCH). Zerstörter Inhalt nach einem Verschieben mit 201 wird als grün ausgewertet.**
+- Fundstelle: abbruch_files.py, `matrix()` Zeile 159: `gleich` prüft nur Zweig, `quelle` und `ziel`, nie `verschoben`. `saubere_menge()` Zeile 243 schreibt sogar bei 36 Ablehnungen `verschoben=ja` und löst nicht aus. In files_move.py werten die Blöcke außer eigen nur die Gleichheit der Anmeldewege.
+- Beleg: mein Server antwortet 201, leert die Datei aber beim Verschieben. In den Fällen if-match-frisch, ziel-rw, destination-voll, nachbar und kontingent-unbegrenzt, je auf NC33 und auf NC35, also in zehn Läufen: Zustandszeile `verschoben=unklar`, trotzdem Exit 0 beider Läufe, `abweichend=keine`, Exit 0 der Auswertung und `BEFUND 43-22 keiner pr95_haelt=ja`. In pruef_abbruch.py bleibt das Urteil grün, wenn jede Zustandszeile `verschoben=unklar` sagt.
+- Das verify des Plans fängt nur ziel-rw ab; `FILES-MOVE destination=voll ... status=201 ziel=nicht-gefunden` erfüllt sein Muster.
+- Warum HOCH: Datenverlust in genau der Kopfform, die PR 95 sendet, stünde als eingehaltenes Versprechen im Beleg. M-F1 deckt nur das Verschieben im eigenen Bereich ab, nicht das in eine Freigabe.
+- Vorschlag: `gleich` verlangt zusätzlich `verschoben=ja` bei erfolg und laut-204 und `verschoben=nein` bei jeder Ablehnung; `saubere_menge()` mit richtigen Werten; je ein gepflanztes Gegenbeispiel. In files_move.py melden die Blöcke jede Zeile mit `unklar` und `beim_eigentuemer=nein` als abweichend.
+
+**N68 (MITTEL). Das Urteil übergeht gescheiterte Kontrollen und einen abweichenden Lauf.**
+- Fundstelle: abbruch_files.py, `urteil()` und `luecken()`: IMPERSONATION, negativkontrolle, GLEICH, eigentuemersicht, beim_eigentuemer, CLEANUP, KONTINGENT zurueckgesetzt und `MESSUNG ... abweichend=` werden nie gelesen. Die Zeile MESSUNG verweist für das Urteil ausdrücklich auf die Abbruchfunktion.
+- Beleg: Protokollzeile fehlt, falscher Nutzer, falsche Kennung, doppelte Zeile, je auf beiden Kanten: der Lauf endet mit Exit 1, das Urteil bleibt `pr95_haelt=ja`. Ebenso, wenn eine Ablehnung mit 403 doch etwas beim Eigentümer ablegt. Eine Menge mit sieben gescheiterten Kontrollzeilen ändert das Urteil nicht.
+- Das verify von Task 2 verlangt für NC33 keine Zeile IMPERSONATION, beide Aufgaben verlangen keine Zeile GLEICH mit ja. Auf NC33 kann ein Lauf ohne Beleg der Impersonation also durch alle Tore gehen.
+- Vorschlag: vor dem Urteil je Kante 33 und 35 verlangen: IMPERSONATION gefunden=ja, Negativkontrolle 401 und nein, jede Zeile GLEICH mit ja, KONTINGENT zurueckgesetzt=ja, CLEANUP geloescht=ja, eigentuemersicht neu=0; sonst Exit 2. Das verify von Task 2 um IMPERSONATION ergänzen.
+
+**N69 (MITTEL). Auf NC33 gilt jede Abweichung beim Kontingent als Serverbefund ohne Halt, auch 507 mit Verschieben.**
+- Fundstelle: abbruch_files.py Zeile 198.
+- Beleg: Server auf NC33 antwortet 507 und verschiebt trotzdem: `art=server`, Exit 0, `pr95_haelt=ja`. Dasselbe bei Status 500. Bei 507 sagt PR 95 aber "Not enough space in Nextcloud to move"; die Datei wäre verschoben, das Versprechen gebrochen. Ein 500 liegt außerhalb der Menge aus der Befundregel des Plans.
+- Der Plan lässt auf NC33 ein anderes Verhalten zu, gemeint ist das Durchlassen mit 201 wie auf NC32.
+- Vorschlag: die Ausnahme nur bei Status 201 mit quelle=weg, ziel=neu, verschoben=ja; alles andere ist art=pr95.
+
+**N70 (NIEDRIG). Auflage 1 gilt auch als erfüllt, wenn files_lock beim Lösen 412 statt 200 antwortet.**
+- Fundstelle: files_move.py, `auflage1()` ab Zeile 623; `raeume_auf` nimmt 200 und 412.
+- Beleg: Server löst, antwortet aber 412: `ergebnis=erfuellt` unter beiden Anmeldewegen, Exit 0. Die Auflage verlangt Halt, wenn nicht 200 kommt. Die Rohzeile `SPERRE ... status=geloest http=412` zeigt es; das Schreiben danach belegt, dass die Sperre weg ist.
+- Vorschlag: den Status in die Zeile AUFLAGE1 nehmen und 200 verlangen. Bis dahin Auflage L4.
+
+**N71 (NIEDRIG). Der Aufruf ohne Overwrite kann je Instanz zweimal gesendet werden, und keine Prüfung merkt es.**
+- Fundstelle: files_move.py `schon_ersetzt()` Zeile 814 sucht nur die Ergebniszeile, die erst nach dem Lesen des Papierkorbs entsteht; `luecken()` zählt eine Menge aus Fall, Kante und Anmeldeweg, zwei gleiche Aufrufe zählen als einer.
+- Beleg: Papierkorb antwortet nach dem Verschieben nicht, Lauf bricht ab, zweiter Lauf: zwei MOVE ohne Overwrite am Server, `luecken_dazu=[]`. Dasselbe gälte nach Exit 4, weil dann keine Zeile übernommen ist (aus dem Quelltext, nicht gelaufen).
+- Folge gering: es trifft jedes Mal nur eine frisch angelegte eigene Wegwerfdatei. Verletzt ist T-43-18.
+- Vorschlag: auch nach `FILES-MOVE zustand ... fall=belegt-ohne-kopf` suchen, in `luecken()` die Zeilen zählen.
+
+**N72 (NIEDRIG). Eine Kontrolle des Autors ist gegen den heutigen Plan rot, und wichtige Prüfungen des Programms hält keine Kontrolle.**
+- Fundstelle: test_p4322.py Zeile 465: erwartet für nc35 genau ein offenes Muster; seit 33e43593 ist es keins.
+- Beleg: Exit 1, `assert 0 == 1`. Dazu überleben p8, p10, p18, p19, p20, a1 und a2 (Abschnitt 2).
+- Vorschlag: Erwartung auf leer stellen und je eine Gegenprobe für die sieben überlebenden Stellen ergänzen.
+
+**N73 (INFO). Geht die Antwort auf das Anlegen einer Freigabe verloren, meldet CLEANUP trotzdem geloescht=ja.** Die Nummer ist unbekannt, die Zeile sagt freigaben=0. An meinem Server blieb der Freigabeeintrag ohne Ordner stehen. Ob Nextcloud ihn mit dem Ordner entfernt, habe ich nicht geprüft. Der Lauf endet mit Exit 2. Auflage L6.
+
+**N74 (INFO). Nach hartem Prozessende bleiben Ordner und Freigaben liegen.** Der nächste Start löst Sperre und Kontingent, nicht aber die vier eigenen Einträge und zwei Freigaben meines Versuchs; er endet ohne Hinweis mit Exit 0. Auflage L6.
+
+**N75 (INFO). Der Vergleich der Summen läuft nach dem Import des Rahmens.** Ein veränderter Rahmen oder ein alter Bytecode-Zwischenspeicher liefe beim Import schon an, bevor `fassungen_stimmen` vergleicht. Auflage L1 deckt es ab.
+
+**N76 (INFO). Die App-Kennung wird in der ganzen Protokollzeile gesucht, nicht im Feld app.** Eine Zeile mit anderer App und der Kennung als Wert von message ergab gefunden=ja. In den belegten Zeilen von AppAPI steht die Kennung allein im Feld app, deshalb ohne Folge. Vorschlag: Zeile als JSON lesen und die Felder user, app und method vergleichen.
+
+## 5. Auflagen für den Lauf (nach einer Fassung mit Urteil ja)
+
+- L1. Alle Auflagen der VORGABE bleiben. Unmittelbar vor jedem Lauf Rahmen, files_move.py und abbruch_files.py aus den Textkopien bauen, hashen, `__pycache__` im Laufordner löschen und mit `python -B` starten. Die Zustandsdateien `p43-*.json` des Laufordners nie von Hand löschen.
+- L2. Jeder Exit ungleich 0 und jede Zeile `MESSUNG` ohne `abweichend=keine aufgeraeumt=ja` ist ein Halt, unabhängig vom Urteil der Auswertung.
+- L3. Vor dem Urteil in den Rohzeilen je Kante lesen: IMPERSONATION gefunden=ja, Negativkontrolle 401 und nein, alle acht Zeilen GLEICH mit ja, keine Zeile `verschoben=unklar`, kein `ziel=nicht-gefunden`.
+- L4. Unter Auflage 1 muss jede Zeile `SPERRE ... status=geloest` http=200 tragen, sonst Halt.
+- L5. Bricht ein Lauf im Block belegt ab, kein zweiter Lauf dieses Blocks ohne Blick, ob der Aufruf ohne Overwrite schon gesendet ist.
+- L6. Nach Abbruch durch Netzfehler oder hartem Prozessende vor dem nächsten Lauf nachsehen, ob Ordner oder Freigaben mit p43- stehen, und sie nur nach Präfixprüfung entfernen.
+
+## 6. Was nicht geprüft ist
+
+- Nichts gegen eine echte Instanz: ob Nextcloud 33 und 35 so antworten wie die Attrappen, besonders 423 auf der Zielseite, das Kontingent und die Zahl der Protokollzeilen je MOVE. Mehr als eine Protokollzeile je Aufruf ließe das Programm in der sicheren Richtung abweichen.
+- Ob files_lock beim Sperren den ETag der Datei ändert. Dann käme 412 statt 423, also ein falscher Befund, kein falsches Grün.
+- Namen mit Umlauten, Leerzeichen oder Prozentkodierung im Ziel; das Programm benutzt nur einfache Namen, der Plan verlangt nicht mehr.
+- Der Rahmen d6d54002 selbst, seine 995 Fälle und sein Scan mit den Env-Dateien.
+- Acht vorbereitete Mutanten, siehe Abschnitt 2; die Mutanten liefen nur gegen die Kontrollen des Autors, nicht gegen meine.
+- Die transaktionale Sperre: das Programm enthält sie nicht und schreibt ohne files_lock `nicht-herstellbar`, was der Plan zulässt.
+
+URTEIL freigabe=nein nacharbeit=N67,N68,N69,N70,N71,N72
