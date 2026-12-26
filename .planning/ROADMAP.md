@@ -290,7 +290,7 @@ Plans:
 **Owner-Entscheidung (25.12.2026, D-43-11)**: Mit dem nächsten Store-Release wird Nextcloud 33 die Untergrenze (`appinfo/info.xml` min-version 33, Nextcloud 32 seit 2026-09-10 ohne Pflege); das NC32-Verhalten unter Sperre (PUT wartet bis Sperrende, dann 412) wird nicht eingebaut. Mess- und Testkanten sind 33 und 35, NC32 bleibt dokumentierte Altmessung. Teil A wird vor 43-13 auf Nextcloud 33 nachgemessen (Sperre mit Positivkontrolle, Vorbedingung 43-13 c, M-N2 bis M-N4) und erneut abgenommen (43-26 bis 43-29). Der NC33-Stapel mit fünfter Env-Datei ist Entscheidungspunkt D-43-12 in 43-26.
 **Release-Bedingung (25.12.2026)**: notes_update erscheint erst im selben Store-Release, das min-version auf 33 hebt; README DE/EN/FR und Store-Texte nennen dieselbe Untergrenze (43-24, Wächtertest `tests/contract/test_version_window.py`). Zwischen 43-15 und 43-24 wird aus main kein Store-Release gebaut.
 **Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
-**Plans**: 9/21 plans executed (21 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-06 Task 1 und 2 erledigt, Abnahme nach der Nacharbeit auf NC33 in 43-29; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt). Reihenfolge ab 25.12.2026: 43-26, 43-27, 43-28, 43-29, 43-22, 43-12, 43-13 bis 43-16, 43-19, 43-21, 43-24, 43-23, 43-20
+**Plans**: 10/21 plans executed (21 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-06 Task 1 und 2 erledigt, Abnahme nach der Nacharbeit auf NC33 in 43-29; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt). Reihenfolge ab 25.12.2026: 43-26, 43-27, 43-28, 43-29, 43-22, 43-12, 43-13 bis 43-16, 43-19, 43-21, 43-24, 43-23, 43-20
 
 Plans:
 - [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
@@ -304,7 +304,7 @@ Plans:
 - [x] 43-26-PLAN.md: NC33 vorbereiten ohne Instanz: lesende Vorprüfung, Owner-Entscheid D-43-12 (Neuaufbau, fünfte Env-Datei, Befehle, files_lock, Umfang), Rahmenfassung 43-26 (nc33, Zeitgrenze, Hintergrundanfrage), Compose-Datei, Aufbauskript, AppAPI-Programm
 - [x] 43-27-PLAN.md: unabhängige Prüfung und Freigaben, NC33 genau einmal aufbauen, AppAPI manual-install eintragen, Versionslage und M-N8
 - [x] 43-28-PLAN.md: Teil A auf NC33 nachmessen (M-N1 direkt, M-N2 bis M-N4, M-N7 a bis c, Sperre transaktional und files_lock, Vorbedingung 43-13 c), Gegenprobe auf NC35, BEFUND A9-NOTES-33 und VORBEDINGUNG-C
-- [ ] 43-29-PLAN.md: Teil A um NC33 ergänzen, Vollständigkeit und Abbruch über den ganzen Rohbestand, erneute Abnahme FREIGABE teil-a und Entscheid zu den Vorbedingungen a bis d, SUMMARY von 43-06
+- [x] 43-29-PLAN.md: Teil A um NC33 ergänzen, Vollständigkeit und Abbruch über den ganzen Rohbestand, erneute Abnahme FREIGABE teil-a und Entscheid zu den Vorbedingungen a bis d, SUMMARY von 43-06
 - [ ] 43-22-PLAN.md: files_move nachträglich messen: M-F1 bis M-F7 und M-F10 auf NC35 und NC33 (NC32 und NC34 entfallen seit D-43-11), Statusmatrix, abort_files_move(), Befund mit Halt; M-F5b nicht messbar
 - 43-08-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-09-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
