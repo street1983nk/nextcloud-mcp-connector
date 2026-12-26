@@ -1,0 +1,178 @@
+# Prüfbericht 43-28-review-1: Rahmenfassung mit dem öffentlichen Feld Upload.inhalt_sha256, ihre Tests und Mutationen, Messprogramm Fassung 3b (Commit 28b1f277)
+
+Stand: 25./26.12.2026. Unabhängige Stelle; den Rahmen, die Testdatei, die Mutationsdatei, das Messprogramm, die Protokollzeilen und die Freigabezeilen habe ich nicht geschrieben, keine frühere Prüfung dieser Phase auch nicht. Den 15 neuen Zeilen in `raw/43-ablauf.txt`, der Zeile `FREIGABE scan-ausnahmen-43-28` und der Commit-Nachricht habe ich keine Zahl, keine Prüfsumme und kein "unverändert" ohne eigene Messung geglaubt. Gegenproben laufen mit eigenem Muster: ein eigener roher TCP-Server auf 127.0.0.1, der die Bytes selbst liest und selbst hasht (`test_review_43_28.py`), eine eigene Lecksuche über Attribute, Rohprotokoll, Scratch und stdout, und ein eigener Treiber für die Entscheidung der Runde in 3b (`pruef_3b.py`), der `aufruf` und `transaktionale_sperre` durch eine eigene Welt ersetzt; nicht mit `test_upload_stand_3b.py` des Autors. Kein Docker in irgendeiner Form, keine Instanz, keine Anfrage an eine Instanz. Keine Env-Datei gelesen, gelistet, geöffnet oder in einem Befehl genannt. Kein python -c; jedes Programm ist eine Datei in meinem Arbeitsordner. Im Repo ist nur diese Datei neu; kein git add, kein Commit, kein Push. Diese Datei nennt den Namen des AppAPI-Kopfes nirgends wörtlich und keinen echten Wert.
+
+## 0. Gegenstand
+
+Branch `main`, HEAD `28b1f277` (lokal, ungepusht, 32 Commits vor `origin/main`), Eltern `3f6bbc72`. Summen selbst gebildet (`summen.py`): "LF" ist sha256 nach dem Entfernen jedes CR, "roh" über die Bytes der Datei.
+
+| Datei | Zeilen | sha256 LF | sha256 roh | Ergebnis |
+|---|---|---|---|---|
+| `raw/43-28-messrahmen.py.txt` (Prüfling) | 6060 | `d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349` | `f8503d53f6524801f12811545df4e35803f65845915f54ac35c603c28f47b81e` | gleich `FASSUNG messrahmen-43-28` und `TEXTKOPIE`; CRLF in jeder Zeile (6060 CR, 6060 LF) |
+| `raw/43-28-test-messrahmen.py.txt` | 10164 | `eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776` | `cfc83b7aade35f1231217d745ea51640c5c4014427c623ca4c25538548ede6ea` | gleich, CRLF in jeder Zeile |
+| `raw/43-28-mutationen.py.txt` | 7006 | `8d3f30aff2e1b42479b3528da86ce350979516ac488512423311aef34be8644d` | `250753b243c9d7a888102d10a14b751155f74113077a17ddc01948365ee1d2f4` | gleich, CRLF in jeder Zeile |
+| `raw/43-28-notes-nc33.py.txt` (Fassung 3b) | 2355 | `b650502ecfa21c278d1c93fdfbe84ba26ef567a19b00869a5a6b3b560a3e305c` | `3eb6c2e71acfca994a4cf1998ce93ece63a6de97e9f9cfeb9bc57072f860b7b1` | gleich, CRLF in jeder Zeile; ersetzt im Commit Fassung 2 `d6bb46d2` |
+| Basis `raw/43-26-messrahmen.py.txt` | 6056 | `8e4ea63d5384f9ee6ed8a8447101e689b612195147e106705fa831ba1766eb16` | `16b351d0d6ce7c5cc1214a164c89ca881f9d569c4c9b1a598580c0e730d665b0` | unverändert |
+| Basis `raw/43-26-test-messrahmen.py.txt` | 10069 | `8aab4f05717a376681f459af005ce0cfe5e64d8b3d5c026baa4c5c12882a23cb` | `68f4dad7d7bdfdf31f9732d9b08bd814f1a1d021d4a359a805ae0be0ea0c6921` | unverändert |
+| Basis `raw/43-26-mutationen.py.txt` | 6955 | `2e42f0a36bb6e7f41ca7b123ca78d17236b79589814566a26a3aaf08dc2cf094` | `76d507eb6992f3220b309152f23880e5006f6d18e7c069e1f0abde123a85974e` | unverändert |
+| `raw/43-scan-ausnahmen.txt` | 50 | `fd808af2c8990a26d670524d0b4b8e618c313babc67c2671e8b5d5d8be67b04b` | `71d9835f3d15970fbef7e80a3d0be51cbdc3e3e38d901b8ae7313ab77eb01d8f` | roh gleich der Zeile `FREIGABE scan-ausnahmen-43-28`; sieben Einträge neu |
+| `raw/43-freigaben.txt` | 53 | `aa557594ba9e26d7b5364fe0101b991e156a67034aef4108a7dc35cd03a10d44` | `6592fd7b0faf794264d8471cb2b6dabd6d76c73207cf46bba1594641dbf6505d` | eine Zeile neu (`FREIGABE scan-ausnahmen-43-28`) |
+| `raw/43-ablauf.txt` | 1201 | `e7c7529c01b8ec1ccb7be36a4bc41ae0cd54556dd733031bfb39eb5722969854` | `e1cc4d84fa50a04a336b5db95fd69b81fb19973629d7535c96441e1dcc051685` | 15 Zeilen neu, gelesen |
+
+Arbeitskopien des Autors (nur gelesen): `p4328rahmen/messrahmen.py` `d6d54002`, `p4328rahmen/test_messrahmen.py` `eeae9421`, `p4328rahmen/mutationen.py` `8d3f30af`, je mit LF und roh gleich LF, also inhaltsgleich mit den Textkopien. Das Messprogramm 3b liegt nicht unter `p4328/`, sondern schon als Arbeitskopie des Laufs `p43/notes_nc33.py` mit `b650502e`; daneben trägt `p43/messrahmen.py` weiter `8e4ea63d` (N63). `p4328/notes_nc33-fassung3-verworfen.py` hat `c44e85d2`, gleich der Zeile `VERWORFEN 43-28`; `p4328/notes_nc33-fassung2.py` `d6bb46d2`, gleich der Elternfassung im Repo. Die Ergebnisdatei des Autors `p4328rahmen/mutationen-ergebnis.txt` hat `8ca9dc08...`, wie die Zeile `MUTATION 43-28` sagt, mit `ABDECKUNG tests=995 rot_gesehen=995 ohne_rot=0 mutationen=575 abweichungen=0 rahmen_unveraendert=ja`.
+
+Commit `28b1f277`: Autor und Committer `street1983nk`, Nachricht eine Zeile ohne Trailer (`%(trailers)` leer). `git diff --name-only 3f6bbc72 28b1f277` nennt genau sieben Dateien, alle unter `raw/` des Phasenordners (vier Textkopien, Ablauf, Freigaben, Scan-Ausnahmen); 23325 Zeilen hinzu, 5 entfernt (nur im Messprogramm). `git diff --quiet 3f6bbc72 28b1f277 -- src tests scripts docs appinfo pyproject.toml uv.lock compose.nc33.yml .gitignore` Exit 0. In den 23325 hinzugefügten Zeilen kein U+2013, kein U+2014 (Positivkontrolle mit einer Probedatei: ein Treffer), kein Emoji. `git status --short` vor und nach der Prüfung: `.claude/` und `.planning/state.json` (unverfolgt), danach zusätzlich nur diese Datei; HEAD auch am 26.12. noch `28b1f277`.
+
+Maßstab: 43-RULES Abschnitte 0 (D-43-07 mit allen Ergänzungen zu (d)), G (besonders die zwei scan-Absätze), H; `43-28-PLAN.md`; die Zeilen `FREIGABE lauf-mit-fassung-8e4ea63d`, `FREIGABE reihe-fassung-3-nc33`, `FREIGABE rahmen-umfang-43-28` (genau eine Änderung: öffentliches Feld `inhalt_sha256`, berechnet in `transaktionale_sperre` aus dem erzeugten Inhalt, nur der Hash, sonst byte-gleich; 3b vergleicht Länge 65536 und sha256 mit dem Feld) und `FREIGABE scan-ausnahmen-43-28`; BEFUND 43-28-01 und 43-28-02.
+
+Zur Nummerierung: die höchste Nummer in allen Prüfberichten dieser Phase ist N62 (`raw/43-27-review-1.txt`), N63 und höher kommen unter `.planning/` nirgends vor. Neue Funde beginnen bei **N63**.
+
+## 1. Gesamturteil
+
+**Ja für die Laufreigabe der Fassung `d6d54002` mit Testdatei `eeae9421`, Mutationsdatei `8d3f30af` und dem Messprogramm 3b `b650502e`, unter den Auflagen in Abschnitt 7.** Die Änderung am Rahmen ist genau die freigegebene: vier hinzugefügte Zeilen, keine geänderte oder entfernte. Der Hash entsteht nur aus dem Inhalt, den `transaktionale_sperre` selbst mit `secrets.token_hex` erzeugt; kein Env-Wert, kein Pfad, keine Kennung geht in ihn ein, also kann er kein Orakel für einen Env-Wert sein. Er geht in keine Sammlung, keine Zeile und keinen Ausnahmetext des Rahmens (eigene Lecksuche mit Positivkontrolle). Auf meinem eigenen rohen Server ist er unter beiden Anmeldewegen der sha256 genau der 65536 Bytes, die ankamen, und er steht schon, wenn `transaktionale_sperre` zurückkehrt.
+
+Fassung 3b greift für die neue Prüfung weder auf die Geheimnis-Sammlung noch auf ein privates Feld des Rahmens zu; die einzigen Berührungen der Sammlung sind das Anmelden eigener Inhalte über `merke` und die Zählung im Kopf, beide unverändert seit Fassung 1. Mein Treiber zeigt die Entscheidung der Runde in 13 Zuständen wie erwartet (Stand gleich dem Upload: unverändert; anderer Inhalt gleicher Länge, ein Byte anders, ein Byte kürzer oder länger, PUT hat geschrieben, Lesen nach dem Upload 404, leeres oder großgeschriebenes Feld: Halt), und mit Fassung 2 reproduziert er BEFUND 43-28-02. Der Selbsttest läuft vor jeder Reihe (dieselbe Funktion für nc33 und nc35) und vor der Brücke, und eine immer wahre oder immer falsche Prüfung macht ihn rot. Volle Hashes in den Zeilen sind nach den scan-Regeln zulässig (Frage 3).
+
+Tests und Mutationen selbst gelaufen: 995 von 995 grün, Zählung 995; die fünf neuen Fälle gegen `8e4ea63d` alle rot; die 990 alten Fälle der Testdatei `8aab4f05` gegen die neue Fassung alle grün; 575 von 575 Mutationen `wie-behauptet`, 995 von 995 Fällen mindestens einmal rot. Die Funde tragen keine Freigabehürde: **N63 (NIEDRIG)** 3b prüft die Rahmenfassung nicht selbst und scheitert mit dem Rahmen `8e4ea63d` erst nach dem ersten PUT unter der Sperre; genau diese Paarung liegt heute im Laufordner. **N64 (INFO)** `sha256_nach_upload` zeigt bei einem Lesen ungleich 200 den Hash leerer Bytes. **N65 (INFO)** zwei Zweige entscheiden "unverändert" weiter nur über die Länge 65536. **N66 (INFO)** drei Aussagen der Zeile `FASSUNG messrahmen-43-28` stimmen, sind aber von keiner Kontrolle des Autors gehalten.
+
+| Nummer | Stand nach 43-27 review-1 | Stand nach dieser Prüfung |
+|---|---|---|
+| N23, N24 | offen, 43-23 | unverändert |
+| N49, N50, N53, N54, N56 | offen | unverändert; die Änderung berührt keinen dieser Wege |
+| N55 | INFO, offen | unverändert, betrifft nur Trockenläufe |
+| N57 bis N62 | offen, betreffen `nc33.sh` | unverändert |
+| N63 | | NIEDRIG, neu |
+| N64 | | INFO, neu |
+| N65 | | INFO, neu |
+| N66 | | INFO, neu |
+
+## 2. Vorgehen
+
+Arbeitsordner `C:/Users/Student/AppData/Local/Temp/claude/s/486839314357/scratchpad/p4328review1` (im Folgenden `<w>`). LF-Kopien unter `<w>/alt` (Rahmen `8e4ea63d`, Tests `8aab4f05`, Mutationen `2e42f0a3`, Messprogramm Fassung 2 `d6bb46d2` aus `git show 3f6bbc72:...`) und `<w>/neu` (die vier Prüflinge); jede Kopie gegen Abschnitt 0 gehasht.
+
+1. **Diffs** ganz gelesen: `rahmen.diff` (2 Hunks), `test.diff` (1 Hunk, 83 Zeilen hinzu, 0 entfernt), `mut.diff` (2 Hunks, 49 hinzu, 0 entfernt), `programm.diff` (Fassung 2 gegen 3b, 6 Hunks). Frage 1 und 3.
+2. **Vollsuite** aus dem Repo-Ordner: `env -u MESSRAHMEN_PRUEFLING uv run --no-sync pytest <w>/neu/test_messrahmen.py -p no:xdist -p no:cacheprovider -o addopts="" --rootdir <w>/neu -q`, Ausgabe `testlauf.txt` (sha256 `09ca1e7c...`), Exit-Code getrennt in `testlauf-exit.txt`: **995 passed, Exit 0**, 85 s. `--collect-only`: **995** (`collect.txt`).
+3. **Neue Fälle gegen die alte Fassung** (`MESSRAHMEN_PRUEFLING` auf `<w>/alt/messrahmen.py`, `neu-gegen-alt.txt`): **5 failed, Exit 1**, je einzeln benannt (x1 zweimal, x2, x3, x4).
+4. **Alte Testdatei gegen die neue Fassung** (`<w>/alt/test_messrahmen.py` mit `MESSRAHMEN_PRUEFLING` auf `<w>/neu/messrahmen.py`, `alttests-gegen-neu.txt`): **990 passed, Exit 0**.
+5. **Volle Mutationsdatei** `<w>/neu/mutationen.py` gegen `<w>/neu/messrahmen.py` (Vermerk unten, Frage 4).
+6. **Eigene Kontrollen am Rahmen** `test_review_43_28.py` (sha256 `76f26bef...`), eigener roher Server; gegen `d6d54002` **6 passed, Exit 0** (`eigen-lauf.txt`), gegen `8e4ea63d` **6 failed** (`eigen-gegen-alt.txt`). Aus der Testdatei des Autors kommen nur die Abschirmung `welt` und die Env-Attrappe `schreibe_env`.
+7. **Eigene Mutanten am Rahmen** (`mutanten_rahmen.py` `f9a8b1d8...`, Ergebnis `mutanten-rahmen.txt`, Gegenlauf `vergleich.txt`), je gegen die ganze Testdatei des Autors und gegen meine Datei. Frage 4.
+8. **Eigener Treiber für 3b** (`pruef_3b.py` `008f7e9e...`, Ergebnis `pruef3b-unmutiert.txt` `add473ff...`) und **eigene Mutanten von 3b** (`mutanten_3b.py` `c92b0e29...`, Ergebnis `mutanten-3b.txt` `0974dc81...`). Frage 3.
+9. **Kopfname und Ausnahmeliste** mit eigenem Muster (`kopf_pruef.py` `22911fec...`): der Name aus sechs Teilen zusammengesetzt, ohne Groß- und Kleinschreibung, jede Fundzeile mit gefaltetem Leerraum gehasht und gegen `raw/43-scan-ausnahmen.txt` gelegt, mit Positivkontrolle. Frage 5.
+10. `ruff check` und `ruff format --check` auf die LF-Kopien von Rahmen und 3b: grün (`ruff.txt`).
+
+Vermerk zu meinem eigenen Vorgehen: Der volle Mutationslauf brach nach 455 von 575 Mutationen mit `TimeoutExpired` (900 s) in `t3-upload-platz-ohne-sperre` ab; der Lauf dauerte 19748 s statt der rund 30 Minuten beim Autor, der Rechner stand in der Nacht offensichtlich im Ruhezustand. Die restlichen 120 Kennungen (`rest-kennungen.txt`, darunter `t3-upload-platz-ohne-sperre` und die sechs neuen `w...`) liefen danach in einem zweiten Lauf mit Auswahl in 337 s durch (`mut-rest.txt`); jede der 575 Kennungen steht genau einmal in `mut-voll.txt` oder `mut-rest.txt`. Beim Zählen der Abdeckung über die junit-Dateien fehlte zuerst ein Fall, weil `m2-form-HEX` und `m2-form-hex` auf diesem Dateisystem in denselben Ordner schreiben; nach einem Einzellauf von `m2-form-hex` (rot genau `test_m2_abgeleitete_form_wird_in_einer_zeile_blockiert[hex]`) sind es 995 von 995. Bei meinen eigenen Mutanten am Rahmen waren in jedem Lauf zusätzlich 35 Fälle `test_s9_*` des Autors rot, auch bei Mutanten, die nichts mit dem Scan zu tun haben; Ursache war mein Läufer: `--basetemp` unter `<w>/mutr/<mutant>/tmp-autor` machte die Pfade der Ausnahmeliste länger, als Windows zulässt (`FileNotFoundError`). Der unmutierte Rahmen unter einem kürzeren Pfad (`mutr/basis`) ist 995 grün; gewertet habe ich nur die Fälle, die über diesen Gegenlauf hinaus rot sind.
+
+## 3. Die Prüffragen
+
+**1. Summen und Textkopien.** Hält. Jede Summe in `FASSUNG messrahmen-43-28` und in den vier Zeilen `TEXTKOPIE 43-28` stimmt mit meiner Messung, LF und roh, Zeilenzahlen 6060, 10164, 7006, 2355. Die Textkopien sind inhaltsgleich mit den Arbeitskopien (Abschnitt 0). Die Freigabezeile `scan-ausnahmen-43-28` nennt die Liste roh mit `71d9835f...`, gemessen gleich.
+
+**2. Diff des Rahmens, Herkunft und Weg des Hashes.** Hält, mit N66.
+- `rahmen.diff`, genau zwei Hunks, vier Zeilen hinzu, keine geändert oder entfernt: drei Zeilen in der Klasse `Upload` (zwei Kommentarzeilen und `inhalt_sha256: str = ""`) und in `transaktionale_sperre` die Zeile `upload.inhalt_sha256 = hashlib.sha256(inhalt.encode("ascii")).hexdigest()` unmittelbar nach dem Anlegen des Uploads. `hashlib` war schon eingeführt. Kein Hunk an Lader, Geheimnisprüfung, `aufruf`, Host-Regel, Destination, Sperren, Hintergrund, `raeume_auf`, `kontrolle_wege` oder Scan.
+- Herkunft: `inhalt = secrets.token_hex(groesse // 2)` zwei Zeilen darüber, unverändert; derselbe Wert geht als `LangsamerRumpf` auf den Draht und wie bisher als eigener Inhalt in die Sammlung (`merke(..., inhalt=True)`). Der Hash wird aus genau diesem Wert gebildet, nicht aus einem Env-Wert, nicht aus `rahmen`, nicht aus Pfad oder Konto. Weil der Inhalt aus 32768 Zufallsbytes kommt, ist der Hash weder ein Orakel für einen Env-Wert noch für sonst etwas; ein Orakel entstünde nur, wenn der Inhalt aus einem Env-Wert abgeleitet wäre, und dann hielte schon die Prüfung vor dem Senden die Anfrage an (der Rumpf eines Uploads läuft durch dieselbe Prüfung wie jede Anfrage). Meine Kontrolle `r4` (fester Inhalt, zwei Uploads) bestätigt: der Hash hängt nur am Inhalt.
+- Weg: `grep` über den Rahmen zeigt `inhalt_sha256` genau zweimal (Feld und Zuweisung); keine Zeile des Rahmens, keine Sammlung, kein Ausnahmetext nimmt das Feld auf. Meine Kontrolle `r2` sucht den vollen Hash, seine ersten und letzten 12 Zeichen in Rohprotokoll, Scratch, stdout und stderr nach Upload, `warte` und `abschliessen`: nichts; die Positivkontrolle derselben Suche mit einer geschriebenen Probezeile findet ihn. `r3`: kein Attribut von `Upload` außer `rumpf`, `rahmen` und `faden` trägt Inhalt, `repr` trägt keinen Inhalt; die Positivkontrolle mit einem gesetzten Attribut findet es. Das Feld steht im `repr` der Dataclass (Vorgabe `repr=True`); einen Ausgabeweg für dieses `repr` gibt es im Rahmen nicht, und ein Hash wäre dort harmlos (N66).
+- Zeitpunkt: das Feld steht, bevor der Faden startet; `r1` liest es unmittelbar nach der Rückkehr von `transaktionale_sperre` und nach `warte` gleich. Endet die Anfrage im Faden mit `Abbruch`, bleibt der Hash der des erzeugten Inhalts; einen Weg, auf dem er gesetzt wird, ohne dass der Inhalt erzeugt ist, gibt es nicht.
+
+**3. Messprogramm 3b.** Hält, mit N63, N64 und N65.
+- Zugriff: in `programm.diff` neu sind `datei_lesen`, `ist_genau_der_upload`, `selbsttest_upload_stand`, der Zweig in `transaktional_runde` und zwei Aufrufe des Selbsttests. Keine neue Zeile berührt `rahmen.geheimnisse`, `treffer`, `alle_treffer` oder einen Namen mit führendem Unterstrich des Rahmens (`grep` nach `m._`, `._` und `geheimnis` über die ganze Datei). Die übrigen Berührungen der Sammlung (`merke` für eigene Notizinhalte, `anzahl()` und `formen()` im Kopf) stehen so schon in Fassung 1 und 2. `upload.faden`, `.status`, `.grund`, `.beginn`, `.ende`, `.warte()` und neu `.inhalt_sha256` sind öffentliche Felder. Kein `zur_pruefung`, keine Erweiterung, kein Schreiben in Felder des Rahmens.
+- Entscheidung: liefert das Lesen des Eigentümers während der Sperre nicht 200, gilt `beim_eigentuemer_unveraendert=ja` nur, wenn das Lesen danach 200 ist, genau 65536 Bytes liefert und deren sha256 gleich `upload.inhalt_sha256` ist, und der PUT nicht geschrieben hat; sonst folgt sofort `Abbruch abgelehnter-put-hat-inhalt-geaendert`. Die zwei anderen Zweige (Lesen während 200; PUT erst nach dem Ende des Uploads) sind Wort für Wort die von Fassung 2. Das ist der Umfang von `FREIGABE reihe-fassung-3-nc33` in der Lesart von `rahmen-umfang-43-28`.
+- Mein Treiber (`pruef3b-unmutiert.txt`, `ERGEBNIS abweichungen=0`), je genau ein PUT unter der Sperre, kein Inhalt in einer Zeile: s1 Stand gleich dem Upload: unverändert, kein Halt, die zwei vollen Hashes gleich und nicht der leere; s2 anderer Inhalt gleicher Länge, s3 ein Byte anders, s3b ein Byte kürzer, s3c ein Byte länger, s4 PUT hat geschrieben, s5 Lesen nach dem Upload 404, s6 Feld leer, s6b Feld großgeschrieben: je Halt; s8 Lesen während 200 und s9 PUT erst nach dem Ende: Zweige von Fassung 2; s10 Lesen während 500: wie 423. Positivkontrolle des Treibers: Fassung 2 hält in s1 an, genau BEFUND 43-28-02.
+- Eigene Mutanten von 3b (erkannt heißt: mein Treiber oder der Selbsttest rot):
+
+| Mutant | erkannt | durch |
+|---|---|---|
+| q1 Selbstvergleich (erwartet ist der Hash des Gelesenen) | ja | s2, s3, s6, s6b |
+| q2 `or` statt `and` | ja | sieben Fälle |
+| q3 Zweig vertauscht (`== 200`) | ja | elf Fälle |
+| q6 Feld `upload_sha256_erwartet` zeigt den Ist-Hash | ja | s2 |
+| q7 zurück auf die Länge allein | ja | s2, s3, s6, s6b |
+| q10 Anfang des Gelesenen in der Zeile | ja | Lecksuche in neun Fällen |
+| q11 Prüfung immer wahr | ja | Selbsttest `versagt`, dazu acht Fälle |
+| q12 Prüfung immer falsch | ja | Selbsttest `versagt`, s1, s10 |
+| q4 Längenprüfung entfernt | nein | gleichwertig: ein Inhalt anderer Länge hat praktisch nie denselben sha256 |
+| q5 nur die ersten 12 Zeichen des Hashes verglichen | nein | gleichwertig bis auf eine Kollision von 48 Bit |
+| q8 Vergleich über den Kurzhash | nein | ebenso |
+| q9 Selbsttest gibt immer gut | nein | allein nicht sichtbar, solange die Prüfung richtig ist; q11 und q12 zeigen, dass der unmutierte Selbsttest eine kaputte Prüfung sieht |
+
+- Selbsttest: zwei eigene Zufallsinhalte im Prozess, ohne Anfrage, ohne die Sammlung; die Zeile trägt nur Wörter. Er steht in `kommando_reihe` vor `transaktional_reihe` (eine Funktion für nc33 Task 2 und nc35 Task 3) und in der Brücke vor `transaktional_reihe`; einen dritten Aufrufer von `transaktional_reihe` gibt es nicht. Sein Fall "ein Byte kürzer" wird schon über den Hash rot, die Länge allein prüft er nicht (q4); das ist ohne Folge.
+- Volle Hashes in den Zeilen: zulässig. Die scan-Regeln aus G (Zeilen 168 bis 170) betreffen Env-Werte und die Nennung des Kopfnamens; ein sha256 eigener Zufallsbytes ist keines von beiden, und die Kürzungsregel für ETags und signierte URLs trifft ihn nicht (der ETag der Zeile bleibt auf 8 Zeichen gekürzt). Der Hash gibt über den Inhalt nichts preis. Dass ein 64 Zeichen langer Hex-Text zufällig die ersten 12 Zeichen eines hexadezimalen Env-Werts enthält, hat je Zeile und Wert eine Wahrscheinlichkeit von etwa 53 mal 16 hoch minus 12, rund 2 mal 10 hoch minus 13, und endete in der sicheren Richtung als roter Scan. Hat der PUT geschrieben, steht der Hash einer eigenen Kanarien-Notiz in der Zeile, nicht die Notiz; der Zusatz in G ("kein Notizinhalt") bleibt gewahrt. Die Probe des Autors (`KONTROLLE 43-28 scan-hash`) habe ich nicht wiederholt, weil sie den Scan mit den Env-Dateien braucht; die Begründung trägt ohne sie.
+- Grenze (N63): mit dem Rahmen `8e4ea63d` scheitert 3b in der ersten Runde mit `AttributeError` am f-String der Zeile `NOTES-SPERRE`, also nach dem PUT unter der Sperre und ohne Zeile (Fall `OHNE-FELD` meines Treibers: `puts_vor_dem_fehler=1 notes_sperre_zeile=nein`).
+
+**4. Tests und Mutationen.** Hält, mit N66.
+- Vollsuite 995 grün, Zählung 995; die fünf neuen Fälle gegen `8e4ea63d` rot; die 990 alten Fälle gegen `d6d54002` grün; im Diff keine Erwartung entfernt oder gelockert (0 entfernte Zeilen). Die Zeilen `TEST messrahmen-43-28` stimmen.
+- Mutationsdatei: nur ergänzt (0 entfernte Zeilen), sechs neue Kennungen `w1-hash-fehlt`, `w1-hash-eines-anderen-inhalts`, `w2-hash-fest`, `w4-feld-traegt-inhalt`, `w4-feld-traegt-anfang-des-inhalts`, `w3-hash-als-geheimnis-abgelegt`, alle sechs bei mir `wie-behauptet`. Insgesamt 575 Kennungen, eindeutig, 575 von 575 `wie-behauptet`, 0 `NICHT-ANGEWANDT`, `rahmen_unveraendert=ja` im zweiten Teillauf; Abdeckung aus den junit-Dateien 995 von 995 (Vermerk in Abschnitt 2). Die Zeilen `MUTATION 43-28` und `ABDECKUNG 43-28` stimmen.
+- Eigene Mutanten am Rahmen (rot über den Gegenlauf hinaus):
+
+| Mutant | Testdatei des Autors | meine Datei |
+|---|---|---|
+| f1 Hash in der Zeile `SPERRE-TRANSAKTIONAL start` | **0** | 1 (`r2`) |
+| f2 Inhalt zusätzlich als öffentliches Attribut | **0** | 1 (`r3`) |
+| f3 gesiegelter blake2b statt sha256 (auch 64 Hex) | 3 (x1 zweimal, x2) | 4 |
+| f4 Hash über Inhalt und Zeilenende | 3 | 4 |
+| f5 Hash erst nach dem Senden gesetzt | **0** | 2 (`r1` zweimal) |
+| f6 Hash über Instanzname und Inhalt | 3 | 4 |
+
+  Unmutiert: beide Dateien grün. f1, f2 und f5 schaden der Messung nicht (ein Hash in einer Zeile ist zulässig, 3b liest das Feld erst nach `warte`), widersprechen aber dem Wortlaut der Zeile `FASSUNG messrahmen-43-28` ("der Hash in keine Sammlung und in keine Ausgabe", "nur der Hash, nie der Inhalt", "nach dem Anlegen des Uploads"). N66.
+
+**5. Commit, Kopfname, Ausnahmeliste.** Hält.
+- Commit wie in Abschnitt 0: `street1983nk` als Autor und Committer, kein Trailer, nur Dateien unter `raw/` des Phasenordners, kein `src`, `tests`, `scripts`, `docs`, `appinfo`, keine Paketdatei.
+- Kopfname, eigenes Muster: `raw/43-28-messrahmen.py.txt` Zeilen 280 und 2654, `raw/43-28-test-messrahmen.py.txt` Zeilen 229, 1608, 1609, 2660, 2945, genau die Zeilen der Freigabe; jede ihrer Summen steht als Eintrag für genau diese Datei in der Liste und ist gleich der Summe der gleichen Zeile der Fassung 43-26 (dort dieselben Zeilennummern). Mutationsdatei, Messprogramm, Freigaben und Ausnahmeliste: keine Nennung. Im Ablauf eine Nennung (Zeile 221), benannt und älter als dieser Commit. Positivkontrolle des Musters: gefunden. Die sieben Einträge tragen nur Datei, Summe und Grund, keinen Wert.
+
+**6. Freigaben und Plan.** Bleiben erfüllbar, mit N63.
+- `FREIGABE lauf-mit-fassung-8e4ea63d` deckt `d6d54002` nicht; nötig ist eine eigene Zeile (Bedingung in Abschnitt 7). Die Auflagen aus review-3 und review-4 Abschnitt 7, die 19/20-Lesart, A1 bis A6 und B1 bis B7 aus 43-26 review-1 samt B2 in der Fassung nach N48 und B8 aus 43-26 review-2 gelten für die neue Fassung unverändert: kein Hunk berührt ihre Wege.
+- `FREIGABE reihe-fassung-3-nc33` verlangt die Reihe danach von vorn mit allen 18 Runden, auch für Brücke und nc35; 3b erfüllt das im Code (gleiche Funktion, Selbsttest vor jeder Reihe).
+- Der Plan verlangt, die Arbeitskopie des Rahmens vor dem ersten Lauf gegen die Freigabe zu vergleichen; das Programm selbst tut es nicht (N63).
+
+## 4. Funde
+
+**N63 (NIEDRIG). 3b prüft die Fassung des Rahmens nicht selbst; mit `8e4ea63d` scheitert es erst nach dem ersten PUT unter der Sperre.**
+- Fundstelle: `raw/43-28-notes-nc33.py.txt`, `_FASSUNG_RAHMEN` (Zeile 105) wird im Kopf protokolliert, aber mit nichts verglichen; `transaktional_runde` liest `upload.inhalt_sha256` im Zweig nach dem Lesen (Zeile 1581) und im f-String der Zeile `NOTES-SPERRE` (Zeile 1601).
+- Beleg: Fall `OHNE-FELD` meines Treibers (ein Upload ohne das Feld, wie ihn `8e4ea63d` liefert): `AttributeError`, ein PUT unter der Sperre gesendet, keine Zeile `NOTES-SPERRE`. Der Selbsttest sieht das nicht, er berührt `Upload` nicht. Im Laufordner liegt heute genau diese Paarung: `p43/notes_nc33.py` `b650502e` neben `p43/messrahmen.py` `8e4ea63d` (Zeile `PLAN 43-28 halt grund=review-rahmen-inhalt-sha256`: "die Arbeitskopie bleibt 8e4ea63d").
+- Warum NIEDRIG: die Richtung ist sicher (der Lauf endet über `gesichert` mit einer geprüften Zeile, `raeume_auf` beendet den Upload, kein Inhalt wird geändert, kein Wert ausgegeben), aber eine Runde liefe ohne Protokollzeile, und die Instanz trüge eine Sperrrunde, die nirgends steht.
+- Empfehlung ohne Freigabehürde: in einer späteren Fassung vor der ersten Anfrage `_FASSUNG_RAHMEN` gegen die freigegebene Summe vergleichen oder das Feld in `dataclasses.fields(m.Upload)` verlangen. Für diesen Lauf Auflage A1.
+
+**N64 (INFO). `sha256_nach_upload` zeigt bei einem Lesen ungleich 200 den Hash leerer Bytes.**
+- Fundstelle: `datei_lesen` gibt dann `b""` zurück, die Zeile schreibt `hashlib.sha256(rumpf_nach).hexdigest()` ohne Bedingung, also `e3b0c442...`; `hash_nach_upload` schreibt dort richtig `keiner`.
+- Beleg: Fall s5 meines Treibers, `sha256_nach_upload_ist_leerer_hash=True`. Die Runde hält in diesem Fall ohnehin an (fail closed), und `lesen_nach` steht in derselben Zeile.
+- Einordnung: ein Leser kann den Wert für einen gemessenen Hash halten. Lesart in Auflage A3.
+
+**N65 (INFO). Zwei Zweige entscheiden "unverändert" weiter nur über die Länge 65536.**
+- Fundstelle: `transaktional_runde`, Zweig `pruefung=laenge-nach-upload` (PUT kehrt erst nach dem Ende des Uploads zurück, `art=wartet-bis-ende-der-sperre`), und `_pruefsumme` in `VORBEDINGUNG-C ... sperre=transaktional` (Wert `upload` bei Länge 65536).
+- Beleg: Fall s9b meines Treibers: PUT erst nach dem Ende, Stand danach ein fremder Inhalt gleicher Länge: `unveraendert=ja`. Beide Zweige sind Wort für Wort die von Fassung 2 und liegen außerhalb des Umfangs von `reihe-fassung-3-nc33` und `rahmen-umfang-43-28`; sie zu ändern, hätte den freigegebenen Umfang überschritten.
+- Einordnung: seit 3b trägt jede Zeile `NOTES-SPERRE` beide vollen Hashes, also lässt sich jede Runde nachträglich genau prüfen; die Zeile `VORBEDINGUNG-C` trägt nur Kurzhashes. Auflage A3 für die Auswertung; eine spätere Fassung kann beide Zweige auf den Hash stellen, mit eigener Freigabe.
+
+**N66 (INFO). Drei Aussagen der Zeile `FASSUNG messrahmen-43-28` stimmen, sind aber von keiner Kontrolle des Autors gehalten.**
+- Fundstelle: `raw/43-28-test-messrahmen.py.txt`, Fälle `test_x1` bis `test_x4`; Aussagen "der Hash in keine Sammlung und in keine Ausgabe des Rahmens", "nur der Hash, nie der Inhalt", "setzt es nach dem Anlegen des Uploads".
+- Beleg: meine Mutanten f1 (Hash in der Startzeile), f2 (Inhalt als zusätzliches öffentliches Attribut; x4 prüft nur das Feld und `repr`) und f5 (Hash erst nach dem Senden) sieht keine Kontrolle des Autors; meine Kontrollen `r1` bis `r3` sehen alle drei, der unmutierte Rahmen besteht sie. Dazu steht das Feld im `repr` von `Upload`, was die Kommentarzeile "filed nowhere else" nicht ausschließt, aber auch nicht erwähnt.
+- Einordnung: am Prüfling ist alles richtig, die Fassung ist über ihre Summe festgelegt; die Lücke liegt in den Kontrollen. Mitzunehmen bei der nächsten Änderung des Rahmens: Lecksuche nach dem Hash in Rohprotokoll und Scratch, Suche nach dem Inhalt über alle Attribute von `Upload`, Feld gesetzt bei Rückkehr von `transaktionale_sperre`.
+
+## 5. Hinweise ohne Nummer
+
+- `raw/43-freigaben.txt` hat gemischte Zeilenenden: Zeilen 1 bis 34 LF, 35 bis 53 CRLF; die neue Zeile 53 folgt den jüngeren. Älter als dieser Commit; git speichert wegen `core.autocrlf=true` und `* text=auto` ohnehin LF.
+- Die Mutationsdatei legt je Kennung einen Ordner an; `m2-form-HEX` und `m2-form-hex` teilen sich auf Windows einen. Für das Ergebnis ohne Folge, weil jede Mutation ihre junit-Datei liest, bevor die nächste läuft; nur eine nachträgliche Zählung über die Ordner sieht einen Fall zu wenig.
+- Der Zeitablauf von 900 s je pytest-Lauf in `starte` beendet den ganzen Mutationslauf mit einem rohen Traceback statt mit einer Zeile `OHNE-ERGEBNIS`. Eine Kennung, die hängt, hält damit alle folgenden an. Bei mir lag es am Ruhezustand des Rechners, nicht am Prüfling.
+- 3b schreibt die vollen Hashes auch in Runden, in denen der Zweig `waehrend` oder `laenge-nach-upload` entscheidet; das ist gut für die Auswertung (N65).
+
+## 6. Offene Nummern aus früheren Prüfungen
+
+- N23 und N24: nicht berührt, weiter offen, 43-23.
+- N25 bis N47: nicht berührt; kein Hunk an ihren Wegen.
+- N48, N51, N52: geschlossen (43-26 review-2).
+- N49, N50, N53, N54, N56: offen wie nach 43-26 review-2, unter B3, A3 und B8.
+- N55, N57 bis N62: offen, betreffen Trockenläufe und `nc33.sh`, nicht berührt.
+
+## 7. Bedingungen und Auflagen
+
+Bedingung vor dem ersten Lauf: eine eigene Laufreigabe des Owners für genau diese Fassung. Sie bindet an **Rahmen sha256 über LF `d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349`** (Textkopie `raw/43-28-messrahmen.py.txt`, roh `f8503d53f6524801f12811545df4e35803f65845915f54ac35c603c28f47b81e`), Testdatei `eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776`, Mutationen `8d3f30aff2e1b42479b3528da86ce350979516ac488512423311aef34be8644d` und Messprogramm 3b `b650502ecfa21c278d1c93fdfbe84ba26ef567a19b00869a5a6b3b560a3e305c`, Beleg dieser Bericht mit seiner Summe. Vorschlag für die Zeile: `FREIGABE lauf-mit-fassung-d6d54002 antwort=ja datum=<YYYY-MM-DD> fassung=sha256-d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 tests=sha256-eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776 programm=sha256-b650502ecfa21c278d1c93fdfbe84ba26ef567a19b00869a5a6b3b560a3e305c beleg=raw/43-28-review-1.txt-sha256-<64> instanzen=nc33,nc35 auflagen=alle-auflagen-aus-lauf-mit-fassung-8e4ea63d,a1-bis-a4-aus-43-28-review-1 ersetzt=lauf-mit-fassung-8e4ea63d`. Für `8e4ea63d` mit 3b gibt es keine Laufreigabe; Fassung 2 und die Kontingentzeilen bleiben bei ihrer Freigabe.
+
+A1. Aus N63: unmittelbar vor dem Lauf `<scratch>/p43/messrahmen.py` aus `raw/43-28-messrahmen.py.txt` bauen (CRLF zu LF) und über die Datei hashen; `<scratch>/p43/notes_nc33.py` ebenso gegen `b650502e...`. Zeile `ARBEITSKOPIE 43-28 rahmen=<64> programm=<64> gleich_freigabe=ja`; weicht eine ab, läuft nichts. Der Kopf des Laufs muss `fassung=d6d54002...` zeigen; zeigt er etwas anderes, Halt nach 43-RULES I vor der ersten Runde. Endet eine Runde mit einem `AttributeError` oder einer anderen unbehandelten Ausnahme, gilt sie als Halt, nicht als Messung, und wird nicht stillschweigend wiederholt.
+
+A2. Die Reihe beginnt von vorn mit allen 18 Runden je Instanz, wie `FREIGABE reihe-fassung-3-nc33` verlangt; jede Reihe und die Brücke beginnen mit der Zeile `KONTROLLE upload-stand selbsttest fassung=3b ... kontrolle=erkannt`, sonst Halt. Die Zeilen der Reihe aus Fassung 2 (Halt in Runde 1 der Sperrdauer 15 s) bleiben als Stand stehen und zählen nicht zu den 18.
+
+A3. Aus N64 und N65, für die Auswertung in Task 3: `sha256_nach_upload` gilt nur mit `lesen_nach=200`. In jeder Zeile `NOTES-SPERRE` mit `lesen_nach=200` und `geschrieben_durch_put=nein` wird `sha256_nach_upload` gegen `upload_sha256_erwartet` gelegt, auch in den Zweigen `waehrend` und `laenge-nach-upload`; jede Ungleichheit ist ein Befund `BEFUND 43-28-<n> art=server`, kein stilles Weiterzählen. Die Zahl der Runden je Wert von `pruefung_unveraendert` steht in der Zeile `REIHE 43-28` oder in einer eigenen Zeile daneben.
+
+A4. Vor dem Commit der Messzeilen der Scan wie bisher über `raw/43-28-notes-nc33.txt` und `raw/43-ablauf.txt`; volle sha256 eigener Inhalte sind nach Abschnitt G zulässig und brauchen keinen Eintrag. Ein roter Scan an einer solchen Zeile ist ein Halt und keine Ausnahme, die die Ausführung selbst einträgt.
+
+Ohne Freigabehürde, mitzunehmen bei der nächsten Änderung: die Selbstprüfung der Rahmenfassung in 3b (N63), die Bedingung für `sha256_nach_upload` (N64), beide Längenzweige auf den Hash (N65, eigene Freigabe) und die drei Kontrollen aus N66.
+
+URTEIL freigabe=ja
