@@ -86,7 +86,7 @@ if __name__ == "__main__":
 
 import messrahmen as m  # noqa: E402
 
-_FASSUNG = "2"
+_FASSUNG = "3"
 _DAV = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}"
 _PAPIERKORB = f"/remote.php/dav/trashbin/{m.KONTO_PLATZHALTER}/trash"
 _GETEILTES = f"{m.FREIGABE_API}?shared_with_me=true&format=json"
@@ -116,6 +116,7 @@ _ETAG = re.compile(rf"<{_XML}getetag>([^<]{{1,200}})</{_XML}getetag>".encode())
 _LAENGE = re.compile(rf"<{_XML}getcontentlength>([0-9]{{1,18}})</{_XML}getcontentlength>".encode())
 _HREF = re.compile(rf"<{_XML}href>([^<]{{1,2000}})</{_XML}href>".encode())
 _MELDUNG = re.compile(rf"<{_XML}message>([^<]{{1,1000}})</{_XML}message>".encode())
+_MELDUNG_LEER = re.compile(rf"<{_XML}message(?: ?/|></{_XML}message)>".encode())
 _ETAG_FORM = re.compile(r'"[0-9A-Za-z_:-]{1,100}"')
 _VERSION = r"[0-9A-Za-z.+-]{1,20}"
 
@@ -255,6 +256,8 @@ class Versuch:
     quelle_nach: Stand
     ziel_vor: Stand
     ziel_nach: Stand
+    #: New entries in the folder of the target besides the target itself (N81).
+    daneben: str = "0"
 
     def quelle(self) -> str:
         if self.quelle_nach.status == 404:
@@ -284,6 +287,8 @@ class Versuch:
 
     def klar(self) -> bool:
         """Whether both sides say what the status says; everything else is no measurement."""
+        if self.daneben != "0":
+            return False
         if self.status in (201, 204):
             soll = "neu" if self.status == 201 else "ersetzt"
             return self.verschoben() == "ja" and self.ziel() == soll
@@ -292,9 +297,11 @@ class Versuch:
 
 def servertext(antwort: m.Antwort) -> str:
     """The message of sabre for a line: paths cut to the test prefix, then the secret check."""
-    funde = _MELDUNG.findall(antwort.rumpf)
+    funde = [*_MELDUNG.findall(antwort.rumpf), *_MELDUNG_LEER.findall(antwort.rumpf)]
     if len(funde) != 1:
         return "keiner"
+    if _MELDUNG_LEER.fullmatch(funde[0]) or not funde[0].strip():
+        return "leer"
     text = html.unescape(funde[0].decode("utf-8", errors="replace"))
     text = re.sub(rf"\S*?({m.PRAEFIX}\S*)", r"\1", text)
     text = re.sub(r"[^\x20-\x7eäöüÄÖÜß]", "?", " ".join(text.split())).replace('"', "'")
@@ -327,6 +334,13 @@ def _sende(
     return antwort, time.monotonic() - beginn
 
 
+def neben(rahmen: m.Rahmen, auth: str, ziel: str) -> tuple[int, set[str]]:
+    """What the folder of the target holds besides the target (N81)."""
+    ordner, _, name = ziel.rpartition("/")
+    status, namen = namen_darin(rahmen, auth, dav(ordner), _LESER)
+    return status, set(namen) - {name}
+
+
 def _miss(
     rahmen: m.Rahmen,
     fall: str,
@@ -340,7 +354,9 @@ def _miss(
     if quelle_vor.status == 200 and quelle_vor == ziel_vor:
         # Two equal contents could not show whether the target was replaced.
         raise m.Abbruch(f"quelle-und-ziel-gleich fall={fall}")
+    status_vor, da_vor = neben(rahmen, auth, ziel)
     antwort, dauer = senden()
+    status_nach, da_nach = neben(rahmen, auth, ziel)
     versuch = Versuch(
         status=antwort.status,
         dauer=dauer,
@@ -349,11 +365,12 @@ def _miss(
         quelle_nach=stand(rahmen, auth, quelle),
         ziel_vor=ziel_vor,
         ziel_nach=stand(rahmen, auth, ziel),
+        daneben=str(len(da_nach - da_vor)) if status_nach == status_vor else "unlesbar",
     )
     rahmen.protokoll.zeile(
         f"FILES-MOVE zustand nc={_nc(rahmen)} fall={fall} auth={auth} status={versuch.status} "
         f"quelle={versuch.quelle()} ziel={versuch.ziel()} verschoben={versuch.verschoben()} "
-        f"dauer_s={dauer:.1f} {zusatz}"
+        f"dauer_s={dauer:.1f} {zusatz} daneben={versuch.daneben}"
     )
     return versuch
 
@@ -468,8 +485,15 @@ def gleichheit(
     return gleich and not unklar
 
 
+def textart(text: str) -> str:
+    """What the comparison knows of the text of a 423, which may name its lock anew (N78)."""
+    if text.startswith(m.ZURUECKGEHALTEN):
+        return "zurueckgehalten"
+    return {"keiner": "fehlt", "leer": "leer"}.get(text, "vorhanden")
+
+
 def felder_von(name: str, versuch: Versuch) -> dict[str, str]:
-    return {
+    felder = {
         f"{name}.status": str(versuch.status),
         f"{name}.verschoben": versuch.verschoben(),
         f"{name}.klar": ja(versuch.klar()),
@@ -477,6 +501,11 @@ def felder_von(name: str, versuch: Versuch) -> dict[str, str]:
             re.sub(rf"{m.PRAEFIX}\S*", "p43", versuch.text).encode("utf-8")
         ).hexdigest(),
     }
+    if versuch.status == 423:
+        art = textart(versuch.text)
+        # An empty message is one sabre sent; none at all, or one with a secret, is not good.
+        felder |= {f"{name}.text": art, f"{name}.text.klar": ja(art in ("vorhanden", "leer"))}
+    return felder
 
 
 # --- shares, the own folder, and taking both away -----------------------------------------------
@@ -1132,6 +1161,22 @@ def lies_timeout(protokoll: m.Protokoll) -> float:
     return float(fund["read"])
 
 
+def frischer_etag(
+    rahmen: m.Rahmen, auth: str, seite: str, quelle: str, alt: str, schritt: str
+) -> str:
+    """The ETag of the source as it is now, and a line whether the lock changed it (N77).
+
+    If-Match is asked before the lock: with a value from before the lock the answer could be
+    about the version and not about the lock.
+    """
+    neu, _ = lies_etag(rahmen, auth, quelle)
+    rahmen.protokoll.zeile(
+        f"SPERRE etag_gewechselt={ja(neu != alt)} nc={_nc(rahmen)} seite={seite} auth={auth} "
+        f"schritt={schritt} (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)"
+    )
+    return neu
+
+
 def sperre_seite(
     rahmen: m.Rahmen, haus: Haushalt, auth: str, seite: str, feld: str
 ) -> dict[str, str]:
@@ -1158,6 +1203,7 @@ def sperre_seite(
         raise m.Abbruch(f"sperre-nicht-gesetzt seite={seite} auth={auth}")
     geloest = False
     try:
+        etag = frischer_etag(rahmen, auth, seite, quelle, etag, "gesperrt")
         v = verschiebe(rahmen, f"sperre-{seite}", auth, quelle, ziel, etag)
         n = verschiebe(rahmen, f"nachbar-{seite}", auth, *paar, etag_nachbar)
     finally:
@@ -1177,6 +1223,7 @@ def sperre_seite(
     frei = False
     if v.verschoben() == "nein":
         # Without the lock the source moves; the occupied target answers the conflict instead.
+        etag = frischer_etag(rahmen, auth, seite, quelle, etag, "geloest")
         w = verschiebe(rahmen, f"geloest-{seite}", auth, quelle, ziel, etag)
         frei = geloest and w.status == (201 if seite == "quelle" else 412)
         felder |= felder_von(f"{seite}.geloest", w)

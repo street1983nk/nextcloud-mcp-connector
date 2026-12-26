@@ -198,8 +198,15 @@ class Wolke:
         zeile = json.dumps(eintrag, separators=(",", ":"))
         anzahl = {"log-fehlt": 0, "log-doppelt": 2}.get(self.fehler, 1)
         self.welt.prozesse.log_zusatz.extend([zeile] * anzahl)
+        if self.fehler == "log-zweite-fremd":
+            zweite = json.dumps({**eintrag, "user": EIGNER}, separators=(",", ":"))
+            self.welt.prozesse.log_zusatz.append(zweite)
 
     def sperren(self, methode: str, nummer: int) -> httpx.Response:
+        if "etag-wechselt" in self.fehler:
+            for knoten in self.baum.values():
+                if knoten.nummer == nummer:
+                    knoten.etag = secrets.token_hex(16)
         if methode == "PUT":
             self.gesperrt.add(nummer)
             return self.ocs({})
@@ -258,7 +265,32 @@ class Wolke:
                 ]
             return self.multistatus(orte, da)
         assert methode == "MOVE"
-        return self.verschiebe(konto, pfad, da, kopf, rechte)
+        antwort = self.verschiebe(konto, pfad, da, kopf, rechte)
+        return self.anders(konto, kopf, antwort)
+
+    def anders(self, konto: str, kopf: dict[str, str], antwort: httpx.Response) -> httpx.Response:
+        """What a refusal says and leaves behind; ``fehler`` is <what>:<status>[:<login way>]."""
+        art, _, wann = self.fehler.partition(":")
+        status, _, weg = wann.partition(":")
+        dieser_weg = "basic" if kopf.get("authorization") else "appapi"
+        if status != str(antwort.status_code) or weg not in ("", dieser_weg):
+            return antwort
+        eigner, stelle, _ = self.ort(
+            konto, unquote(urlsplit(kopf["destination"]).path)[len(f"{DAV}{konto}") :]
+        )
+        if art == "legt-ab":
+            self.baum[(eigner, f"{stelle}.part")] = Knoten(9000, False, b"x", "0" * 32)
+        if art == "legt-ordner-an":
+            self.baum[(eigner, stelle.rsplit("/", 1)[0])] = Knoten(9001, True)
+        text = {
+            "text-wechselt": f"locked, lock files_lock/{secrets.token_hex(8)}",
+            "text-wechselt-etag-wechselt": f"locked, lock files_lock/{secrets.token_hex(8)}",
+            "text-geheim": f"locked by {EIGNER}",
+            "text-leer": "",
+        }.get(art)
+        if text is not None:
+            return self.fehlerantwort(antwort.status_code, text)
+        return httpx.Response(antwort.status_code) if art == "text-fehlt" else antwort
 
     def verschiebe(
         self, konto: str, pfad: str, da: Knoten, kopf: dict[str, str], _rechte: int
@@ -272,6 +304,8 @@ class Wolke:
         if self.fehler == "nur-status-201":
             return httpx.Response(201)
         if self.fehler != "if-match-egal" and kopf["if-match"] != f'"{da.etag}"':
+            return self.fehlerantwort(412, "An If-Match header was specified, but failed")
+        if self.fehler.startswith("sperre-412") and da.nummer in self.gesperrt:
             return self.fehlerantwort(412, "An If-Match header was specified, but failed")
         if self.fehler != "sperre-wirkungslos" and (
             da.nummer in self.gesperrt or (dort and dort.nummer in self.gesperrt)
@@ -789,6 +823,7 @@ def test_eine_gescheiterte_kontrolle_neben_den_guten_nimmt_das_urteil(zeile: str
         ("log-app", "eigen"),
         ("log-app-message", "eigen"),
         ("log-doppelt", "eigen"),
+        ("log-zweite-fremd", "eigen"),
         ("falsches-secret-egal", "negativkontrolle"),
         ("403-legt-ab", "rechte"),
         ("nach-loesen-403", "sperre"),
@@ -841,6 +876,8 @@ def test_nc33_kontingent_ausser_201_ist_ein_befund_mit_halt(
         ("destination-fremder-host", "35", "403", "weg neu ja", "pr95"),
         ("belegt-ohne-kopf", "35", "412", "unveraendert unveraendert nein", "server"),
         ("belegt-ohne-kopf", "33", "204", "weg ersetzt unklar", "pr95"),
+        ("belegt-ohne-kopf", "33", "500", "unveraendert unveraendert nein", "pr95"),
+        ("belegt-ohne-kopf", "35", "500", "unveraendert unveraendert nein", "pr95"),
         ("ziel-rw", "33", "403", "unveraendert unveraendert nein", "pr95"),
     ],
 )
@@ -973,6 +1010,192 @@ def test_die_abbruchfunktion_allein_gibt_einen_befund() -> None:
     )
     assert ab.urteil(menge)[1] == 1
     assert [b for b in ab.befunde(menge) if b[1].startswith("abort_files_move:m-f1-nummer")]
+
+
+# N77: the lock may give the file a new ETag; N78: the text of a 423 may name the lock.
+
+
+def etag_zeilen(welt: Welt, seite: str) -> list[tuple[str, str]]:
+    muster = re.compile(
+        rf"^SPERRE etag_gewechselt=(ja|nein) nc=\d\d seite={seite} auth=(?:appapi|basic) "
+        r"schritt=(gesperrt|geloest) "
+    )
+    return [(t[1], t[2]) for t in map(muster.match, zeilen(welt)) if t]
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    "fehler",
+    [
+        "",
+        "etag-wechselt",
+        "text-wechselt:423",
+        "text-wechselt-etag-wechselt:423",
+        "text-leer:423",
+    ],
+)
+def test_ein_richtiger_server_ist_an_der_sperre_gruen(
+    welt: Welt, instanz: str, fehler: str
+) -> None:
+    """423 while locked and 201 after it, whatever the lock does to the ETag and the text."""
+    richte(welt, instanz).fehler = fehler
+    assert fahre(welt, instanz, "--block", "sperre") == 0
+    nc = instanz.removeprefix("nc")
+    menge = zeilen(welt)
+    assert sum(z.startswith(f"FILES-MOVE sperre=quelle nc={nc} status=423 ") for z in menge) == 2
+    assert sum(" seite=quelle " in z and " status_danach=201 " in z for z in menge) == 2
+    assert " unklar=keine" in eine(welt, "M-F6 GLEICH ")
+    wechsel = "ja" if "etag-wechselt" in fehler else "nein"
+    assert etag_zeilen(welt, "quelle") == [(wechsel, "gesperrt"), (wechsel, "geloest")] * 2
+    assert etag_zeilen(welt, "ziel") == [("nein", "gesperrt"), ("nein", "geloest")] * 2
+
+
+def test_ganze_laeufe_mit_wechselndem_etag_und_text_haben_keinen_befund(welt: Welt) -> None:
+    fehler = "text-wechselt-etag-wechselt:423"
+    beide(welt, fehler33=fehler, fehler35=fehler)
+    assert ab.main([str(welt.roh)]) == 0
+    assert eine(welt, "BEFUND 43-22 keiner pr95_haelt=ja")
+    assert [z for z in zeilen(welt) if "existing" in z or "lock files_lock/" in z]
+
+
+@pytest.mark.parametrize("nc", ["33", "35"])
+@pytest.mark.parametrize("fehler", ["sperre-412", "sperre-412-etag-wechselt"])
+def test_412_an_der_gesperrten_quelle_bleibt_ein_befund(welt: Welt, nc: str, fehler: str) -> None:
+    """The ETag sent is the one of the locked file, and the server still talks of a conflict."""
+    beide(welt, **{f"fehler{nc}": fehler})
+    assert ab.main([str(welt.roh)]) == 1
+    menge = zeilen(welt)
+    assert [
+        z
+        for z in menge
+        if re.match(rf"BEFUND 43-22-\d+ art=pr95 fall=sperre-quelle-nc{nc} status=412$", z)
+    ]
+    assert not [z for z in menge if "pr95_haelt=ja" in z]
+    # And the line requirement L9 asks for says which of the two it was.
+    wechsel = "ja" if "etag-wechselt" in fehler else "nein"
+    muster = f"SPERRE etag_gewechselt={wechsel} nc={nc} seite=quelle "
+    assert sum(z.startswith(muster) and " schritt=gesperrt " in z for z in menge) == 2
+
+
+def test_der_gesendete_etag_ist_der_der_gesperrten_datei(welt: Welt) -> None:
+    """Read off the requests: each If-Match is what the last PROPFIND before it was told."""
+    wolke = richte(welt, "nc35")
+    wolke.fehler = "etag-wechselt"
+    assert fahre(welt, "nc35", "--block", "sperre") == 0
+    moves = [e for e in wolke.protokoll if e[0] == "MOVE" and "/p43-sperre-quelle-" in e[1]]
+    assert [e[3] for e in moves] == [423, 201] * 2
+    assert len({e[2]["if-match"] for e in moves}) == 4
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    ("fehler", "abweichend", "unklar"),
+    [
+        ("text-fehlt:423", "keine", "quelle.text.klar,ziel.text.klar"),
+        (
+            "text-fehlt:423:basic",
+            "quelle.text,quelle.text.klar,ziel.text,ziel.text.klar",
+            "quelle.text.klar,ziel.text.klar",
+        ),
+        ("text-leer:423:appapi", "quelle.text,ziel.text", "keine"),
+        ("text-geheim:423", "keine", "quelle.text.klar,ziel.text.klar"),
+    ],
+)
+def test_ein_423_ohne_text_oder_mit_geheimnis_ist_rot(
+    welt: Welt,
+    instanz: str,
+    fehler: str,
+    abweichend: str,
+    unklar: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    richte(welt, instanz).fehler = fehler
+    assert fahre(welt, instanz, "--block", "sperre") == 1
+    zeile = eine(welt, "M-F6 GLEICH ")
+    assert f" abweichend={abweichend} unklar={unklar}" in zeile
+    assert ab.kontrollen([*ab.saubere_menge(), zeile]) != []
+    assert not [w for w in tm.VERBOTEN if w in tm.gesamt(welt, capsys)]
+
+
+@pytest.mark.parametrize(
+    ("status", "block"),
+    [("412", "veraltet"), ("409", "ordner"), ("403", "rechte"), ("507", "kontingent")],
+)
+def test_bei_jedem_anderen_status_bleibt_der_text_im_vergleich(
+    welt: Welt, status: str, block: str
+) -> None:
+    richte(welt, "nc35").fehler = f"text-wechselt:{status}"
+    assert fahre(welt, "nc35", "--block", block) == 1
+    assert ".text" in eine(welt, "M-F").split(" abweichend=")[1].split()[0]
+
+
+def test_text_eines_versuchs_im_vergleich() -> None:
+    a, weg = f.Stand(200, "a"), f.Stand(404)
+
+    def felder(status: int, text: str) -> dict[str, str]:
+        return f.felder_von("x", f.Versuch(status, 0.0, text, a, a, weg, weg))
+
+    for text, wort, gut in (
+        ("lock 1", "vorhanden", "ja"),
+        ("leer", "leer", "ja"),
+        ("keiner", "fehlt", "nein"),
+        (m.ZURUECKGEHALTEN, "zurueckgehalten", "nein"),
+        (m.ZURUECKGEHALTEN_BLIND, "zurueckgehalten", "nein"),
+    ):
+        assert (felder(423, text)["x.text"], felder(423, text)["x.text.klar"]) == (wort, gut)
+        for status in (403, 404, 409, 412, 500, 507):
+            assert re.fullmatch(r"[0-9a-f]{64}", felder(status, text)["x.text"])
+            assert "x.text.klar" not in felder(status, text)
+    assert felder(412, "lock 1")["x.text"] != felder(412, "lock 2")["x.text"]
+
+
+@pytest.mark.parametrize(
+    ("rumpf", "text"),
+    [
+        (b"<s:message/>", "leer"),
+        (b"<s:message />", "leer"),
+        (b"<s:message></s:message>", "leer"),
+        (b"<s:message> \n </s:message>", "leer"),
+        (b"", "keiner"),
+        (b"<s:message/><s:message/>", "keiner"),
+        (b"<s:message>a</s:message><s:message/>", "keiner"),
+        (b"<s:messages/>", "keiner"),
+        (b"<s:message>a</s:message>", "a"),
+    ],
+)
+def test_ein_leerer_servertext_ist_nicht_keiner(welt: Welt, rumpf: bytes, text: str) -> None:
+    richte(welt, "nc35")
+    welt.rahmen()
+    antwort = m.Antwort(status=423, basis="", namen=[], kopf={}, rumpf=rumpf, httpx_version="")
+    assert f.servertext(antwort) == text
+
+
+# N81: a refusal that leaves something beside the target, or its folder behind.
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize(
+    ("fehler", "block", "daneben"),
+    [
+        ("legt-ab:412", "belegt", "1"),
+        ("legt-ab:412", "veraltet", "1"),
+        ("legt-ab:423", "sperre", "1"),
+        ("legt-ab:403", "rechte", "1"),
+        ("legt-ab:507", "kontingent", "1"),
+        ("legt-ab:204", "belegt", "1"),
+        ("legt-ordner-an:409", "ordner", "unlesbar"),
+    ],
+)
+def test_ein_eintrag_neben_dem_ziel_macht_den_lauf_rot(
+    welt: Welt, instanz: str, fehler: str, block: str, daneben: str
+) -> None:
+    richte(welt, instanz).fehler = fehler
+    assert fahre(welt, instanz, "--block", block) == 1
+    assert f" abweichend={block} " in eine(welt, "MESSUNG ")
+    assert [z for z in zeilen(welt) if z.endswith(f" daneben={daneben}")]
+    if block == "ordner":
+        # The folder itself is asked for as well, by its own control.
+        assert "ordner_danach" in eine(welt, "M-F4 GLEICH ").split(" unklar=")[1]
 
 
 # N73, N74 and N75.
@@ -1217,10 +1440,11 @@ def test_ohne_overwrite_nie_auf_eine_fremde_datei(welt: Welt) -> None:
     wolke = richte(welt, "nc35")
     rahmen = welt.rahmen()
     m.exapp_image(rahmen)
-    wolke.lege(LESER, "/p43-q", False, b"q")
-    wolke.lege(LESER, "/p43-z", False, b"von jemand anderem")
+    wolke.lege(LESER, "/p43-o", True)
+    wolke.lege(LESER, "/p43-o/p43-q", False, b"q")
+    wolke.lege(LESER, "/p43-o/p43-z", False, b"von jemand anderem")
     with pytest.raises(m.Abbruch) as halt:
-        f.ersetze_einmal(rahmen, "basic", "/p43-q", "/p43-z", '"x"', "0" * 64)
+        f.ersetze_einmal(rahmen, "basic", "/p43-o/p43-q", "/p43-o/p43-z", '"x"', "0" * 64)
     assert str(halt.value) == "wegwerfdatei-nicht-die-eigene"
     assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
 
