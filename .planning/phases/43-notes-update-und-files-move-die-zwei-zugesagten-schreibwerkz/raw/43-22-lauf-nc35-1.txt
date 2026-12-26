@@ -1,0 +1,173 @@
+# Rohprotokoll Phase 43, geschrieben von messrahmen.py
+# files_move.py plan=43-22 instanz=nc35 start=2026-12-26T14:36:58 programm_fassung=3 programm=02e86ed1d9d37c4b3a7ba33821d08de0bac02a64835174d1561cd8e8e1978fa3 fassung=d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 bloecke=eigen,veraltet,belegt,ordner,rechte,sperre,kontingent,destination env_werte=33
+KONTROLLE wege-43-07 fassung_sha256=d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 destination_fremder_wert=abgelehnt destination_selbst_gesetzt=abgelehnt konto2_ausserhalb_sharewith=abgelehnt sperre_fremder_pfad=abgelehnt kontingent_muster=eng behaltene_koepfe=wie-quelltext sperre_fremde_datei_id=abgelehnt pfad_punktsegment=abgelehnt kontingent_fehlerstrom=abgelehnt host_fremd_oder_fehlend=abgelehnt zeitgrenze_grenzen=abgelehnt hintergrund_zweiter=abgelehnt hintergrund_pfad_fremd=abgelehnt kontrolle=erkannt (nichts gesendet, gepflanzter Wert)
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=ja env_werte=33 env_formen=172 pflicht_und_tokens=registriert kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+SELBSTTEST auswertung faelle=13 richtig=13 gegenbeispiele=8 klar_geprueft=52 ergebnis=erkannt (erfundene Zustände vor und nach einem Aufruf, nichts gesendet)
+RAM frei_kib=4518988 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-26T14:36:59
+DOCKER fremd=0 laufend=4 eigene=4 zeit=2026-12-26T14:36:59 (docker ps, fremde Container nur gezählt und nicht angefasst)
+NC-VERSION nc35 ist=35.0.0.10 notes=6.1.0 notes_aktiv=ja notes_abgeschaltet=nein (occ status und occ app:list im Nextcloud-Container)
+EXAPP-IMAGE instanz=nc35 image_id=sha256:341ca8862f3f333d73ead4afb3b9e08d07a905b367425b59e7625c415a92e11f image_erstellt=2026-12-22T08:54:39 container_erstellt=2026-12-22T09:07:37 laeuft=true tag_gleich_registry_app_id_app_version=ja app_version_container_gleich_env=ja aa_version=35.0.0 nextcloud_url_im_container=http://caddy nextcloud_url_gleich_erwartet=ja (docker inspect und printenv im ExApp-Container; Zeiten in UTC)
+RESTE nc=35 schritt=vorher ordner=0 freigaben=0 neu=unlesbar (Einträge mit Präfix p43- in den Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)
+APP files_lock nc=35 aktiv=ja vorhanden=ja version=35.0.0 (occ app:list, exit=0)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+AUFLAGE1 nc=35 gesetzt_unter=appapi geloest_ueber=raeume_auf-basic raeume_auf=ja loesen_http=200 schreiben_vorher=204 schreiben_gesperrt=423 schreiben_danach=204 loesen_nochmal=412 steht_danach=nein ergebnis=erfuellt (Konto 1 sperrt die eigene Datei in der Freigabe, Konto 2 schreibt sie: 423 ist die Positivkontrolle; loesen_nochmal 412 heißt, auf dieser Datei-ID steht keine Sperre mehr)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+AUFLAGE1 nc=35 gesetzt_unter=basic geloest_ueber=raeume_auf-basic raeume_auf=ja loesen_http=200 schreiben_vorher=204 schreiben_gesperrt=423 schreiben_danach=204 loesen_nochmal=412 steht_danach=nein ergebnis=erfuellt (Konto 1 sperrt die eigene Datei in der Freigabe, Konto 2 schreibt sie: 423 ist die Positivkontrolle; loesen_nochmal 412 heißt, auf dieser Datei-ID steht keine Sperre mehr)
+CLEANUP nc=35 ordner=/p43-probe-8c5ee6 freigaben=1 geloescht=ja praefix_geprueft=ja status=f200,o204:404 zeit=2026-12-26T14:37:15 (Freigaben per OCS DELETE, Ordner beider Konten per WebDAV DELETE, nur Pfade mit Präfix p43-, danach PROPFIND 404; Gelöschtes liegt im Papierkorb der Messkonten)
+FREIGABEN nc=35 angelegt=2 rechte_ro=1 rechte_rw=15 eigentuemer=konto1 empfaenger=konto2 sicht_status=200 (Rechte als Zahl der Freigabe-API, wie Konto 2 sie sieht)
+FILES-MOVE zustand nc=35 fall=eigen auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE eigen nc=35 auth=appapi weg=direkt status=201 quelle_danach=404 ziel_danach=200 fileid_gleich=ja etag_vorher=bb6c8192 etag_nachher=bb6c8192 inhalt_gleich=ja etag_gleich=ja bytes=41
+FILES-MOVE auflistung nc=35 verschoben_unter=appapi gelesen_unter=basic status=207,207 ziel_eintraege=1 quelle_eintraege=0 nur_die_datei_im_ziel=ja
+IMPERSONATION nc=35 nutzer=konto2 app=kennung-der-app methode=verschieben gefunden=ja zeilen=1 passend=1 exit=0 (exapp_impersonation.log: genau eine Zeile zu diesem Dateinamen und dieser Methode, und in ihr die Felder user und app gleich Konto 2 und der App-Kennung, im Speicher verglichen; der Rahmen lässt keine von beiden hinaus)
+FILES-MOVE zustand nc=35 fall=eigen auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=voll overwrite=F daneben=0
+FILES-MOVE eigen nc=35 auth=basic weg=direkt status=201 quelle_danach=404 ziel_danach=200 fileid_gleich=ja etag_vorher=4bae9b20 etag_nachher=4bae9b20 inhalt_gleich=ja etag_gleich=ja bytes=40
+FILES-MOVE auflistung nc=35 verschoben_unter=basic gelesen_unter=appapi status=207,207 ziel_eintraege=1 quelle_eintraege=0 nur_die_datei_im_ziel=ja
+FILES-MOVE eigen nc=35 auth=appapi weg=produktion status=nicht-messbar grund=rahmen-nur-direkter-weg beleg=43-20
+M-F1 GLEICH nc=35 appapi_basic=ja felder=7 abweichend=keine unklar=keine
+FILES-MOVE zustand nc=35 fall=if-match-veraltet auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE if-match-veraltet nc=35 auth=appapi status=412 verschoben=nein quelle_unveraendert=ja ziel_leer=ja
+FILES-MOVE meldungstext nc=35 fall=if-match-veraltet text="An If-Match header was specified, but none of the specified ETags matched." auth=appapi status=412
+FILES-MOVE zustand nc=35 fall=if-match-frisch auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.6 destination=voll overwrite=F daneben=0
+FILES-MOVE if-match-frisch nc=35 auth=appapi status=201 verschoben=ja
+FILES-MOVE zustand nc=35 fall=quelle-weg auth=appapi status=412 quelle=weg ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE quelle-weg nc=35 status=412 erwartet=412 auth=appapi ziel_leer=ja
+FILES-MOVE meldungstext nc=35 fall=quelle-weg text="An If-Match header was specified and the resource did not exist" auth=appapi status=412
+FILES-MOVE zustand nc=35 fall=if-match-veraltet auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE if-match-veraltet nc=35 auth=basic status=412 verschoben=nein quelle_unveraendert=ja ziel_leer=ja
+FILES-MOVE meldungstext nc=35 fall=if-match-veraltet text="An If-Match header was specified, but none of the specified ETags matched." auth=basic status=412
+FILES-MOVE zustand nc=35 fall=if-match-frisch auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE if-match-frisch nc=35 auth=basic status=201 verschoben=ja
+FILES-MOVE zustand nc=35 fall=quelle-weg auth=basic status=412 quelle=weg ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE quelle-weg nc=35 status=412 erwartet=412 auth=basic ziel_leer=ja
+FILES-MOVE meldungstext nc=35 fall=quelle-weg text="An If-Match header was specified and the resource did not exist" auth=basic status=412
+M-F2 GLEICH nc=35 appapi_basic=ja felder=12 abweichend=keine unklar=keine
+FILES-MOVE zustand nc=35 fall=belegt-overwrite-f auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE belegt-overwrite-f nc=35 auth=appapi status=412 ueberschrieben=nein quelle_hash_gleich=ja ziel_hash_gleich=ja
+FILES-MOVE meldungstext nc=35 fall=belegt-overwrite-f text="The destination node already exists, and the overwrite header is set to false" auth=appapi status=412
+FILES-MOVE zustand nc=35 fall=belegt-overwrite-f auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE belegt-overwrite-f nc=35 auth=basic status=412 ueberschrieben=nein quelle_hash_gleich=ja ziel_hash_gleich=ja
+FILES-MOVE meldungstext nc=35 fall=belegt-overwrite-f text="The destination node already exists, and the overwrite header is set to false" auth=basic status=412
+M-F3 GLEICH nc=35 appapi_basic=ja felder=4 abweichend=keine unklar=keine
+FILES-MOVE ohne-overwrite nc=35 gesendet=beginnt (Marke vor dem Senden gesetzt; ein weiterer Lauf dieser Instanz sendet den Aufruf nicht noch einmal)
+FILES-MOVE zustand nc=35 fall=belegt-ohne-kopf auth=basic status=204 quelle=weg ziel=ersetzt verschoben=ja dauer_s=0.5 destination=voll overwrite=ohne daneben=0
+FILES-MOVE belegt-ohne-kopf nc=35 status=204 ueberschrieben=ja altes_ziel=papierkorb auth=basic papierkorb_vorher=0 papierkorb_nachher=1 verschoben=ja (der eine Aufruf ohne Overwrite dieser Instanz, auf eine eigens angelegte Wegwerfdatei)
+FILES-MOVE zustand nc=35 fall=ziel-ordner-fehlt auth=appapi status=409 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ordner-fehlt nc=35 auth=appapi status=409 verschoben=nein ordner_danach=404
+FILES-MOVE meldungstext nc=35 fall=ziel-ordner-fehlt text="The destination node is not found" auth=appapi status=409
+FILES-MOVE zustand nc=35 fall=ziel-ordner-angelegt auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ordner-angelegt nc=35 status=201 verschoben=ja auth=appapi
+FILES-MOVE zustand nc=35 fall=ziel-ordner-fehlt auth=basic status=409 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ordner-fehlt nc=35 auth=basic status=409 verschoben=nein ordner_danach=404
+FILES-MOVE meldungstext nc=35 fall=ziel-ordner-fehlt text="The destination node is not found" auth=basic status=409
+FILES-MOVE zustand nc=35 fall=ziel-ordner-angelegt auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ordner-angelegt nc=35 status=201 verschoben=ja auth=basic
+M-F4 GLEICH nc=35 appapi_basic=ja felder=9 abweichend=keine unklar=keine
+FILES-MOVE zustand nc=35 fall=ziel-ro auth=appapi status=403 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ro nc=35 auth=appapi status=403 verschoben=nein rechte=1
+FILES-MOVE meldungstext nc=35 fall=ziel-ro text="leer" auth=appapi status=403
+FILES-MOVE ziel-ro eigentuemersicht nc=35 neu=0 status=207 auth=appapi
+FILES-MOVE zustand nc=35 fall=ziel-rw auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-rw kontrolle nc=35 status=201 verschoben=ja auth=appapi beim_eigentuemer=ja rechte=15
+FILES-MOVE zustand nc=35 fall=ziel-ro auth=basic status=403 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-ro nc=35 auth=basic status=403 verschoben=nein rechte=1
+FILES-MOVE meldungstext nc=35 fall=ziel-ro text="leer" auth=basic status=403
+FILES-MOVE ziel-ro eigentuemersicht nc=35 neu=0 status=207 auth=basic
+FILES-MOVE zustand nc=35 fall=ziel-rw auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+FILES-MOVE ziel-rw kontrolle nc=35 status=201 verschoben=ja auth=basic beim_eigentuemer=ja rechte=15
+FILES-MOVE ziel-fremd nc=35 status=nicht-messbar grund=kennung-zweites-konto-nur-in-shareWith
+M-F5 GLEICH nc=35 appapi_basic=ja felder=10 abweichend=keine unklar=keine
+TIMEOUT dav heute=30.0 quelle=http.py:shared_client zeile=74 connect=5.0 uebrige=10.0 (Lesegrenze je Leseschritt aus dem Quelltext des Produkts, move_file setzt keine eigene)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+SPERRE etag_gewechselt=ja nc=35 seite=quelle auth=appapi schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=sperre-quelle auth=appapi status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE zustand nc=35 fall=nachbar-quelle auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=quelle nc=35 status=423 dauer_s=0.3 verschoben=nein auth=appapi weg=files_lock dauer_genau_s=0.263 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=35 fall=sperre-quelle text="leer" auth=appapi status=423
+FILES-MOVE sperre=keine nachbar nc=35 status=201 dauer_s=0.5 verschoben=ja seite=quelle auth=appapi
+SPERRE etag_gewechselt=ja nc=35 seite=quelle auth=appapi schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=geloest-quelle auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.5 destination=voll overwrite=F daneben=0
+SPERRE geloest=ja nc=35 seite=quelle auth=appapi weg=files_lock entsperre_basic=ja status_danach=201 verschoben_danach=ja (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+SPERRE etag_gewechselt=nein nc=35 seite=ziel auth=appapi schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=sperre-ziel auth=appapi status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.4 destination=voll overwrite=F daneben=0
+FILES-MOVE zustand nc=35 fall=nachbar-ziel auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.6 destination=voll overwrite=F daneben=0
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=ziel nc=35 status=423 dauer_s=0.4 verschoben=nein auth=appapi weg=files_lock dauer_genau_s=0.373 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=35 fall=sperre-ziel text="leer" auth=appapi status=423
+FILES-MOVE sperre=keine nachbar nc=35 status=201 dauer_s=0.6 verschoben=ja seite=ziel auth=appapi
+SPERRE etag_gewechselt=nein nc=35 seite=ziel auth=appapi schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=geloest-ziel auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+SPERRE geloest=ja nc=35 seite=ziel auth=appapi weg=files_lock entsperre_basic=ja status_danach=412 verschoben_danach=nein (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+SPERRE etag_gewechselt=ja nc=35 seite=quelle auth=basic schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=sperre-quelle auth=basic status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE zustand nc=35 fall=nachbar-quelle auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=voll overwrite=F daneben=0
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=quelle nc=35 status=423 dauer_s=0.3 verschoben=nein auth=basic weg=files_lock dauer_genau_s=0.285 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=35 fall=sperre-quelle text="leer" auth=basic status=423
+FILES-MOVE sperre=keine nachbar nc=35 status=201 dauer_s=0.4 verschoben=ja seite=quelle auth=basic
+SPERRE etag_gewechselt=ja nc=35 seite=quelle auth=basic schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=geloest-quelle auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=voll overwrite=F daneben=0
+SPERRE geloest=ja nc=35 seite=quelle auth=basic weg=files_lock entsperre_basic=ja status_danach=201 verschoben_danach=ja (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+SPERRE nc=35 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+SPERRE etag_gewechselt=nein nc=35 seite=ziel auth=basic schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=sperre-ziel auth=basic status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE zustand nc=35 fall=nachbar-ziel auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F daneben=0
+SPERRE nc=35 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=ziel nc=35 status=423 dauer_s=0.3 verschoben=nein auth=basic weg=files_lock dauer_genau_s=0.267 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=35 fall=sperre-ziel text="leer" auth=basic status=423
+FILES-MOVE sperre=keine nachbar nc=35 status=201 dauer_s=0.3 verschoben=ja seite=ziel auth=basic
+SPERRE etag_gewechselt=nein nc=35 seite=ziel auth=basic schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=35 fall=geloest-ziel auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.3 destination=voll overwrite=F daneben=0
+SPERRE geloest=ja nc=35 seite=ziel auth=basic weg=files_lock entsperre_basic=ja status_danach=412 verschoben_danach=nein (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+BEFUND A9-FILES nc=35 sperre_quelle_s=0.3 sperre_ziel_s=0.4 timeout_heute=30.0 reicht=ja weg=files_lock (je Seite die längere Dauer beider Anmeldewege; die Sperre eines laufenden Uploads ist hier nicht gemessen)
+M-F6 GLEICH nc=35 appapi_basic=ja felder=28 abweichend=keine unklar=keine
+KONTINGENT occ-antwort nc=35 schluessel=vor-dem-setzen exit=1 stdout_zeilen=0 stderr_leer=ja wert=keiner
+KONTINGENT vorwert=nicht-gesetzt nc=nc35
+KONTINGENT gesetzt=ja wert=1B gelesen=1B exit=0 nc=nc35
+KONTINGENT occ-antwort nc=35 schluessel=gesetzt exit=0 stdout_zeilen=1 stderr_leer=ja wert=1B
+KONTINGENT-WIRKUNG nc=35 schritt=wirkt auth=appapi soll=507 erreicht_nach_s=0.3 bestaendig=ja verlauf=507,507,507,507 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT-WIRKUNG nc=35 schritt=wirkt auth=basic soll=507 erreicht_nach_s=0.6 bestaendig=ja verlauf=507,507,507,507 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT nc=35 weg=standardkontingent vorwert=nicht-gesetzt frei_bytes=-64990997 datei_bytes=4099 wert=1B (frei aus GET cloud/user von Konto 2, unter null, wenn mehr belegt ist als erlaubt)
+FILES-MOVE kontingent kontrolle=put-2kib nc=35 status=507 auth=appapi (unmittelbar vor dem Verschieben)
+FILES-MOVE zustand nc=35 fall=kontingent auth=appapi status=507 quelle=unlesbar ziel=unveraendert verschoben=unklar dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE kontingent nc=35 status=507 verschoben=unklar erwartet=507 auth=appapi
+FILES-MOVE meldungstext nc=35 fall=kontingent text="Insufficient space in p43-20261226143715-e62c04/p43-kontingent-appapi/p43-z" auth=appapi status=507
+FILES-MOVE kontingent kontrolle=put-2kib nc=35 status=507 auth=basic (unmittelbar vor dem Verschieben)
+FILES-MOVE zustand nc=35 fall=kontingent auth=basic status=507 quelle=unlesbar ziel=unveraendert verschoben=unklar dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE kontingent nc=35 status=507 verschoben=unklar erwartet=507 auth=basic
+FILES-MOVE meldungstext nc=35 fall=kontingent text="Insufficient space in p43-20261226143715-e62c04/p43-kontingent-basic/p43-z" auth=basic status=507
+KONTINGENT zurueckgesetzt=ja wert_vorher=nicht-gesetzt wert_nachher=nicht-gesetzt gleich=ja exit=0 nc=nc35
+KONTINGENT occ-antwort nc=35 schluessel=nach-dem-zuruecksetzen exit=1 stdout_zeilen=0 stderr_leer=ja wert=keiner
+KONTINGENT nc=35 zurueckgesetzt=ja wert=nicht-gesetzt gleich=ja
+KONTINGENT-WIRKUNG nc=35 schritt=weg auth=appapi soll=201 erreicht_nach_s=0.7 bestaendig=ja verlauf=201,201,201 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT-WIRKUNG nc=35 schritt=weg auth=basic soll=201 erreicht_nach_s=1.4 bestaendig=ja verlauf=201,201,201 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+FILES-MOVE zustand nc=35 fall=kontingent-unbegrenzt auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=voll overwrite=F daneben=0
+FILES-MOVE kontingent unbegrenzt nc=35 status=201 verschoben=ja auth=appapi
+FILES-MOVE zustand nc=35 fall=kontingent-unbegrenzt auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=voll overwrite=F daneben=0
+FILES-MOVE kontingent unbegrenzt nc=35 status=201 verschoben=ja auth=basic
+M-F7 GLEICH nc=35 appapi_basic=ja felder=8 abweichend=keine unklar=kontingent.klar
+FILES-MOVE zustand nc=35 fall=destination-voll auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE destination=voll nc=35 status=201 ziel=p43-z/p43-voll.txt auth=appapi verschoben=ja
+FILES-MOVE zustand nc=35 fall=destination-pfad auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=pfad overwrite=F daneben=0
+FILES-MOVE destination=pfad nc=35 status=201 ziel=p43-z/p43-pfad.txt auth=appapi verschoben=ja
+FILES-MOVE zustand nc=35 fall=destination-fremder-host auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=fremder-host overwrite=F daneben=0
+FILES-MOVE destination=fremder-host nc=35 status=201 ziel=p43-z/p43-fremder-host.txt auth=appapi verschoben=ja
+FILES-MOVE zustand nc=35 fall=destination-voll auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F daneben=0
+FILES-MOVE destination=voll nc=35 status=201 ziel=p43-z/p43-voll.txt auth=basic verschoben=ja
+FILES-MOVE zustand nc=35 fall=destination-pfad auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=pfad overwrite=F daneben=0
+FILES-MOVE destination=pfad nc=35 status=201 ziel=p43-z/p43-pfad.txt auth=basic verschoben=ja
+FILES-MOVE zustand nc=35 fall=destination-fremder-host auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.4 destination=fremder-host overwrite=F daneben=0
+FILES-MOVE destination=fremder-host nc=35 status=201 ziel=p43-z/p43-fremder-host.txt auth=basic verschoben=ja
+SABRE nc=35 version=4.7.0 quelle=composer.lock gleich_wie_43-02=ja
+M-F10 GLEICH nc=35 appapi_basic=ja felder=12 abweichend=keine unklar=keine
+FILES-MOVE zustand nc=35 fall=negativkontrolle auth=appapi status=401 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F daneben=0
+FILES-MOVE negativkontrolle nc=35 status=401 verschoben=nein auth=appapi secret=falsch weg=direkt
+CLEANUP nc=35 ordner=/p43-20261226143715-e62c04 freigaben=2 geloescht=ja praefix_geprueft=ja status=f200,f200,o204:404,o204:404,o204:404 zeit=2026-12-26T14:40:15 (Freigaben per OCS DELETE, Ordner beider Konten per WebDAV DELETE, nur Pfade mit Präfix p43-, danach PROPFIND 404; Gelöschtes liegt im Papierkorb der Messkonten)
+RESTE nc=35 schritt=nachher ordner=0 freigaben=0 neu=0 (Einträge mit Präfix p43- in den Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)
+MESSUNG 43-22 nc=35 bloecke=eigen,veraltet,belegt,ordner,rechte,sperre,kontingent,destination abweichend=kontingent aufgeraeumt=ja zeit=2026-12-26T14:40:15 (abweichend: Anmeldewege ungleich, ein Verschieben nicht eindeutig oder eine Kontrolle nicht erfüllt; das Urteil über die Statuszahlen fällt die Abbruchfunktion)
+GEHEIMNISPRUEFUNG lauf=4322-nc35 zeilen=171 blockiert=0 werte=96 formen=613 zeit=2026-12-26T14:40:15
