@@ -1,0 +1,1004 @@
+"""Offline controls of files_move.py and abbruch_files.py (plan 43-22). No instance, no Docker.
+
+The frame runs in the shield of its own test file (invented env values in a temporary
+directory, a stand-in for every child process). What answers here is ``Wolke``, a small
+WebDAV server with accounts, shares, locks, a quota that acts late and a trash. How it
+answers is this file's reading of RESEARCH.md 2.1 to 2.4, never a measured answer: these
+controls prove the program, not Nextcloud. The whole run also goes over a real socket to a
+server on 127.0.0.1, and what arrived there is looked at byte by byte.
+"""
+
+# ruff: noqa: S101
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import http.server
+import json
+import re
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+import httpx
+import httpx._client
+import pytest
+
+import test_messrahmen as tm
+
+m = tm.m
+sys.modules["messrahmen"] = m
+import abbruch_files as ab  # noqa: E402
+import files_move as f  # noqa: E402
+
+welt = tm.welt
+Welt = tm.Welt
+DAV = "/remote.php/dav/files/"
+KORB = "/remote.php/dav/trashbin/"
+EIGNER, LESER = tm.NUTZER, tm.NUTZER2
+PLAN = Path(
+    "C:/Users/Student/nextcloud-mcp-connector/.planning/phases/"
+    "43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/43-22-PLAN.md"
+)
+
+
+@dataclasses.dataclass
+class Knoten:
+    nummer: int
+    ordner: bool
+    inhalt: bytes = b""
+    etag: str = ""
+
+
+class Wolke:
+    """Files of two accounts behind WebDAV, the share API, the lock API and cloud/user."""
+
+    def __init__(self, welt: Welt) -> None:
+        self.welt = welt
+        self.baum: dict[tuple[str, str], Knoten] = {}
+        self.freigaben: dict[int, tuple[str, int]] = {}
+        self.gesperrt: set[int] = set()
+        self.korb: list[tuple[str, str]] = []
+        self.nummer = 100
+        self.protokoll: list[tuple[str, str, dict[str, str], int]] = []
+        self.verzug = 1
+        self.kontingent_seit = 0
+        self.letztes_kontingent: str | None = None
+        self.wirksam: str | None = None
+        #: Name of a planted fault, see ``fehler`` in the controls.
+        self.fehler = ""
+
+    # - the tree -
+
+    def ort(self, konto: str, pfad: str) -> tuple[str, str, int]:
+        """Where a path really lies: the owner, the path there, the permissions."""
+        if konto == LESER:
+            for ordner, rechte in self.freigaben.values():
+                if pfad == ordner or pfad.startswith(ordner + "/"):
+                    return EIGNER, pfad, rechte
+        return konto, pfad, 31
+
+    def knoten(self, konto: str, pfad: str) -> Knoten | None:
+        if pfad == "":
+            return Knoten(1, True)
+        eigner, dort, _ = self.ort(konto, pfad)
+        return self.baum.get((eigner, dort))
+
+    def lege(self, konto: str, pfad: str, ordner: bool, inhalt: bytes = b"") -> None:
+        eigner, dort, _ = self.ort(konto, pfad)
+        self.nummer += 1
+        alt = self.baum.get((eigner, dort))
+        nummer = alt.nummer if alt else self.nummer
+        etag = hashlib.md5(secrets.token_bytes(8), usedforsecurity=False).hexdigest()
+        self.baum[(eigner, dort)] = Knoten(nummer, ordner, inhalt, etag)
+
+    def entferne(self, konto: str, pfad: str, korb: bool = True) -> None:
+        eigner, dort, _ = self.ort(konto, pfad)
+        for schluessel in [
+            s for s in self.baum if s[0] == eigner and (s[1] == dort or s[1].startswith(dort + "/"))
+        ]:
+            del self.baum[schluessel]
+        if korb:
+            self.korb.append((konto, f"{pfad.rsplit('/', 1)[-1]}.d1798270000"))
+
+    def kontingent_wirkt(self) -> bool:
+        """The quota the stand-in for occ holds, seen by the server some requests late."""
+        jetzt = self.welt.prozesse.kontingent
+        if jetzt != self.letztes_kontingent:
+            self.letztes_kontingent, self.kontingent_seit = jetzt, 0
+        self.kontingent_seit += 1
+        if self.kontingent_seit > self.verzug:
+            self.wirksam = jetzt
+        return self.wirksam is not None
+
+    # - the answers -
+
+    def __call__(self, anfrage: httpx.Request) -> httpx.Response:
+        kopf = {name.lower(): wert for name, wert in anfrage.headers.items()}
+        roh = anfrage.url.raw_path.decode("ascii")
+        antwort = self.antworte(anfrage.method, roh, kopf, anfrage.content)
+        self.protokoll.append((anfrage.method, roh, kopf, antwort.status_code))
+        return antwort
+
+    def antworte(
+        self, methode: str, roh: str, kopf: dict[str, str], inhalt: bytes
+    ) -> httpx.Response:
+        konto, per_appapi = self.welt.server.konto(kopf)
+        pfad = unquote(roh.split("?")[0])
+        if konto is None:
+            return self.fehlerantwort(401, "Cannot authenticate over ajax calls")
+        if per_appapi:
+            self.welt.prozesse.log_zusatz.append(
+                json.dumps(
+                    {"user": konto, "app": "mcp_connector", "method": methode, "url": pfad}
+                ).replace('": "', '":"')
+            )
+        if pfad.startswith(f"{DAV}{konto}"):
+            stelle = pfad[len(f"{DAV}{konto}") :].rstrip("/")
+            return self.dateien(methode, konto, stelle, kopf, inhalt)
+        if pfad.startswith(KORB):
+            namen = [name for wer, name in self.korb if wer == konto]
+            if self.fehler == "papierkorb-unlesbar":
+                return httpx.Response(404)
+            return self.multistatus([pfad, *(f"{pfad}/{name}" for name in namen)])
+        if pfad == tm.FREIGABE and methode == "POST":
+            daten = json.loads(inhalt)
+            assert daten["shareWith"] == LESER
+            self.nummer += 1
+            self.freigaben[self.nummer] = (daten["path"], daten["permissions"])
+            return self.ocs({"id": self.nummer})
+        if pfad == tm.FREIGABE:
+            liste = [
+                {"file_target": ordner, "permissions": rechte}
+                for ordner, rechte in self.freigaben.values()
+            ]
+            return self.ocs(liste)
+        if pfad.startswith(tm.FREIGABE + "/") and methode == "DELETE":
+            if self.fehler == "freigabe-bleibt":
+                return httpx.Response(500)
+            del self.freigaben[int(pfad.rsplit("/", 1)[-1])]
+            return self.ocs([])
+        if pfad.startswith(tm.SPERR):
+            return self.sperren(methode, int(pfad.removeprefix(tm.SPERR)))
+        if pfad == "/ocs/v2.php/cloud/user":
+            return self.ocs({"id": konto, "quota": {"free": -74, "used": 75, "quota": 1}})
+        return httpx.Response(404, content=b"[]")
+
+    def sperren(self, methode: str, nummer: int) -> httpx.Response:
+        if methode == "PUT":
+            self.gesperrt.add(nummer)
+            return self.ocs({})
+        if self.fehler == "sperre-bleibt":
+            return httpx.Response(500)
+        if nummer not in self.gesperrt:
+            return httpx.Response(412)
+        self.gesperrt.discard(nummer)
+        return self.ocs({})
+
+    def dateien(
+        self, methode: str, konto: str, pfad: str, kopf: dict[str, str], inhalt: bytes
+    ) -> httpx.Response:
+        da = self.knoten(konto, pfad)
+        eltern = self.knoten(konto, pfad.rsplit("/", 1)[0])
+        _, _, rechte = self.ort(konto, pfad)
+        if methode == "MKCOL":
+            if self.fehler == "ordner-mit-500":
+                self.lege(konto, pfad, True)
+                return httpx.Response(500)
+            if da or not eltern:
+                return httpx.Response(405 if da else 409)
+            self.lege(konto, pfad, True)
+            return httpx.Response(201)
+        if methode == "PUT":
+            if not eltern:
+                return httpx.Response(409)
+            if da and da.nummer in self.gesperrt and self.fehler != "sperre-wirkungslos":
+                return httpx.Response(423)
+            if konto == LESER and self.kontingent_wirkt():
+                return httpx.Response(507)
+            self.lege(konto, pfad, False, inhalt)
+            return httpx.Response(204 if da else 201)
+        if da is None:
+            return self.fehlerantwort(404, f"File with name {pfad} could not be located")
+        if methode == "GET":
+            return httpx.Response(200, headers={"ETag": f'"{da.etag}"'}, content=da.inhalt)
+        if methode == "DELETE":
+            if self.fehler == "ordner-bleibt" and da.ordner:
+                return httpx.Response(423)
+            self.entferne(konto, pfad)
+            return httpx.Response(204)
+        if methode == "PROPFIND":
+            if inhalt:
+                rumpf = f"<oc:fileid>{da.nummer}</oc:fileid>"
+                return httpx.Response(207, content=rumpf.encode())
+            wurzel = f"{DAV}{konto}{pfad}"
+            orte = [wurzel]
+            if kopf.get("depth") == "1":
+                eigner, dort, _ = self.ort(konto, pfad)
+                orte += [
+                    f"{wurzel}/{stelle[len(dort) + 1 :]}"
+                    for wer, stelle in self.baum
+                    if wer == eigner and stelle.rsplit("/", 1)[0] == dort
+                ]
+            return self.multistatus(orte, da)
+        assert methode == "MOVE"
+        return self.verschiebe(konto, pfad, da, kopf, rechte)
+
+    def verschiebe(
+        self, konto: str, pfad: str, da: Knoten, kopf: dict[str, str], _rechte: int
+    ) -> httpx.Response:
+        assert "depth" not in kopf
+        ziel = unquote(urlsplit(kopf["destination"]).path)[len(f"{DAV}{konto}") :]
+        fremd = kopf["destination"].startswith(tm.FREMD)
+        dort = self.knoten(konto, ziel)
+        if self.fehler == "nur-status-201":
+            return httpx.Response(201)
+        if self.fehler != "if-match-egal" and kopf["if-match"] != f'"{da.etag}"':
+            return self.fehlerantwort(412, "An If-Match header was specified, but failed")
+        if self.fehler != "sperre-wirkungslos" and (
+            da.nummer in self.gesperrt or (dort and dort.nummer in self.gesperrt)
+        ):
+            return self.fehlerantwort(423, f"{pfad} is locked")
+        if fremd and self.fehler == "fremder-host-abgelehnt":
+            return self.fehlerantwort(403, "Destination is on another server")
+        if not self.knoten(konto, ziel.rsplit("/", 1)[0]):
+            return self.fehlerantwort(409, "The destination node is not found")
+        if dort and kopf.get("overwrite") == "F" and self.fehler != "overwrite-egal":
+            return self.fehlerantwort(412, "The destination node already exists")
+        eigner, stelle, zielrechte = self.ort(konto, ziel)
+        if not zielrechte & 4:
+            return self.fehlerantwort(403, f"No create permission in {DAV}{konto}{ziel}")
+        if self.kontingent_wirkt() and self.fehler != "kontingent-egal":
+            return self.fehlerantwort(507, f"Insufficient space in {ziel}, 4 > 1")
+        if dort:
+            self.entferne(konto, ziel, korb=self.fehler != "ohne-papierkorb")
+        self.entferne(konto, pfad, korb=False)
+        neu = dataclasses.replace(da)
+        if self.fehler == "neue-nummer":
+            neu.nummer += 5000
+        if self.fehler == "inhalt-verdorben":
+            neu.inhalt = b"x"
+        self.baum[(eigner, stelle)] = neu
+        return httpx.Response(204 if dort else 201)
+
+    @staticmethod
+    def ocs(daten: Any) -> httpx.Response:
+        rumpf = {"ocs": {"meta": {"statuscode": 200}, "data": daten}}
+        return httpx.Response(200, headers=tm.OCS_JSON, content=json.dumps(rumpf).encode())
+
+    @staticmethod
+    def fehlerantwort(status: int, text: str) -> httpx.Response:
+        rumpf = (
+            '<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:" '
+            'xmlns:s="http://sabredav.org/ns"><s:exception>Sabre\\DAV\\Exception</s:exception>'
+            f"<s:message>{text}</s:message></d:error>"
+        )
+        return httpx.Response(status, content=rumpf.encode())
+
+    @staticmethod
+    def multistatus(orte: list[str], knoten: Knoten | None = None) -> httpx.Response:
+        werte = ""
+        if knoten and not knoten.ordner:
+            werte = (
+                f"<d:getetag>&quot;{knoten.etag}&quot;</d:getetag>"
+                f"<d:getcontentlength>{len(knoten.inhalt)}</d:getcontentlength>"
+            )
+        teile = "".join(f"<d:response><d:href>{o}</d:href>{werte}</d:response>" for o in orte)
+        rumpf = f'<d:multistatus xmlns:d="DAV:">{teile}</d:multistatus>'
+        return httpx.Response(207, content=rumpf.encode())
+
+
+class Horcher:
+    """An HTTP server on 127.0.0.1 in front of the ``Wolke``; keeps every head as it came."""
+
+    def __init__(self, welt: Welt) -> None:
+        self.koepfe: list[tuple[str, str, list[tuple[str, str]], bytes]] = []
+        dieser = self
+
+        class Bediener(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def bediene(self) -> None:
+                inhalt = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                dieser.koepfe.append((self.command, self.path, list(self.headers.items()), inhalt))
+                anfrage = httpx.Request(
+                    self.command,
+                    f"http://127.0.0.1:{dieser.port}{self.path}",
+                    headers=list(self.headers.items()),
+                    content=inhalt,
+                )
+                antwort = welt.draht.behandle(anfrage)
+                self.send_response(antwort.status_code)
+                for name, wert in antwort.headers.items():
+                    if name.lower() != "content-length":
+                        self.send_header(name, wert)
+                self.send_header("Content-Length", str(len(antwort.content)))
+                self.end_headers()
+                self.wfile.write(antwort.content)
+
+            do_GET = do_PUT = do_POST = do_DELETE = bediene
+            do_PROPFIND = do_MOVE = do_MKCOL = bediene
+
+            def log_message(self, *argumente: Any) -> None:
+                del argumente
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Bediener)
+        self.server.daemon_threads = True
+        self.port: int = self.server.server_address[1]
+        self.faden = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.faden.start()
+
+    def schliesse(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.faden.join(5)
+
+
+@pytest.fixture(autouse=True)
+def schnell(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+    if "horcher" not in request.fixturenames:
+        # The seal over every held value is the frame's own check, proven in its own tests; on
+        # the real wire it stays on. Everywhere else it only makes these controls slow.
+        monkeypatch.setattr(m, "pruefung_blind", lambda: False)
+    monkeypatch.setattr(f, "_BESTAENDIG_S", 0.05)
+    monkeypatch.setattr(f, "_WIRKUNG_TAKT_S", 0.03)
+    monkeypatch.setattr(f, "_WIRKUNG_HOECHSTENS_S", 3.0)
+    monkeypatch.setattr(f, "_ERSETZT", [])
+
+
+def richte(welt: Welt, instanz: str, port: int | None = None) -> Wolke:
+    """The stand-ins of one instance, invented env values included."""
+    version = instanz.removeprefix("nc")
+    port = port or tm.PORTS[instanz]
+    basis = f"http://127.0.0.1:{port}"
+    welt.prozesse.port_zeile = f"127.0.0.1:{port}"
+    apps = {"notes": "6.1.2", "files": "2.3.0", "app_api": "33.0.0", "files_lock": "33.0.1"}
+    welt.prozesse.occ_apps = json.dumps({"enabled": apps, "disabled": {}})
+    if instanz == "nc33":
+        welt.prozesse.netzmodell = {"nc33-mcp-caddy": {tm.NC33_NETZ: ["caddy"]}}
+        welt.prozesse.occ_status = (
+            '{"installed":true,"version":"33.0.8.1","versionstring":"33.0.8"}'
+        )
+        welt.prozesse.laufend = ["nc33-mcp-nc", "nc33-mcp-harp", "nc33-mcp-caddy"]
+        tm.schreibe_env(welt.basis, "nc33", NC_MCP_URL=basis)
+    else:
+        welt.prozesse.laufend = ["nc35-nc", "nc35-harp", "nc35-caddy", m.EXAPP_CONTAINER]
+        tm.schreibe_env(
+            welt.basis,
+            "nc35",
+            NC_MCP_URL=basis,
+            NC_MCP_EXAPP_BASE=f"{basis}/exapps/mcp_connector",
+        )
+    assert version in ("33", "35")
+    wolke = Wolke(welt)
+    welt.draht.antworter = wolke
+    return wolke
+
+
+def fahre(welt: Welt, instanz: str, *mehr: str, geprueft: str | None = None) -> int:
+    eigene = geprueft or f._summe(Path(f.__file__))
+    return f.main(
+        [
+            "--instanz",
+            instanz,
+            "--geprueft",
+            eigene,
+            "--out",
+            str(welt.roh),
+            "--scratch",
+            str(welt.scratch),
+            *mehr,
+        ]
+    )
+
+
+def zeilen(welt: Welt) -> list[str]:
+    return welt.roh.read_bytes().decode("utf-8").splitlines() if welt.roh.exists() else []
+
+
+def eine(welt: Welt, anfang: str) -> str:
+    gefunden = [z for z in zeilen(welt) if z.startswith(anfang)]
+    assert len(gefunden) == 1, (anfang, gefunden)
+    return gefunden[0]
+
+
+# --- the whole run over a real socket, held against the verify patterns of the plan ------------
+
+#: The patterns of both tasks that this program's lines have to meet, taken out of the plan.
+#: Lines of 43-ablauf.txt come from the executor and are left out here.
+
+
+def muster_des_plans(aufgabe: int) -> list[tuple[str, int]]:
+    """Every ``grep`` on $R of one task as (pattern, how many lines at least)."""
+    bloecke = re.findall(r"<automated>(.*?)</automated>", PLAN.read_text(encoding="utf-8"), re.S)
+    befehl = bloecke[aufgabe - 1]
+    einfach = re.findall(r'(?:&&|\|\|) grep -qE? "(\^[^"]+)" \$R', befehl)
+    gezaehlt = re.findall(r"grep -cE '(\^[^']+)' \$R\)\" -ge ([0-9]+)", befehl)
+    # None is lost: as many patterns as the command reads the file.
+    assert len(einfach) + len(gezaehlt) == befehl.count(" $R ") + befehl.count(" $R)")
+    return [(muster, 1) for muster in einfach] + [(muster, int(n)) for muster, n in gezaehlt]
+
+
+def offene_muster(aufgabe: int, menge: list[str]) -> list[str]:
+    offen = []
+    for muster, anzahl in muster_des_plans(aufgabe):
+        muster = muster.replace("$S", f._RAHMEN_SOLL[:8]).replace("\\\\.", "\\.")
+        if sum(bool(re.search(muster, z)) for z in menge) < anzahl:
+            offen.append(muster)
+    return offen
+
+
+@pytest.fixture
+def horcher(welt: Welt, monkeypatch: pytest.MonkeyPatch) -> Any:
+    server = Horcher(welt)
+    neu = {
+        name: dataclasses.replace(m.INSTANZEN[name], port=server.port) for name in ("nc33", "nc35")
+    }
+    monkeypatch.setattr(m, "INSTANZEN", {**m.INSTANZEN, **neu})
+    monkeypatch.setattr(httpx._client, "HTTPTransport", tm.ECHTER_TRANSPORT)
+    yield server
+    server.schliesse()
+
+
+@pytest.mark.parametrize(("instanz", "aufgabe"), [("nc35", 1), ("nc33", 2)])
+def test_ganzer_lauf_auf_dem_echten_draht_gegen_die_muster_des_plans(
+    welt: Welt,
+    horcher: Horcher,
+    instanz: str,
+    aufgabe: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    wolke = richte(welt, instanz, horcher.port)
+    code = fahre(welt, instanz)
+    menge = zeilen(welt)
+    assert code == 0, [z for z in menge if "ABBRUCH" in z or "nein" in z]
+    offen = offene_muster(aufgabe, menge)
+    # BEFUND: the frame holds back a line that names the app id, so the pattern for
+    # IMPERSONATION of task 1 cannot be met by any program on this frame.
+    assert [o for o in offen if "IMPERSONATION" not in o] == []
+    assert len(offen) == (1 if instanz == "nc35" else 0)
+    assert "GEHEIMNISPRUEFUNG" in menge[-1]
+    assert " blockiert=0 " in menge[-1]
+    # Nothing is left behind on either account, no lock, no share, no quota.
+    assert wolke.baum == {}
+    assert wolke.freigaben == {}
+    assert wolke.gesperrt == set()
+    assert welt.prozesse.kontingent is None
+    assert not [w for w in tm.VERBOTEN if w in tm.gesamt(welt, capsys)]
+
+
+def test_kopfzeilen_des_verschiebens_auf_dem_echten_draht(welt: Welt, horcher: Horcher) -> None:
+    richte(welt, "nc35", horcher.port)
+    assert fahre(welt, "nc35") == 0
+    moves = [
+        (pfad, kopf, inhalt) for methode, pfad, kopf, inhalt in horcher.koepfe if methode == "MOVE"
+    ]
+    assert len(moves) >= 40
+    ohne_overwrite = 0
+    formen = {"voll": 0, "pfad": 0, "fremder-host": 0}
+    basis = f"http://127.0.0.1:{horcher.port}"
+    for pfad, kopf, inhalt in moves:
+        namen = [name.lower() for name, _ in kopf]
+        werte = {name.lower(): wert for name, wert in kopf}
+        assert namen.count("host") == 1
+        assert werte["host"] == f"127.0.0.1:{horcher.port}"
+        assert namen.count("destination") == 1
+        assert namen.count("if-match") == 1
+        assert re.fullmatch(r'"[0-9a-f]{32}"', werte["if-match"])
+        assert "depth" not in namen
+        assert inhalt == b""
+        assert pfad.startswith(f"{DAV}{LESER}/p43-")
+        ziel = werte["destination"]
+        form = (
+            "voll" if ziel.startswith(basis) else "pfad" if ziel.startswith("/") else "fremder-host"
+        )
+        formen[form] += 1
+        assert urlsplit(ziel).path.startswith(f"{DAV}{LESER}/p43-")
+        ohne_overwrite += "overwrite" not in namen
+        assert werte.get("overwrite", "F") == "F"
+    assert ohne_overwrite == 1
+    assert formen["pfad"] == formen["fremder-host"] == 2
+
+
+def test_ein_server_der_mitten_im_lauf_schweigt_haelt_an_und_raeumt_auf(
+    welt: Welt, horcher: Horcher
+) -> None:
+    """A MOVE whose answer never comes is a halt, sent once, and the cleanup still runs."""
+    wolke = richte(welt, "nc35", horcher.port)
+    echte = welt.draht.antworter
+
+    def stirbt(anfrage: httpx.Request) -> httpx.Response:
+        if anfrage.method == "MOVE":
+            wolke.protokoll.append(("MOVE", "", {}, 0))
+            raise ConnectionAbortedError
+        return echte(anfrage)
+
+    welt.draht.antworter = stirbt
+    assert fahre(welt, "nc35", "--block", "eigen") == 2
+    menge = zeilen(welt)
+    assert any(z.startswith("ABBRUCH grund=http-fehler-") for z in menge)
+    assert sum(e[0] == "MOVE" for e in wolke.protokoll) == 1
+    assert not [z for z in menge if z.startswith("FILES-MOVE eigen ")]
+    assert " geloescht=ja " in eine(welt, "CLEANUP ")
+    assert wolke.baum == {}
+
+
+# --- both programs together: from the run to the judgement --------------------------------------
+
+
+def beide(welt: Welt, fehler33: str = "", fehler35: str = "") -> list[str]:
+    """One run per edge into one raw protocol, each in a process state of its own."""
+    for instanz, fehler in (("nc35", fehler35), ("nc33", fehler33)):
+        m._LAUF_INSTANZ = None
+        f._ERSETZT.clear()
+        wolke = richte(welt, instanz)
+        wolke.fehler = fehler
+        fahre(welt, instanz)
+    return zeilen(welt)
+
+
+def test_sauberer_lauf_loest_nicht_aus_und_traegt_die_matrix(welt: Welt) -> None:
+    beide(welt)
+    assert ab.main([str(welt.roh)]) == 0
+    menge = zeilen(welt)
+    assert eine(welt, "ABBRUCH kontrolle=erkannt fall=files")
+    assert eine(welt, "ABBRUCH files_move=nein grund=")
+    assert eine(welt, "BEFUND 43-22 keiner pr95_haelt=ja")
+    matrix = [z for z in menge if z.startswith("MATRIX ")]
+    assert len(matrix) == 2 * (20 * 2 + 1)
+    form = re.compile(
+        r"^MATRIX fall=[^ ]+ nc=(33|35) status=[0-9]{3} quelle=(unveraendert|weg) "
+        r"ziel=(unveraendert|neu|ersetzt) zweig_pr95=(erfolg|laut-204|konfliktsatz|sperrsatz|"
+        r"speichersatz|ausgang-offen) erwartet=[a-z0-9-]+ gleich=ja "
+    )
+    assert all(form.match(z) for z in matrix)
+    assert welt.roh.read_bytes().endswith(b"\r\n")
+    # A second judgement over the same lines is refused.
+    assert ab.main([str(welt.roh)]) == 2
+
+
+@pytest.mark.parametrize(
+    ("fehler", "grund"),
+    [
+        ("if-match-egal", "ABBRUCH files_move=ja grund=m-f2-status-201"),
+        ("overwrite-egal", "ABBRUCH files_move=ja grund=m-f3-status-204"),
+        ("neue-nummer", "ABBRUCH files_move=ja grund=m-f1-nummer-nein"),
+        ("inhalt-verdorben", "ABBRUCH files_move=ja grund=m-f1-inhalt-nein"),
+        ("sperre-wirkungslos", ""),
+        ("kontingent-egal", "BEFUND 43-22-04 art=pr95 fall=kontingent-nc35 status=201"),
+        ("nur-status-201", "ABBRUCH files_move=ja grund=m-f1-quelle-200-statt-404"),
+    ],
+)
+def test_jede_abweichung_von_nc35_wird_rot(welt: Welt, fehler: str, grund: str) -> None:
+    beide(welt, fehler35=fehler)
+    code = ab.main([str(welt.roh)])
+    menge = zeilen(welt)
+    if grund:
+        assert code == 1
+        assert [z for z in menge if z.startswith(grund)]
+        assert not [z for z in menge if "keiner pr95_haelt=ja" in z]
+    else:
+        # The run itself stops before it measures on such an instance: no judgement at all.
+        assert code == 2
+        assert not [z for z in menge if z.startswith("ABBRUCH files_move=")]
+
+
+@pytest.mark.parametrize(
+    ("fehler33", "fehler35", "zeile"),
+    [
+        ("kontingent-egal", "", "BEFUND 43-22-04 art=server fall=kontingent-nc33 status=201"),
+        (
+            "",
+            "fremder-host-abgelehnt",
+            "BEFUND 43-22-04 art=server fall=destination-fremder-host-nc35 status=403",
+        ),
+    ],
+)
+def test_was_pr95_nicht_verspricht_ist_ein_serverbefund(
+    welt: Welt, fehler33: str, fehler35: str, zeile: str
+) -> None:
+    beide(welt, fehler33, fehler35)
+    assert ab.main([str(welt.roh)]) == 0
+    assert zeile in zeilen(welt)
+    assert eine(welt, "BEFUND 43-22 keiner pr95_haelt=ja")
+
+
+def test_gepflanztes_gegenbeispiel_des_plans() -> None:
+    sauber = ab.saubere_menge()
+    assert ab.abort_files_move(sauber)[0] is False
+    falsch = ab.gepflanzt(sauber, "FILES-MOVE if-match-veraltet ", " status=412 ", " status=201 ")
+    assert ab.abort_files_move(falsch) == (True, "m-f2-status-201-statt-412-auf-nc33-appapi")
+    assert ab.kontrolle(sauber)[0]
+
+
+@pytest.mark.parametrize("nr", range(len(ab._SOLL)))
+@pytest.mark.parametrize("kante", ab._KANTEN)
+def test_jede_fehlende_zeile_loest_aus(nr: int, kante: tuple[str, str]) -> None:
+    muster = ab._SOLL[nr][1]
+    menge = [
+        z
+        for z in ab.saubere_menge()
+        if not ((t := muster.match(z)) and (t["nc"], t["auth"]) == kante)
+    ]
+    assert len(menge) == len(ab.saubere_menge()) - 1
+    assert ab.abort_files_move(menge)[0]
+
+
+@pytest.mark.parametrize("fall", sorted(ab._ERWARTET))
+def test_ein_fehlender_fall_gibt_kein_urteil(fall: str) -> None:
+    menge = [z for z in ab.saubere_menge() if f" fall={fall} " not in z]
+    neu, code = ab.urteil(menge)
+    assert code == 2
+    assert not [z for z in neu if "files_move=" in z]
+
+
+def test_eine_schlechte_zeile_neben_einer_guten_loest_aus() -> None:
+    sauber = ab.saubere_menge()
+    schlecht = next(z for z in sauber if z.startswith("FILES-MOVE if-match-veraltet "))
+    menge = [*sauber, schlecht.replace("status=412", "status=201")]
+    assert ab.abort_files_move(menge)[0]
+
+
+@pytest.mark.parametrize("name", ["abort_files_move", "befunde", "luecken"])
+def test_eine_blinde_auswertung_faellt_in_der_kontrolle_auf(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """The control of the judgement is no decoration: a function that says nothing fails it."""
+    sauber = ab.saubere_menge()
+    blind: dict[str, Any] = {
+        "abort_files_move": lambda _: (False, "blind"),
+        "befunde": lambda _: [],
+        "luecken": lambda _: ["blind"],
+    }
+    monkeypatch.setattr(ab, name, blind[name])
+    assert ab.kontrolle(sauber)[0] is False
+    assert ab.urteil(sauber)[1] == 2
+
+
+@pytest.mark.parametrize("status", [200, 204, 302, 400, 401, 403, 404, 409, 412, 423, 500, 507])
+def test_zweig_ist_der_des_gemergten_codes(status: int) -> None:
+    """The second writing of the rule against the product itself, by the words it raises."""
+    sys.path.insert(0, "C:/Users/Student/nextcloud-mcp-connector/src")
+    from mcp_connector.nextcloud.clients import dav
+
+    worte = {
+        "erfolg": None,
+        "laut-204": "replaced an existing file (204)",
+        "konfliktsatz": "was not moved",
+        "sperrsatz": "is locked in Nextcloud",
+        "speichersatz": "Not enough space",
+        "ausgang-offen": "outcome is not known",
+    }
+    with pytest.raises(Exception) as halt:  # noqa: PT011
+        dav._check_move(httpx.Response(status, request=httpx.Request("MOVE", "http://x")), "p43")
+    wort = worte[ab.zweig_pr95(status)]
+    if status in (302, 401):
+        return  # answered by _check with words of their own; no case of the matrix
+    assert wort is not None
+    assert wort in str(getattr(halt.value, "message", halt.value))
+
+
+# --- the program: what must stop it, and that it cleans up --------------------------------------
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+@pytest.mark.parametrize("fehler", ["sperre-wirkungslos", "sperre-bleibt"])
+def test_auflage1_haelt_vor_jeder_messung(welt: Welt, instanz: str, fehler: str) -> None:
+    wolke = richte(welt, instanz)
+    wolke.fehler = fehler
+    assert fahre(welt, instanz) == 2
+    menge = zeilen(welt)
+    assert [z for z in menge if z.startswith("ABBRUCH grund=auflage1-")]
+    assert not [z for z in menge if z.startswith("FILES-MOVE ")]
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+
+
+def test_ohne_files_lock_steht_nicht_herstellbar(welt: Welt) -> None:
+    richte(welt, "nc33")
+    welt.prozesse.occ_apps = (
+        '{"enabled":{"notes":"6.1.2","app_api":"33.0.0"},"disabled":{"files_lock":"33.0.1"}}'
+    )
+    assert fahre(welt, "nc33", "--block", "sperre") == 1
+    menge = zeilen(welt)
+    assert not [z for z in menge if z.startswith("AUFLAGE1")]
+    for seite in ("quelle", "ziel"):
+        assert f"FILES-MOVE sperre={seite} nc=33 status=nicht-herstellbar grund=" in "\n".join(
+            menge
+        )
+
+
+@pytest.mark.parametrize("fehler", ["freigabe-bleibt", "ordner-bleibt"])
+def test_unvollstaendiges_aufraeumen_wird_gesagt(welt: Welt, fehler: str) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.fehler = fehler
+    assert fahre(welt, "nc35", "--block", "ordner") == 1
+    assert " geloescht=nein " in eine(welt, "CLEANUP ")
+    assert " aufgeraeumt=nein " in eine(welt, "MESSUNG ")
+
+
+def test_aufraeumen_nach_abbruch_mitten_in_der_sperre(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exception while the lock stands: released, folders and shares gone, exit 2."""
+    wolke = richte(welt, "nc35")
+    echt = f._sende
+
+    def wirf(*argumente: Any, **mehr: Any) -> Any:
+        if wolke.gesperrt:
+            raise RuntimeError("geplant")
+        return echt(*argumente, **mehr)
+
+    monkeypatch.setattr(f, "_sende", wirf)
+    assert fahre(welt, "nc35", "--block", "sperre") == 2
+    assert wolke.gesperrt == set()
+    assert wolke.baum == {}
+    assert wolke.freigaben == {}
+    assert eine(welt, "ABBRUCH grund=unerwartete-ausnahme ")
+
+
+def test_ordner_nach_unklarer_antwort_wird_abgeraeumt_ein_fremder_nicht(welt: Welt) -> None:
+    """A 500 to MKCOL may have made the folder; a 405 says that somebody else had it."""
+    wolke = richte(welt, "nc35")
+    haus = f.Haushalt(welt.rahmen())
+    wolke.fehler = "ordner-mit-500"
+    with pytest.raises(m.Abbruch):
+        haus.lege_ordner("/p43-a", 2)
+    wolke.fehler = ""
+    wolke.lege(LESER, "/p43-fremd", True)
+    with pytest.raises(m.Abbruch):
+        haus.lege_ordner("/p43-fremd", 2)
+    assert haus.raeume_ab()
+    assert [stelle for _, stelle in wolke.baum] == ["/p43-fremd"]
+
+
+def test_kontingent_wird_auch_nach_einem_abbruch_zurueckgesetzt(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wolke = richte(welt, "nc35")
+    echt = f._sende
+
+    def wirf(*argumente: Any, **mehr: Any) -> Any:
+        if welt.prozesse.kontingent:
+            raise m.Abbruch("geplant")
+        return echt(*argumente, **mehr)
+
+    monkeypatch.setattr(f, "_sende", wirf)
+    assert fahre(welt, "nc35", "--block", "kontingent") == 2
+    assert welt.prozesse.kontingent is None
+    assert " zurueckgesetzt=ja " in eine(welt, "KONTINGENT nc=35 zurueckgesetzt")
+    assert wolke.baum == {}
+
+
+def test_kontingent_das_nie_wirkt_haelt_an(welt: Welt, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(f, "_WIRKUNG_HOECHSTENS_S", 0.2)
+    wolke = richte(welt, "nc35")
+    wolke.verzug = 10**6
+    assert fahre(welt, "nc35", "--block", "kontingent") == 2
+    menge = zeilen(welt)
+    assert [z for z in menge if z.startswith("ABBRUCH grund=kontingent-wirkt-nicht-binnen")]
+    assert not [z for z in menge if z.startswith("FILES-MOVE kontingent nc=")]
+    assert welt.prozesse.kontingent is None
+
+
+def test_verzoegertes_kontingent_wird_abgewartet(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.verzug = 9
+    assert fahre(welt, "nc35", "--block", "kontingent") == 0
+    menge = zeilen(welt)
+    wirkung = [z for z in menge if z.startswith("KONTINGENT-WIRKUNG nc=35 schritt=wirkt")]
+    assert len(wirkung) == 2
+    assert all("verlauf=201,201," in z for z in wirkung)
+
+
+def test_ohne_overwrite_nur_einmal_je_instanz(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    assert fahre(welt, "nc35", "--block", "belegt") == 0
+    m._LAUF_INSTANZ = None
+    f._ERSETZT.clear()  # as in a new process
+    assert fahre(welt, "nc35", "--block", "belegt") == 0
+    ohne = [e for e in wolke.protokoll if e[0] == "MOVE" and "overwrite" not in e[2]]
+    assert len(ohne) == 1
+    assert eine(welt, "FILES-MOVE belegt-ohne-kopf nc=35 ")
+    assert eine(welt, "FILES-MOVE ohne-overwrite nc=35 gesendet=nein ")
+
+
+def test_ohne_overwrite_nie_auf_eine_fremde_datei(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    m.exapp_image(rahmen)
+    wolke.lege(LESER, "/p43-q", False, b"q")
+    wolke.lege(LESER, "/p43-z", False, b"von jemand anderem")
+    with pytest.raises(m.Abbruch) as halt:
+        f.ersetze_einmal(rahmen, "basic", "/p43-q", "/p43-z", '"x"', "0" * 64)
+    assert str(halt.value) == "wegwerfdatei-nicht-die-eigene"
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+
+
+@pytest.mark.parametrize(
+    ("fehler", "altes"),
+    [("", "papierkorb"), ("ohne-papierkorb", "weg"), ("papierkorb-unlesbar", "unklar")],
+)
+def test_verbleib_des_alten_ziels(welt: Welt, fehler: str, altes: str) -> None:
+    richte(welt, "nc35").fehler = fehler
+    fahre(welt, "nc35", "--block", "belegt")
+    assert f" altes_ziel={altes} " in eine(welt, "FILES-MOVE belegt-ohne-kopf ")
+
+
+@pytest.mark.parametrize("pfad", ["/Documents/x", "/p43-x/../y", "/p43-x/fremd", "p43-x", "/", ""])
+def test_ein_pfad_ohne_praefix_geht_nirgends_hin(welt: Welt, pfad: str) -> None:
+    wolke = richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    with pytest.raises(m.Abbruch):
+        f.datei_loeschen(rahmen, pfad)
+    haus = f.Haushalt(rahmen)
+    with pytest.raises(m.Abbruch):
+        haus.lege_ordner(pfad, 2)
+    assert wolke.protokoll == []
+
+
+@pytest.mark.parametrize("was", ["rahmen", "programm", "geprueft-leer"])
+def test_andere_fassung_laeuft_nicht_und_liest_keine_env_datei(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch, was: str
+) -> None:
+    wolke = richte(welt, "nc35")
+    geladen: list[str] = []
+    monkeypatch.setattr(m, "lade_env", lambda name, _: geladen.append(name))
+    if was == "rahmen":
+        monkeypatch.setattr(f, "_RAHMEN_SOLL", "8e" * 32)
+        assert fahre(welt, "nc35") == 2
+    else:
+        assert fahre(welt, "nc35", geprueft="0" * 64 if was == "programm" else "-") == 2
+    assert geladen == []
+    assert wolke.protokoll == []
+    assert zeilen(welt) == []
+
+
+def test_exapp_container_auf_nc33_haelt_an(welt: Welt) -> None:
+    wolke = richte(welt, "nc33")
+    welt.prozesse.laufend.append(m.EXAPP_CONTAINER)
+    assert fahre(welt, "nc33") == 2
+    assert eine(welt, "ABBRUCH grund=exapp-container-laeuft-auf-instanz-ohne-exapp")
+    assert wolke.protokoll == []
+
+
+def test_andere_instanz_oder_fremder_container_haelt_an(welt: Welt) -> None:
+    richte(welt, "nc35")
+    welt.prozesse.laufend.append("nc33-mcp-nc")
+    assert fahre(welt, "nc35") == 2
+    assert eine(welt, "ABBRUCH grund=andere-eigene-instanz-laeuft")
+
+
+def test_impersonation_nur_mit_nutzer_app_und_methode(welt: Welt) -> None:
+    richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    gut = {"user": LESER, "app": "mcp_connector", "method": "MOVE", "url": "/x/p43-a.txt"}
+    faelle = [
+        (gut, True),
+        ({**gut, "user": EIGNER}, False),
+        ({**gut, "app": "andere_app"}, False),
+        ({**gut, "method": "GET"}, False),
+        ({**gut, "url": "/x/p43-b.txt"}, False),
+    ]
+    for zeile, soll in faelle:
+        welt.prozesse.log_zusatz = [json.dumps(zeile)]
+        assert f.impersonation(rahmen, "p43-a.txt") is soll
+
+
+def test_der_rahmen_haelt_eine_zeile_mit_der_app_kennung_zurueck(welt: Welt) -> None:
+    """Why IMPERSONATION cannot carry ``app=mcp_connector`` as the verify of task 1 asks."""
+    richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    probe = "IMPERSONATION nc=35 nutzer=konto2 app=mcp_connector methode=verschieben gefunden=ja"
+    assert rahmen.protokoll.pruefe(probe) != []
+    assert rahmen.protokoll.zeile(probe, kontrolle=True) is False
+    assert rahmen.protokoll.zeile(probe.replace("mcp_connector", "kennung-der-app"))
+
+
+def test_servertext_traegt_weder_kennung_noch_vollen_pfad(welt: Welt) -> None:
+    richte(welt, "nc35")
+    welt.rahmen()
+
+    def text(meldung: str) -> str:
+        antwort = Wolke.fehlerantwort(409, meldung)
+        return f.servertext(
+            m.Antwort(
+                status=409, basis="", namen=[], kopf={}, rumpf=antwort.content, httpx_version=""
+            )
+        )
+
+    assert (
+        text(f"No space in {DAV}{LESER}/p43-a/p43-b.txt now") == "No space in p43-a/p43-b.txt now"
+    )
+    assert LESER not in text(f"User {LESER} may not")
+    assert text(f"User {LESER} may not") == m.ZURUECKGEHALTEN
+    assert text("a &quot;b&quot; \u2014 c") == "a 'b' ? c"
+
+
+def test_timeout_wird_gelesen_und_nicht_erinnert(
+    welt: Welt, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    assert f.lies_timeout(rahmen.protokoll) == 30.0
+    quelle = f._PRODUKT
+    (tmp_path / "clients").mkdir()
+    http_py = (quelle / "http.py").read_text(encoding="utf-8")
+    dav_py = (quelle / "clients" / "dav.py").read_text(encoding="utf-8")
+    monkeypatch.setattr(f, "_PRODUKT", tmp_path)
+    (tmp_path / "http.py").write_text(http_py.replace("read=30.0", "read=4.0"), encoding="utf-8")
+    (tmp_path / "clients" / "dav.py").write_text(dav_py, encoding="utf-8")
+    assert f.lies_timeout(rahmen.protokoll) == 4.0
+    eigene = dav_py.replace(
+        '            "MOVE",\n', '            "MOVE",\n            timeout=5,\n'
+    )
+    assert eigene != dav_py
+    (tmp_path / "clients" / "dav.py").write_text(eigene, encoding="utf-8")
+    with pytest.raises(m.Abbruch):
+        f.lies_timeout(rahmen.protokoll)
+
+
+def test_selbsttest_der_auswertung_wird_ohne_urteil_rot(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wolke = richte(welt, "nc35")
+    monkeypatch.setattr(f.Versuch, "verschoben", lambda _: "ja")
+    assert fahre(welt, "nc35") == 2
+    assert " ergebnis=versagt " in eine(welt, "SELBSTTEST auswertung")
+    assert eine(welt, "ABBRUCH grund=selbsttest-auswertung-versagt")
+    assert wolke.protokoll == []
+
+
+def test_falsches_secret_kommt_zuletzt_und_verschiebt_nichts(welt: Welt) -> None:
+    wolke = richte(welt, "nc35")
+    assert fahre(welt, "nc35") == 0
+    moves = [e for e in wolke.protokoll if e[0] == "MOVE"]
+    assert [e[3] for e in moves].count(401) == 1
+    assert moves[-1][3] == 401
+
+
+def test_das_programm_haelt_die_auflagen_im_quelltext() -> None:
+    """No request past ``aufruf``, no field of the frame written, no thread, no child process."""
+    quelle = Path(f.__file__).read_text(encoding="utf-8")
+    code = quelle.split('"""', 2)[2]
+    for wort in (
+        "extensions",
+        "zur_pruefung",
+        "threading",
+        "subprocess",
+        "httpx.Client",
+        "httpx.request",
+        "neuer_client",
+        "setattr",
+        "klartext",
+        "os.environ",
+        "print(",
+    ):
+        assert wort not in code, wort
+    assert not re.search(r"\bm\._(?!_file__)", code)
+    assert not re.search(r"\bm\.[A-Za-z_.]+(\[[^\]]*\])? = ", code)
+    assert m.APPAPI_KOPF.lower() not in quelle.lower()
+
+
+def test_dauer_steht_mit_einer_nachkommastelle(welt: Welt, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A lock that makes the server slow shows in the line and in the finding."""
+    wolke = richte(welt, "nc35")
+    echte = welt.draht.antworter
+
+    def langsam(anfrage: httpx.Request) -> httpx.Response:
+        if anfrage.method == "MOVE" and wolke.gesperrt:
+            time.sleep(0.31)
+        return echte(anfrage)
+
+    welt.draht.antworter = langsam
+    assert fahre(welt, "nc35", "--block", "sperre") == 0
+    assert re.search(r" sperre_quelle_s=0\.[3-9] sperre_ziel_s=0\.[3-9] ", eine(welt, "BEFUND A9"))
+    del monkeypatch
+
+
+assert subprocess is not None

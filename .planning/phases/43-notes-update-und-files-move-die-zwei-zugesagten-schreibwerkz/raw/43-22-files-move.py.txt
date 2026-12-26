@@ -1,0 +1,1371 @@
+"""Measuring program of plan 43-22: part B of the spike, the merged files_move on the wire.
+
+It runs on the measuring frame of phase 43 in the version d6d54002 (messrahmen.py in the
+same directory) and only through it: the env file of the instance is read by the frame's
+loader, every request goes through ``aufruf`` or a helper of the frame on the direct way,
+every child process is one of the frame's fixed commands, and every line leaves the process
+through the frame's checked protocol only (D-43-07 with its additions). The frame is used as
+it stands: this program sets no attribute of it, writes none of its registers, hands no
+extensions to a client and calls ``zur_pruefung`` nowhere. Locks go through ``sperre`` and
+``entsperre`` only, from the main thread only, never two on one file id for one account at
+the same time (line VORGABE 43-27,43-28,43-22 fassung=d6d54002).
+
+What it measures, RESEARCH.md section 10 part B, once per login way, in the form PR 95 sends
+(Destination in full, ``Overwrite: F``, ``If-Match``, no ``Depth``):
+
+* ``eigen``       M-F1: one own file, with listing over the other login way and the server log
+* ``veraltet``    M-F2: a stale validator, the same file with a fresh one, a source that is gone
+* ``belegt``      M-F3: an occupied target; once per instance without the header Overwrite
+* ``ordner``      M-F4: a missing target folder, then the same request with the folder there
+* ``rechte``      M-F5: a share without and one with write permission
+* ``sperre``      M-F6: files_lock on the source, then on a file of that name at the target
+* ``kontingent``  M-F7: the quota, set, proven, measured, reset and proven to be gone
+* ``destination`` M-F10: three forms of the header Destination, and the version of sabre
+
+Account 1 owns, shares and locks; account 2 moves. Every file and folder this program makes
+carries the prefix ``p43-``, and it deletes only what it made after reading the prefix back.
+One function sends without ``Overwrite: F``, once per instance, and only onto a target whose
+content it has just compared with what this program wrote there. The wrong secret comes last,
+so that no brake after a failed login stretches a measured duration. No content reaches a
+line: only answers of a comparison, eight characters of an ETag, status codes and times.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import datetime as dt
+import hashlib
+import html
+import json
+import re
+import secrets
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+import httpx
+
+import messrahmen as m
+
+_FASSUNG = "1"
+#: The one version of the frame this program runs on (FREIGABE lauf-mit-fassung-d6d54002-43-22).
+_RAHMEN_SOLL = "d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349"
+_DAV = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}"
+_PAPIERKORB = f"/remote.php/dav/trashbin/{m.KONTO_PLATZHALTER}/trash"
+_EIGNER = 1  # the frame lets only the first account create a share
+_LESER = 2
+_AUTHS = ("appapi", "basic")
+_RECHTE_RO = 1
+_RECHTE_RW = 15
+_KONTINGENT_WERT = "1B"
+_DATEI_GROSS = 4096
+_PROBE_LAENGE = 2045  # 2048 bytes on the wire: two quotes, and the line end as two characters
+#: The quota acts and leaves with a delay (BEFUND 43-28-01): the 2 KiB PUT is repeated until
+#: every login way has given the wanted answer without a break for this long.
+_WIRKUNG_HOECHSTENS_S = 120.0
+_WIRKUNG_TAKT_S = 2.0
+_BESTAENDIG_S = 6.0
+#: What 43-02 (nc35) and 43-27 (nc33) read from composer.lock.
+_SABRE_FRUEHER = {"35": ("43-02", "4.7.0"), "33": ("43-27", "4.7.0")}
+#: Where the shared client of the product gets its timeouts; read, never remembered.
+_PRODUKT = Path("C:/Users/Student/nextcloud-mcp-connector/src/mcp_connector/nextcloud")
+_ZEITGRENZE = re.compile(
+    r"httpx\.Timeout\((?P<rest>[0-9.]+), connect=(?P<connect>[0-9.]+), read=(?P<read>[0-9.]+)\)"
+)
+
+_XML = r"(?:[A-Za-z0-9]{1,10}:)?"
+_ETAG = re.compile(rf"<{_XML}getetag>([^<]{{1,200}})</{_XML}getetag>".encode())
+_LAENGE = re.compile(rf"<{_XML}getcontentlength>([0-9]{{1,18}})</{_XML}getcontentlength>".encode())
+_HREF = re.compile(rf"<{_XML}href>([^<]{{1,2000}})</{_XML}href>".encode())
+_MELDUNG = re.compile(rf"<{_XML}message>([^<]{{1,1000}})</{_XML}message>".encode())
+_ETAG_FORM = re.compile(r'"[0-9A-Za-z_:-]{1,100}"')
+_VERSION = r"[0-9A-Za-z.+-]{1,20}"
+
+
+def _summe(datei: Path) -> str:
+    """SHA-256 of a text file over LF, the way every line of this phase names a version."""
+    return hashlib.sha256(datei.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _nc(rahmen: m.Rahmen) -> str:
+    return rahmen.instanz.name.removeprefix("nc")
+
+
+def ja(wert: bool) -> str:
+    return m.ja_nein(wert)
+
+
+def neuer_inhalt(rahmen: m.Rahmen, marke: str, laenge: int = 0) -> str:
+    # Random hex first: the frame holds the first 12 characters of every content, so a
+    # content must not begin like a file name of this run (43-05, ABWEICHUNG 43-05-04).
+    kopf = f"{secrets.token_hex(12)}-{marke}"
+    if laenge > len(kopf) + 1:
+        kopf += secrets.token_hex(laenge)[: laenge - len(kopf) - 1]
+    inhalt = kopf + "\n"
+    rahmen.geheimnisse.merke(f"DATEIINHALT-{marke}", inhalt, inhalt=True)
+    return inhalt
+
+
+def drahtsumme(inhalt: str) -> str:
+    """The hash of a content as the frame puts it on the wire: one JSON string."""
+    return hashlib.sha256(
+        json.dumps(inhalt, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def pruefe_eigen(pfad: str) -> str:
+    if not pfad.startswith("/") or not all(
+        teil.startswith(m.PRAEFIX) for teil in pfad.split("/")[1:]
+    ):
+        raise m.Abbruch("pfad-ohne-praefix-p43")
+    return pfad
+
+
+def dav(pfad: str) -> str:
+    return f"{_DAV}{pruefe_eigen(pfad)}"
+
+
+# --- what stands on the server ------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Stand:
+    """One path as a GET found it: the status, and the hash only if the read answered 200."""
+
+    status: int
+    summe: str = ""
+
+
+def stand(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> Stand:
+    antwort = m.aufruf(rahmen, "direkt", auth, "GET", dav(pfad), konto=konto)
+    if antwort.status != 200:
+        return Stand(antwort.status)
+    return Stand(200, hashlib.sha256(antwort.rumpf).hexdigest())
+
+
+def lies_etag(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> tuple[str, int]:
+    """getetag and getcontentlength of one own file, read with PROPFIND Depth 0."""
+    antwort = m.aufruf(
+        rahmen, "direkt", auth, "PROPFIND", dav(pfad), konto=konto, kopf={"Depth": "0"}
+    )
+    etags = _ETAG.findall(antwort.rumpf)
+    laengen = _LAENGE.findall(antwort.rumpf)
+    if antwort.status != 207 or len(etags) != 1:
+        raise m.Abbruch(f"etag-unlesbar status={antwort.status}")
+    etag = html.unescape(etags[0].decode("ascii", errors="replace"))
+    if not _ETAG_FORM.fullmatch(etag):
+        raise m.Abbruch("etag-form-unerwartet")
+    return etag, int(laengen[0]) if len(laengen) == 1 else -1
+
+
+def gibt_es(rahmen: m.Rahmen, auth: str, pfad: str, konto: int) -> int:
+    return m.aufruf(
+        rahmen, "direkt", auth, "PROPFIND", dav(pfad), konto=konto, kopf={"Depth": "0"}
+    ).status
+
+
+def namen_darin(rahmen: m.Rahmen, auth: str, adresse: str, konto: int) -> tuple[int, list[str]]:
+    """The last path segment of every entry below a folder (Depth 1), the folder left out."""
+    antwort = m.aufruf(
+        rahmen, "direkt", auth, "PROPFIND", adresse, konto=konto, kopf={"Depth": "1"}
+    )
+    if antwort.status != 207:
+        return antwort.status, []
+    pfade = [
+        unquote(html.unescape(fund.decode("ascii", errors="replace"))).rstrip("/")
+        for fund in _HREF.findall(antwort.rumpf)
+    ]
+    # The first entry is the folder itself (RFC 4918 9.1 leaves the order open, so by length).
+    wurzel = min(pfade, key=len, default="")
+    return 207, [pfad.rsplit("/", 1)[-1] for pfad in pfade if pfad != wurzel]
+
+
+def ordner_legen(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> None:
+    status = m.aufruf(rahmen, "direkt", auth, "MKCOL", dav(pfad), konto=konto).status
+    if status != 201:
+        raise m.Abbruch(f"ordner-anlegen-status-{status}")
+
+
+def datei_legen(rahmen: m.Rahmen, auth: str, pfad: str, inhalt: str, konto: int = _LESER) -> int:
+    return m.aufruf(rahmen, "direkt", auth, "PUT", dav(pfad), konto=konto, rumpf=inhalt).status
+
+
+def neue_datei(
+    rahmen: m.Rahmen, auth: str, pfad: str, marke: str, konto: int = _LESER, laenge: int = 0
+) -> str:
+    """A new own file, read back: returns the hash that stands on the server."""
+    inhalt = neuer_inhalt(rahmen, f"{marke}-{auth}", laenge)
+    status = datei_legen(rahmen, auth, pfad, inhalt, konto)
+    if status != 201:
+        raise m.Abbruch(f"datei-anlegen-status-{status} fall={marke}")
+    da = stand(rahmen, auth, pfad, konto)
+    if da.status != 200 or da.summe != drahtsumme(inhalt):
+        raise m.Abbruch(f"datei-nicht-wie-geschrieben status={da.status} fall={marke}")
+    return da.summe
+
+
+def datei_loeschen(rahmen: m.Rahmen, pfad: str, konto: int = _LESER) -> int:
+    return m.aufruf(rahmen, "direkt", "basic", "DELETE", dav(pfad), konto=konto).status
+
+
+# --- one move and what it did -------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class Versuch:
+    """One move: the answer, and both paths read before and after it."""
+
+    status: int
+    dauer: float
+    text: str
+    quelle_vor: Stand
+    quelle_nach: Stand
+    ziel_vor: Stand
+    ziel_nach: Stand
+
+    def quelle(self) -> str:
+        if self.quelle_nach.status == 404:
+            return "weg"
+        if self.quelle_nach.status != 200 or self.quelle_vor.status != 200:
+            return "unlesbar"
+        return "unveraendert" if self.quelle_nach.summe == self.quelle_vor.summe else "geaendert"
+
+    def ziel(self) -> str:
+        vor, nach = self.ziel_vor, self.ziel_nach
+        if vor.status not in (200, 404) or nach.status not in (200, 404):
+            return "unlesbar"
+        if vor.status == 404:
+            return "unveraendert" if nach.status == 404 else "neu"
+        if nach.status == 404:
+            return "verschwunden"
+        return "unveraendert" if nach.summe == vor.summe else "ersetzt"
+
+    def verschoben(self) -> str:
+        """``ja`` only for the whole move, ``nein`` only if neither side changed."""
+        ziel = self.ziel()
+        war_da = self.quelle_vor.status == 200
+        if war_da and self.quelle() == "weg" and ziel in ("neu", "ersetzt"):
+            return "ja" if self.ziel_nach.summe == self.quelle_vor.summe else "unklar"
+        ruhig = "unveraendert" if war_da else "weg"
+        return "nein" if self.quelle() == ruhig and ziel == "unveraendert" else "unklar"
+
+
+def servertext(antwort: m.Antwort) -> str:
+    """The message of sabre for a line: paths cut to the test prefix, then the secret check."""
+    funde = _MELDUNG.findall(antwort.rumpf)
+    if len(funde) != 1:
+        return "keiner"
+    text = html.unescape(funde[0].decode("utf-8", errors="replace"))
+    text = re.sub(rf"\S*?({m.PRAEFIX}\S*)", r"\1", text)
+    text = re.sub(r"[^\x20-\x7eäöüÄÖÜß]", "?", " ".join(text.split())).replace('"', "'")
+    return m.sicherer_text(text)[:300]
+
+
+def _sende(
+    rahmen: m.Rahmen,
+    auth: str,
+    quelle: str,
+    ziel: str,
+    kopf: dict[str, str],
+    *,
+    form: str,
+    falsches_secret: bool = False,
+) -> tuple[m.Antwort, float]:
+    """One MOVE of account 2, never repeated, with the wall clock around the call alone."""
+    beginn = time.monotonic()
+    antwort = m.aufruf(
+        rahmen,
+        "direkt",
+        auth,
+        "MOVE",
+        dav(quelle),
+        konto=_LESER,
+        kopf=kopf,
+        nach=(dav(ziel), form),
+        falsches_secret=falsches_secret,
+    )
+    return antwort, time.monotonic() - beginn
+
+
+def _miss(
+    rahmen: m.Rahmen,
+    fall: str,
+    auth: str,
+    quelle: str,
+    ziel: str,
+    senden: Callable[[], tuple[m.Antwort, float]],
+    zusatz: str,
+) -> Versuch:
+    quelle_vor, ziel_vor = stand(rahmen, auth, quelle), stand(rahmen, auth, ziel)
+    if quelle_vor.status == 200 and quelle_vor == ziel_vor:
+        # Two equal contents could not show whether the target was replaced.
+        raise m.Abbruch(f"quelle-und-ziel-gleich fall={fall}")
+    antwort, dauer = senden()
+    versuch = Versuch(
+        status=antwort.status,
+        dauer=dauer,
+        text=servertext(antwort),
+        quelle_vor=quelle_vor,
+        quelle_nach=stand(rahmen, auth, quelle),
+        ziel_vor=ziel_vor,
+        ziel_nach=stand(rahmen, auth, ziel),
+    )
+    rahmen.protokoll.zeile(
+        f"FILES-MOVE zustand nc={_nc(rahmen)} fall={fall} auth={auth} status={versuch.status} "
+        f"quelle={versuch.quelle()} ziel={versuch.ziel()} verschoben={versuch.verschoben()} "
+        f"dauer_s={dauer:.1f} {zusatz}"
+    )
+    return versuch
+
+
+def verschiebe(
+    rahmen: m.Rahmen,
+    fall: str,
+    auth: str,
+    quelle: str,
+    ziel: str,
+    etag: str,
+    *,
+    form: str = "voll",
+    falsches_secret: bool = False,
+) -> Versuch:
+    """One move as PR 95 sends it: ``Overwrite: F`` always, the caller cannot leave it out."""
+    return _miss(
+        rahmen,
+        fall,
+        auth,
+        quelle,
+        ziel,
+        lambda: _sende(
+            rahmen,
+            auth,
+            quelle,
+            ziel,
+            {"Overwrite": "F", "If-Match": etag},
+            form=form,
+            falsches_secret=falsches_secret,
+        ),
+        f"destination={form} overwrite=F",
+    )
+
+
+#: Whether this process has sent its one move without the header Overwrite (T-43-18).
+_ERSETZT: list[bool] = []
+
+
+def ersetze_einmal(
+    rahmen: m.Rahmen, auth: str, quelle: str, ziel: str, etag: str, ziel_summe: str
+) -> Versuch:
+    """The one move without ``Overwrite``, onto a throwaway file this process just wrote."""
+    if _ERSETZT:
+        raise m.Abbruch("verschieben-ohne-overwrite-nur-einmal")
+    if stand(rahmen, auth, ziel) != Stand(200, ziel_summe):
+        raise m.Abbruch("wegwerfdatei-nicht-die-eigene")
+    _ERSETZT.append(True)
+    return _miss(
+        rahmen,
+        "belegt-ohne-kopf",
+        auth,
+        quelle,
+        ziel,
+        lambda: _sende(rahmen, auth, quelle, ziel, {"If-Match": etag}, form="voll"),
+        "destination=voll overwrite=ohne",
+    )
+
+
+def meldungstext(rahmen: m.Rahmen, fall: str, auth: str, versuch: Versuch) -> None:
+    rahmen.protokoll.zeile(
+        f'FILES-MOVE meldungstext nc={_nc(rahmen)} fall={fall} text="{versuch.text}" '
+        f"auth={auth} status={versuch.status}"
+    )
+
+
+def gleichheit(rahmen: m.Rahmen, block: str, felder: dict[str, dict[str, str]]) -> bool:
+    """<BLOCK> GLEICH nc=<n> appapi_basic=<ja|nein>: every field of both login ways."""
+    eins, zwei = (felder.get(auth, {}) for auth in _AUTHS)
+    ab = sorted(name for name in {*eins, *zwei} if eins.get(name) != zwei.get(name))
+    gleich = bool(eins) and not ab
+    rahmen.protokoll.zeile(
+        f"{block} GLEICH nc={_nc(rahmen)} appapi_basic={ja(gleich)} felder={len(eins)} "
+        f"abweichend={','.join(ab) or 'keine'}"
+    )
+    return gleich
+
+
+def felder_von(name: str, versuch: Versuch) -> dict[str, str]:
+    return {
+        f"{name}.status": str(versuch.status),
+        f"{name}.verschoben": versuch.verschoben(),
+        f"{name}.text": hashlib.sha256(
+            re.sub(rf"{m.PRAEFIX}\S*", "p43", versuch.text).encode("utf-8")
+        ).hexdigest(),
+    }
+
+
+# --- shares, the own folder, and taking both away -----------------------------------------------
+
+
+class Haushalt:
+    """What this run made: the folder of account 2, the shared folders of account 1."""
+
+    def __init__(self, rahmen: m.Rahmen) -> None:
+        self.rahmen = rahmen
+        zeit = dt.datetime.now().strftime("%Y%m%d%H%M%S")
+        self.zufall = secrets.token_hex(3)
+        self.wurzel = f"/{m.PRAEFIX}{zeit}-{self.zufall}"
+        self.ro = f"/{m.PRAEFIX}share-ro-{self.zufall}"
+        self.rw = f"/{m.PRAEFIX}share-rw-{self.zufall}"
+        self.rechte: dict[str, int] = {}
+        self.angelegt: list[tuple[int, str]] = []
+        self.nummern: list[str] = []
+
+    def lege_ordner(self, pfad: str, konto: int) -> None:
+        # Recorded before the request: a folder whose answer got lost is taken away as well.
+        self.angelegt.append((konto, pruefe_eigen(pfad)))
+        status = m.aufruf(self.rahmen, "direkt", "basic", "MKCOL", dav(pfad), konto=konto).status
+        if status == 405:
+            # Something of that name was there before: not made here, so not taken away here.
+            self.angelegt.remove((konto, pfad))
+        if status != 201:
+            raise m.Abbruch(f"ordner-anlegen-status-{status}")
+
+    def teile(self, pfad: str, rechte: int) -> None:
+        self.lege_ordner(pfad, _EIGNER)
+        antwort = m.aufruf(
+            self.rahmen,
+            "direkt",
+            "basic",
+            "POST",
+            m.FREIGABE_API,
+            konto=_EIGNER,
+            rumpf={
+                "path": pfad,
+                "shareType": 0,
+                "shareWith": m.KONTO2_PLATZHALTER,
+                "permissions": rechte,
+            },
+        )
+        daten = antwort.json()
+        try:
+            nummer = str(daten["ocs"]["data"]["id"])  # type: ignore[index]
+        except (KeyError, TypeError):
+            nummer = ""
+        if antwort.status != 200 or not nummer.isdigit():
+            raise m.Abbruch(f"freigabe-anlegen-status-{antwort.status}")
+        self.nummern.append(nummer)
+
+    def lies_rechte(self) -> int:
+        """The permissions account 2 has on the shared folders, under the very names used here."""
+        antwort = m.aufruf(
+            self.rahmen,
+            "direkt",
+            "basic",
+            "GET",
+            f"{m.FREIGABE_API}?shared_with_me=true&format=json",
+            konto=_LESER,
+        )
+        daten: Any = antwort.json()
+        ocs = daten.get("ocs") if isinstance(daten, dict) else None
+        liste = ocs.get("data") if isinstance(ocs, dict) else None
+        eigene = {pfad for konto, pfad in self.angelegt if konto == _EIGNER}
+        for eintrag in liste if isinstance(liste, list) else []:
+            if not isinstance(eintrag, dict):
+                continue
+            ziel, rechte = eintrag.get("file_target"), eintrag.get("permissions")
+            if isinstance(ziel, str) and isinstance(rechte, int) and ziel in eigene:
+                self.rechte[ziel] = rechte
+        return antwort.status
+
+    def richte_ein(self) -> None:
+        self.teile(self.ro, _RECHTE_RO)
+        self.teile(self.rw, _RECHTE_RW)
+        self.lege_ordner(self.wurzel, _LESER)
+        status = self.lies_rechte()
+        self.rahmen.protokoll.zeile(
+            f"FREIGABEN nc={_nc(self.rahmen)} angelegt={len(self.nummern)} "
+            f"rechte_ro={self.rechte.get(self.ro, 'fehlt')} "
+            f"rechte_rw={self.rechte.get(self.rw, 'fehlt')} eigentuemer=konto1 empfaenger=konto2 "
+            f"sicht_status={status} (Rechte als Zahl der Freigabe-API, wie Konto 2 sie sieht)"
+        )
+        if self.rechte.get(self.ro) != _RECHTE_RO or self.rechte.get(self.rw) != _RECHTE_RW:
+            raise m.Abbruch("freigaben-beim-empfaenger-nicht-wie-angelegt")
+
+    def feld(self, block: str, auth: str) -> str:
+        """A folder of its own for one block and one login way, with source and target side."""
+        pfad = f"{self.wurzel}/{m.PRAEFIX}{block}-{auth}"
+        for ordner in (pfad, f"{pfad}/{m.PRAEFIX}q", f"{pfad}/{m.PRAEFIX}z"):
+            ordner_legen(self.rahmen, auth, ordner)
+        return pfad
+
+    def _frage(self, methode: str, adresse: str, konto: int) -> int:
+        """One step of the cleanup: the status, -1 if it could not be asked; never raises."""
+        kopf = {"Depth": "0"} if methode == "PROPFIND" else None
+        try:
+            return m.aufruf(
+                self.rahmen, "direkt", "basic", methode, adresse, konto=konto, kopf=kopf
+            ).status
+        except (m.Abbruch, httpx.HTTPError):
+            return -1
+
+    def raeume_ab(self) -> bool:
+        """Shares, then folders, each only after its prefix was read; PROPFIND 404 decides."""
+        # First what the frame holds: a lock still set would keep a folder from going away.
+        gut = m.raeume_auf()
+        status: list[str] = []
+        freigaben = 0
+        for nummer in list(self.nummern):
+            code = self._frage("DELETE", f"{m.FREIGABE_API}/{nummer}", _EIGNER)
+            status.append(f"f{code}")
+            if code == 200:
+                freigaben += 1
+                self.nummern.remove(nummer)
+            else:
+                gut = False
+        for konto, pfad in list(self.angelegt):
+            code = self._frage("DELETE", dav(pfad), konto)
+            danach = self._frage("PROPFIND", dav(pfad), konto)
+            status.append(f"o{code}:{danach}")
+            if danach == 404:
+                self.angelegt.remove((konto, pfad))
+            else:
+                gut = False
+        gut = gut and not self.angelegt and not self.nummern
+        self.rahmen.protokoll.zeile(
+            f"CLEANUP nc={_nc(self.rahmen)} ordner={self.wurzel} freigaben={freigaben} "
+            f"geloescht={ja(gut)} praefix_geprueft=ja status={','.join(status) or 'keine'} "
+            f"zeit={m.jetzt()} (Freigaben per OCS DELETE, Ordner beider Konten per WebDAV DELETE, "
+            "nur Pfade mit Präfix p43-, danach PROPFIND 404; Gelöschtes liegt im Papierkorb der "
+            "Messkonten)"
+        )
+        return gut
+
+
+# --- the lead-in --------------------------------------------------------------------------------
+
+
+def app_files_lock(rahmen: m.Rahmen) -> bool:
+    code, aus = m.occ(rahmen.instanz, "app:list", "--output=json")
+    try:
+        apps = json.loads(aus.splitlines()[-1])
+        version = apps.get("enabled", {}).get("files_lock")
+        vorhanden = version or apps.get("disabled", {}).get("files_lock")
+    except (ValueError, IndexError, AttributeError):
+        raise m.Abbruch(f"occ-app-list-unlesbar exit={code}") from None
+    rahmen.protokoll.zeile(
+        f"APP files_lock nc={_nc(rahmen)} aktiv={ja(bool(version))} "
+        f"vorhanden={ja(bool(vorhanden))} version={m.form(version, _VERSION, 'keine')} "
+        f"(occ app:list, exit={code})"
+    )
+    return bool(version)
+
+
+def vorspann(rahmen: m.Rahmen) -> None:
+    env = rahmen.env
+    m.brauche(env, "NC_MCP_URL", "NC_MCP_TEST_USER", "NC_MCP_TEST_APP_PASSWORD")
+    m.brauche(env, "NC_MCP_TEST_USER2", "NC_MCP_TEST_APP_PASSWORD2")
+    m.brauche(env, "APP_ID", "APP_SECRET", "APP_VERSION")
+    m.pruefe_ziel(rahmen.instanz, env)
+    if not m.kontrolle_geheimnis(rahmen.protokoll, rahmen):
+        raise m.Abbruch("geheimnispruefung-kontrolle-versagt")
+    if not m.kontrolle_ausgaenge(rahmen.protokoll):
+        raise m.Abbruch("ausgaenge-kontrolle-versagt")
+    if not selbsttest(rahmen.protokoll):
+        raise m.Abbruch("selbsttest-auswertung-versagt")
+    if not m.ram_gate(rahmen.protokoll, 300):
+        raise m.Abbruch("ram-gate-rot")
+    fremd, _ = m.docker_lage(rahmen.protokoll)
+    if fremd:
+        raise m.Abbruch("fremder-container-laeuft")
+    laufend = m.laufende_container()
+    if any(i.nc in laufend for i in m.INSTANZEN.values() if i.nc != rahmen.instanz.nc):
+        raise m.Abbruch("andere-eigene-instanz-laeuft")
+    if rahmen.instanz.exapp_ziel is None and m.EXAPP_CONTAINER in laufend:
+        raise m.Abbruch("exapp-container-laeuft-auf-instanz-ohne-exapp")
+    m.nc_version(rahmen)
+    m.exapp_image(rahmen)
+
+
+def selbsttest(protokoll: m.Protokoll) -> bool:
+    """The reading of a move, asked of invented states before anything is measured."""
+    a, b, weg, zu = Stand(200, "a"), Stand(200, "b"), Stand(404), Stand(403)
+    faelle = [
+        ((a, weg, weg, a), ("weg", "neu", "ja")),
+        ((a, weg, b, a), ("weg", "ersetzt", "ja")),
+        ((a, a, weg, weg), ("unveraendert", "unveraendert", "nein")),
+        ((a, a, b, b), ("unveraendert", "unveraendert", "nein")),
+        ((weg, weg, weg, weg), ("weg", "unveraendert", "nein")),
+        # Counterexamples: none of these may read as a clean move or a clean refusal.
+        ((a, weg, weg, weg), ("weg", "unveraendert", "unklar")),
+        ((a, a, weg, a), ("unveraendert", "neu", "unklar")),
+        ((a, weg, weg, b), ("weg", "neu", "unklar")),
+        ((a, a, b, weg), ("unveraendert", "verschwunden", "unklar")),
+        ((a, a, b, a), ("unveraendert", "ersetzt", "unklar")),
+        ((a, b, weg, weg), ("geaendert", "unveraendert", "unklar")),
+        ((a, zu, weg, weg), ("unlesbar", "unveraendert", "unklar")),
+        ((a, a, weg, zu), ("unveraendert", "unlesbar", "unklar")),
+    ]
+    richtig = 0
+    for (q_vor, q_nach, z_vor, z_nach), soll in faelle:
+        v = Versuch(0, 0.0, "", q_vor, q_nach, z_vor, z_nach)
+        richtig += (v.quelle(), v.ziel(), v.verschoben()) == soll
+    gut = richtig == len(faelle)
+    protokoll.zeile(
+        f"SELBSTTEST auswertung faelle={len(faelle)} richtig={richtig} gegenbeispiele=8 "
+        f"ergebnis={'erkannt' if gut else 'versagt'} (erfundene Zustände vor und nach einem "
+        "Aufruf, nichts gesendet)"
+    )
+    return gut
+
+
+def auflage1(rahmen: m.Rahmen) -> None:
+    """Requirement 1 of review-3 and review-4, before any lock of a measurement."""
+    protokoll = rahmen.protokoll
+    nc = _nc(rahmen)
+    haus = Haushalt(rahmen)
+    ordner = f"/{m.PRAEFIX}probe-{haus.zufall}"
+    haus.wurzel = ordner  # the one folder this share needs; named in the CLEANUP line
+    sauber = False
+    try:
+        haus.teile(ordner, _RECHTE_RW)
+        haus.lies_rechte()
+        if haus.rechte.get(ordner) != _RECHTE_RW:
+            raise m.Abbruch("auflage1-freigabe-beim-empfaenger-nicht-sichtbar")
+        for auth in _AUTHS:
+            datei = f"{ordner}/{m.PRAEFIX}probe-{auth}.txt"
+            neue_datei(rahmen, auth, datei, "auflage1", _EIGNER)
+
+            def schreibe(marke: str, auth: str = auth, datei: str = datei) -> int:
+                return datei_legen(rahmen, auth, datei, neuer_inhalt(rahmen, f"{marke}-{auth}"))
+
+            vorher = schreibe("a1-vorher")
+            gesetzt = m.sperre(rahmen, auth, datei, konto=_EIGNER)
+            if gesetzt is None:
+                raise m.Abbruch(f"auflage1-sperre-nicht-gesetzt auth={auth}")
+            gesperrt = schreibe("a1-gesperrt")
+            aufgeraeumt = m.raeume_auf()
+            danach = schreibe("a1-danach")
+            # 412: files_lock itself says that no lock is left on this file id.
+            nochmal = m.aufruf(
+                rahmen,
+                "direkt",
+                "basic",
+                "DELETE",
+                f"{m.SPERR_API}{gesetzt.datei_id}",
+                konto=_EIGNER,
+            ).status
+            frei = danach in (201, 204) and nochmal == 412
+            gut = vorher in (201, 204) and gesperrt == 423 and aufgeraeumt and frei
+            protokoll.zeile(
+                f"AUFLAGE1 nc={nc} gesetzt_unter={auth} geloest_ueber=raeume_auf-basic "
+                f"raeume_auf={ja(aufgeraeumt)} schreiben_vorher={vorher} "
+                f"schreiben_gesperrt={gesperrt} schreiben_danach={danach} "
+                f"loesen_nochmal={nochmal} steht_danach={ja(not frei)} "
+                f"ergebnis={'erfuellt' if gut else 'abweichend'} (Konto 1 sperrt die eigene "
+                "Datei in der Freigabe, Konto 2 schreibt sie: 423 ist die Positivkontrolle; "
+                "loesen_nochmal 412 heißt, auf dieser Datei-ID steht keine Sperre mehr)"
+            )
+            if not gut:
+                raise m.Abbruch(f"auflage1-abweichend auth={auth}")
+    finally:
+        sauber = haus.raeume_ab()
+    if not sauber:
+        raise m.Abbruch("auflage1-aufraeumen-unvollstaendig")
+
+
+# --- the blocks ---------------------------------------------------------------------------------
+
+
+def impersonation(rahmen: m.Rahmen, dateiname: str) -> bool:
+    """Whether Nextcloud itself logged this move for account 2; no line of the log is shown."""
+    code, aus, _ = m.docker(
+        "exec",
+        rahmen.instanz.nc,
+        "tail",
+        "-n",
+        "400",
+        "/var/www/html/data/exapp_impersonation.log",
+    )
+    zeilen = [zeile for zeile in aus.splitlines() if dateiname in zeile and '"MOVE"' in zeile]
+    nutzer, app = m.KONTEN[_LESER][0], "APP_ID"
+    treffer = sum(
+        rahmen.env.in_text(nutzer, zeile, '"', '"') and rahmen.env.in_text(app, zeile, '"', '"')
+        for zeile in zeilen
+    )
+    gefunden = code == 0 and treffer == 1
+    rahmen.protokoll.zeile(
+        f"IMPERSONATION nc={_nc(rahmen)} nutzer=konto2 app=kennung-der-app methode=verschieben "
+        f"gefunden={ja(gefunden)} zeilen={treffer} exit={code} (exapp_impersonation.log: genau "
+        "eine Zeile mit diesem Dateinamen, der Methode, der Kennung von Konto 2 und der "
+        "App-Kennung, beide im Speicher verglichen; der Rahmen lässt keine von beiden hinaus)"
+    )
+    return gefunden
+
+
+def block_eigen(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F1 and A11."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    gut = True
+    for auth in _AUTHS:
+        andere = _AUTHS[1 - _AUTHS.index(auth)]
+        feld = haus.feld("eigen", auth)
+        name = f"{m.PRAEFIX}eigen-{auth}-{haus.zufall}.txt"
+        quelle, ziel = f"{feld}/{m.PRAEFIX}q/{name}", f"{feld}/{m.PRAEFIX}z/{name}"
+        neue_datei(rahmen, auth, quelle, "eigen")
+        etag, laenge = lies_etag(rahmen, auth, quelle)
+        nummer = m.datei_id(rahmen, auth, quelle, konto=_LESER)
+        v = verschiebe(rahmen, "eigen", auth, quelle, ziel, etag)
+        ist_da = v.ziel_nach.status == 200
+        nummer_nach = m.datei_id(rahmen, auth, ziel, konto=_LESER) if ist_da else -1
+        etag_nach = lies_etag(rahmen, auth, ziel)[0] if ist_da else ""
+        protokoll.zeile(
+            f"FILES-MOVE eigen nc={nc} auth={auth} weg=direkt status={v.status} "
+            f"quelle_danach={v.quelle_nach.status} ziel_danach={v.ziel_nach.status} "
+            f"fileid_gleich={ja(nummer == nummer_nach)} etag_vorher={m.kurz(etag)} "
+            f"etag_nachher={m.kurz(etag_nach)} "
+            f"inhalt_gleich={ja(ist_da and v.ziel_nach.summe == v.quelle_vor.summe)} "
+            f"etag_gleich={ja(etag == etag_nach)} bytes={laenge}"
+        )
+        status_z, im_ziel = namen_darin(rahmen, andere, dav(f"{feld}/{m.PRAEFIX}z"), _LESER)
+        status_q, in_quelle = namen_darin(rahmen, andere, dav(f"{feld}/{m.PRAEFIX}q"), _LESER)
+        gelistet = status_z == status_q == 207 and im_ziel == [name] and not in_quelle
+        protokoll.zeile(
+            f"FILES-MOVE auflistung nc={nc} verschoben_unter={auth} gelesen_unter={andere} "
+            f"status={status_z},{status_q} ziel_eintraege={len(im_ziel)} "
+            f"quelle_eintraege={len(in_quelle)} nur_die_datei_im_ziel={ja(gelistet)}"
+        )
+        if auth == "appapi":
+            gut = impersonation(rahmen, name) and gut
+        felder[auth] = {
+            **felder_von("eigen", v),
+            "fileid_gleich": ja(nummer == nummer_nach),
+            "etag_gleich": ja(etag == etag_nach),
+            "gelistet": ja(gelistet),
+        }
+        gut = gut and gelistet and v.status == 201 and v.verschoben() == "ja"
+    if nc == "35":
+        protokoll.zeile(
+            "FILES-MOVE eigen nc=35 auth=appapi weg=produktion status=nicht-messbar "
+            "grund=rahmen-nur-direkter-weg beleg=43-20"
+        )
+    else:
+        protokoll.zeile(
+            f"FILES-MOVE eigen nc={nc} weg=produktion status=entfaellt "
+            "grund=d-43-12-ohne-exapp-container"
+        )
+    return gleichheit(rahmen, "M-F1", felder) and gut
+
+
+def block_veraltet(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F2, and the source that is gone."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    for auth in _AUTHS:
+        feld = haus.feld("veraltet", auth)
+        quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.txt" for s in "qz")
+        neue_datei(rahmen, auth, quelle, "veraltet")
+        alt, _ = lies_etag(rahmen, auth, quelle)
+        if datei_legen(rahmen, auth, quelle, neuer_inhalt(rahmen, f"veraltet2-{auth}")) != 204:
+            raise m.Abbruch("veraltet-datei-aendern")
+        neu, _ = lies_etag(rahmen, auth, quelle)
+        if neu == alt:
+            raise m.Abbruch("veraltet-etag-nicht-gewechselt")
+        v = verschiebe(rahmen, "if-match-veraltet", auth, quelle, ziel, alt)
+        protokoll.zeile(
+            f"FILES-MOVE if-match-veraltet nc={nc} auth={auth} status={v.status} "
+            f"verschoben={v.verschoben()} quelle_unveraendert={ja(v.quelle() == 'unveraendert')} "
+            f"ziel_leer={ja(v.ziel_nach.status == 404)}"
+        )
+        meldungstext(rahmen, "if-match-veraltet", auth, v)
+        felder[auth] = felder_von("veraltet", v)
+        if v.verschoben() == "nein":
+            # The same file with its fresh validator: the refusal hung on the validator alone.
+            f = verschiebe(rahmen, "if-match-frisch", auth, quelle, ziel, neu)
+            protokoll.zeile(
+                f"FILES-MOVE if-match-frisch nc={nc} auth={auth} status={f.status} "
+                f"verschoben={f.verschoben()}"
+            )
+            felder[auth] |= felder_von("frisch", f)
+        fort, ziel2 = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}fort.txt" for s in "qz")
+        neue_datei(rahmen, auth, fort, "fort")
+        etag, _ = lies_etag(rahmen, auth, fort)
+        if datei_loeschen(rahmen, fort) != 204:
+            raise m.Abbruch("quelle-weg-loeschen")
+        w = verschiebe(rahmen, "quelle-weg", auth, fort, ziel2, etag)
+        protokoll.zeile(
+            f"FILES-MOVE quelle-weg nc={nc} status={w.status} erwartet=412 auth={auth} "
+            f"ziel_leer={ja(w.ziel_nach.status == 404)}"
+        )
+        meldungstext(rahmen, "quelle-weg", auth, w)
+        felder[auth] |= felder_von("quelle_weg", w)
+    return gleichheit(rahmen, "M-F2", felder)
+
+
+def papierkorb(rahmen: m.Rahmen, name: str) -> int:
+    """How many entries of the trash of account 2 carry this name; -1 if it cannot be read."""
+    status, namen = namen_darin(rahmen, "basic", _PAPIERKORB, _LESER)
+    # The files app names an entry <name>.d<time>.
+    return sum(eintrag.startswith(f"{name}.d") for eintrag in namen) if status == 207 else -1
+
+
+def schon_ersetzt(rahmen: m.Rahmen) -> bool:
+    """Whether the raw protocol already holds the one move without Overwrite of this instance."""
+    ziel = rahmen.protokoll.ziel
+    marke = f"FILES-MOVE belegt-ohne-kopf nc={_nc(rahmen)} "
+    return ziel.exists() and any(
+        zeile.startswith(marke) for zeile in ziel.read_text(encoding="utf-8").splitlines()
+    )
+
+
+def block_belegt(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F3; the one move that replaces something runs once, on a throwaway file."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    for auth in _AUTHS:
+        feld = haus.feld("belegt", auth)
+        quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.txt" for s in "qz")
+        neue_datei(rahmen, auth, quelle, "belegt-q")
+        neue_datei(rahmen, auth, ziel, "belegt-z")
+        etag, _ = lies_etag(rahmen, auth, quelle)
+        v = verschiebe(rahmen, "belegt-overwrite-f", auth, quelle, ziel, etag)
+        protokoll.zeile(
+            f"FILES-MOVE belegt-overwrite-f nc={nc} auth={auth} status={v.status} "
+            f"ueberschrieben={ja(v.ziel() != 'unveraendert')} "
+            f"quelle_hash_gleich={ja(v.quelle() == 'unveraendert')} "
+            f"ziel_hash_gleich={ja(v.ziel() == 'unveraendert')}"
+        )
+        meldungstext(rahmen, "belegt-overwrite-f", auth, v)
+        felder[auth] = felder_von("belegt", v)
+    gleich = gleichheit(rahmen, "M-F3", felder)
+    if schon_ersetzt(rahmen):
+        protokoll.zeile(
+            f"FILES-MOVE ohne-overwrite nc={nc} gesendet=nein grund=auf-dieser-instanz-schon-einmal"
+        )
+        return gleich
+    auth = "basic"
+    feld = haus.feld("wegwerf", auth)
+    name = f"{m.PRAEFIX}wegwerf-{haus.zufall}.txt"
+    quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{name}" for s in "qz")
+    neue_datei(rahmen, auth, quelle, "wegwerf-q")
+    ziel_summe = neue_datei(rahmen, auth, ziel, "wegwerf-z")
+    etag, _ = lies_etag(rahmen, auth, quelle)
+    vorher = papierkorb(rahmen, name)
+    v = ersetze_einmal(rahmen, auth, quelle, ziel, etag, ziel_summe)
+    nachher = papierkorb(rahmen, name)
+    if vorher != 0 or nachher < 0 or v.ziel() != "ersetzt":
+        altes = "unklar"
+    else:
+        altes = "papierkorb" if nachher == 1 else "weg" if nachher == 0 else "unklar"
+    protokoll.zeile(
+        f"FILES-MOVE belegt-ohne-kopf nc={nc} status={v.status} "
+        f"ueberschrieben={ja(v.ziel() == 'ersetzt')} altes_ziel={altes} auth={auth} "
+        f"papierkorb_vorher={vorher} papierkorb_nachher={nachher} verschoben={v.verschoben()} "
+        "(der eine Aufruf ohne Overwrite dieser Instanz, auf eine eigens angelegte Wegwerfdatei)"
+    )
+    return gleich
+
+
+def block_ordner(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F4."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    for auth in _AUTHS:
+        feld = haus.feld("ordner", auth)
+        quelle = f"{feld}/{m.PRAEFIX}q/{m.PRAEFIX}datei.txt"
+        fehlt = f"{feld}/{m.PRAEFIX}fehlt"
+        ziel = f"{fehlt}/{m.PRAEFIX}datei.txt"
+        neue_datei(rahmen, auth, quelle, "ordner")
+        etag, _ = lies_etag(rahmen, auth, quelle)
+        v = verschiebe(rahmen, "ziel-ordner-fehlt", auth, quelle, ziel, etag)
+        danach = gibt_es(rahmen, auth, fehlt, _LESER)
+        protokoll.zeile(
+            f"FILES-MOVE ziel-ordner-fehlt nc={nc} auth={auth} status={v.status} "
+            f"verschoben={v.verschoben()} ordner_danach={danach}"
+        )
+        meldungstext(rahmen, "ziel-ordner-fehlt", auth, v)
+        felder[auth] = {**felder_von("fehlt", v), "ordner_danach": str(danach)}
+        if v.verschoben() == "nein" and danach == 404:
+            ordner_legen(rahmen, auth, fehlt)
+            w = verschiebe(rahmen, "ziel-ordner-angelegt", auth, quelle, ziel, etag)
+            protokoll.zeile(
+                f"FILES-MOVE ziel-ordner-angelegt nc={nc} status={w.status} "
+                f"verschoben={w.verschoben()} auth={auth}"
+            )
+            felder[auth] |= felder_von("angelegt", w)
+    return gleichheit(rahmen, "M-F4", felder)
+
+
+def block_rechte(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F5."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    for auth in _AUTHS:
+        feld = haus.feld("rechte", auth)
+        name = f"{m.PRAEFIX}rechte-{auth}.txt"
+        quelle = f"{feld}/{m.PRAEFIX}q/{name}"
+        neue_datei(rahmen, auth, quelle, "rechte")
+        etag, _ = lies_etag(rahmen, auth, quelle)
+        v = verschiebe(rahmen, "ziel-ro", auth, quelle, f"{haus.ro}/{name}", etag)
+        protokoll.zeile(
+            f"FILES-MOVE ziel-ro nc={nc} auth={auth} status={v.status} "
+            f"verschoben={v.verschoben()} rechte={haus.rechte[haus.ro]}"
+        )
+        meldungstext(rahmen, "ziel-ro", auth, v)
+        status_e, sicht = namen_darin(rahmen, "basic", dav(haus.ro), _EIGNER)
+        neu = str(len(sicht)) if status_e == 207 else "unlesbar"
+        protokoll.zeile(
+            f"FILES-MOVE ziel-ro eigentuemersicht nc={nc} neu={neu} status={status_e} auth={auth}"
+        )
+        felder[auth] = {**felder_von("ro", v), "ro_neu": neu}
+        if v.verschoben() == "nein":
+            w = verschiebe(rahmen, "ziel-rw", auth, quelle, f"{haus.rw}/{name}", etag)
+            beim_eigner = stand(rahmen, "basic", f"{haus.rw}/{name}", _EIGNER)
+            da = beim_eigner == Stand(200, v.quelle_vor.summe)
+            protokoll.zeile(
+                f"FILES-MOVE ziel-rw kontrolle nc={nc} status={w.status} "
+                f"verschoben={w.verschoben()} auth={auth} beim_eigentuemer={ja(da)} "
+                f"rechte={haus.rechte[haus.rw]}"
+            )
+            felder[auth] |= {**felder_von("rw", w), "rw_eigentuemer": ja(da)}
+    protokoll.zeile(
+        f"FILES-MOVE ziel-fremd nc={nc} status=nicht-messbar "
+        "grund=kennung-zweites-konto-nur-in-shareWith"
+    )
+    return gleichheit(rahmen, "M-F5", felder)
+
+
+def lies_timeout(protokoll: m.Protokoll) -> float:
+    """The read timeout of the client files_move runs on, from the source as it stands."""
+    try:
+        http_py = (_PRODUKT / "http.py").read_text(encoding="utf-8")
+        dav_py = (_PRODUKT / "clients" / "dav.py").read_text(encoding="utf-8")
+    except OSError:
+        raise m.Abbruch("timeout-quelle-nicht-lesbar") from None
+    funde = list(_ZEITGRENZE.finditer(http_py))
+    # A timeout of its own in move_file would win over the one of the client.
+    rumpf = re.search(r"^async def move_file\(.*?\) -> .*?:\n(.*?)(?=^\S)", dav_py, re.M | re.S)
+    if len(funde) != 1 or rumpf is None or "timeout=" in rumpf.group(1):
+        raise m.Abbruch("timeout-quelle-nicht-wie-erwartet")
+    fund = funde[0]
+    zeile = http_py.count("\n", 0, fund.start()) + 1
+    protokoll.zeile(
+        f"TIMEOUT dav heute={fund['read']} quelle=http.py:shared_client zeile={zeile} "
+        f"connect={fund['connect']} uebrige={fund['rest']} (Lesegrenze je Leseschritt aus dem "
+        "Quelltext des Produkts, move_file setzt keine eigene)"
+    )
+    return float(fund["read"])
+
+
+def sperre_seite(
+    rahmen: m.Rahmen, haus: Haushalt, auth: str, seite: str, feld: str
+) -> dict[str, str]:
+    """One locked side: refused, a neighbour goes through, and after the release it is over."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    name = f"{m.PRAEFIX}sperre-{seite}-{auth}.txt"
+    nachbar = f"{m.PRAEFIX}nachbar-{seite}-{auth}.txt"
+    geteilt, eigen = f"{haus.rw}/{name}", f"{feld}/{m.PRAEFIX}{seite}-{name}"
+    if seite == "quelle":
+        quelle, ziel = geteilt, eigen
+        paar = (f"{haus.rw}/{nachbar}", f"{feld}/{nachbar}")
+        neue_datei(rahmen, auth, quelle, "sperre-quelle", _EIGNER)
+        neue_datei(rahmen, auth, paar[0], "nachbar-quelle", _EIGNER)
+    else:
+        quelle, ziel = f"{feld}/{name}", geteilt
+        paar = (f"{feld}/{nachbar}", f"{haus.rw}/{nachbar}")
+        neue_datei(rahmen, auth, ziel, "sperre-ziel", _EIGNER)
+        neue_datei(rahmen, auth, quelle, "sperre-ziel-q")
+        neue_datei(rahmen, auth, paar[0], "nachbar-ziel")
+    etag, _ = lies_etag(rahmen, auth, quelle)
+    etag_nachbar, _ = lies_etag(rahmen, auth, paar[0])
+    gesetzt = m.sperre(rahmen, auth, geteilt, konto=_EIGNER)
+    if gesetzt is None:
+        raise m.Abbruch(f"sperre-nicht-gesetzt seite={seite} auth={auth}")
+    geloest = False
+    try:
+        v = verschiebe(rahmen, f"sperre-{seite}", auth, quelle, ziel, etag)
+        n = verschiebe(rahmen, f"nachbar-{seite}", auth, *paar, etag_nachbar)
+    finally:
+        geloest = m.entsperre(gesetzt, auth="basic")
+    protokoll.zeile(
+        f"FILES-MOVE sperre={seite} nc={nc} status={v.status} dauer_s={v.dauer:.1f} "
+        f"verschoben={v.verschoben()} auth={auth} weg=files_lock dauer_genau_s={v.dauer:.3f} "
+        "(Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung "
+        "des Rahmens über docker port ein)"
+    )
+    meldungstext(rahmen, f"sperre-{seite}", auth, v)
+    protokoll.zeile(
+        f"FILES-MOVE sperre=keine nachbar nc={nc} status={n.status} dauer_s={n.dauer:.1f} "
+        f"verschoben={n.verschoben()} seite={seite} auth={auth}"
+    )
+    felder = {**felder_von(seite, v), **felder_von(f"{seite}.nachbar", n)}
+    frei = False
+    if v.verschoben() == "nein":
+        # Without the lock the source moves; the occupied target answers the conflict instead.
+        w = verschiebe(rahmen, f"geloest-{seite}", auth, quelle, ziel, etag)
+        frei = geloest and w.status == (201 if seite == "quelle" else 412)
+        felder |= felder_von(f"{seite}.geloest", w)
+        protokoll.zeile(
+            f"SPERRE geloest={ja(frei)} nc={nc} seite={seite} auth={auth} weg=files_lock "
+            f"entsperre_basic={ja(geloest)} status_danach={w.status} "
+            f"verschoben_danach={w.verschoben()} (derselbe Aufruf nach dem Lösen: die gesperrte "
+            "Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)"
+        )
+    if not geloest:
+        raise m.Abbruch(f"sperre-nicht-geloest seite={seite} auth={auth}")
+    felder[f"{seite}.dauer"] = f"{v.dauer:.1f}"
+    felder[f"{seite}.frei"] = ja(frei)
+    return felder
+
+
+def block_sperre(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F6 through files_lock; requirement 1 ran before the first block."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    heute = lies_timeout(protokoll)
+    if not m.files_lock_aktiv(rahmen):
+        for seite in ("quelle", "ziel"):
+            protokoll.zeile(
+                f"FILES-MOVE sperre={seite} nc={nc} status=nicht-herstellbar "
+                "grund=files_lock-nicht-aktiv"
+            )
+        return False
+    felder: dict[str, dict[str, str]] = {}
+    dauer: dict[str, list[float]] = {"quelle": [], "ziel": []}
+    for auth in _AUTHS:
+        feld = haus.feld("sperre", auth)
+        felder[auth] = {}
+        for seite in ("quelle", "ziel"):
+            teil = sperre_seite(rahmen, haus, auth, seite, feld)
+            dauer[seite].append(float(teil.pop(f"{seite}.dauer")))
+            felder[auth] |= teil
+    quelle_s, ziel_s = max(dauer["quelle"]), max(dauer["ziel"])
+    protokoll.zeile(
+        f"BEFUND A9-FILES nc={nc} sperre_quelle_s={quelle_s:.1f} sperre_ziel_s={ziel_s:.1f} "
+        f"timeout_heute={heute:.1f} reicht={ja(max(quelle_s, ziel_s) < heute)} weg=files_lock "
+        "(je Seite die längere Dauer beider Anmeldewege; die Sperre eines laufenden Uploads ist "
+        "hier nicht gemessen)"
+    )
+    return gleichheit(rahmen, "M-F6", felder) and all(
+        teil[f"{seite}.frei"] == "ja" for teil in felder.values() for seite in dauer
+    )
+
+
+def occ_antwort(rahmen: m.Rahmen, schluessel: str) -> tuple[int, int, bool, str]:
+    """The answer of ``occ config:app:get files default_quota`` in its shape (N33)."""
+    code, aus, fehler = m.docker(
+        "exec",
+        "-u",
+        "www-data",
+        rahmen.instanz.nc,
+        "php",
+        "occ",
+        "config:app:get",
+        "files",
+        "default_quota",
+    )
+    zeilen = [zeile.strip() for zeile in aus.splitlines() if zeile.strip()]
+    wert = m.form(zeilen[0], r"[A-Za-z0-9 .]{1,30}") if len(zeilen) == 1 else "keiner"
+    wert = wert.replace(" ", "_")
+    rahmen.protokoll.zeile(
+        f"KONTINGENT occ-antwort nc={_nc(rahmen)} schluessel={schluessel} exit={code} "
+        f"stdout_zeilen={len(zeilen)} stderr_leer={ja(not fehler.strip())} wert={wert}"
+    )
+    return code, len(zeilen), not fehler.strip(), wert
+
+
+def frei_bytes(rahmen: m.Rahmen) -> str:
+    """What the server calls free for account 2; a number below zero is a word of its own."""
+    antwort = m.aufruf(
+        rahmen, "direkt", "basic", "GET", "/ocs/v2.php/cloud/user?format=json", konto=_LESER
+    )
+    daten: Any = antwort.json()
+    try:
+        frei = daten["ocs"]["data"]["quota"]["free"]
+    except (KeyError, TypeError):
+        return "unlesbar"
+    return str(int(frei)) if isinstance(frei, int | float) else "unlesbar"
+
+
+def probe_put(rahmen: m.Rahmen, haus: Haushalt, auth: str) -> int:
+    """One PUT of 2 KiB as account 2; whatever went through is deleted at once."""
+    probe = f"{haus.wurzel}/{m.PRAEFIX}probe-{auth}.bin"
+    inhalt = neuer_inhalt(rahmen, f"probe-{auth}", _PROBE_LAENGE)
+    status = datei_legen(rahmen, auth, probe, inhalt)
+    if status in (201, 204):
+        weg = datei_loeschen(rahmen, probe)
+        if weg != 204:
+            raise m.Abbruch(f"kontingent-probe-loeschen-status-{weg} auth={auth}")
+    elif status != 507:
+        raise m.Abbruch(f"kontingent-probe-status-{status} auth={auth}")
+    return status
+
+
+def warte_auf(rahmen: m.Rahmen, haus: Haushalt, soll: int, was: str) -> None:
+    """Repeat the 2 KiB PUT until both login ways answer ``soll`` without a break."""
+    beginn = time.monotonic()
+    seit: dict[str, float] = {}
+    verlauf = dict.fromkeys(_AUTHS, "")
+    while True:
+        for auth in _AUTHS:
+            status = probe_put(rahmen, haus, auth)
+            verlauf[auth] += f"{status},"
+            if status == soll:
+                seit.setdefault(auth, time.monotonic())
+            else:
+                seit.pop(auth, None)
+        jetzt = time.monotonic()
+        fertig = len(seit) == len(_AUTHS) and jetzt - max(seit.values()) >= _BESTAENDIG_S
+        if fertig or jetzt - beginn >= _WIRKUNG_HOECHSTENS_S:
+            break
+        time.sleep(_WIRKUNG_TAKT_S)
+    for auth in _AUTHS:
+        erreicht = f"{seit[auth] - beginn:.1f}" if auth in seit else "nie"
+        rahmen.protokoll.zeile(
+            f"KONTINGENT-WIRKUNG nc={_nc(rahmen)} schritt={was} auth={auth} soll={soll} "
+            f"erreicht_nach_s={erreicht} bestaendig={ja(fertig)} "
+            f"verlauf={verlauf[auth].rstrip(',')} (PUT von 2 KiB als Konto 2, jeder "
+            "durchgegangene Versuch sofort gelöscht)"
+        )
+    if not fertig:
+        raise m.Abbruch(f"kontingent-{was}-nicht-binnen-120s")
+
+
+def block_kontingent(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F7: the quota is proven before the move and proven to be gone after it."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    dateien: dict[str, tuple[str, str, str]] = {}
+    bytes_je: set[int] = set()
+    if occ_antwort(rahmen, "vor-dem-setzen")[:3] != (1, 0, True):
+        raise m.Abbruch("kontingent-occ-antwort-abweichend")
+    for auth in _AUTHS:
+        if probe_put(rahmen, haus, auth) != 201:
+            raise m.Abbruch(f"kontingent-kontrolle-ohne-kontingent auth={auth}")
+        feld = haus.feld("kontingent", auth)
+        quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.bin" for s in "qz")
+        neue_datei(rahmen, auth, quelle, "kontingent", laenge=_DATEI_GROSS)
+        etag, laenge = lies_etag(rahmen, auth, quelle)
+        bytes_je.add(laenge)
+        dateien[auth] = (quelle, ziel, etag)
+    try:
+        if not m.kontingent_setzen(rahmen, _KONTINGENT_WERT):
+            raise m.Abbruch("kontingent-nicht-gesetzt")
+        if occ_antwort(rahmen, "gesetzt") != (0, 1, True, _KONTINGENT_WERT):
+            raise m.Abbruch("kontingent-occ-antwort-gesetzt-abweichend")
+        warte_auf(rahmen, haus, 507, "wirkt")
+        protokoll.zeile(
+            f"KONTINGENT nc={nc} weg=standardkontingent vorwert={m.NICHT_GESETZT} "
+            f"frei_bytes={frei_bytes(rahmen)} datei_bytes={'/'.join(map(str, sorted(bytes_je)))} "
+            f"wert={_KONTINGENT_WERT} (frei aus GET cloud/user von Konto 2, unter null, wenn mehr "
+            "belegt ist als erlaubt)"
+        )
+        for auth in _AUTHS:
+            status = probe_put(rahmen, haus, auth)
+            protokoll.zeile(
+                f"FILES-MOVE kontingent kontrolle=put-2kib nc={nc} status={status} auth={auth} "
+                "(unmittelbar vor dem Verschieben)"
+            )
+            if status != 507:
+                raise m.Abbruch(f"kontingent-wirkt-nicht-vor-dem-verschieben auth={auth}")
+            v = verschiebe(rahmen, "kontingent", auth, *dateien[auth])
+            protokoll.zeile(
+                f"FILES-MOVE kontingent nc={nc} status={v.status} verschoben={v.verschoben()} "
+                f"erwartet=507 auth={auth}"
+            )
+            meldungstext(rahmen, "kontingent", auth, v)
+            felder[auth] = felder_von("kontingent", v)
+    finally:
+        zurueck = m.kontingent_zuruecksetzen(rahmen)
+        code, zeilen, leer, wert = occ_antwort(rahmen, "nach-dem-zuruecksetzen")
+        gleich = zurueck and (code, zeilen, leer) == (1, 0, True)
+        protokoll.zeile(
+            f"KONTINGENT nc={nc} zurueckgesetzt={ja(gleich)} "
+            f"wert={m.NICHT_GESETZT if gleich else wert} gleich={ja(gleich)}"
+        )
+    if not gleich:
+        raise m.Abbruch("kontingent-nicht-zurueckgesetzt")
+    warte_auf(rahmen, haus, 201, "weg")
+    for auth in _AUTHS:
+        quelle, ziel, etag = dateien[auth]
+        if felder[auth]["kontingent.verschoben"] == "ja":
+            # It went through under the quota: the control moves the file on from there.
+            quelle, ziel = ziel, quelle
+            etag, _ = lies_etag(rahmen, auth, quelle)
+        w = verschiebe(rahmen, "kontingent-unbegrenzt", auth, quelle, ziel, etag)
+        protokoll.zeile(
+            f"FILES-MOVE kontingent unbegrenzt nc={nc} status={w.status} "
+            f"verschoben={w.verschoben()} auth={auth}"
+        )
+        felder[auth] |= felder_von("unbegrenzt", w)
+    return gleichheit(rahmen, "M-F7", felder)
+
+
+def block_destination(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """M-F10: where the file is after each of the three forms, and the version of sabre."""
+    protokoll, nc = rahmen.protokoll, _nc(rahmen)
+    felder: dict[str, dict[str, str]] = {}
+    for auth in _AUTHS:
+        feld = haus.feld("destination", auth)
+        felder[auth] = {}
+        for form in ("voll", "pfad", "fremder-host"):
+            quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}{form}.txt" for s in "qz")
+            neue_datei(rahmen, auth, quelle, f"destination-{form}")
+            etag, _ = lies_etag(rahmen, auth, quelle)
+            v = verschiebe(rahmen, f"destination-{form}", auth, quelle, ziel, etag, form=form)
+            summe = v.quelle_vor.summe
+            orte = [
+                pfad.removeprefix(f"{feld}/")
+                for pfad, da in ((quelle, v.quelle_nach), (ziel, v.ziel_nach))
+                if da == Stand(200, summe)
+            ]
+            protokoll.zeile(
+                f"FILES-MOVE destination={form} nc={nc} status={v.status} "
+                f"ziel={'+'.join(orte) or 'nicht-gefunden'} auth={auth} "
+                f"verschoben={v.verschoben()}"
+            )
+            felder[auth] |= felder_von(form, v)
+    version, quelle_v = m.sabre_version(rahmen)
+    plan, frueher = _SABRE_FRUEHER[nc]
+    protokoll.zeile(
+        f"SABRE nc={nc} version={version} quelle={quelle_v} "
+        f"gleich_wie_{plan}={ja(version == frueher)}"
+    )
+    return gleichheit(rahmen, "M-F10", felder)
+
+
+def negativkontrolle(rahmen: m.Rahmen, haus: Haushalt) -> bool:
+    """The move of M-F1 with a wrong secret; the last request that is measured."""
+    feld = haus.feld("negativ", "appapi")
+    quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.txt" for s in "qz")
+    neue_datei(rahmen, "appapi", quelle, "negativ")
+    etag, _ = lies_etag(rahmen, "appapi", quelle)
+    v = verschiebe(rahmen, "negativkontrolle", "appapi", quelle, ziel, etag, falsches_secret=True)
+    rahmen.protokoll.zeile(
+        f"FILES-MOVE negativkontrolle nc={_nc(rahmen)} status={v.status} "
+        f"verschoben={v.verschoben()} auth=appapi secret=falsch weg=direkt"
+    )
+    return v.status == 401 and v.verschoben() == "nein"
+
+
+BLOECKE: dict[str, Callable[[m.Rahmen, Haushalt], bool]] = {
+    "eigen": block_eigen,
+    "veraltet": block_veraltet,
+    "belegt": block_belegt,
+    "ordner": block_ordner,
+    "rechte": block_rechte,
+    "sperre": block_sperre,
+    "kontingent": block_kontingent,
+    "destination": block_destination,
+}
+
+
+def messe(rahmen: m.Rahmen, bloecke: list[str]) -> int:
+    """The chosen blocks in their fixed order; every way out takes away what was made."""
+    if app_files_lock(rahmen) and "sperre" in bloecke:
+        auflage1(rahmen)
+    haus = Haushalt(rahmen)
+    offen: list[str] = []
+    sauber = False
+    try:
+        haus.richte_ein()
+        for name in bloecke:
+            if not BLOECKE[name](rahmen, haus):
+                offen.append(name)
+        if "eigen" in bloecke and not negativkontrolle(rahmen, haus):
+            offen.append("negativkontrolle")
+    finally:
+        sauber = haus.raeume_ab()
+    rahmen.protokoll.zeile(
+        f"MESSUNG 43-22 nc={_nc(rahmen)} bloecke={','.join(bloecke)} "
+        f"abweichend={','.join(offen) or 'keine'} aufgeraeumt={ja(sauber)} zeit={m.jetzt()} "
+        "(abweichend: Anmeldewege ungleich oder eine Kontrolle nicht erfüllt; das Urteil über "
+        "die Statuszahlen fällt die Abbruchfunktion)"
+    )
+    return 0 if sauber and not offen else 1
+
+
+# --- main ---------------------------------------------------------------------------------------
+
+
+def baue_parser() -> argparse.ArgumentParser:
+    parser = m.Parser(description="Measuring program of plan 43-22 on the frame of phase 43")
+    parser.add_argument("--instanz", choices=("nc33", "nc35"), required=True)
+    parser.add_argument("--geprueft", required=True, metavar="SHA256")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scratch", type=Path, default=Path(__file__).resolve().parent)
+    parser.add_argument("--block", action="append", choices=tuple(BLOECKE), default=None)
+    return parser
+
+
+def fassungen_stimmen(geprueft: str) -> str:
+    """Why this copy may not run, or the empty text; asked before any env file is read."""
+    if _summe(Path(m.__file__)) != _RAHMEN_SOLL:
+        return "rahmen-nicht-die-freigegebene-fassung"
+    if _summe(Path(__file__)) != geprueft:
+        return "programm-nicht-die-gepruefte-fassung"
+    return ""
+
+
+def haupt(argv: list[str] | None) -> int:
+    args = baue_parser().parse_args(argv)
+    grund = fassungen_stimmen(args.geprueft)
+    if not grund and m.traegt_env_namen(args.out):
+        grund = "rohprotokoll-traegt-env-namen"
+    if grund:
+        m.ausgabe(f"ABBRUCH grund={grund}")
+        return 2
+    try:
+        m.binde_lauf(args.instanz)
+    except m.Abbruch as halt:
+        m.ausgabe(f"ABBRUCH grund={halt}")
+        return 2
+    bloecke = [name for name in BLOECKE if args.block is None or name in args.block]
+    geheimnisse = m.Geheimnisse()
+    protokoll = m.Protokoll(args.out, args.scratch, geheimnisse, f"4322-{args.instanz}")
+    code = 2
+    try:
+        env = m.lade_env(args.instanz, geheimnisse)
+        protokoll.zeile(
+            f"# files_move.py plan=43-22 instanz={args.instanz} start={m.jetzt()} "
+            f"programm_fassung={_FASSUNG} programm={args.geprueft} fassung={_RAHMEN_SOLL} "
+            f"bloecke={','.join(bloecke)} env_werte={geheimnisse.anzahl()}"
+        )
+        rahmen = m.Rahmen(m.INSTANZEN[args.instanz], env, geheimnisse, protokoll)
+        if not m.kontrolle_wege(rahmen):
+            raise m.Abbruch("kontrolle-wege-versagt")
+        vorspann(rahmen)
+        code = messe(rahmen, bloecke)
+    except m.Abbruch as halt:
+        protokoll.zeile(f"ABBRUCH grund={halt} zeit={m.jetzt()}")
+    except httpx.HTTPError as fehler:
+        typ = m.form(type(fehler).__name__, r"[A-Za-z0-9_]{1,80}")
+        protokoll.zeile(f"ABBRUCH grund=http-fehler-{typ} zeit={m.jetzt()}")
+    except SystemExit:
+        protokoll.zeile(f"ABBRUCH grund=systemexit zeit={m.jetzt()}")
+        protokoll.abschliessen()
+        raise
+    except BaseException as fehler:
+        protokoll.zeile(
+            f"ABBRUCH grund=unerwartete-ausnahme {m.ausnahme_ort(fehler)} zeit={m.jetzt()}"
+        )
+    geschrieben = protokoll.abschliessen()
+    if geschrieben == 4:
+        m.ausgabe(f"ERGEBNIS exit=4 grund={protokoll.verworfen_grund} (nichts übernommen)")
+        return 4
+    ergebnis = max(code, geschrieben)
+    m.ausgabe(
+        f"ERGEBNIS instanz={args.instanz} exit={ergebnis} zeilen={protokoll.zeilen} "
+        f"blockiert={protokoll.blockiert}"
+    )
+    return ergebnis
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the way the frame runs its own commands: every way out is checked."""
+    return m.gesichert(lambda: haupt(argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
