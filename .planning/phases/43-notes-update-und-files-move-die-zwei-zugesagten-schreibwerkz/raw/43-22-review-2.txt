@@ -1,0 +1,103 @@
+# 43-22 Prüfung 2: Messprogramm files_move, Fassung 2 (Commit 8300f8d1)
+
+Datum 26.12.2026. Unabhängige Prüfung ohne Instanz, ohne Docker, ohne Env-Dateien, ohne Internet. Belegordner: `<scratch>/p4322review2`.
+
+## 1. Prüflinge
+
+| Datei | sha256 über LF | gleich Auftrag |
+|---|---|---|
+| 43-22-files-move.py.txt | 92fb5c20399f9416963f663f05a6eaf6a6ba5db39ea6e67dc22d3c59eb9056fc | ja |
+| 43-22-abbruch-files.py.txt | b42f60bc57b1b890fde500e653defbcb6b38ba8be0aab631ff384eab1319d406 | ja |
+| 43-22-test-files-move.py.txt | b860d339e41d1b4670b2cb592457c44b905b3cf79e6af31ff5bfb0c396ca25f8 | ja |
+| Rahmen 43-28-messrahmen.py.txt | d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 | unverändert |
+| Rahmentests | eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776 | unverändert |
+
+## 2. Was gelaufen ist
+
+- Kontrollen des Autors in eigener Kopie: 379 bestanden, Exit 0, 277 s.
+- Mein Server und meine Fälle aus Prüfung 1 gegen Fassung 2: 69 bestanden, Exit 0 (29 Zustände mal 2 Kanten, dazu 11 Einzelprüfungen).
+- Zwölf neue Fehlerarten mal 2 Kanten: 24 Läufe. Dazu 7 Fälle zu "höchstens einmal", die Suche nach Geheimnissen (zusätzlich mit scharfer Blindheitsprüfung) und die Wiederholung nach einem Abbruch.
+- Im ersten Durchgang waren 4 der 7 Fälle zu "höchstens einmal" rot. Ursache war mein Zähler: er sah abgerissene Anfragen nicht. Mit einem Zähler am Eingang des Servers alle 7 bestanden.
+- Acht neue eigene Mutanten: 5 rot, 3 überlebt (N80). Die 59 Mutanten des Autors habe ich nicht wiederholt.
+- In allen Läufen: Fremdes unberührt, 0 Lecks, keine Sperre und kein Kontingent stehen geblieben, keine Anfrage an die zweite Adresse.
+
+## 3. Antworten auf die fünf Punkte
+
+**1. Schließen die Funde? Ja, alle zehn.**
+
+| Fund | Eigener Beleg gegen Fassung 2 |
+|---|---|
+| N67 | 201 mit geleerter Datei in 6 Fällen mal 2 Kanten: jeweils Lauf Exit 1, Urteil 1. Neu: 201 ohne Tat, Kopie statt Verschieben, 500 nach der Tat: jeweils Urteil 1 |
+| N68 | Protokollzeile fehlt, doppelt, falscher Nutzer, falsche App, 403 mit Ablage, angelegter Ordner: jeweils Urteil 2 |
+| N69 | 507 mit Verschieben auf NC33: Urteil 1. 201 mit sauberem Verschieben: NC33 `art=server`, NC35 `art=pr95` |
+| N70 | Lösen mit 412: Exit 2 vor der ersten Messung |
+| N71 | siehe Punkt 2 |
+| N72 | 379 von 379 |
+| N73, N74 | verlorene Freigabe: CLEANUP nein, RESTE neu, Exit 2. Nach hartem Ende werden Reste gezählt und nicht gelöscht |
+| N75 | Test des Autors und Quelltext; nicht mit eigenem Fall gefahren |
+| N76 | Kennung in fremdem Feld zählt nicht mehr |
+
+**2. Neue Fehler durch die Nacharbeit?**
+- Zeilenlisten: ein sauberer Server erfüllt die Liste und alle verify-Muster beider Kanten. Die Liste ist strenger als das verify, mit drei gewollten Unterschieden: SABRE, TIMEOUT und ziel-fremd liest nur das verify oder niemand; antwortet der Server beim Aufruf ohne Overwrite 412, sagt die Auswertung `art=server` mit Exit 0, das verify bleibt aber rot; ohne files_lock lässt das verify `nicht-herstellbar` zu, die Auswertung gibt Exit 2. Der letzte Fall ist auf NC33 nicht zu erwarten, die Rohzeile sagt `files_lock=33.0.7 aktiv=ja`.
+- Falsches Rot bei einem richtigen Server: möglich, und zwar bei der gesperrten Quelle (N77) und beim Meldungstext (N78).
+- Kein falsches Rot bei: neuem ETag nach dem Verschieben, 403 auf den fremden Host, 400 auf die Pfadform, 201 beim Kontingent auf NC33.
+- "Höchstens einmal" hält. Abgerissene Antwort, neuer Laufordner, verlorenes Rohprotokoll, Exit 4 und ein zweiter Prozess zwischen Frage und Senden: je genau ein Aufruf. Abbruch zwischen Marke und Senden: kein Aufruf. Zwei Aufrufe gibt es nur, wenn Marke und Rohprotokoll beide weg sind; das verbietet L1.
+
+**3. Planänderung: nur strenger.** Das verify von Task 2 hat genau ein Muster mehr (IMPERSONATION nc=33 gefunden=ja), alle anderen stehen wörtlich gleich. Der Text zu M-F7 erlaubt statt "etwas anderes" nur noch 201 mit ganzem Verschieben. Nirgends lockerer.
+
+**4. Restschwächen: keine ist ein Hindernis.**
+- `geheim-in-meldung` bleibt zu Recht grün, das Verschieben ist dort heil. Mein Server schickte 216 Ablehnungen; die der Fälle mit Geheimnis trugen Secret, App-Passwort, Kontoname und Anmeldewert. Danach habe ich Rohprotokoll, beide Stufendateien, beide Marken, stdout und stderr (107327 Byte) in neun Schreibweisen je Wert durchsucht: 0 Treffer. Im Protokoll stehen nur vier Zeilen `text="AUSGABE zurueckgehalten"`. Dasselbe Ergebnis mit scharfer Prüfung und wenn jede Ablehnung die Werte trägt.
+- p1 ist gleichwertig, wie in Prüfung 1 festgestellt.
+
+**5. Auflagen L1 bis L6:** richtig übernommen, keine abgeschwächt. Sie gelten weiter; Abschnitt 5 ersetzt sie durch eine abarbeitbare Fassung und ergänzt L7 bis L9.
+
+## 4. Funde
+
+**N77 (MITTEL, Hindernis). Bei der gesperrten Quelle misst das Programm womöglich den Versionskonflikt statt der Sperre und schreibt einem richtigen Server einen Befund gegen PR 95 zu.**
+- Fundstelle: files_move.py, `sperre_seite()`: der ETag der Quelle wird vor `m.sperre` (Zeile 1156) gelesen und danach für den Aufruf unter Sperre und für den Aufruf nach dem Lösen benutzt.
+- Belegt: nach RESEARCH prüft sabre If-Match vor allem anderen. Mein Server, der beim Sperren und Lösen den ETag wechselt, antwortet deshalb 412 statt 423 und nach dem Lösen 412 statt 201. Ergebnis auf beiden Kanten: Lauf Exit 1, `BEFUND art=pr95 fall=sperre-quelle status=412` und `fall=geloest-quelle status=412`.
+- Nicht belegt: dass files_lock den ETag wirklich wechselt. Ich erinnere aus dessen Quelltext, dass der LockService beim Sperren und Lösen einen neuen ETag setzt; hier liegt der Quelltext nicht vor, Internet war ausgeschlossen. In Prüfung 1 stand der Punkt unter "nicht geprüft".
+- Folge: der Halt gegen PR 95 wäre falsch, M-F6 auf der Quellseite nicht gemessen, und der einmalige Aufruf ohne Overwrite wäre verbraucht (N79).
+- Vorschlag: den ETag der Quelle nach dem Setzen der Sperre lesen und nach dem Lösen noch einmal, beide Male eine Zeile `etag_gewechselt=ja|nein`. Das ist in beiden Fällen richtig. Gegenprobe: Server mit wechselndem ETag muss 423 und danach 201 ergeben.
+
+**N78 (MITTEL, Hindernis). Ein wechselnder Teil im Meldungstext der Sperre macht einen richtigen Lauf rot.**
+- Fundstelle: `felder_von()` Zeile 476 vergleicht den Hash des Meldungstexts beider Anmeldewege; ausgeblendet werden nur Pfade mit p43-.
+- Belegt: trägt der 423-Text ein je Sperre neues Zeichen, sagt M-F6 `appapi_basic=nein abweichend=quelle.text,ziel.text`, der Lauf endet mit Exit 1 und das Urteil seit Fassung 2 mit Exit 2. Status und Zustand sind dabei überall richtig.
+- Nicht belegt: der echte Text. Aus der Erinnerung nennt die Ausnahme von files_lock die Kennung der bestehenden Sperre, und die ist je Sperre zufällig.
+- Vorschlag: bei Status 423 den Text nicht in den Vergleich nehmen oder dort nur "vorhanden" vergleichen; die Zeile `meldungstext` bleibt. Status, Zustand und klar bleiben im Vergleich.
+
+**N79 (NIEDRIG). Nach einem abgebrochenen Lauf kann dieselbe Rohdatei nie mehr ein Urteil tragen.**
+- Belegt: ein Lauf mit Netzfehler, danach zwei vollständige gute Läufe in dieselbe Datei: Exit 2 wegen `abbruch-des-laufs`, `cleanup` und `reste-nachher`. Nur die zwei guten Läufe in eigener Datei: Exit 0.
+- War die Marke im abgebrochenen Lauf schon gesetzt, fehlt dem neuen Lauf der Fall belegt-ohne-kopf, also wieder Exit 2.
+- Das ist die sichere Richtung und so gewollt, braucht aber ein festes Vorgehen: L7 und L8. Kein Umbau nötig.
+
+**N80 (INFO). Drei Mutanten überleben die Kontrollen des Autors.** q4: zweite Protokollzeile egal, wenn genau eine passt. q5: Ordner nach der Ablehnung im Block nicht verlangt, die Auswertung verlangt ihn trotzdem. q6: Status 500 beim Aufruf ohne Overwrite als Serverbefund zugelassen. Am Programm ist nichts falsch, es fehlen Gegenproben für q4 und q6.
+
+**N81 (INFO). Eine Ablehnung, die neben dem Ziel etwas ablegt, bleibt unbemerkt.** Legt der Server bei 412 eine Nebendatei in den Zielordner, bleibt alles grün. Gelesen werden nur Quelle und Ziel, gelistet nur bei M-F1 und ziel-ro. Der Plan verlangt nicht mehr; im Beleg nicht mehr behaupten als "Quelle und Ziel unverändert".
+
+## 5. Auflagen für den Lauf (wörtlich abarbeiten, nach einer Fassung mit Urteil ja)
+
+- **L1 Vorbereiten.** Vor jedem Lauf Rahmen, files_move.py und abbruch_files.py aus den Textkopien in den einen Laufordner bauen, alle drei hashen und mit der Freigabe vergleichen, `__pycache__` dort löschen, mit `python -B` starten. Beide Instanzen nehmen denselben Laufordner. `p43-*.json` und `p43-ohne-overwrite-*.marke` nie löschen, leeren oder umbenennen.
+- **L2 Halt.** Jeder Exit ungleich 0 und jede Zeile MESSUNG ohne `abweichend=keine aufgeraeumt=ja` ist ein Halt. Kein zweiter Start am selben Tag ohne L6 bis L8.
+- **L3 Lesen vor dem Urteil.** Je Kante: IMPERSONATION gefunden=ja, Negativkontrolle 401 und nein, acht Zeilen GLEICH mit `appapi_basic=ja abweichend=keine unklar=keine`, kein `verschoben=unklar`, kein `ziel=nicht-gefunden`, `RESTE schritt=nachher neu=0`.
+- **L4 Lösen.** Jede Zeile `SPERRE ... status=geloest` trägt http=200, jede Zeile AUFLAGE1 loesen_http=200. Sonst Halt.
+- **L5 Einmal.** Vor jedem weiteren Lauf einer Instanz nachsehen, ob `gesendet=beginnt` im Rohprotokoll steht oder die Marke da ist, und das Ergebnis in raw/43-ablauf.txt schreiben.
+- **L6 Reste.** Nach jedem Exit 2, 3 oder 4 oder hartem Ende: die Zeile RESTE nachher lesen. Ist neu nicht 0 oder fehlt sie, die p43-Einträge und Freigaben ansehen, je Eintrag das Präfix prüfen, nur Eigenes entfernen, danach erneut zählen. Sperre und Kontingent löst der nächste Start selbst; das an den Zeilen SPERRE und KONTINGENT belegen.
+- **L7 Eigene Datei je Lauf (neu).** Jeder Lauf schreibt mit `--out` in eine eigene neue Datei `43-22-lauf-nc<nn>-<nr>.txt`. Erst nach Exit 0 und L3 werden die ganzen Zeilen des Laufs unverändert an raw/43-22-files-move.txt gehängt, je Instanz genau ein Lauf. Die Datei eines abgebrochenen Laufs bleibt, wird nach dem Scan als eigene Rohdatei committet und in raw/43-ablauf.txt mit Grund genannt. Nie Zeilen aus einem abgebrochenen Lauf streichen oder in einen guten übernehmen.
+- **L8 Abbruch nach der Marke (neu).** Ist die Marke gesetzt und kein vollständiger Lauf da, anhalten und den Owner fragen, ob für diese Instanz ein zweiter Aufruf ohne Overwrite auf eine neue eigene Wegwerfdatei erlaubt ist. Ohne diese Zeile in raw/43-freigaben.txt bleibt die Kante ohne Urteil. Mit ihr die Marke in den Belegordner kopieren und erst dann entfernen; das ist die einzige Ausnahme von L1.
+- **L9 Befund an der Sperre (neu).** Steht bei `sperre-quelle` 412 statt 423, erst die Zeile `etag_gewechselt` lesen, bevor der Befund PR 95 zugeschrieben wird.
+
+## 6. Nicht geprüft
+
+- Nichts gegen eine echte Instanz. Ob files_lock den ETag wechselt und wie sein 423-Text lautet, ist ungemessen; N77 und N78 zeigen nur, was dann geschieht.
+- Ob 423 auf der Zielseite einer Freigabe überhaupt kommt.
+- Die 59 Mutanten des Autors und meine acht nicht gelaufenen aus Prüfung 1; die neuen acht liefen nur gegen die Kontrollen des Autors.
+- N75 mit einem eigenen Fall, Namen mit Sonderzeichen, der Rahmen selbst samt Scan.
+- Eine Suche nach verschlüsselten oder zerschnittenen Geheimnissen über die neun Schreibweisen hinaus.
+- Zusammenhängen zweier guter Läufe nach L7 ist mit einem Fall gezeigt, das Vorgehen L8 nicht.
+
+## 7. Begründung des Urteils
+
+Die Nacharbeit ist gut: alle zehn Funde sind zu, fremde Daten und Geheimnisse sind nicht gefährdet, ein falsches Grün habe ich bei Quelle und Ziel nicht mehr erzeugen können. Das Nein gilt allein der Aussage bei der Sperre: das Programm kann dort einem richtigen Server und damit PR 95 einen Fehler zuschreiben, und ein vergeudeter Lauf verbraucht den einmaligen Aufruf. Beides ist klein zu beheben. Prüfung 3 kann sich auf den Unterschied zu dieser Fassung in `sperre_seite()` und `felder_von()` samt Gegenproben beschränken.
+
+URTEIL freigabe=nein nacharbeit=N77,N78
