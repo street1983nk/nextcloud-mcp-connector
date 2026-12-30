@@ -329,9 +329,11 @@ Source: [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#
 An external storage such as SMB or NTFS may serve one entry under several spellings, and
 Nextcloud gives each its own file id, so the connector compares paths without regard to case or
 Unicode form. An untagged folder whose name differs from a tagged one only in case is therefore
-withheld as well, on every storage. The same goes for a name in the short Windows form
-(`REPORT~1`) in a folder that holds or leads to a tagged entry, and for a path with a letter that
-the Python of the connector does not know yet.
+withheld as well, on every storage; `ß` and `ss` count as the same. The same goes for a name in the
+short form that Windows (`REPORT~1`) or Samba (`RX4T9Z~B`) gives a long name, in a folder that holds
+or leads to a tagged entry. That includes every ordinary name of the same shape, such as `photo~2.jpg`,
+and the home itself leads to every tagged entry. It also goes for a path with a letter that the
+Python of the connector does not know yet.
 What remains: when only single files are tagged and no folder is, the hits of the unified search,
 the notes search, Talk, Tables and Forms are decided by file id alone, so a second spelling of a
 tagged file on such a storage can appear there with its name and excerpt. Tag the folder instead;

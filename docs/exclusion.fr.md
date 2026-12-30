@@ -345,10 +345,12 @@ Source : [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md
 Un stockage externe comme SMB ou NTFS peut servir un même élément sous plusieurs graphies, et
 Nextcloud donne à chacune son propre identifiant de fichier. Le connecteur compare donc les chemins
 sans tenir compte de la casse ni de la forme Unicode. Un dossier sans étiquette dont le nom ne
-diffère d'un dossier étiqueté que par la casse est ainsi bloqué lui aussi, sur tout stockage. Il en
-va de même pour un nom de forme courte Windows (`REPORT~1`) dans un dossier qui contient un élément
-étiqueté ou y mène, et pour un chemin contenant une lettre que le Python du connecteur ne connaît
-pas encore.
+diffère d'un dossier étiqueté que par la casse est ainsi bloqué lui aussi, sur tout stockage ; `ß`
+et `ss` comptent comme identiques. Il en va de même pour un nom de la forme courte que Windows
+(`REPORT~1`) ou Samba (`RX4T9Z~B`) donne à un nom long, dans un dossier qui contient un élément
+étiqueté ou y mène. Cela touche aussi tout nom ordinaire de la même forme, par exemple
+`photo~2.jpg`, et le dossier personnel lui-même mène à chaque élément étiqueté. Il en va encore de
+même pour un chemin contenant une lettre que le Python du connecteur ne connaît pas encore.
 Ce qui reste : si seuls des fichiers isolés sont étiquetés et aucun dossier, les résultats de la
 recherche unifiée, de la recherche de notes, de Talk, de Tables et de Forms sont décidés par le seul
 identifiant de fichier. Une seconde graphie d'un fichier étiqueté sur un tel stockage peut y

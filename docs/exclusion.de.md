@@ -340,9 +340,12 @@ Ein externer Speicher wie SMB oder NTFS kann einen Eintrag unter mehreren Schrei
 ausliefern, und Nextcloud gibt jeder eine eigene Datei-Id. Der Connector vergleicht Pfade deshalb
 ohne Rücksicht auf Groß- und Kleinschreibung und Unicode-Form. Ein Ordner ohne Tag, dessen Name
 sich nur in der Groß- und Kleinschreibung von einem getaggten unterscheidet, wird dadurch
-mitgesperrt, auf jedem Speicher. Dasselbe gilt für einen Namen in der Windows-Kurzform
-(`REPORT~1`) in einem Ordner, der einen getaggten Eintrag enthält oder zu ihm führt, und für einen
-Pfad mit einem Buchstaben, den das Python des Connectors noch nicht kennt.
+mitgesperrt, auf jedem Speicher; `ß` und `ss` gelten dabei als gleich. Dasselbe gilt für einen
+Namen in der Kurzform, die Windows (`REPORT~1`) oder Samba (`RX4T9Z~B`) einem langen Namen gibt, in
+einem Ordner, der einen getaggten Eintrag enthält oder zu ihm führt. Das trifft auch jeden
+gewöhnlichen Namen derselben Form, etwa `foto~2.jpg`, und das Hauptverzeichnis führt zu jedem
+getaggten Eintrag. Dasselbe gilt für einen Pfad mit einem Buchstaben, den das Python des Connectors
+noch nicht kennt.
 Was bleibt: Sind nur einzelne Dateien getaggt und kein Ordner, entscheidet bei Treffern der Unified
 Search, der Notizsuche sowie in Talk, Tables und Forms allein die Datei-Id. Eine zweite
 Schreibweise einer getaggten Datei auf einem solchen Speicher kann dort mit Name und Auszug
