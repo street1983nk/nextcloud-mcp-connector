@@ -17,7 +17,7 @@ import pytest
 import respx
 
 from mcp_connector.errors import AppMissingError, ToolError
-from mcp_connector.nextcloud import NcClients, capabilities
+from mcp_connector.nextcloud import NcClients, capabilities, exclusion
 from mcp_connector.nextcloud.clients import notes as notes_client
 from mcp_connector.nextcloud.credentials import Credentials
 from mcp_connector.tools import notes as notes_tools
@@ -280,6 +280,41 @@ def test_web_url_refuses_a_non_numeric_id(note_id: str) -> None:
 def test_web_url_builds_the_link_for_a_numeric_id() -> None:
     url = notes_client.web_url(Credentials(BASE, USER, SECRET), "12")
     assert url == f"{BASE}/index.php/apps/notes/note/12"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("spelling", ["note:0012", "0012"])
+async def test_read_asks_the_guard_about_the_id_the_server_resolves(
+    clients: NcClients, monkeypatch: pytest.MonkeyPatch, spelling: str
+) -> None:
+    """PHP reads 0012 as 12 and the tagged set holds 12, so another spelling is no way past."""
+
+    async def tagged(_clients: object) -> exclusion.TagScope:
+        return exclusion.TagScope("active", fileids=frozenset({"12"}))
+
+    monkeypatch.setattr(exclusion, "load_scope", tagged)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        mock.get(url__regex=f"{NOTES_BASE}/0*12$").mock(
+            return_value=httpx.Response(200, json=NOTE_12)
+        )
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.read(clients, note_id=spelling)
+
+    assert excinfo.value.message == "Nextcloud did not find the note 12."
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("spelling", ["note:12\u00b3", "12\u00b3", "note:\u0661\u0662"])
+async def test_read_takes_only_ascii_digits_as_an_id(clients: NcClients, spelling: str) -> None:
+    """``str.isdigit`` takes a superscript three, and PHP reads the number in front of it."""
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        notes_api = mock.route(url__startswith=NOTES_BASE)
+        with pytest.raises(ToolError):
+            await notes_tools.read(clients, note_id=spelling)
+
+    assert notes_api.call_count == 0
 
 
 @pytest.mark.anyio
