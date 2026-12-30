@@ -351,12 +351,14 @@ et `ss` comptent comme identiques. Il en va de même pour un nom de la forme cou
 étiqueté ou y mène. Cela touche aussi tout nom ordinaire de la même forme, par exemple
 `photo~2.jpg`, et le dossier personnel lui-même mène à chaque élément étiqueté. Il en va encore de
 même pour un chemin contenant une lettre que le Python du connecteur ne connaît pas encore.
-Ce qui reste : si seuls des fichiers isolés sont étiquetés et aucun dossier, les résultats de la
-recherche unifiée, de la recherche de notes, de Talk, de Tables et de Forms sont décidés par le seul
-identifiant de fichier. Une seconde graphie d'un fichier étiqueté sur un tel stockage peut y
-apparaître avec son nom et un extrait. Étiquetez plutôt le dossier : le chemin décide alors partout.
-Les autres noms qu'un serveur attribue à un élément, par exemple des liens sur le stockage, ne sont
-pas reconnus.
+Les résultats de la recherche unifiée, de la recherche de notes, de Talk, de Tables et de Forms ne
+portent qu'un identifiant de fichier. Dès qu'un fichier étiqueté se trouve sur un montage (stockage
+externe, partage, dossier de groupe) ou qu'un dossier est étiqueté, le connecteur recherche aussi
+leurs chemins, ce qui coûte une requête de plus par tranche de 50 identifiants.
+Ce qui reste : les autres noms qu'un serveur attribue à un élément, par exemple des liens sur le
+stockage, ne sont pas reconnus, et Nextcloud ne signale pas comme montage un répertoire de données
+qui se trouve lui-même sur un stockage sans casse. Dans ce cas, étiquetez le dossier plutôt que le
+fichier : le chemin décide alors partout.
 Mesuré le 30 décembre 2026 avec Nextcloud 33.0.12 et 35.0.3, par SMB et sur NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>

@@ -346,11 +346,14 @@ einem Ordner, der einen getaggten Eintrag enthält oder zu ihm führt. Das triff
 gewöhnlichen Namen derselben Form, etwa `foto~2.jpg`, und das Hauptverzeichnis führt zu jedem
 getaggten Eintrag. Dasselbe gilt für einen Pfad mit einem Buchstaben, den das Python des Connectors
 noch nicht kennt.
-Was bleibt: Sind nur einzelne Dateien getaggt und kein Ordner, entscheidet bei Treffern der Unified
-Search, der Notizsuche sowie in Talk, Tables und Forms allein die Datei-Id. Eine zweite
-Schreibweise einer getaggten Datei auf einem solchen Speicher kann dort mit Name und Auszug
-erscheinen. Abhilfe: den Ordner taggen, dann entscheidet überall der Pfad. Andere Namen, die
-ein Server für einen Eintrag vergibt, etwa Verknüpfungen auf dem Speicher, werden nicht erkannt.
+Treffer der Unified Search, der Notizsuche sowie aus Talk, Tables und Forms tragen nur eine
+Datei-Id. Sobald eine getaggte Datei auf einem Mount liegt (externer Speicher, Freigabe,
+Gruppenordner) oder ein Ordner getaggt ist, schlägt der Connector auch ihre Pfade nach, was eine
+weitere Anfrage je 50 Datei-Ids kostet.
+Was bleibt: Andere Namen, die ein Server für einen Eintrag vergibt, etwa Verknüpfungen auf dem
+Speicher, werden nicht erkannt. Und ein Datenverzeichnis, das selbst auf einem Speicher ohne Groß-
+und Kleinschreibung liegt, meldet Nextcloud nicht als Mount. Abhilfe dort: den Ordner taggen statt
+der Datei, dann entscheidet überall der Pfad.
 Gemessen am 30.12.2026 mit Nextcloud 33.0.12 und 35.0.3, über SMB und auf NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>

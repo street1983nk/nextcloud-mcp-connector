@@ -334,11 +334,12 @@ short form that Windows (`REPORT~1`) or Samba (`RX4T9Z~B`) gives a long name, in
 or leads to a tagged entry. That includes every ordinary name of the same shape, such as `photo~2.jpg`,
 and the home itself leads to every tagged entry. It also goes for a path with a letter that the
 Python of the connector does not know yet.
-What remains: when only single files are tagged and no folder is, the hits of the unified search,
-the notes search, Talk, Tables and Forms are decided by file id alone, so a second spelling of a
-tagged file on such a storage can appear there with its name and excerpt. Tag the folder instead;
-then the path decides everywhere. Other names that a server invents for an entry, such as links on
-the storage, are not recognised.
+The hits of the unified search, the notes search, Talk, Tables and Forms carry a file id only. As
+soon as a tagged file lies on a mount (external storage, share, group folder) or a folder is tagged,
+the connector looks up their paths as well, which costs one more request per 50 file ids.
+What remains: other names that a server invents for an entry, such as links on the storage, are not
+recognised, and Nextcloud does not report a data directory that itself lies on a storage without
+case as a mount. There, tag the folder instead of the file; then the path decides everywhere.
 Measured on 30 December 2026 with Nextcloud 33.0.12 and 35.0.3, over SMB and on NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>
