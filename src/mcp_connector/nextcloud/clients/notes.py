@@ -145,8 +145,7 @@ async def update_note(
     ``etag`` goes through ``dav.normalize_etag`` before anything leaves this process: Notes
     compares the quoted form only, and without the header it checks nothing and overwrites.
     One request and no second attempt, whatever the answer. The returned note carries its
-    new validator quoted, read from the body because Notes sets no ETag header on a PUT, or
-    an empty one when the answer has none.
+    new validator quoted, read from the body because Notes sets no ETag header on a PUT.
 
     Notes hashes the content into its validator, so two changes within one second got two
     validators in 53 of 53 measured pairs (``BEFUND A3``). A check for the same second on
@@ -178,8 +177,7 @@ async def update_note(
             message=_unanswered(note_id), hint=_READ_AGAIN, reason=REASON_UNREACHABLE
         ) from None
     _check_change(response, note_id)
-    note = _changed_note(response, note_id)
-    return {**note, "etag": _validator_of(note)}
+    return _changed_note(response, note_id)
 
 
 #: The hint after every answer that leaves the stored note unknown or stale. The one way
@@ -277,28 +275,27 @@ def _check_change(response: httpx.Response, note_id: str) -> None:
 
 
 def _changed_note(response: httpx.Response, note_id: str) -> dict[str, Any]:
-    """The note a 200 carries. A 200 without one may have written, so it is no failure."""
-    try:
-        return _as_note(ocs.parse_app_json(response, what=f"the change of the note {note_id}"))
-    except ToolError:
-        raise ToolError(
-            message=(
-                f"Outcome unknown: Nextcloud answered the change of the note {note_id} "
-                "without the changed note."
-            ),
-            hint=_READ_AGAIN,
-        ) from None
+    """The note a 200 carries, with its validator quoted, or an open outcome.
 
-
-def _validator_of(note: dict[str, Any]) -> str:
-    """The validator in the body, quoted, or empty. The change is stored, so never an error."""
-    etag = note.get("etag")
-    if not isinstance(etag, str):
-        return ""
+    Only the note that was asked for, with a usable validator, proves the change. Any other
+    body under a 200 may come from something in between, and the write may have landed all
+    the same, so it is neither a success nor a failure. Notes sends the id as a number and
+    the validator as a bare hash, on Nextcloud 33 and 35 alike.
+    """
     try:
-        return dav.normalize_etag(etag)
+        note = _as_note(ocs.parse_app_json(response, what=f"the change of the note {note_id}"))
+        etag = note.get("etag")
+        if str(note.get("id")) == note_id.lstrip("0") and isinstance(etag, str):
+            return {**note, "etag": dav.normalize_etag(etag)}
     except ToolError:
-        return ""
+        pass  # Its text may quote the answer, and the answer is not repeated here.
+    raise ToolError(
+        message=(
+            f"Outcome unknown: Nextcloud answered the change of the note {note_id} "
+            "without the changed note."
+        ),
+        hint=_READ_AGAIN,
+    )
 
 
 def _path_id(value: str | int, what: str = "note id") -> str:
