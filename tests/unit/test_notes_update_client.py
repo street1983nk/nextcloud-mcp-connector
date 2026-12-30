@@ -7,8 +7,11 @@ without an answer is never reported as a write that did not happen, and one call
 request, whatever comes back.
 """
 
+import asyncio
+import inspect
 import json
 import logging
+import re
 import traceback
 from collections.abc import Callable
 from typing import Any
@@ -358,3 +361,212 @@ async def test_a_connection_that_never_opened_is_no_open_outcome_and_no_second_t
         await change(transport)
 
     assert len(transport.requests) == 1
+
+
+# --- What leaves this process -------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_the_request_is_one_put_on_the_note_with_the_validator() -> None:
+    transport = Transport(httpx.Response(200, json=CHANGED_NOTE))
+
+    await change(transport)
+
+    assert len(transport.requests) == 1
+    request = transport.requests[0]
+    assert request.method == "PUT"
+    assert str(request.url) == NOTE_URL
+    assert request.headers.get_list("If-Match") == [QUOTED]
+    assert request.headers.get_list("Content-Type") == ["application/json"]
+    assert request.headers["OCS-APIRequest"] == "true"
+    assert request.headers["Accept"] == "application/json"
+    assert request.headers["Authorization"].startswith("Basic ")
+    assert "If-None-Match" not in request.headers
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("content", [NEW_TEXT, "", '{"title": "x", "category": "y"}'])
+async def test_only_content_is_written_and_the_body_keys_are_exactly_that(content: str) -> None:
+    """The guard of D-43-03: a second field makes Notes relocate the file and drop folders.
+
+    A set comparison on purpose. Any further key turns this red, whatever it is called.
+    """
+    transport = Transport(httpx.Response(200, json=CHANGED_NOTE))
+
+    await change(transport, content=content)
+
+    body = json.loads(transport.requests[0].content)
+    assert set(body) == {"content"}
+    assert body["content"] == content
+
+
+def test_the_function_offers_no_second_field_and_no_way_around_the_validator() -> None:
+    """No default for ``etag`` and no parameter that could reach the body besides content."""
+    parameters = inspect.signature(notes_client.update_note).parameters
+
+    assert list(parameters) == ["client", "creds", "note_id", "content", "etag"]
+    assert all(entry.default is inspect.Parameter.empty for entry in parameters.values())
+    assert all(entry.kind is not inspect.Parameter.VAR_KEYWORD for entry in parameters.values())
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("given", [BARE, QUOTED, f"  {QUOTED}  "], ids=["bare", "quoted", "space"])
+async def test_every_form_of_one_strong_validator_goes_out_quoted(given: str) -> None:
+    """The JSON answer carries the bare form, and Notes refuses that one with 412 (pitfall 1)."""
+    transport = Transport(httpx.Response(200, json=CHANGED_NOTE))
+
+    await change(transport, etag=given)
+
+    assert transport.requests[0].headers["If-Match"] == QUOTED
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "given",
+    [
+        "",
+        "   ",
+        '""',
+        "*",
+        '"*"x',
+        f"W/{QUOTED}",
+        f'"W/{BARE}"',
+        f"{QUOTED}, {QUOTED}",
+        "a,b",
+        "a b",
+    ],
+)
+async def test_anything_but_one_strong_validator_never_leaves_this_process(given: str) -> None:
+    """Without a usable validator Notes checks nothing and overwrites silently (pitfall 2)."""
+    transport = Transport(httpx.Response(200, json=CHANGED_NOTE))
+
+    error = await refusal(transport, etag=given)
+
+    assert transport.requests == []
+    assert "ETag" in error.message
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("given", ["", "abc", "12/../13", "12?x=1", "-1", "1.5"])
+async def test_a_note_id_that_is_no_number_never_leaves_this_process(given: str) -> None:
+    transport = Transport(httpx.Response(200, json=CHANGED_NOTE))
+
+    error = await refusal(transport, note_id=given)
+
+    assert transport.requests == []
+    assert "numeric" in error.message
+
+
+# --- What comes back ----------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_the_new_validator_comes_back_in_the_form_the_next_change_needs() -> None:
+    first = Transport(httpx.Response(200, json=CHANGED_NOTE))
+    note = await change(first)
+    assert note["etag"] == f'"{NEW_BARE}"'
+
+    second = Transport(httpx.Response(200, json=CHANGED_NOTE))
+    await change(second, etag=note["etag"])
+    assert second.requests[0].headers["If-Match"] == f'"{NEW_BARE}"'
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("stored", [None, "", "*", 'W/"x"', 7, ["x"]])
+async def test_a_change_without_a_usable_new_validator_is_still_a_change(stored: object) -> None:
+    """The text is stored at this point: an error here would make a caller write it again."""
+    transport = Transport(httpx.Response(200, json={**CHANGED_NOTE, "etag": stored}))
+
+    note = await change(transport)
+
+    assert note["etag"] == ""
+    assert note["content"] == NEW_TEXT
+
+
+# --- The same over a real socket ----------------------------------------------------------
+
+
+class Loopback:
+    """A tiny HTTP server that keeps the raw requests and answers, stalls or hangs up."""
+
+    def __init__(self, answer: bytes | None, *, stall: bool = False) -> None:
+        self.answer = answer
+        self.stall = stall
+        self.raw: list[bytes] = []
+        self.released = asyncio.Event()
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        head = await reader.readuntil(b"\r\n\r\n")
+        length = re.search(rb"(?i)content-length: (\d+)", head)
+        body = await reader.readexactly(int(length.group(1))) if length else b""
+        self.raw.append(head + body)
+        if self.stall:
+            await self.released.wait()
+        elif self.answer is not None:
+            writer.write(self.answer)
+            await writer.drain()
+        writer.close()
+
+    async def change(self) -> dict[str, Any]:
+        server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        creds = Credentials(f"http://127.0.0.1:{port}", "alice", "app-password-test")
+        timeout = httpx.Timeout(5.0, read=0.3)
+        try:
+            async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+                return await notes_client.update_note(
+                    client, creds, "12", content=NEW_TEXT, etag=BARE
+                )
+        finally:
+            self.released.set()
+            server.close()
+            await server.wait_closed()
+
+
+def wire(status: str, payload: dict[str, Any]) -> bytes:
+    body = json.dumps(payload).encode()
+    head = f"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nConnection: close\r\n"
+    return f"{head}Content-Length: {len(body)}\r\n\r\n".encode() + body
+
+
+@pytest.mark.anyio
+async def test_on_the_wire_the_header_is_quoted_and_the_body_has_one_field() -> None:
+    server = Loopback(wire("200 OK", CHANGED_NOTE))
+
+    note = await server.change()
+
+    assert note["etag"] == f'"{NEW_BARE}"'
+    assert len(server.raw) == 1
+    head, _, body = server.raw[0].partition(b"\r\n\r\n")
+    lines = head.decode().split("\r\n")
+    assert lines[0] == "PUT /index.php/apps/notes/api/v1/notes/12 HTTP/1.1"
+    assert [line for line in lines if line.lower().startswith("if-match")] == [
+        f"If-Match: {QUOTED}"
+    ]
+    assert json.loads(body) == {"content": NEW_TEXT}
+
+
+@pytest.mark.anyio
+async def test_on_the_wire_a_412_keeps_the_stored_note_to_itself() -> None:
+    server = Loopback(wire("412 Precondition Failed", STORED_NOTE))
+
+    with pytest.raises(ConflictError) as caught:
+        await server.change()
+
+    assert CANARY not in everything_visible(caught.value)
+    assert len(server.raw) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("stall", "reason"), [(True, REASON_TIMEOUT), (False, REASON_UNREACHABLE)], ids=["slow", "gone"]
+)
+async def test_on_the_wire_a_missing_answer_means_one_request(stall: bool, reason: str) -> None:
+    server = Loopback(None, stall=stall)
+
+    with pytest.raises(ToolError) as caught:
+        await server.change()
+
+    assert len(server.raw) == 1
+    assert "outcome unknown" in caught.value.message.lower()
+    assert caught.value.reason == reason
