@@ -290,7 +290,7 @@ Plans:
 **Owner-Entscheidung (25.12.2026, D-43-11)**: Mit dem nächsten Store-Release wird Nextcloud 33 die Untergrenze (`appinfo/info.xml` min-version 33, Nextcloud 32 seit 2026-09-10 ohne Pflege); das NC32-Verhalten unter Sperre (PUT wartet bis Sperrende, dann 412) wird nicht eingebaut. Mess- und Testkanten sind 33 und 35, NC32 bleibt dokumentierte Altmessung. Teil A wird vor 43-13 auf Nextcloud 33 nachgemessen (Sperre mit Positivkontrolle, Vorbedingung 43-13 c, M-N2 bis M-N4) und erneut abgenommen (43-26 bis 43-29). Der NC33-Stapel mit fünfter Env-Datei ist Entscheidungspunkt D-43-12 in 43-26.
 **Release-Bedingung (25.12.2026)**: notes_update erscheint erst im selben Store-Release, das min-version auf 33 hebt; README DE/EN/FR und Store-Texte nennen dieselbe Untergrenze (43-24, Wächtertest `tests/contract/test_version_window.py`). Zwischen 43-15 und 43-24 wird aus main kein Store-Release gebaut.
 **Melder**: Harlekink (#58, Zusage 23.11.2026), budachst (#52, Zusage 17.11.2026). Beide Issues erst nach dem Store-Release beantworten und nie ohne Owner-Freigabe schliessen.
-**Plans**: 11/21 plans executed (21 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-06 Task 1 und 2 erledigt, Abnahme nach der Nacharbeit auf NC33 in 43-29; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt). Reihenfolge ab 25.12.2026: 43-26, 43-27, 43-28, 43-29, 43-22, 43-12, 43-13 bis 43-16, 43-19, 43-21, 43-24, 43-23, 43-20
+**Plans**: 12/21 plans executed (21 aktiv; 43-05 Teil 1 erledigt, Rest in 43-25; 43-06 Task 1 und 2 erledigt, Abnahme nach der Nacharbeit auf NC33 in 43-29; 43-08 bis 43-11 in 43-07 und 43-22 aufgegangen, 43-17 und 43-18 durch PR 95 erledigt). Reihenfolge ab 25.12.2026: 43-26, 43-27, 43-28, 43-29, 43-22, 43-12, 43-13 bis 43-16, 43-19, 43-21, 43-24, 43-23, 43-20
 
 Plans:
 - [x] 43-01-PLAN.md: Messrahmen aufsetzen und auf M-N1 ueber die ganze Strecke beweisen (Eingangs-Gate, Fast-forward, Startzahlen)
@@ -310,7 +310,7 @@ Plans:
 - 43-09-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-10-PLAN.md: entfallen, aufgegangen in 43-22 (Rahmen dafür: 43-07) (24.12.2026)
 - 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 nicht mehr tragend (24.12.2026)
-- [ ] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
+- [x] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
 - [ ] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung, Vorbedingungen 43-13 a bis d, kein Versionszweig, erst mit BEFUND A9-NOTES-33 und FREIGABE teil-a aus 43-29
 - [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
 - [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit, samt TOTAL_SWITCHED_ON

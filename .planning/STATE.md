@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
-Plan: 43-22 komplett (30.12.2026; davor 43-01 bis 43-07 und 43-25 bis 43-29; nächster 43-12)
-Status: files_move auf NC35 und NC33 gemessen, 8 von 8 Blöcken gleich unter AppAPI und App-Passwort, pr95_haelt=ja; Teil A für notes_update abgenommen. Als Nächstes die Doku 43-12, danach der Bau von notes_update ab 43-13
+Plan: 43-12 komplett (30.12.2026, Teil B vom Owner abgenommen; davor 43-22); nächster 43-13
+Status: Messteil abgeschlossen, notes_update und files_move belegt und abgenommen (MEAS-01). Als Nächstes der Bau von notes_update ab 43-13, alle Vorbedingungen a bis d belegt
 Last activity: 2026-12-25 -- 43-25 komplett (NC35 Sperre 423 nach 4,5 s; NC32 PUT unter Sperre wartet bis Sperrende und antwortet 412, schreibt nie; A9 folge=pruefen-in-43-13; Rahmen 8dee649a nach vier unabhaengigen Pruefungen)
 
 Progress: [███░░░░░░░] 33%

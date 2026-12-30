@@ -87,7 +87,7 @@ Neue IDs setzen die bestehende Systematik fort.
 
 ### Die zwei zugesagten Schreibwerkzeuge, Phase 43 (MEAS, NUPD, FMOV)
 
-- [ ] **MEAS-01**: Vor jeder Zeile Produktcode ist gemessen und als Spike-Doku mit Rohmessungen belegt, ob die Notes-REST-API v1 einen ETag liefert und `If-Match` auf `PUT /notes/{id}` auswertet, und ob Files-DAV auf `MOVE` mit `If-Match` dieselben Antworten gibt wie CalDAV (gemessen ist bisher nur CalDAV, `docs/spike-tasks.md`). Faellt eine der beiden Messungen aus, wird die betroffene Zusage dem Melder gegenueber korrigiert statt umgebaut. Für files_move nachträglich, weil PR 95 (4284eab2) vor der Messung gemergt wurde (D-43-10).
+- [x] **MEAS-01**: Vor jeder Zeile Produktcode ist gemessen und als Spike-Doku mit Rohmessungen belegt, ob die Notes-REST-API v1 einen ETag liefert und `If-Match` auf `PUT /notes/{id}` auswertet, und ob Files-DAV auf `MOVE` mit `If-Match` dieselben Antworten gibt wie CalDAV (gemessen ist bisher nur CalDAV, `docs/spike-tasks.md`). Faellt eine der beiden Messungen aus, wird die betroffene Zusage dem Melder gegenueber korrigiert statt umgebaut. Für files_move nachträglich, weil PR 95 (4284eab2) vor der Messung gemergt wurde (D-43-10).
 - [ ] **NUPD-01**: Mit `NC_MCP_NOTES_UPDATE` an kann `notes_update` eine vorhandene Notiz aendern, nur mit genau einem starken ETag, mit Abweisung des Falls "gleiche Sekunde" wie bei `files_update`; mit dem Schalter aus ist die Werkzeugliste byte-gleich zu 0.10.1 (Schema-Vergleich). Per Vorgabe aus.
 - [ ] **NUPD-02**: Das Versprechen in `nextcloud/clients/notes.py`, es gebe absichtlich keine Update- und keine Delete-Funktion (TOOL-09, T-01-41), ist ersetzt statt ueberschrieben: der neue Wortlaut nennt, was jetzt gilt und was weiterhin nicht geht (kein Loeschen), das Bedrohungsmodell traegt den neuen Eintrag samt Gegenmassnahme, und `notes_read` liefert den ETag aus, ohne dass ein Inhaltsfeld in den Audit-Eintrag geraet.
 - [ ] **FMOV-01**: Mit `NC_MCP_FILES_MOVE` an verschiebt `files_move` eine Datei nur, wenn sie seit dem Lesen unveraendert ist, der Zielordner vorhanden und schreibbar ist und das Ziel frei ist (`Overwrite: F`, nur 201 gilt als Erfolg, 204 wird laut gemeldet). Vorbild ist `tasks.move_todo`. Per Vorgabe aus.
@@ -121,7 +121,7 @@ Neue IDs setzen die bestehende Systematik fort.
 | FIXL-04 | Phase 42 | Complete (42-01, 16.12.2026) |
 
 Abdeckung: 22/22 v1.10-Requirements genau einer Phase zugeordnet, keine Waisen, keine Doppelungen (ATTH/TESTH am 16.12.2026 aus dem Befunde-Eingang ergaenzt; REL-04 und FIXL-01 bis FIXL-04 am 16.12.2026 bei der Planung der Phase 42 nach Owner-Entscheid "volle Liste" ergänzt).
-| MEAS-01 | Phase 43 | Pending |
+| MEAS-01 | Phase 43 | Complete |
 | NUPD-01 | Phase 43 | Pending |
 | NUPD-02 | Phase 43 | Pending |
 | FMOV-01 | Phase 43 | Pending |
