@@ -46,6 +46,7 @@ after trimming blanks, and nothing else.
 
 import asyncio
 import time
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
@@ -157,6 +158,10 @@ def ancestors(path: str) -> tuple[str, ...]:
     return tuple(result)
 
 
+def _nfc(path: str) -> str:
+    return unicodedata.normalize("NFC", path)
+
+
 @dataclass(frozen=True, slots=True)
 class TagScope:
     """The answer to "what is tagged ``kein-ki``" for one tool call, as a value.
@@ -183,6 +188,9 @@ class TagScope:
         and a caller that pulls its values from the wrong keys would filter nothing, ever.
         Only ``untagged`` keeps answering ``False`` unconditionally: that state excludes
         nothing whatever the question, so no misuse can open a way past a tag.
+
+        ``path`` is compared in Unicode normal form C, because Nextcloud resolves every path
+        in that form (``Filesystem::normalizePath``); :func:`_active` stores ``paths`` in it.
         """
         if self.state == "unverifiable":
             raise ValueError(
@@ -196,7 +204,7 @@ class TagScope:
             raise ValueError(f"excludes takes an absolute home path, got {path!r}")
         if fileid is not None and fileid in self.fileids:
             return True
-        return path is not None and any(a in self.paths for a in ancestors(path))
+        return path is not None and any(a in self.paths for a in ancestors(_nfc(path)))
 
 
 #: The one value every "nothing is tagged" answer shares. Immutable, so not module state.
@@ -308,7 +316,7 @@ def _active(sets: Iterable[systemtags.TaggedSet]) -> TagScope:
         for node in tagged.nodes:
             if node.path is None:
                 return _unverifiable("foreign_href")
-            paths.add(node.path)
+            paths.add(_nfc(node.path))
             fileids.add(node.fileid)
             has_folders = has_folders or node.is_collection
     return TagScope(

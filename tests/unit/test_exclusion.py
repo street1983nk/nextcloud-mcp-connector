@@ -81,6 +81,26 @@ def test_an_active_scope_matches_file_ids() -> None:
     assert scope.excludes(fileid="958") is False
 
 
+#: One folder name in the two Unicode normal forms, and one with a compatibility letter that
+#: normalizes to plain ASCII. Nextcloud resolves each pair to the same folder.
+NORMAL_FORMS = [
+    ("/Vertr\u00e4ge", "/Vertra\u0308ge"),
+    ("/Kunden", "/\u212aunden"),
+]
+
+
+@pytest.mark.parametrize(("composed", "other"), NORMAL_FORMS)
+def test_an_active_scope_compares_paths_in_one_normal_form(composed: str, other: str) -> None:
+    node = systemtags.TaggedNode
+    for tagged, asked in ((composed, other), (other, composed)):
+        nodes = (node(fileid="955", path=tagged, is_collection=True),)
+        scope = exclusion._active([systemtags.TaggedSet(status=207, nodes=nodes)])
+
+        assert scope.excludes(path=asked) is True
+        assert scope.excludes(path=f"{asked}/Unter/a.txt") is True
+        assert scope.excludes(path=f"{asked}-2/a.txt") is False
+
+
 def test_an_active_scope_refuses_to_be_asked_about_nothing() -> None:
     """Both arguments None is a caller bug (wrong dict keys), never a silent "allowed"."""
     scope = exclusion.TagScope("active", paths=frozenset({"/A/kein"}))
