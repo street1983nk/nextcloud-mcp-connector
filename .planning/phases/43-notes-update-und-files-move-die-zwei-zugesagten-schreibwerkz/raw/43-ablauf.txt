@@ -1564,3 +1564,19 @@ UMLAUT 43-13 raw/43-ablauf.txt,raw/43-13-client.txt,deferred-items.md fehler=0 (
 SCAN 43-13 nicht-gelaufen (liest Env-Dateien, für diesen Auftrag ausgeschlossen; keine Live-Ausgabe, nur erfundene Testwerte)
 VERIFY 43-13 task1=0 task2=0 task3=0 (die drei Ketten wörtlich aus dem Plan, auf main nach den Gates)
 PLAN 43-13 ende summary_43_13=ja produktcode=44c93d7c (43-13-SUMMARY.md folgt im nächsten Commit; STATE, ROADMAP und REQUIREMENTS führt die Hauptsitzung nach 43-RULES B nach; 43-14 nicht begonnen)
+GATE-EINGANG 43-14 tag=0 summary=0 attachment=0 ancestor=0 kontrolle_v0100=0 datum=2026-12-30 (kontrolle_v0100: cat-file v0.10.0 config_values.py Exit 0 und diff --quiet v0.10.0 v0.10.1 -- src Exit 1; fetch origin Exit 0, nur lesend; branch main; Pfade aus 43-RULES A 3 sauber)
+PLAN 43-14 start main=f6810c29731afd584b151f9ef6ae02856bdb0f28 origin_main=2bf2fe3ccea3402507be9509a48b61f403388d1c stand=0.10.1 datum=2026-12-30
+VORBEDINGUNG-PRUEFUNG 43-14 teil-a=abgenommen umfang=nc33-und-nc35 vorbedingungen=a-umsetzen,b-umsetzen,c-notwendig,d-30s-bleibt summary_43_13=ja
+BUDGET 43-14 vorher standard_tools=28 alle_tools=36 standard_bytes=19571 alle_bytes=26975 groesstes=files_upload:1398 (Zeile BUDGET 43-13 nachher; zwischen c689e438 und f6810c29 kein Produktcode)
+ABWEICHUNG 43-14-01 reihenfolge=task-2-vor-task-1 (Task 1 braucht eine Datei außerhalb von files_modified und den Eintrag eines nicht registrierten Werkzeugs; Task 2 hängt daran nicht)
+ABWEICHUNG 43-14-02 dateien=43-14-patch-1.diff.txt,43-14-patch-2.diff.txt,43-14-mutationen.py.txt (nicht in files_modified; Patches statt Commits wegen des Halts, Textkopie nach 43-RULES B)
+BEFUND 43-14-01 art=sicherheit behoben=ja (führende Null in der Notizkennung umging die Prüfung einzeln markierter Notizen, auch in notes_read; Einzelheiten in raw/43-14-tool.txt)
+DIFFBEWEIS 43-14 fremd=0 (Quellcode und Tests: src/mcp_connector/tools/notes.py, tests/unit/test_notes_tools.py, tests/unit/test_notes_update_tool.py, vulture_whitelist.py; dazu nur raw/43-*)
+DASH 43-14 befunde=0 positivkontrolle=erkannt
+UMLAUT 43-14 raw/43-ablauf.txt,raw/43-14-tool.txt fehler=0 (neue Zeilen durchgesehen, Treffer nur in Markern und Schlüsseln)
+SCAN 43-14 nicht-gelaufen (liest Env-Dateien, für diesen Auftrag ausgeschlossen; keine Live-Ausgabe, nur erfundene Testwerte)
+PLAN 43-14 halt grund=task-1-braucht-test_notes_exclusion.py-und-den-ort-des-audit-eintrags (43-RULES B und C; main ist grün, auf main ist kein Tor geändert)
+FRAGE 43-14 a (darf 43-14 tests/unit/test_notes_exclusion.py in files_modified aufnehmen, für eine Zeile "etag": "" in einem Antwortvergleich? Empfehlung ja. Zeile bei Ja: FREIGABE 43-14-lesetest antwort=ja)
+FRAGE 43-14 b (soll der Eintrag notes_update in src/mcp_connector/audit/allowlist.py nach 43-15 wandern, zusammen mit der Registrierung, und die Datei dort in files_modified? Empfehlung ja: das Tor wird dort ohne den Eintrag rot, er kann also nicht vergessen werden, und bis dahin zeichnet der Rekorder für ein unbekanntes Werkzeug keinen Parameternamen auf. Zeile bei Ja: FREIGABE 43-14-audit-eintrag antwort=nach-43-15)
+WEITER 43-14 nach-freigabe (Patch 1 und 2 einspielen, je ein Commit mit dem Text aus raw/43-14-tool.txt, dann die sieben Gates, verify, 43-14-SUMMARY.md; bis dahin gibt es kein SUMMARY, weil 43-15 darauf aufsetzt)
+VERIFY 43-14 task1=1 task2=0 task3=0 (Ketten wörtlich aus dem Plan; task1 ist rot, weil Patch 1 und 2 und der Audit-Eintrag auf die Freigabe warten. Die Gates liefen auf f96bb41a mit der geänderten vulture_whitelist.py im Arbeitsbaum, also auf dem Stand dieses Commits)

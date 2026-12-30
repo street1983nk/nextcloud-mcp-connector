@@ -1,0 +1,120 @@
+"""43-14: Gegenproben. Jede Mutation nimmt genau einen Schutz weg; danach steht die Datei wieder.
+
+Aufruf: python mut14.py <kopie> [teil]   teil=read prueft nur die zurueckgehaltenen Patches.
+Laeuft nur in einer Kopie des Repos, nie in main.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+W = Path(sys.argv[1]).resolve()
+assert "p43" in W.parts, "nur in der Kopie"
+N = W / "src/mcp_connector/tools/notes.py"
+A = W / "src/mcp_connector/audit/allowlist.py"
+UPD, RD = "tests/unit/test_notes_update_tool.py", "tests/unit/test_notes_tools.py"
+
+TAG = "        if scope.excludes(fileid=raw):\n            raise _note_not_found(raw)\n        if withhold"
+PFAD = "        if withhold.needs_paths(scope):\n            await _check_note_path(clients, scope, raw)\n    except"
+KENN = "        if error.reason != REASON_UNKNOWN_ID:\n            raise\n        raise notes_client.change_refused(raw) from None"
+STALE = "    if _stored_etag(note) != wanted:\n        raise notes_client.change_refused(raw)\n"
+SEK = "    if _changed_this_second(note.get(\"modified\"), server_date):\n        raise notes_client.change_refused(raw)\n"
+UNV = "    scope = await clients.exclusion.scope(clients)\n    if scope.state == \"unverifiable\":\n        raise withhold.unavailable_error()\n    await _ready(clients)\n"
+LESEN = "        note, server_date = await _note_and_date(clients, raw)\n"
+GETZT = "    changed = await notes_client.update_note("
+OWN = 'raise ToolError(message="The note is hidden.", hint="Ask for it.")'
+
+UPDATE = [
+    ("markierung-ungeprueft", N, TAG, "        if withhold"),
+    ("kategorie-und-wurzel-ungeprueft", N, PFAD, "    except"),
+    ("markierung-nur-ein-wort-anders", N, TAG, TAG.replace("raise _note_not_found(raw)", "raise ToolError(message=notes_client.change_refused(raw).message + ' ', hint=notes_client.change_refused(raw).hint)")),
+    ("markierung-anderer-typ", N, TAG, TAG.replace("raise _note_not_found(raw)", "raise ToolError(message=notes_client.change_refused(raw).message, hint=notes_client.change_refused(raw).hint)")),
+    ("markierung-anderer-grund-im-audit", N, KENN, KENN.replace("raise notes_client.change_refused(raw) from None", "refused = notes_client.change_refused(raw)\n        refused.reason = REASON_UNKNOWN_ID\n        raise refused from None")),
+    ("unbekannt-eigener-satz", N, KENN, "        raise"),
+    ("unbekannt-traegt-servertext", N, KENN, KENN.replace("from None", "from error")),
+    ("veraltet-eigener-satz", N, STALE, STALE.replace("raise notes_client.change_refused(raw)", OWN)),
+    ("veraltet-ungeprueft", N, STALE, ""),
+    ("ohne-gespeicherten-etag-gilt", N, "    if _stored_etag(note) != wanted:", "    if _stored_etag(note) not in (\"\", wanted):"),
+    ("sekunde-ungeprueft", N, SEK, ""),
+    ("sekunde-eigener-satz", N, SEK, SEK.replace("raise notes_client.change_refused(raw)", OWN)),
+    ("sekunde-nur-groesser", N, "    return changed >= now", "    return changed > now"),
+    ("sekunde-nur-gleich", N, "    return changed >= now", "    return changed == now"),
+    ("sekunde-zu-streng", N, "    return changed >= now", "    return changed >= now - 1"),
+    ("fehlende-zeit-schreibt-trotzdem", N, "    if changed is None or now is None:\n", "    if changed is None or now is None:\n        return False\n    if changed is None or now is None:\n"),
+    ("fehlende-zeit-als-konflikt", N, "    if changed is None or now is None:\n", "    if changed is None or now is None:\n        return True\n    if changed is None or now is None:\n"),
+    ("eigene-uhr-statt-date-kopf", N, "    now = _http_second(server_date)\n", "    now = int(datetime.datetime.now(datetime.UTC).timestamp())\n"),
+    ("datum-als-aenderungszeit", N, "    changed = _unix_second(modified)\n", "    changed = _http_second(str(modified))\n"),
+    ("zweites-lesen-fuer-den-kopf", N, LESEN, LESEN + LESEN),
+    ("sicht-nach-den-capabilities", N, UNV, "    await _ready(clients)\n" + UNV.replace("    await _ready(clients)\n", "")),
+    ("sicht-neben-dem-lesen", N, UNV, "    scope, _ = await asyncio.gather(clients.exclusion.scope(clients), notes_client.get_note(clients.client, clients.creds, raw), return_exceptions=True)\n    if isinstance(scope, BaseException):\n        raise scope\n    if scope.state == \"unverifiable\":\n        raise withhold.unavailable_error()\n    await _ready(clients)\n"),
+    ("sicht-unpruefbar-gilt-als-frei", N, UNV, UNV.replace("        raise withhold.unavailable_error()\n", "        scope = TagScope(\"untagged\")\n")),
+    ("sicht-unpruefbar-als-konflikt", N, UNV, UNV.replace("raise withhold.unavailable_error()", "raise notes_client.change_refused(raw)")),
+    ("pfadsuche-gescheitert-gilt-als-frei", N, "    except _LOOKUP_FAILURES:\n        raise withhold.unavailable_error() from None\n", "    except _LOOKUP_FAILURES:\n        return\n"),
+    ("app-ungeprueft", N, UNV, UNV.replace("    await _ready(clients)\n", "")),
+    ("markierung-vor-dem-lesefehler", N, LESEN, "        if scope.excludes(fileid=raw):\n            raise _note_not_found(raw)\n" + LESEN),
+    ("etag-nur-normalisiert", N, "    if not (wanted.isascii() and wanted.isprintable()):", "    if False:"),
+    ("etag-ohne-ascii-pruefung", N, "wanted.isascii() and wanted.isprintable()", "wanted.isprintable()"),
+    ("etag-ohne-steuerzeichen-pruefung", N, "wanted.isascii() and wanted.isprintable()", "wanted.isascii()"),
+    ("etag-ungeprueft", N, "    wanted = _sendable_etag(etag)\n    try:", "    wanted = etag\n    try:"),
+    ("etag-erst-nach-der-sicht", N, "    raw = _plain_note_id(note_id)\n    wanted = _sendable_etag(etag)\n", "    raw = _plain_note_id(note_id)\n    await clients.exclusion.scope(clients)\n    wanted = _sendable_etag(etag)\n"),
+    ("text-ungeprueft", N, "        content.encode(\"utf-8\")\n", "        pass\n"),
+    ("text-im-fehler", N, "hint=\"Send plain text.\"\n        ) from None", "hint=f\"Send plain text, not {content!r}.\"\n        ) from None"),
+    ("antwort-traegt-text", N, "        \"etag\": changed[\"etag\"],\n", "        \"etag\": changed[\"etag\"],\n        \"text\": changed.get(\"content\"),\n"),
+    ("antwort-traegt-titel", N, "        \"etag\": changed[\"etag\"],\n", "        \"etag\": changed[\"etag\"],\n        \"title\": changed.get(\"title\"),\n"),
+    ("antwort-traegt-alten-etag", N, "        \"etag\": changed[\"etag\"],\n", "        \"etag\": wanted,\n"),
+    ("log-traegt-gespeicherte-notiz", N, STALE, "    import logging\n    logging.getLogger(__name__).debug(\"read %s\", note)\n" + STALE),
+    ("log-traegt-neuen-text", N, GETZT, "    import logging\n    logging.getLogger(__name__).info(\"write %s\", content)\n" + GETZT),
+    ("zeitfehler-traegt-notiz", N, "    if _changed_this_second(note.get(\"modified\"), server_date):", "    if _changed_this_second(note.get(\"modified\"), server_date) if server_date else notes_client.check_api_version((str(note),)):"),
+    ("audit-traegt-content", A, "    \"notes_search\": frozenset({\"limit\", \"query\"}),\n", "    \"notes_search\": frozenset({\"limit\", \"query\"}),\n    \"notes_update\": frozenset({\"content\", \"etag\", \"note_id\"}),\n"),
+    ("fuehrende-null-nach-note", N, "            hint=_ID_HINT,\n        )\n    return note_id.lstrip(\"0\") or \"0\"\n", "            hint=_ID_HINT,\n        )\n    return note_id\n"),
+    ("fuehrende-null-blank", N, "        return value.lstrip(\"0\") or \"0\"\n", "        return value\n"),
+    ("fremde-ziffern-blank", N, "    if _DIGITS.fullmatch(value):\n", "    if value.isdigit():\n"),
+    ("fremde-ziffern-nach-note", N, "    if not _DIGITS.fullmatch(note_id):\n", "    if not note_id.isdigit():\n"),
+    ("zweites-schreiben", N, GETZT, GETZT.replace("changed = ", "") + "\n        clients.client, clients.creds, raw, content=content, etag=wanted\n    )\n" + GETZT),
+    ("a3-als-notwendigkeit", N, "This is an additional precaution, not a necessity as it is for", "This is a necessity as it is for"),
+]
+READ = [
+    ("read-etag-ungequotet", N, "        \"etag\": _stored_etag(note),\n", "        \"etag\": str(note.get(\"etag\") or \"\"),\n"),
+    ("read-etag-fehlt", N, "        \"etag\": _stored_etag(note),\n", ""),
+    ("read-etag-erfunden", N, "        \"etag\": _stored_etag(note),\n", "        \"etag\": _stored_etag(note) or '\"0\"',\n"),
+    ("read-achtes-feld", N, "        \"etag\": _stored_etag(note),\n", "        \"etag\": _stored_etag(note),\n        \"readonly\": note.get(\"readonly\"),\n"),
+    ("read-siebtes-feld-weg", N, "        \"favorite\": bool(note.get(\"favorite\")),\n", ""),
+    ("audit-read-traegt-etag", A, "    \"notes_read\": frozenset({\"note_id\"}),\n", "    \"notes_read\": frozenset({\"etag\", \"note_id\"}),\n"),
+]
+
+
+def lauf() -> tuple[int, str]:
+    env = {**os.environ, "PYTHONPATH": str(W / "src"), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    r = subprocess.run([sys.executable, "-m", "pytest", UPD, RD, "-p", "no:xdist", "-p", "no:cacheprovider", "-q", "-o", "addopts=", "--tb=no"], cwd=W, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    letzte = [z for z in r.stdout.splitlines() if " passed" in z or " failed" in z or " error" in z]
+    return r.returncode, letzte[-1] if letzte else "keine Summe: " + r.stdout[-200:]
+
+
+def main() -> None:
+    teil = READ if len(sys.argv) > 2 else UPDATE
+    code, z = lauf()
+    print(f"KONTROLLE unveraendert exit={code} {z}", flush=True)
+    assert code == 0
+    offen = 0
+    for name, datei, alt, neu in teil:
+        roh = datei.read_bytes()
+        t = roh.decode("utf-8").replace("\r\n", "\n")
+        assert t.count(alt) == 1, (name, t.count(alt))
+        try:
+            m = t.replace(alt, neu)
+            compile(m, name, "exec")
+            datei.write_bytes(m.encode("utf-8"))
+            code, z = lauf()
+        finally:
+            datei.write_bytes(roh)
+        rot = re.search(r"(\d+) failed", z)
+        ok = code == 1 and rot is not None
+        offen += not ok
+        print(f"MUTATION {name} erkannt={'ja' if ok else 'NEIN'} rot={rot.group(1) if rot else 0}", flush=True)
+    code, z = lauf()
+    print(f"KONTROLLE zurueckgenommen exit={code} {z}")
+    print(f"SUMME mutationen={len(teil)} nicht_erkannt={offen}")
+
+
+main()

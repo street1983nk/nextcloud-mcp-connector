@@ -431,8 +431,7 @@ background
 # Empty again: create left with plan 36-06, which registers contacts_create.
 
 # --- Notes writer ahead of its tool, plan 43-13 -----------------------------------------
-# The caller is the tool of plan 43-14, which takes this entry out again.
-update_note
+# Empty again: update_note left with plan 43-14, whose tools/notes.py update calls it.
 
 # --- Handlers of the expat parser in tools/attachment_type.py -------------------------------
 # Assigned to the parser object and called by expat while it parses, never from our own code.

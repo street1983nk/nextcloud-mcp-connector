@@ -1,0 +1,22 @@
+diff --git a/src/mcp_connector/tools/notes.py b/src/mcp_connector/tools/notes.py
+index b5286eac..c952422f 100644
+--- a/src/mcp_connector/tools/notes.py
++++ b/src/mcp_connector/tools/notes.py
+@@ -188,6 +188,9 @@ async def read(
+     ``batch`` is Python only and never on the wire: ``prepare_context`` hands it in so the
+     path check of a note excerpt rides in the one file id SEARCH of its bundle (plan
+     27-10). It is only awaited where the path is needed, see :func:`_check_note_path`.
++
++    ``etag`` is the validator out of the body, quoted as :func:`update` and the server compare
++    it. It is empty when Notes names none, and an empty one is refused by a change.
+     """
+     await _ready(clients)
+     raw = _plain_note_id(note_id)
+@@ -220,6 +223,7 @@ async def read(
+         "category": str(note.get("category") or ""),
+         "modified": note.get("modified"),
+         "favorite": bool(note.get("favorite")),
++        "etag": _stored_etag(note),
+         "url": notes_client.web_url(clients.creds, stored_id),
+     }
+ 
