@@ -164,6 +164,43 @@ def test_a_short_name_beside_a_tagged_entry_is_withheld(asked: str) -> None:
     assert scope.excludes(path=asked) is True
 
 
+@pytest.mark.parametrize(
+    ("tagged", "short"),
+    [
+        ("~Geheim alt", "~GEHEI~1"),
+        ("~Geheim alt", "~QIPJR~7"),
+        ("Kd~Geheimakte", "KD~GEH~1"),
+        ("Maß 2026", "MA\u00df~1"),
+        ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1"),
+        ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1.DOC"),
+        ("M\u00e4rz 2026", "M\u00c4~1"),
+        ("M\u00e4rz 2026", "MA\u0308~12"),
+        ("a b", "AB~1"),
+    ],
+)
+def test_a_short_name_may_be_short_or_carry_a_tilde_or_a_sharp_s(tagged: str, short: str) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({f"/N/{tagged}"}))
+
+    for asked in (short, short.lower(), f"{short}/a.txt"):
+        assert scope.excludes(path=f"/N/{asked}") is True
+        assert scope.excludes(path=f"/M/{asked}") is False
+
+
+@pytest.mark.parametrize("length", range(3, 9))
+def test_a_short_name_has_three_to_eight_characters(length: int) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/N/Geheimakten"}))
+
+    assert scope.excludes(path=f"/N/{'G' * (length - 2)}~1") is True
+    assert scope.excludes(path=f"/N/{'G' * 7}~1") is False
+
+
+@pytest.mark.parametrize("asked", ["Strasse", "STRASSE", "STRA\u1e9eE", "stra\u00dfe"])
+def test_a_sharp_s_and_two_s_are_one_name(asked: str) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/Stra\u00dfe"}))
+
+    assert scope.excludes(path=f"/{asked}/a.txt") is True
+
+
 def test_a_short_name_above_a_tagged_entry_is_withheld() -> None:
     scope = exclusion.TagScope("active", paths=frozenset({"/N/Projekte 2026/Innen/Geheim"}))
 

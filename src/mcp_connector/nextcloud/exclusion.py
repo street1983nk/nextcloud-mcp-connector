@@ -161,7 +161,7 @@ def ancestors(path: str) -> tuple[str, ...]:
 
 #: The short name that Windows (``GEHEIM~1``) or Samba (``GO53Z6~7``) gives a long one.
 _SHORT_NAME = re.compile(
-    r"(?:(?=[^.]{3,8}(?:\.|$))[^.~\s]+~[0-9]+|[^.~\s]{6}~[0-9a-z])(?:\.[^.]{1,3})?"
+    r"(?:(?=[^.]{3,8}(?:\.|$))[^.\s]+~[0-9]+|[^.\s]{6}~[0-9A-Za-z])(?:\.[^.]{1,3})?"
 )
 
 
@@ -242,10 +242,11 @@ class TagScope:
         if _has_unknown_letter(path):
             return True
         chain = ancestors(_folded(path))
+        # Folding can lengthen a name (a sharp s gives two letters), so its length is read here.
+        names = (node.rsplit("/", 1)[-1] for node in ancestors(unicodedata.normalize("NFC", path)))
         return any(
-            node in self._tagged
-            or (parent in self._above and _SHORT_NAME.fullmatch(node.rsplit("/", 1)[-1]))
-            for node, parent in zip(chain, (*chain[1:], ""), strict=True)
+            node in self._tagged or (parent in self._above and _SHORT_NAME.fullmatch(name))
+            for node, parent, name in zip(chain, (*chain[1:], ""), names, strict=True)
         )
 
 
