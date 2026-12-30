@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
-Plan: 43-12 komplett (30.12.2026, Teil B vom Owner abgenommen; davor 43-22); nächster 43-13
-Status: Messteil abgeschlossen, notes_update und files_move belegt und abgenommen (MEAS-01). Als Nächstes der Bau von notes_update ab 43-13, alle Vorbedingungen a bis d belegt
+Plan: 43-13 komplett (30.12.2026, PUT-Zahl 8 auf 9 vom Owner freigegeben nach unabhängiger Durchsicht; davor 43-12); nächster 43-14
+Status: Messteil abgeschlossen, notes_update und files_move belegt und abgenommen (MEAS-01). update_note steht in der Transportschicht (43-13), noch kein Werkzeug. Als Nächstes 43-14. Vor dem Release Owner-Ja zu DI-43-02 (PUT-Tor sieht nur zwei Schreibweisen)
 Last activity: 2026-12-25 -- 43-25 komplett (NC35 Sperre 423 nach 4,5 s; NC32 PUT unter Sperre wartet bis Sperrende und antwortet 412, schreibt nie; A9 folge=pruefen-in-43-13; Rahmen 8dee649a nach vier unabhaengigen Pruefungen)
 
 Progress: [███░░░░░░░] 33%
