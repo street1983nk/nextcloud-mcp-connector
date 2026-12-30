@@ -1,4 +1,4 @@
-"""Notes tools: search, read and create (D-05).
+"""Notes tools: search, read, create and change (D-05).
 
 The search does not use the Notes REST API, because it has no search route at all: the
 routes are index, get, create, update, undo, autotitle, destroy, category, attachment and
@@ -32,9 +32,13 @@ drops a tagged note silently and counts a note outside the sandbox in ``skipped`
 other unusable hit (D-27-04). ``notes_read`` answers every miss with one sentence,
 :func:`_note_not_found`, and never passes the Notes app's own detail text on: that text
 tells a note from any other file id, which would make the tool an oracle over file ids.
+:func:`update` decides in the same order and answers every one of those misses, and a stale
+etag as well, with the one sentence of ``notes_client.change_refused``.
 """
 
 import asyncio
+import datetime
+import email.utils
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
@@ -62,6 +66,9 @@ _ID_HINT = "Use an id from notes_search, for example note:12."
 
 #: ``str.isdigit`` takes a superscript two and other scripts as well, and PHP stops there.
 _DIGITS = re.compile(r"[0-9]+")
+
+#: ``modified`` as text: twelve digits reach far beyond any date, and ``int`` stays cheap.
+_UNIX_SECOND = re.compile(r"[0-9]{1,12}")
 
 #: The shared file id lookup of one ``prepare_context`` bundle, as a note excerpt awaits it
 #: (plan 27-10): a file id onto its entry, onto ``None``, or left out.
@@ -311,6 +318,157 @@ async def create(
     if stored_title != wanted:
         result["renamed"] = True
     return result
+
+
+async def update(clients: NcClients, note_id: str, content: str, etag: str) -> dict[str, Any]:
+    """Replace the text of one note, only while it is still the one that was read.
+
+    What the caller may not see it may not change, and the answer does not tell why: a
+    tagged note, a note below a tagged category, a note outside ``NC_MCP_FILES_ROOT``, a file
+    that is no note, an unknown id, a stale ``etag`` and a change in the running second all
+    get the one sentence of ``notes_client.change_refused``, which is also the sentence for a
+    refusal of the server. The decisions come in the order of :func:`read`.
+
+    The arguments are checked first, before anything leaves this process. Then the guard is
+    asked on its own and not beside the read, as :func:`read` does it: when the check cannot
+    be answered, no request of this tool goes out at all.
+
+    ``etag`` is compared here and still sent as ``If-Match``. Nextcloud compares it once more
+    right before it writes; between that comparison and its write a small window remains that
+    no client can close. The answer names the new etag and nothing of the note's text.
+    """
+    raw = _plain_note_id(note_id)
+    wanted = _sendable_etag(etag)
+    try:
+        content.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ToolError(
+            message="The content is not valid UTF-8 text.", hint="Send plain text."
+        ) from None
+
+    scope = await clients.exclusion.scope(clients)
+    if scope.state == "unverifiable":
+        raise withhold.unavailable_error()
+    await _ready(clients)
+
+    try:
+        note, server_date = await _note_and_date(clients, raw)
+        if scope.excludes(fileid=raw):
+            raise _note_not_found(raw)
+        if withhold.needs_paths(scope):
+            await _check_note_path(clients, scope, raw)
+    except ToolError as error:
+        if error.reason != REASON_UNKNOWN_ID:
+            raise
+        raise notes_client.change_refused(raw) from None
+    if _stored_etag(note) != wanted:
+        raise notes_client.change_refused(raw)
+    if _changed_this_second(note.get("modified"), server_date):
+        raise notes_client.change_refused(raw)
+
+    changed = await notes_client.update_note(
+        clients.client, clients.creds, raw, content=content, etag=wanted
+    )
+    return {
+        "id": ids.encode_note(raw),
+        "etag": changed["etag"],
+        "modified": changed.get("modified"),
+        "url": notes_client.web_url(clients.creds, raw),
+    }
+
+
+async def _note_and_date(clients: NcClients, note_id: str) -> tuple[dict[str, Any], str]:
+    """The stored note and the ``Date`` header of the very same answer.
+
+    ``notes_client.get_note`` hands out the body alone, and asking a second time for the
+    header would compare the times of two different moments.
+    """
+    response = await clients.client.get(
+        notes_client.api_url(clients.creds, f"/notes/{note_id}"),
+        headers={"OCS-APIRequest": "true", "Accept": "application/json"},
+        auth=clients.creds.auth(),
+    )
+    note = ocs.parse_app_json(response, what=f"the note {note_id}")
+    if not isinstance(note, dict):
+        raise ToolError(
+            message="Nextcloud answered with something that is not a note.",
+            hint="Check that the Notes app is enabled and up to date on that instance.",
+        )
+    return note, response.headers.get("date", "")
+
+
+def _changed_this_second(modified: object, server_date: str) -> bool:
+    """Whether the last change of the note falls into the server's current second.
+
+    This is an additional precaution, not a necessity as it is for ``files_update``: Notes
+    hashes the content into its validator, so two different texts written within one second
+    got two validators in 53 of 53 measured pairs (``BEFUND A3``, docs/spike-notes-move.md).
+
+    ``modified`` is a Unix second out of the body, ``server_date`` the ``Date`` header of the
+    same answer, so no clock of this process takes part and no request is added. A change
+    stamped after the server's clock counts as current. When either time is missing or
+    unreadable, the change stops instead of going out without the check.
+    """
+    changed = _unix_second(modified)
+    now = _http_second(server_date)
+    if changed is None or now is None:
+        raise ToolError(
+            message=(
+                "Nextcloud did not report when the note last changed, so a second change "
+                "within the same second cannot be noticed; nothing was written."
+            ),
+            hint=(
+                "Check that Nextcloud and any proxy in front of it send the Date header and "
+                "that the Notes app reports the time of the last change, then retry."
+            ),
+        )
+    return changed >= now
+
+
+def _unix_second(value: object) -> int | None:
+    """``modified`` of a note as whole seconds: a JSON number, or the same digits as text."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and _UNIX_SECOND.fullmatch(value):
+        return int(value)
+    return None
+
+
+def _http_second(value: str) -> int | None:
+    """An HTTP date such as ``Wed, 16 Dec 2026 07:11:42 GMT`` as whole Unix seconds."""
+    try:
+        parsed = email.utils.parsedate_to_datetime(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=datetime.UTC)
+        return int(parsed.timestamp())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
+
+
+def _sendable_etag(etag: str) -> str:
+    """``dav.normalize_etag``, and only characters a header can carry.
+
+    The shared check lets letters outside ASCII and control characters through. They would
+    end in a raw encoding error, or in "outcome unknown" although nothing was sent.
+    """
+    wanted = dav.normalize_etag(etag)
+    if not (wanted.isascii() and wanted.isprintable()):
+        raise ToolError(
+            message="The given etag contains characters that no ETag can carry.",
+            hint="Pass the exact etag value notes_read returned.",
+        )
+    return wanted
+
+
+def _stored_etag(note: Mapping[str, Any]) -> str:
+    """The validator of a note, quoted as the server compares it, or empty without one."""
+    etag = note.get("etag")
+    if not isinstance(etag, str):
+        return ""
+    try:
+        return _sendable_etag(etag)
+    except ToolError:
+        return ""
 
 
 def _note_not_found(note_id: str) -> ToolError:
