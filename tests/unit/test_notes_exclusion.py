@@ -342,6 +342,26 @@ async def test_read_asks_the_guard_with_the_plain_number(clients: NcClients, spe
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(("path", "readable"), [("GEHEIM.md", False), ("Offen.md", True)])
+async def test_read_checks_the_path_the_note_names(
+    clients: NcClients, path: str, readable: bool
+) -> None:
+    """A storage without case gives a second spelling its own id; Notes names the path."""
+    answer = {**note("940"), "internalPath": f"/SMB/Notizen/{path}"}
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, ("SMB/Notizen/Geheim.md", "933", False))
+        mock.get(f"{NOTES_BASE}/940").mock(return_value=httpx.Response(200, json=answer))
+        if readable:
+            assert (await notes_tools.read(clients, note_id="note:940"))["id"] == "note:940"
+            return
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.read(clients, note_id="note:940")
+
+    assert triple(excinfo.value) == triple(notes_tools._note_not_found("940"))
+
+
+@pytest.mark.anyio
 async def test_read_with_leading_zeros_reads_the_note(clients: NcClients) -> None:
     with respx.mock(assert_all_called=False) as mock:
         mock_capabilities(mock)
@@ -595,6 +615,58 @@ async def test_create_checks_the_category_as_notes_stores_it(
         with pytest.raises(ToolError):
             await notes_tools.create(clients, title="Plan", content="x\n", category=category)
 
+    assert post.call_count == 0
+
+
+@pytest.mark.parametrize("dropped", list('*|\\:"<>?'))
+@pytest.mark.parametrize(
+    "place", ["{0}Geheim", "Ge{0}heim", "Geheim{0}", "{0}/Geheim", ".{0}Geheim"]
+)
+def test_the_stored_category_has_none_of_the_dropped_characters(dropped: str, place: str) -> None:
+    assert notes_tools._stored_category(place.format(dropped)) == "Geheim"
+
+
+def test_the_stored_category_loses_the_blanks_php_trims_and_no_others() -> None:
+    assert notes_tools._stored_category("Geheim \t\n\r\x0b\x00/Unter") == "Geheim/Unter"
+    for kept in ("\u00a0", "\u2003", "\u3000", "\x0c", "\x85"):
+        assert notes_tools._stored_category(f"Geheim{kept}/Unter") == f"Geheim{kept}/Unter"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("tagged", ["Notes/N%C2%A0", "Notes/Q: A"])
+async def test_create_checks_the_category_as_asked_and_as_stored(
+    clients: NcClients, tagged: str
+) -> None:
+    """Either form can be the tagged folder, whatever this version of Notes makes of it."""
+    category = {"Notes/N%C2%A0": "N*\u00a0/U", "Notes/Q: A": "Q: A"}[tagged]
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, (tagged, "932", True))
+        mock_settings(mock)
+        post = mock_post(mock)
+        with pytest.raises(ToolError):
+            await notes_tools.create(clients, title="Plan", content="x\n", category=category)
+
+    assert post.call_count == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("category", "root"), [("Q: A", "/Notes/Q: A"), (".KI", "/Notes/.KI"), ("KI?", "/Notes/KI")]
+)
+async def test_create_stays_in_the_sandbox_in_both_forms(
+    clients: NcClients, monkeypatch: pytest.MonkeyPatch, category: str, root: str
+) -> None:
+    monkeypatch.setenv("NC_MCP_FILES_ROOT", root)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.untagged(mock)
+        mock_settings(mock)
+        post = mock_post(mock)
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.create(clients, title="Plan", content="x\n", category=category)
+
+    assert "outside the folder this server may access" in excinfo.value.message
     assert post.call_count == 0
 
 

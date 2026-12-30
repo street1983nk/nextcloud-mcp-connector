@@ -67,6 +67,8 @@ _DIGITS = re.compile(r"[0-9]+")
 #: 6.1.2): characters that are illegal in a file name, then leading dots and blanks.
 _CATEGORY_ILLEGAL = re.compile(r'[*|\\:"<>?]')
 _CATEGORY_LEADING = re.compile(r"^[.\s\u180e]+", re.MULTILINE)
+#: What PHP ``trim`` removes; ``str.strip`` would take a no-break space as well.
+_PHP_BLANKS = " \n\r\t\v\0"
 
 #: The shared file id lookup of one ``prepare_context`` bundle, as a note excerpt awaits it
 #: (plan 27-10): a file id onto its entry, onto ``None``, or left out.
@@ -204,7 +206,11 @@ async def read(
         raise _note_not_found(raw) from None
     if isinstance(fetched, BaseException):
         raise fetched
-    if scope.excludes(fileid=raw):
+    # A storage without case gives another spelling of a tagged file its own id, so the path
+    # counts as well where Notes names it (``internalPath``, relative to the home).
+    named = fetched.get("internalPath")
+    path = named if isinstance(named, str) and named.startswith("/") else None
+    if scope.excludes(path=path, fileid=raw):
         raise _note_not_found(raw)
     if withhold.needs_paths(scope):
         await _check_note_path(clients, scope, raw, batch)
@@ -279,16 +285,17 @@ async def create(
     suffix = raw_suffix if isinstance(raw_suffix, str) and raw_suffix.startswith(".") else ".md"
     candidate = f"{folder}/{wanted}{suffix}"
 
-    if not dav.in_files_root(folder):
+    stored_category = _stored_category(wanted_category)
+    stored_folder = f"{root}/{stored_category}" if stored_category else root
+    outside = next((f for f in (folder, stored_folder) if not dav.in_files_root(f)), None)
+    if outside is not None:
         raise ToolError(
-            message=f"Notes are stored in {folder}, outside the folder this server may access.",
+            message=f"Notes are stored in {outside}, outside the folder this server may access.",
             hint=(
                 "Ask an administrator to include the Notes folder in NC_MCP_FILES_ROOT, "
                 "or write the text with files_upload instead."
             ),
         )
-    stored_category = _stored_category(wanted_category)
-    stored_folder = f"{root}/{stored_category}" if stored_category else root
     if scope.excludes(path=candidate) or scope.excludes(path=f"{stored_folder}/{wanted}{suffix}"):
         raise dav.parent_missing(candidate)
 
@@ -322,7 +329,7 @@ async def create(
 def _stored_category(category: str) -> str:
     """The category as Notes turns it into a folder path, so the check sees the same folder."""
     segments = (
-        _CATEGORY_LEADING.sub("", _CATEGORY_ILLEGAL.sub("", segment)).strip()
+        _CATEGORY_LEADING.sub("", _CATEGORY_ILLEGAL.sub("", segment)).strip(_PHP_BLANKS)
         for segment in category.split("/")
     )
     return "/".join(segment for segment in segments if segment)
