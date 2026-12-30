@@ -67,3 +67,72 @@ PATCH 43-13 4 datei=43-13-patch-4.diff.txt sha256_lf=e2529e656ec256e39a74d0badb4
 PATCH 43-13 5 datei=43-13-patch-5.diff.txt sha256_lf=723876801c925d11c5075f3db5d5ef1f175999879548c4dfab84d95d4be174ec commit_text="test(43-13): pin the PUT of update_note as a compare-and-swap write"
 PATCH 43-13 6 datei=43-13-patch-6.diff.txt sha256_lf=170b9343696a5f5830e4c425b8bc35511f5009749f32a0ccad8e7e8803883b5a commit_text="chore(43-13): whitelist update_note until its tool exists"
 PATCH-PROBE 43-13 ort=zweite-kopie-von-d2308e6e exit=0 baum=249befc3a4aa681f2708f272d6d178c2f0621841 gleich_wie_geprueft=ja (jede Datei mit tr -d '\r' < datei | git apply --index -, in der Reihenfolge 1 bis 6; das Entfernen von CR ist nötig, weil die Dateien hier mit CRLF liegen)
+# Fortsetzung auf main nach der Freigabe 43-13-put-zahl (2026-12-30). Alles ab hier gilt für main, nicht für die Kopie.
+DURCHSICHT 43-13 unabhaengig=ja urteil=einspielen-ja ernster_befund=keiner abwandlungen=27 antwortfaelle_loopback=rund-30 clienttests=99-gruen vertragstor=153-gruen uebermittelt=hauptsitzung (erfüllt die Bedingung der Zeile FREIGABE 43-13-put-zahl, raw/43-freigaben.txt:62; die Zahlen stammen aus der Durchsicht, dieser Ausführer hat sie nicht selbst gemessen; Befunde M1, M2, N1, N4 und N5 unten)
+EINGESPIELT 43-13 patch=1 commit=ea2ede25
+EINGESPIELT 43-13 patch=2 commit=9018f759
+EINGESPIELT 43-13 patch=3 commit=61b29b27
+EINGESPIELT 43-13 patch=4 commit=9149a8df
+EINGESPIELT 43-13 patch=5 commit=a01dc4d6
+EINGESPIELT 43-13 patch=6 commit=5b353220 (Prüfsumme je Patch vor dem Einspielen gleich der Zeile PATCH; die fünf Dateien danach byte-gleich zur geprüften Fassung)
+BEFUND 43-13-02 art=durchsicht-m2 (ein 200 mit irgendeinem JSON-Objekt galt als Erfolg: ohne Inhalt, mit Fehlerfeld, mit der Kennung einer anderen Notiz)
+MESSGRUNDLAGE 43-13-02 etag=blank-hex32-im-rumpf id=ganze-zahl (ETag: raw/43-28-notes-nc33.txt:15 und :21 auf 33, raw/43-03-notes-ifmatch.txt:19 und :25 auf 35, dort trägt der Rumpf des PUT den neuen ETag, gleich dem nachgelesenen; Form blank und 32 Hexzeichen: raw/43-01-notes-etag.txt. Kennung: die Messprogramme brechen bei jeder angelegten Notiz ab, deren id keine ganze Zahl ist, raw/43-28-notes-nc33.py.txt:520 bis 526, und liefen auf 33 und 35 durch. Nicht eigens gemessen ist die id im Rumpf des PUT; sie kommt nach RESEARCH 1.2 c aus derselben Funktion getNoteData wie beim GET. Der Code nimmt deshalb die Zahl und denselben Wert als Text an, dazu den ETag blank oder gequotet)
+RED 43-13 tests=118 rot=17 befund=m2 ort=main commit=b2d88e6c
+GREEN 43-13 tests=118 gruen=118 befund=m2 ort=main commit=44c93d7c (109 in test_notes_update_client.py, 9 in test_notes_client.py)
+ERSETZT 43-13 test=test_a_change_without_a_usable_new_validator_is_still_a_change (hielt die alte Regel fest, ein 200 ohne brauchbaren ETag sei ein Erfolg mit leerem Wert; nach M2 ist der Ausgang offen)
+KONTROLLE unveraendert exit=0 109 passed, 1 warning in 0.95s
+MUTATION if-match-fehlt erkannt=ja rot=6
+MUTATION if-match-leer erkannt=ja rot=6
+MUTATION if-match-stern erkannt=ja rot=6
+MUTATION etag-nicht-normalisiert erkannt=ja rot=13
+MUTATION kennung-ungeprueft erkannt=ja rot=8
+MUTATION zweites-feld-title erkannt=ja rot=4
+MUTATION zweites-feld-modified erkannt=ja rot=4
+MUTATION 412-faellt-durch erkannt=ja rot=3
+MUTATION 404-faellt-durch erkannt=ja rot=1
+MUTATION 404-eigener-grund erkannt=ja rot=1
+MUTATION 412-rumpf-im-hinweis erkannt=ja rot=5
+MUTATION 412-rumpf-als-attribut erkannt=ja rot=4
+MUTATION 412-rumpf-nur-geparst erkannt=ja rot=10
+MUTATION 412-ueber-parse_app_json erkannt=ja rot=32
+MUTATION 403-faellt-durch erkannt=ja rot=1
+MUTATION 403-ohne-grund erkannt=ja rot=1
+MUTATION 423-faellt-durch erkannt=ja rot=1
+MUTATION 507-faellt-durch erkannt=ja rot=1
+MUTATION 3xx-401-429-faellt-durch erkannt=ja rot=3
+MUTATION 5xx-faellt-durch erkannt=ja rot=4
+MUTATION 204-gilt erkannt=ja rot=1
+MUTATION jeder-2xx-gilt erkannt=ja rot=5
+MUTATION servertext-im-sammelsatz erkannt=ja rot=9
+MUTATION 200-ohne-notiz-roh erkannt=ja rot=10
+MUTATION 200-fremde-kennung-gilt erkannt=ja rot=6
+MUTATION 200-kennung-nur-anfang erkannt=ja rot=1
+MUTATION 200-kennung-nur-zahl erkannt=ja rot=2
+MUTATION 200-kennung-mit-nullen erkannt=ja rot=2
+MUTATION 200-etag-ungeprueft erkannt=ja rot=11
+MUTATION 200-ohne-etag-gilt erkannt=ja rot=12
+MUTATION 200-servertext-im-satz erkannt=ja rot=11
+MUTATION timeout-nicht-behandelt erkannt=ja rot=5
+MUTATION verbindungsfehler-nicht-behandelt erkannt=ja rot=4
+MUTATION connecterror-als-unklar erkannt=ja rot=1
+MUTATION zweiter-versuch-timeout erkannt=ja rot=5
+MUTATION zweiter-versuch-verbindung erkannt=ja rot=3
+MUTATION zweiter-versuch-protokoll erkannt=ja rot=2
+MUTATION zweiter-versuch-connect erkannt=ja rot=1
+MUTATION zweiter-versuch-412 erkannt=ja rot=2
+MUTATION validator-aus-kopf erkannt=ja rot=16
+MUTATION zeitablauf-satz-als-misserfolg erkannt=ja rot=9
+MUTATION 412-satz-ohne-sperre erkannt=ja rot=1
+MUTATION etag-mit-vorgabe erkannt=ja rot=1
+KONTROLLE zurueckgenommen exit=0 109 passed, 1 warning in 0.92s
+SUMME mutationen=43 nicht_erkannt=0
+GATE 43-13 pytest-unit-contract exit=0 passed=10522 skipped=35
+GATE 43-13 tool-budget exit=0 standard=28-werkzeuge-19571-bytes alle_schalter=36-werkzeuge-26975-bytes budget=30000
+GATE 43-13 ruff-check exit=0
+GATE 43-13 ruff-format exit=0
+GATE 43-13 pyright exit=0
+GATE 43-13 vulture exit=0
+GATE 43-13 pytest-gesamt exit=0 passed=10522 skipped=35 gesammelt=10557
+BUDGET 43-13 nachher standard_tools=28 alle_tools=36 gleich_wie_start=ja standard_bytes=19571 alle_bytes=26975 (Bezug für alle Schalter ist BUDGET 43-13 vorher, 43-RULES D; seit BUDGET 43-01 vorher kam files_move aus PR 95 dazu)
+TOOLS 43-13 standard_sha=b411b9b9ceba4c46c3ebe1deac4fe390e1c22cce2960f733e25e8f50ebcd7561 alle_sha=ccda9fec68a4e82b1ed4b891a6dbc5ffd7c498336b4be49cc25c8f43cb6c5492 gleich_wie_start=ja (Standard gleich TOOLS vorher und damit 0.10.1; alle_sha gleich dem Planstart d2308e6e; KONTROLLE gepflanzte_aenderung_erkannt=ja)
+WHITELIST eintrag=update_note grund=aufrufer-folgt-in-43-14
