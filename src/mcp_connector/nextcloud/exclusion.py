@@ -189,9 +189,10 @@ def _has_unknown_letter(path: str) -> bool:
 class TagScope:
     """The answer to "what is tagged ``kein-ki``" for one tool call, as a value.
 
-    ``has_folders`` says whether a folder is among the tagged nodes. Without a tagged
-    folder the file id alone decides, so a family can skip resolving ids into paths
-    when nothing but files carries the tag (and the sandbox is off).
+    ``has_folders`` says whether a folder is among the tagged nodes, ``on_mount`` whether one
+    of them lies on a mount (external storage, share, group folder), where one file may have
+    several ids. Without either the file id alone decides (``needs_paths``), so a family can
+    skip resolving ids into paths (when the sandbox is off).
     """
 
     state: State
@@ -199,6 +200,7 @@ class TagScope:
     fileids: frozenset[str] = frozenset()
     has_folders: bool = False
     reason: Why | None = None
+    on_mount: bool = False
     #: ``paths`` as :func:`_folded` compares them, and every folder above one of them.
     _tagged: frozenset[str] = field(init=False, repr=False, compare=False)
     _above: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -208,6 +210,11 @@ class TagScope:
         above = frozenset(parent for path in tagged for parent in ancestors(path)[1:])
         object.__setattr__(self, "_tagged", tagged)
         object.__setattr__(self, "_above", above)
+
+    @property
+    def needs_paths(self) -> bool:
+        """Whether ids have to be resolved into paths, because an id alone does not decide."""
+        return self.has_folders or self.on_mount
 
     def excludes(self, path: str | None = None, fileid: str | None = None) -> bool:
         """Whether the node at ``path`` or with ``fileid`` has to be withheld.
@@ -355,6 +362,7 @@ def _active(sets: Iterable[systemtags.TaggedSet]) -> TagScope:
     paths: set[str] = set()
     fileids: set[str] = set()
     has_folders = False
+    on_mount = False
     for tagged in sets:
         for node in tagged.nodes:
             if node.path is None:
@@ -362,11 +370,13 @@ def _active(sets: Iterable[systemtags.TaggedSet]) -> TagScope:
             paths.add(node.path)
             fileids.add(node.fileid)
             has_folders = has_folders or node.is_collection
+            on_mount = on_mount or node.on_mount
     return TagScope(
         "active",
         paths=frozenset(paths),
         fileids=frozenset(fileids),
         has_folders=has_folders,
+        on_mount=on_mount,
     )
 
 
