@@ -39,7 +39,7 @@ metrics:
   duration: "30.12.2026, mit Halt am Vertragstor und unabhängiger Durchsicht"
   completed: 2026-12-30
 actuals:
-  tokens: 29200
+  tokens: 31586    # Zeichen/4 über den ganzen Diff seit Planstart, davon 10498 Quellcode und Tests
   tasks: 3
   commits: 11
 plan_head_before: d2308e6e82b748e8da9ff963a4157acf49f704d1
@@ -119,3 +119,8 @@ Keine. `update_note` hat bis 43-14 keinen Aufrufer, dafür steht der Eintrag in 
 ## Threat Flags
 
 Keine Fläche außerhalb des Bedrohungsmodells. T-43-28 (Kopfzwang), T-43-29 (412-Rumpf) und T-43-30 (zweites Feld) sind durch Tests und Mutationen belegt. T-43-SC: kein Paket installiert, pyproject.toml und uv.lock unverändert.
+
+## Self-Check: PASSED
+
+- Alle genannten Dateien stehen in HEAD, alle genannten Commits sind Vorfahren von HEAD.
+- `commits: 11` ist mit `git rev-list --count` von Planstart bis c689e438 gemessen, der Commit dieser Datei zählt nicht mit.
