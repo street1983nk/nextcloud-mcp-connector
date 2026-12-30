@@ -1,0 +1,202 @@
+"""Completeness check of Part A and Part B (plan 43-12, task 2).
+
+Usage: teil_b_check.py <doc> <raw-dir>
+Extends the check of plan 43-29 (raw/43-29-teil-a-check.py.txt) by the ten Files ids. The
+Notes half is that program, loaded unchanged after its sha256 is compared with the value fixed
+below; only its functions abschnitte() and pruefe() are used, never its main().
+For each of the ten Files ids the program looks for the subsection heading in the document and
+  - for a measured id: a bullet "Measured" for Nextcloud 33 and one for Nextcloud 35, the
+    reference to raw/43-22-files-move.txt, for both edges and both logins the raw line fixed
+    here, AND the line number of each of these raw lines cited in that subsection;
+  - for an id that was not measured: the words "Not measured." followed by a reason.
+Which ids are measured and every raw marker are fixed here; nothing the author wrote about
+completeness is read. Prints protocol lines only, no values.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import re
+import sys
+import tempfile
+from pathlib import Path
+from types import ModuleType
+
+TEIL_A_SHA256 = "9a678459425766e7a797c3f08fa7e7352ae06ad740184cc9e803f6a19ee4e673"
+ROH = "43-22-files-move.txt"
+
+#: Measured ids: every raw line that must be there; @NC and @AUTH run over both edges and logins.
+GEMESSEN: dict[str, tuple[str, ...]] = {
+    "M-F1": (r"^FILES-MOVE eigen nc=@NC auth=@AUTH weg=direkt status=201 ",),
+    "M-F2": (r"^FILES-MOVE if-match-veraltet nc=@NC auth=@AUTH status=412 verschoben=nein ",
+             r"^FILES-MOVE if-match-frisch nc=@NC auth=@AUTH status=201 ",
+             r"^FILES-MOVE quelle-weg nc=@NC status=412 .*auth=@AUTH "),
+    "M-F3": (r"^FILES-MOVE belegt-overwrite-f nc=@NC auth=@AUTH status=412 ueberschrieben=nein ",),
+    "M-F4": (r"^FILES-MOVE ziel-ordner-fehlt nc=@NC auth=@AUTH status=409 verschoben=nein ",),
+    "M-F5": (r"^FILES-MOVE ziel-ro nc=@NC auth=@AUTH status=403 verschoben=nein ",),
+    "M-F6": (r"^FILES-MOVE sperre=quelle nc=@NC status=423 .*verschoben=nein auth=@AUTH ",
+             r"^FILES-MOVE sperre=ziel nc=@NC status=423 .*verschoben=nein auth=@AUTH "),
+    "M-F7": (r"^FILES-MOVE kontingent nc=@NC status=507 verschoben=nein .*auth=@AUTH\b",),
+    "M-F10": (r"^FILES-MOVE destination=voll nc=@NC status=201 .*auth=@AUTH ",
+              r"^FILES-MOVE destination=pfad nc=@NC status=201 .*auth=@AUTH ",
+              r"^FILES-MOVE destination=fremder-host nc=@NC status=201 .*auth=@AUTH "),
+}
+#: One line per edge only: the counted request without the header ran with the app password.
+ZUSATZ: dict[str, tuple[str, ...]] = {
+    "M-F3": (r"^FILES-MOVE belegt-ohne-kopf nc=@NC status=204 ueberschrieben=ja .*auth=basic ",),
+}
+NICHT_GEMESSEN = ("M-F8", "M-F9")
+ALLE = tuple(f"M-F{n}" for n in range(1, 11))
+assert set(ALLE) == set(GEMESSEN) | set(NICHT_GEMESSEN)
+
+_GRUND = re.compile(r"Not measured\.\*\*\s+Reason: \S")
+
+
+def abschnitte_files(doc_text: str) -> dict[str, str]:
+    """Map each '### M-Fn' heading to the text of its subsection."""
+    teile: dict[str, str] = {}
+    aktuell: str | None = None
+    for zeile in doc_text.splitlines():
+        if zeile.startswith(("## ", "### ")):
+            kopf = re.match(r"^### (M-F(?:[1-9]|10)) ", zeile)
+            aktuell = kopf.group(1) if kopf else None
+            if aktuell:
+                assert aktuell not in teile, aktuell
+                teile[aktuell] = ""
+        elif aktuell:
+            teile[aktuell] += zeile + "\n"
+    return teile
+
+
+def muster(kennung: str) -> list[str]:
+    aus = [
+        m.replace("@NC", nc).replace("@AUTH", auth)
+        for m in GEMESSEN[kennung]
+        for nc in ("33", "35")
+        for auth in ("appapi", "basic")
+    ]
+    return aus + [m.replace("@NC", nc) for m in ZUSATZ.get(kennung, ()) for nc in ("33", "35")]
+
+
+def pruefe_files(doc: Path, roh: list[str]) -> tuple[int, int, int, int, list[str]]:
+    teile = abschnitte_files(doc.read_text(encoding="utf-8"))
+    gemessen = grund = zeilen = 0
+    fehlend: list[str] = []
+    for kennung in ALLE:
+        teil = teile.get(kennung)
+        if teil is None:
+            fehlend.append(f"{kennung}:doku")
+            continue
+        if kennung in NICHT_GEMESSEN:
+            if _GRUND.search(teil):
+                grund += 1
+            else:
+                fehlend.append(f"{kennung}:grund")
+            continue
+        mangel = ""
+        kanten = all(
+            re.search(rf"(?m)^- \*\*Measured[^*]*(?:Nextcloud {nc}|both edges)", teil)
+            for nc in ("33", "35")
+        )
+        if not kanten or f"raw/{ROH}" not in teil:
+            mangel += ":doku"
+        genannt = {int(n) for n in re.findall(r":(\d+)`", teil)}
+        for m in muster(kennung):
+            treffer = [n for n, z in enumerate(roh, start=1) if re.match(m, z)]
+            if len(treffer) != 1:
+                mangel += "" if ":roh" in mangel else ":roh"
+            elif treffer[0] not in genannt:
+                mangel += "" if ":zeile" in mangel else ":zeile"
+            else:
+                zeilen += 1
+        if mangel:
+            fehlend.append(kennung + mangel)
+        else:
+            gemessen += 1
+    return len(teile), gemessen, grund, zeilen, fehlend
+
+
+def lade(raw: Path) -> ModuleType:
+    quelle = raw / "43-29-teil-a-check.py.txt"
+    sha = hashlib.sha256(quelle.read_bytes()).hexdigest()
+    assert sha == TEIL_A_SHA256, sha[:8]
+    loader = importlib.machinery.SourceFileLoader("teil_a_check", str(quelle))
+    spec = importlib.util.spec_from_loader("teil_a_check", loader)
+    assert spec is not None
+    modul = importlib.util.module_from_spec(spec)
+    loader.exec_module(modul)
+    return modul
+
+
+def ohne_abschnitt(text: str, von: str, bis: str) -> str:
+    return text[: text.index(f"### {von} ")] + text[text.index(f"### {bis} ") :]
+
+
+def main() -> int:
+    sys.dont_write_bytecode = True
+    doc, raw = Path(sys.argv[1]), Path(sys.argv[2])
+    teil_a = lade(raw)
+    roh = (raw / ROH).read_text(encoding="utf-8").splitlines()
+    text = doc.read_text(encoding="utf-8")
+    in_doku, gemessen, grund, zeilen, fehlend = pruefe_files(doc, roh)
+    print(
+        f"VOLLSTAENDIG files erwartet={len(ALLE)} in_doku={in_doku} gemessen={gemessen} "
+        f"nicht_gemessen_mit_grund={grund} fehlend={','.join(fehlend) or 'keine'} "
+        f"rohzeilen_genannt={zeilen} (je gemessener Kennung Unterabschnitt mit Verweis auf "
+        f"raw/{ROH}, ein Punkt Measured für 33 und für 35 und jede feste Rohzeile beider Kanten "
+        "und Anmeldewege genau einmal im Rohprotokoll und mit ihrer Zeilennummer im "
+        "Unterabschnitt; M-F8 und M-F9 mit Not measured und Grund; Kennungen und Marker stehen "
+        "fest im Prüfprogramm)"
+    )
+    n_doku, n_roh, n_33, n_grund, n_fehlend = teil_a.pruefe(doc, raw)
+    print(
+        f"VOLLSTAENDIG notes erwartet=8 in_doku={n_doku} mit_rohzeile={n_roh} "
+        f"nc33_rohzeile={n_33} nc33_grund={n_grund} fehlend={','.join(n_fehlend) or 'keine'} "
+        f"(pruefe aus raw/43-29-teil-a-check.py.txt unverändert, sha256 {TEIL_A_SHA256[:8]} "
+        "vorher verglichen, gegen den heutigen Stand der Doku)"
+    )
+    alle_fehlend = n_fehlend + fehlend
+    print(
+        f"VOLLSTAENDIG gesamt erwartet=18 in_doku={n_doku + in_doku} "
+        f"fehlend={','.join(alle_fehlend) or 'keine'}"
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        kopie = Path(tmp) / "kopie.md"
+
+        def files(neu: str) -> tuple[int, list[str]]:
+            assert neu != text
+            kopie.write_text(neu, encoding="utf-8")
+            ergebnis = pruefe_files(kopie, roh)
+            return ergebnis[0], ergebnis[4]
+
+        ohne_f6 = files(ohne_abschnitt(text, "M-F6", "M-F7"))
+        ohne_f10 = files(
+            text[: text.index("### M-F10 ")] + text[text.index("## Status matrix of Part B") :]
+        )
+        grund_weg = files(text.replace("**Not measured.** Reason: D-43-04", "D-43-04", 1))
+        zeile_weg = files(text.replace("`:391` (Nextcloud 33)", "(Nextcloud 33)", 1))
+        ohne_33 = ["" if z.startswith("FILES-MOVE kontingent nc=33 ") else z for z in roh]
+        roh_weg = pruefe_files(doc, ohne_33)[4]
+    erkannt = (
+        ohne_f6 == (9, ["M-F6:doku"])
+        and ohne_f10 == (9, ["M-F10:doku"])
+        and grund_weg == (10, ["M-F9:grund"])
+        and zeile_weg == (10, ["M-F4:zeile"])
+        and roh_weg == ["M-F7:roh"]
+    )
+    print(
+        f"VOLLSTAENDIG kontrolle={'erkannt' if erkannt else 'versagt'} fall=files "
+        f"ohne_m_f6={ohne_f6[0]}/{','.join(ohne_f6[1])} ohne_m_f10={ohne_f10[0]}/"
+        f"{','.join(ohne_f10[1])} ohne_grund_m_f9={','.join(grund_weg[1])} "
+        f"ohne_zeilennummer_m_f4={','.join(zeile_weg[1])} "
+        f"ohne_rohzeilen_kontingent_33={','.join(roh_weg)} (dasselbe Programm "
+        "gegen Kopien der Doku, denen ein Unterabschnitt, ein Grund oder eine Zeilennummer "
+        "fehlt, und gegen einen Rohbestand ohne die zwei Kontingentzeilen auf 33)"
+    )
+    return 0 if erkannt and not alle_fehlend and n_doku + in_doku == 18 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

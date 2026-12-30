@@ -1,0 +1,69 @@
+"""abort_files_move() over the whole raw file of Part B once more (plan 43-12, task 2).
+
+Usage: abbruch_files_gesamt.py <raw-dir>
+The function and its control are loaded unchanged from raw/43-22-abbruch-files.py.txt after its
+sha256 is compared with the value fixed below. The module's own main(), which appends to the
+raw file, is never called. Reads only, prints protocol lines only.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import sys
+from pathlib import Path
+
+QUELLE_SHA256 = "9763df3a6333f9caa1b0c9e38750d9bd17453e42c40d0b7dcd52ec2c947d31f1"
+ROH = "43-22-files-move.txt"
+
+
+def main() -> int:
+    sys.dont_write_bytecode = True
+    raw = Path(sys.argv[1])
+    quelle = raw / "43-22-abbruch-files.py.txt"
+    sha = hashlib.sha256(quelle.read_bytes()).hexdigest()
+    if sha != QUELLE_SHA256:
+        print(f"ABBRUCH grund=quelle-veraendert quelle_sha256={sha[:8]}")
+        return 2
+    loader = importlib.machinery.SourceFileLoader("abbruch4322", str(quelle))
+    spec = importlib.util.spec_from_loader("abbruch4322", loader)
+    assert spec is not None
+    modul = importlib.util.module_from_spec(spec)
+    loader.exec_module(modul)
+    vorher = (raw / ROH).read_bytes()
+    zeilen = vorher.decode("utf-8").splitlines()
+    gut, wort = modul.kontrolle(zeilen)
+    nur33 = [
+        z.replace(" status=412 ", " status=201 ", 1)
+        if z.startswith("FILES-MOVE if-match-veraltet nc=33 ")
+        else z
+        for z in zeilen
+    ]
+    feuert, grund33 = modul.abort_files_move(nur33)
+    gut = gut and feuert and "nc33" in grund33
+    print(
+        f"ABBRUCH kontrolle={'erkannt' if gut else 'versagt'} umfang=teil-b-gesamt fall=files "
+        f"zeilen={len(zeilen)} nur_nc33_gepflanzt={'erkannt' if feuert else 'versagt'} "
+        f"grund_nc33={grund33} quelle_sha256={sha[:8]} ({wort}, wie in 43-22; dazu ein "
+        "Gegenbeispiel nur auf den veraltet-Zeilen mit nc=33)"
+    )
+    if not gut:
+        return 2
+    ausgeloest, grund = modul.abort_files_move(zeilen)
+    offen = modul.befunde(zeilen)
+    luecken = modul.luecken(zeilen)
+    fehlt = modul.kontrollen(zeilen)
+    unveraendert = (raw / ROH).read_bytes() == vorher
+    print(
+        f"ABBRUCH files_move={'ja' if ausgeloest else 'nein'} umfang=teil-b-gesamt grund={grund} "
+        f"befunde={len(offen)} luecken={len(luecken)} fehlende_kontrollen={len(fehlt)} "
+        f"rohdatei_unveraendert={'ja' if unveraendert else 'nein'} (Funktionen unverändert aus "
+        f"raw/43-22-abbruch-files.py.txt, sha256 {sha[:8]} vorher verglichen, über raw/{ROH}; "
+        "nachträgliche Plausibilitätsprüfung am gemergten Code, kein Riegel vor ihm)"
+    )
+    return 1 if ausgeloest or offen or luecken or fehlt or not unveraendert else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
