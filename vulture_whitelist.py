@@ -430,6 +430,10 @@ background
 # --- Tool logic ahead of its registration, plan 36-05 ----------------------------------
 # Empty again: create left with plan 36-06, which registers contacts_create.
 
+# --- Notes writer ahead of its tool, plan 43-13 -----------------------------------------
+# The caller is the tool of plan 43-14, which takes this entry out again.
+update_note
+
 # --- Handlers of the expat parser in tools/attachment_type.py -------------------------------
 # Assigned to the parser object and called by expat while it parses, never from our own code.
 StartDoctypeDeclHandler
