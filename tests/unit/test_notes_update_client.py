@@ -472,15 +472,74 @@ async def test_the_new_validator_comes_back_in_the_form_the_next_change_needs() 
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("stored", [None, "", "*", 'W/"x"', 7, ["x"]])
-async def test_a_change_without_a_usable_new_validator_is_still_a_change(stored: object) -> None:
-    """The text is stored at this point: an error here would make a caller write it again."""
-    transport = Transport(httpx.Response(200, json={**CHANGED_NOTE, "etag": stored}))
+@pytest.mark.parametrize(
+    ("stored_id", "asked"), [(12, "12"), ("12", "12"), (12, " 12 "), (12, "012")]
+)
+@pytest.mark.parametrize("stored_etag", [BARE, QUOTED], ids=["bare", "quoted"])
+async def test_every_healthy_form_of_the_changed_note_is_a_change(
+    stored_id: object, asked: str, stored_etag: str
+) -> None:
+    """Notes sends a JSON number and a bare hash; no other spelling of the same may fail."""
+    payload = {**CHANGED_NOTE, "id": stored_id, "etag": stored_etag}
 
-    note = await change(transport)
+    note = await change(Transport(httpx.Response(200, json=payload)), note_id=asked)
 
-    assert note["etag"] == ""
-    assert note["content"] == NEW_TEXT
+    assert note == {**payload, "etag": f'"{BARE}"'}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"error": CANARY},
+        {**CHANGED_NOTE, "id": 99, "title": CANARY},
+        {**CHANGED_NOTE, "id": 120, "title": CANARY},
+        {**CHANGED_NOTE, "id": True, "title": CANARY},
+        {**CHANGED_NOTE, "id": None, "title": CANARY},
+        {**CHANGED_NOTE, "id": [12], "title": CANARY},
+        {key: value for key, value in CHANGED_NOTE.items() if key != "id"},
+        {key: value for key, value in CHANGED_NOTE.items() if key != "etag"},
+        *(
+            {**CHANGED_NOTE, "etag": etag}
+            for etag in (None, "", '""', "*", f"W/{QUOTED}", 7, ["x"])
+        ),
+        {**CHANGED_NOTE, "etag": f"{CANARY} {CANARY}"},
+    ],
+    ids=[
+        "empty",
+        "error-object",
+        "other-id",
+        "id-with-the-asked-prefix",
+        "id-true",
+        "id-null",
+        "id-list",
+        "no-id",
+        "no-etag",
+        "etag-null",
+        "etag-empty",
+        "etag-empty-quoted",
+        "etag-star",
+        "etag-weak",
+        "etag-number",
+        "etag-list",
+        "etag-two-words",
+    ],
+)
+async def test_a_200_that_is_not_the_changed_note_leaves_the_outcome_open(
+    payload: dict[str, Any],
+) -> None:
+    """Any JSON object used to pass. Only the asked note with a usable validator does now."""
+    transport = Transport(httpx.Response(200, json=payload))
+
+    error = await refusal(transport)
+
+    assert "outcome unknown" in error.message.lower()
+    assert "notes_read" in error.hint
+    assert "again" in error.hint
+    assert CANARY not in everything_visible(error)
+    assert "99" not in error.message, "the id of another note is server text as well"
+    assert len(transport.requests) == 1
 
 
 # --- The same over a real socket ----------------------------------------------------------
