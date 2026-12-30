@@ -582,6 +582,35 @@ async def test_create_refuses_a_tagged_category_like_a_missing_parent(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("category", ["Ge*heim", "Geheim?", ".Geheim", "\u180eGeheim", "<>/Geheim"])
+async def test_create_checks_the_category_as_notes_stores_it(
+    clients: NcClients, category: str
+) -> None:
+    """Notes drops characters from a category; the folder it then writes to is the one checked."""
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, GEHEIM)
+        mock_settings(mock)
+        post = mock_post(mock)
+        with pytest.raises(ToolError):
+            await notes_tools.create(clients, title="Plan", content="x\n", category=category)
+
+    assert post.call_count == 0
+
+
+@pytest.mark.anyio
+async def test_create_beside_a_tagged_category_still_writes(clients: NcClients) -> None:
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, GEHEIM)
+        mock_settings(mock)
+        post = mock_post(mock, category="Geheimnis")
+        await notes_tools.create(clients, title="Plan", content="x\n", category="Geheim?nis")
+
+    assert json.loads(post.calls[0].request.content)["category"] == "Geheim?nis"
+
+
+@pytest.mark.anyio
 async def test_create_refuses_a_collision_with_a_tagged_note_before_writing(
     clients: NcClients,
 ) -> None:

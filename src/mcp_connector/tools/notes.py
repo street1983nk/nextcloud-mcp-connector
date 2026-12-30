@@ -63,6 +63,11 @@ _ID_HINT = "Use an id from notes_search, for example note:12."
 #: ASCII digits only; ``str.isdigit`` also takes a superscript two and other scripts.
 _DIGITS = re.compile(r"[0-9]+")
 
+#: What Notes drops from each segment of a category (``NoteUtil::sanitisePath``, Notes
+#: 6.1.2): characters that are illegal in a file name, then leading dots and blanks.
+_CATEGORY_ILLEGAL = re.compile(r'[*|\\:"<>?]')
+_CATEGORY_LEADING = re.compile(r"^[.\s\u180e]+", re.MULTILINE)
+
 #: The shared file id lookup of one ``prepare_context`` bundle, as a note excerpt awaits it
 #: (plan 27-10): a file id onto its entry, onto ``None``, or left out.
 NoteBatch = Callable[[], Awaitable[Mapping[str, Mapping[str, Any] | None]]]
@@ -267,10 +272,9 @@ async def create(
     if not isinstance(notes_path, str) or not notes_path.strip().strip("/"):
         raise withhold.unavailable_error()
 
-    folder = "/" + notes_path.strip().strip("/")
+    root = "/" + notes_path.strip().strip("/")
     wanted_category = (category or "").strip().strip("/")
-    if wanted_category:
-        folder = f"{folder}/{wanted_category}"
+    folder = f"{root}/{wanted_category}" if wanted_category else root
     raw_suffix = settings.get("fileSuffix")
     suffix = raw_suffix if isinstance(raw_suffix, str) and raw_suffix.startswith(".") else ".md"
     candidate = f"{folder}/{wanted}{suffix}"
@@ -283,7 +287,9 @@ async def create(
                 "or write the text with files_upload instead."
             ),
         )
-    if scope.excludes(path=candidate):
+    stored_category = _stored_category(wanted_category)
+    stored_folder = f"{root}/{stored_category}" if stored_category else root
+    if scope.excludes(path=candidate) or scope.excludes(path=f"{stored_folder}/{wanted}{suffix}"):
         raise dav.parent_missing(candidate)
 
     note = await notes_client.create_note(
@@ -311,6 +317,15 @@ async def create(
     if stored_title != wanted:
         result["renamed"] = True
     return result
+
+
+def _stored_category(category: str) -> str:
+    """The category as Notes turns it into a folder path, so the check sees the same folder."""
+    segments = (
+        _CATEGORY_LEADING.sub("", _CATEGORY_ILLEGAL.sub("", segment)).strip()
+        for segment in category.split("/")
+    )
+    return "/".join(segment for segment in segments if segment)
 
 
 def _note_not_found(note_id: str) -> ToolError:
