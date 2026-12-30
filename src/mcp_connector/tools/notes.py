@@ -35,6 +35,7 @@ tells a note from any other file id, which would make the tool an oracle over fi
 """
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -58,6 +59,9 @@ DEFAULT_LIMIT = 25
 MAX_LIMIT = 100
 
 _ID_HINT = "Use an id from notes_search, for example note:12."
+
+#: ASCII digits only; ``str.isdigit`` also takes a superscript two and other scripts.
+_DIGITS = re.compile(r"[0-9]+")
 
 #: The shared file id lookup of one ``prepare_context`` bundle, as a note excerpt awaits it
 #: (plan 27-10): a file id onto its entry, onto ``None``, or left out.
@@ -378,10 +382,14 @@ async def _ready(clients: NcClients) -> None:
 
 
 def _plain_note_id(raw: str) -> str:
-    """Accept ``note:12`` and a bare ``12``; refuse an id of any other kind."""
+    """Accept ``note:12`` and a bare ``12``; refuse an id of any other kind.
+
+    The answer has no leading zeros: Notes reads ``0012`` as 12, and the guard, the path
+    lookup and the request have to mean the same note.
+    """
     value = (raw or "").strip()
-    if value.isdigit():
-        return value
+    if _DIGITS.fullmatch(value):
+        return value.lstrip("0") or "0"
 
     kind, parts = ids.parse(value)
     shown = ids.shown_value(raw)
@@ -395,7 +403,7 @@ def _plain_note_id(raw: str) -> str:
             hint=_ID_HINT,
         )
     note_id = parts[0]
-    if not note_id.isdigit():
+    if not _DIGITS.fullmatch(note_id):
         raise ToolError(
             message=(
                 f"{shown} has no numeric note id."
@@ -404,7 +412,7 @@ def _plain_note_id(raw: str) -> str:
             ),
             hint=_ID_HINT,
         )
-    return note_id
+    return note_id.lstrip("0") or "0"
 
 
 def _note_id_from_resource_url(resource_url: Any) -> str | None:

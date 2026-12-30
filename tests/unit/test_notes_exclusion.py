@@ -325,6 +325,45 @@ async def test_read_answers_all_five_not_found_cases_with_one_identical_error(
     assert all("Nextcloud says" not in message for message, _, _ in answers.values())
 
 
+@pytest.mark.anyio
+@pytest.mark.parametrize("spelling", ["note:933", "note:0933", "000933"])
+async def test_read_asks_the_guard_with_the_plain_number(clients: NcClients, spelling: str) -> None:
+    """Notes reads 0933 as 933, so the guard and the request use 933 as well."""
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, ("Notes/Offen/geheim.md", "933", False))
+        mock.get(url__regex=rf"{NOTES_BASE}/0*933$").mock(
+            return_value=httpx.Response(200, json=note("933", "Offen"))
+        )
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.read(clients, note_id=spelling)
+
+    assert triple(excinfo.value) == triple(notes_tools._note_not_found("933"))
+
+
+@pytest.mark.anyio
+async def test_read_with_leading_zeros_reads_the_note(clients: NcClients) -> None:
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, ("Notes/Offen/geheim.md", "933", False))
+        mock_note(mock, "934")
+        result = await notes_tools.read(clients, note_id="note:0934")
+
+    assert result["id"] == "note:934"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("spelling", ["note:933\u00b3", "933\u00b3", "note:\u0669\u0663\u0663"])
+async def test_read_takes_only_ascii_digits_as_an_id(clients: NcClients, spelling: str) -> None:
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        notes_api = mock.route(url__startswith=NOTES_BASE)
+        with pytest.raises(ToolError):
+            await notes_tools.read(clients, note_id=spelling)
+
+    assert notes_api.call_count == 0
+
+
 def test_note_not_found_is_the_sentence_of_an_unknown_note() -> None:
     assert triple(notes_tools._note_not_found("12")) == (
         "Nextcloud did not find the note 12.",
