@@ -28,7 +28,7 @@ from ...errors import (
     ToolError,
 )
 from ..credentials import Credentials
-from . import ocs
+from . import dav, ocs
 
 #: Base path of the Notes REST API. The ``index.php`` is not optional on every instance.
 NOTES_API_PREFIX = "/index.php/apps/notes/api/v1"
@@ -135,7 +135,25 @@ async def update_note(
     content: str,
     etag: str,
 ) -> dict[str, Any]:
-    """Replace the text of one note."""
+    """Replace the text of one note, only while its validator still matches ``etag``.
+
+    ``content`` is the only field this function writes. A PUT that names a title or a
+    category makes the Notes app relocate the file, take its attachment folder along and
+    remove the old category folder once it is empty (measured, ``NOTES-KATEGORIE`` in
+    docs/spike-notes-move.md, M-N6), and no gate of this project can see that.
+
+    ``etag`` goes through ``dav.normalize_etag`` before anything leaves this process: Notes
+    compares the quoted form only, and without the header it checks nothing and overwrites.
+    One request and no second attempt, whatever the answer. The returned note carries its
+    new validator quoted, read from the body because Notes sets no ETag header on a PUT, or
+    an empty one when the answer has none.
+
+    Notes hashes the content into its validator, so two changes within one second got two
+    validators in 53 of 53 measured pairs (``BEFUND A3``). A check for the same second on
+    top of ``If-Match`` is therefore an additional precaution, not a necessity.
+    """
+    note_id = _path_id(note_id)
+    etag = dav.normalize_etag(etag)
     try:
         response = await client.put(
             api_url(creds, f"/notes/{note_id}"),
@@ -160,7 +178,8 @@ async def update_note(
             message=_unanswered(note_id), hint=_READ_AGAIN, reason=REASON_UNREACHABLE
         ) from None
     _check_change(response, note_id)
-    return _changed_note(response, note_id)
+    note = _changed_note(response, note_id)
+    return {**note, "etag": _validator_of(note)}
 
 
 #: The hint after every answer that leaves the stored note unknown or stale. The one way
@@ -269,6 +288,17 @@ def _changed_note(response: httpx.Response, note_id: str) -> dict[str, Any]:
             ),
             hint=_READ_AGAIN,
         ) from None
+
+
+def _validator_of(note: dict[str, Any]) -> str:
+    """The validator in the body, quoted, or empty. The change is stored, so never an error."""
+    etag = note.get("etag")
+    if not isinstance(etag, str):
+        return ""
+    try:
+        return dav.normalize_etag(etag)
+    except ToolError:
+        return ""
 
 
 def _path_id(value: str | int, what: str = "note id") -> str:
