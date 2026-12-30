@@ -1,0 +1,111 @@
+# 43-22 Prüfung 4: Messprogramm files_move, Fassung 4 (Commit 2bf2fe3c)
+
+Datum 30.12.2026. Unabhängige Prüfung des Unterschieds zu Fassung 3 (d3897c5b). Ohne Instanz, ohne Docker, ohne Env-Dateien, ohne Internet. Arbeitsordner: `C:/Users/Student/p4322review4`, Kopien aus dem HEAD. Die Prüfung wurde einmal unterbrochen; gezählt ist nur, was danach vollständig lief.
+
+## 1. Prüflinge
+
+| Datei | sha256 über LF | Stand |
+|---|---|---|
+| 43-22-files-move.py.txt | 0a20e549c61c74270306c650b9fa711a29ab0dc1c3837566f543a9c9d7a399f7 | gleich Auftrag |
+| 43-22-abbruch-files.py.txt | b42f60bc57b1b890fde500e653defbcb6b38ba8be0aab631ff384eab1319d406 | unverändert |
+| 43-22-test-files-move.py.txt | b356f6644cfe70d79a3e047140c09a1c6b5eda481464f311d404d8ee3ff0d98f | gleich Auftrag |
+| 43-22-marke-l8.py.txt | 731e419c941febbaa63aa64711759107794e1483625795f9c41d2de78921c17a | gleich Auftrag |
+| Rahmen 43-28-messrahmen.py.txt | d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 | unverändert |
+| Rahmentests | eeae9421b469ab04e97163bfde31a48c609fadd27c88afd68a0a02f13bb6f776 | unverändert |
+
+Nur gelesen, nicht im Repo, aus `C:/Users/Student/connector-4322-pause` (lauf4.sh ist im Laufordner byteweise gleich):
+
+| Datei | sha256 |
+|---|---|
+| lauf4.sh | 99065ef21ce4648870d53fc030ee172d76ae4c2111889395411a3e0da71a8c9a |
+| bereit4.py | 8490ddee5625e3e61297f3bbb390fd1decf26f4cf437a820d2f924eec84b936c |
+| l3-4.py | 143a63d4a2f572304e0fb56da3e20c5603d19607553d6095924eee6bcbc3616a |
+| marke4322.py | 731e419c941febbaa63aa64711759107794e1483625795f9c41d2de78921c17a (gleich der Textkopie) |
+
+## 2. Was gelaufen ist
+
+| Satz | Fälle | Ergebnis |
+|---|---|---|
+| Kontrollen des Autors, sechs Teile | 502 | 502 bestanden, sechsmal Exit 0 |
+| Fälle aus Prüfung 1 | 69 | bestanden, Exit 0 |
+| Fälle aus Prüfung 2 (Stand aus Prüfung 3) | 33 | bestanden, Exit 0 |
+| Fälle aus Prüfung 3 (Sperre) | 36 | bestanden, Exit 0 |
+| Eigene neue Fälle | 254 | bestanden, viermal Exit 0 |
+| Mutanten des Autors | 102 | 101 erkannt, p1 überlebt |
+| Eigene Mutanten für die neuen Regeln | 15 | 10 erkannt, 5 überlebt (N88) |
+| lauf4.sh im Sandkasten, elf Lagen | 18 Aufrufe | wie in Abschnitt 3, Frage 2 |
+
+- Die Ergebniszeilen (Exit, Urteil, Zustand) der Fälle aus Prüfung 1 bis 3 sind dieselben wie bei Fassung 3. Abweichend sind nur Zahl der Ablehnungen, Dateinamen und Größe in der Zeile zur Geheimnissuche.
+- Im ersten Durchgang waren 6 meiner 254 Fälle rot. Ursache war mein Test: Er ließ beim Zusammensetzen für die Auswertung die Zeile ABBRUCH weg. Der Lauf selbst endete auch dort nicht mit Exit 0. Nach der Korrektur alle 254 neu gefahren.
+- 18 weitere Fälle (spät auftauchende leere Datei am Ziel, zwei ETags) liefen danach einzeln gegen die Fassung 4: bestanden.
+
+## 3. Antworten
+
+**1. Die Zeilen AENDERUNG stimmen mit dem Code überein, mit einer Einschränkung beim Wort "kopiert" (N87).**
+
+- Ein 507 mit Tat wird rot. Gefahren mit 19 Arten, unter beiden Anmeldewegen und auf nur einem, auf NC33 und NC35, mit und ohne abgelehntes GET: verschoben (auch mit neuer ID oder gekürzt), leere Hülle an der Quelle, kopiert ans Ziel, gelöscht, umbenannt, ein Byte mehr, stiller Inhaltswechsel bei gleicher ID, Länge und ETag, nur neuer ETag, Nebendatei am Ziel, veraltete Eigenschaften bei gelöschter oder geleerter Quelle, und fünf Taten, die erst nach dem Zurücksetzen sichtbar werden. Jeder Lauf Exit 1 oder 2, nie `pr95_haelt=ja`.
+- Ein gesundes 507 bleibt grün, wenn das GET unter dem Kontingent 200, 503, 500, 403, 423, 507, 404 oder einen leeren Rumpf liefert.
+- Reißt die Verbindung beim GET ab, hält der Lauf mit Exit 2 an und räumt auf.
+- Der Quelltext des Servers lag lokal vor. Quota.php gibt in v34.0.0 und v35.0.0 beim Öffnen auch zum Lesen `false` zurück, wenn der freie Platz 0 ist; v33.0.8, v33.0.12 und stable35 nicht. Node.php in v35.0.0 nimmt ETag, Größe und ID aus den Dateiinformationen und öffnet dafür nichts. Das stützt BEFUND 43-22-05 und den Weg über PROPFIND, ist aber keine Messung (N90).
+- N83 ist zu: Ein Zielordner, der vorher und nachher denselben Fehler gibt, macht den Block rot.
+
+**2. L8 hält.**
+
+- Ganzer Ablauf mit der echten Laufdatei nc35-1, einer Kopie der echten Freigabedatei und einer erfundenen Marke: mit liegender Marke kein Aufruf; nach Kopieren und Entfernen genau ein Aufruf, Quelle und Ziel sind eigene Dateien `p43-wegwerf-...`; danach auch ohne Marke kein weiterer. Beide Kanten bestehen l3-4.py, alle Muster des Plans und die Auswertung mit `pr95_haelt=ja`.
+- Direkt vor dem Senden vergleicht das Programm den Inhalt des Ziels mit dem, was es selbst geschrieben hat.
+- Abbruch nach dem Senden: kein zweiter Aufruf, auch nicht nach Wegnehmen der Marke. Abbruch vor dem Senden: nichts verbraucht, danach genau einer möglich.
+- marke4322.py: 14 Abweichungen gefahren (Marke fehlt, Ablage schon da, Freigabe fehlt, doppelt oder nein, null- oder zweimal gesendet, Laufdatei fehlt, vollständiger Lauf da, Kopie ungleich, Marke ändert sich, Schreiben oder Löschen scheitert). Jedes Mal Halt, eine vorhandene Marke blieb unverändert.
+- lauf4.sh im Sandkasten: ohne Bericht im HEAD, mit Urteil nein, mit anderer Summe, mit anderer Fassung, mit vorhandener Ablage, ohne Marke und mit falscher Nummer startet nichts. `--nur-pruefen` lässt Marke und Belege stehen. Ein zweiter Start desselben Laufs wird abgelehnt.
+- Ein Fehlstart verliert den Beleg nicht: Die Kopie liegt in raw/. Die Marke selbst fehlt dann im Laufordner und muss von Hand zurück (N86).
+
+**3. Fremde Daten, Geheimnisse, Sperre, Kontingent: kein Fund.**
+
+- Fremde Dateien beider Konten, ein fremder Ordner mit Präfix p43-, eine fremde Sperre und eine fremde Freigabe blieben in allen darauf angelegten Fällen gleich.
+- Die Verbindung an jeder der 34 Anfragen unter gesetztem Kontingent einzeln abgerissen: jedes Mal Exit 2, Kontingent zurück, keine Sperre übrig.
+- Trägt die Ablehnung des GET Konten und Anmeldewerte im Text, steht davon nichts in Protokoll, Stufendateien oder Ausgabe. Das Programm schreibt von diesem GET nur den Status.
+- Die Freigabedatei liest das Programm nur.
+
+**4. Die Planänderung N84 ist nur strenger.** Das alte verify von Task 1 und 2 ist Zeichen für Zeichen der Anfang des neuen, angehängt sind je zwei Bedingungen; Task 3 ist gleich. Die geänderten Zeilen des Plans sind genau die zwei Aufträge und die zwei verify. Das ganze verify nachgefahren: zwei saubere Läufe grün; zweiter Kopf, angehängter abgebrochener Lauf, Zeile ABBRUCH, fehlender Kopf und gestrichene Zeile rot.
+
+**5. Die Kontrollen und Mutanten tragen.** 101 von 102 selbst nachgefahren und erkannt; p1 ist laut Prüfung 1 und 2 gleichwertig. Lücken in den Kontrollen: N88.
+
+## 4. Funde
+
+Keiner ist ein Hindernis.
+
+**N85 (NIEDRIG). lauf4.sh startet NC33 auch, wenn NC35 angehalten hat oder gar nicht lief.** Im Sandkasten gefahren: nach Exit 2 auf nc35 startete `lauf4.sh nc33 1` ohne Einspruch. Die Reihenfolge hält nur die Vorgabe. Auflage L11.
+
+**N86 (NIEDRIG). Nach einem Fehlstart legt niemand die Marke zurück.** lauf4.sh nimmt sie vor dem Start weg und stellt sie nicht wieder her; ein neuer Start wird abgelehnt (`lauf-schon-gestartet`, Ablage belegt). Das ist die sichere Richtung. Auch ohne Marke bleibt es bei höchstens einem weiteren Aufruf, weil das Programm die Laufdateien zählt. Auflage L12.
+
+**N87 (INFO). Eine Kopie im Ordner der Quelle bleibt unbemerkt.** Legt ein 507 neben der Quelle eine Kopie ab, endet der Block mit Exit 0 (gefahren). Der Zielordner wird gelistet, der Quellordner nicht. Im Beleg nicht mehr behaupten als "Quelle, Ziel und Zielordner unverändert".
+
+**N88 (INFO). Fünf eigene Mutanten überleben die Kontrollen des Autors.** Am Programm ist nichts falsch.
+- r4: nach dem Zurücksetzen wird die Gegenseite nicht mehr verlangt. Fehlende Gegenprobe; Fassung 4 selbst verlangt dort 404.
+- r13: mehrere ETags in einer Antwort erlaubt. Fehlende Gegenprobe; meine Fälle erkennen ihn.
+- r12: der Status 207 wird bei den Eigenschaften nicht verlangt. Fehlende Gegenprobe für eine andere Antwort mit vollständigen Eigenschaften.
+- r8 und r15: nur eine von mehreren Sicherungen gegen den zweiten Aufruf fällt weg, die übrigen halten.
+
+**N89 (INFO). lauf4.sh vergleicht die Prüfsumme von marke4322.py nicht, und lauf4.sh, bereit4.py und l3-4.py liegen nicht im Repo.** Heute stimmen sie mit Abschnitt 1 überein. Auflage L13.
+
+**N90 (INFO). Der einmalige Aufruf ist verbraucht, bevor der Block kontingent beginnt.** PROPFIND auf eine vorhandene Datei unter vollem Kontingent ist auf keiner Instanz gemessen. Antwortet es wider Erwarten nicht mit 207, hält Lauf 2 dort an, und nc35 bleibt ohne Urteil. Der Quelltext spricht dagegen, ausgeschlossen ist es nicht.
+
+## 5. Geltende Auflagen
+
+- L1 bis L10 aus raw/43-22-review-2.txt Abschnitt 5 und raw/43-22-review-3.txt Abschnitt 5, dazu der Ablauf in `VORGABE 43-22 auflage=L8-ablauf` und alle Auflagen der Zeile VORGABE 43-27,43-28,43-22 fassung=d6d54002.
+- **L11 (neu). Reihenfolge.** NC33 erst starten, wenn Lauf 2 auf nc35 Exit 0 hat und l3-4.py für `35` und raw/43-22-lauf-nc35-2.txt mit Exit 0 `L3-gesamt=ja` sagt. Beides vorher in raw/43-ablauf.txt schreiben. lauf4.sh prüft das nicht.
+- **L12 (neu). Fehlstart.** Endet lauf4.sh für nc35 nach Schritt 4 ohne Exit 0, anhalten und nicht neu starten. Liegt die Marke danach nicht im Laufordner, sie byteweise aus raw/43-22-marke-nc35-1.txt zurücklegen und die Prüfsumme vergleichen. Die Ablage, die Datei nc35-2.exit und die Laufdatei nicht löschen, um einen Start zu ermöglichen. Wie es weitergeht, entscheidet der Owner.
+- **L13 (neu). Hilfsprogramme.** Unmittelbar vor `--nur-pruefen` lauf4.sh, bereit4.py, l3-4.py und marke4322.py im Laufordner hashen und mit Abschnitt 1 vergleichen. Bei einer Abweichung oder einer fehlenden Marke anhalten, nichts nachbauen.
+- raw/43-22-marke-nc35-1.txt und die Laufdateien vor dem Commit durch den Scan.
+- Kein dritter Aufruf ohne Overwrite auf nc35, auch nicht nach einem Halt im Block kontingent.
+- Diese Freigabe gilt nur für 0a20e549 (Programm), b42f60bc (Auswertung), d6d54002 (Rahmen) und 731e419c (Marke), mit den vollen Prüfsummen aus Abschnitt 1. lauf4.sh verlangt diesen Bericht im HEAD.
+
+## 6. Nicht geprüft
+
+- Nichts gegen eine echte Instanz. Offen bleiben PROPFIND unter vollem Kontingent (N90) und das Verhalten von files_lock auf NC33.
+- Ein harter Abbruch des Prozesses mitten im Kontingent oder in der Sperre: gefahren sind abgerissene Verbindungen, kein Töten des Prozesses. Dafür steht das Lösen beim nächsten Start im Rahmen, der hier nicht erneut geprüft ist.
+- Ob `timeout 3600` in lauf4.sh unter Windows auch den Python-Prozess hinter uv beendet.
+- lauf4.sh nur im Sandkasten, mit abgefangenem uv und ohne das echte Messprogramm; Docker-Gate, RAM-Gate und die Startskripte der Instanzen nicht.
+- Der Scan über die Dateien im Repo und die Gates ruff, pyright und vulture nicht wiederholt.
+- Der Autor nennt für die Fälle aus Prüfung 2 die Zahl 35, ich habe die 33 aus dem Stand von Prüfung 3 gefahren.
+
+URTEIL freigabe=ja auflagen=L1-bis-L13 reihenfolge=erst-nc35-lauf-2,nc33-nur-nach-exit-0-und-L3 programm=0a20e549 offen=N85-bis-N90-keine-hindernisse,nichts-an-echter-instanz-gemessen
