@@ -3,8 +3,11 @@
 Usage: python -B marke4322.py <run folder> <raw folder> nc35 <aborted run> [--ausfuehren]
 
 Without ``--ausfuehren`` it only says what it would do. It needs the one line of the owner,
-the run file of the aborted run with a sent move, no complete run of the instance and no copy
-of that name yet. It copies on bytes, reads the copy back, and removes the mark only if both
+the run file of the aborted run, exactly one sent move over all run files, no complete run of
+the instance and no copy of that name yet. If the mark was kept before and laid back (L12),
+every kept copy must be the very same mark: a mark no run file knows of is never taken away.
+<aborted run> is the last run of the instance, so each copy names the run it was made after.
+It copies on bytes, reads the copy back, and removes the mark only if both
 are the same. Nothing else is ever removed. Run it immediately before the run.
 """
 
@@ -34,14 +37,22 @@ def main(argv: list[str]) -> int:
     gesendet = sum(
         z.startswith(f"FILES-MOVE ohne-overwrite nc={nc} gesendet=beginnt") for z in zeilen
     )
+    marken = sorted(Path(raw).glob(f"43-22-marke-{instanz}-*.txt"))
+    letzter = max(
+        (int(d.stem.rsplit("-", 1)[1]) for d in laeufe if d.stem.rsplit("-", 1)[1].isdigit()),
+        default=0,
+    )
     ganz = re.compile(rf"^MESSUNG 43-22 nc={nc} .* abweichend=keine aufgeraeumt=ja(?: |$)")
     pruefungen = {
         "freigabe": len(treffer) == 1 and "antwort=ja" in treffer[0],
         "marke-liegt": marke.is_file(),
         "laufdatei-liegt": lauf.is_file(),
+        "letzter-lauf": int(nr) == letzter,
         "genau-einmal-gesendet": gesendet == 1,
         "kein-vollstaendiger-lauf": not any(ganz.match(z) for z in zeilen),
         "ablage-frei": not ablage.exists(),
+        "marke-ist-die-gesicherte": marke.is_file()
+        and all(d.read_bytes() == marke.read_bytes() for d in marken),
     }
     for was, gut in pruefungen.items():
         print(f"{was}={'ja' if gut else 'NEIN'}")

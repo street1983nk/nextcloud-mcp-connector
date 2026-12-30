@@ -1,0 +1,46 @@
+"""Writes invented complete runs of the real program against the stand-in, for l3-5 and lauf5."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+import pytest
+from test_p4322 import *  # noqa: F403
+from test_p4322 import PLAN, ab, f, fahre, m, offene_muster, richte
+ECHT = subprocess.run  # the fixtures replace it
+AUS = Path(__file__).parent / "aus"
+def l3(nc, datei):
+    return ECHT([sys.executable, "-B", str(Path(__file__).parent / "l3-5.py"), nc, str(datei)], capture_output=True, text=True, encoding="utf-8", env={**__import__("os").environ, "PYTHONUTF8": "1"}, stdin=subprocess.DEVNULL)
+def test_alles(welt, tmp_path, monkeypatch):
+    raw = PLAN.parent / "raw"
+    kopie = tmp_path / "freigaben.txt"; kopie.write_bytes((raw / "43-freigaben.txt").read_bytes())
+    monkeypatch.setattr(f, "_FREIGABEN", kopie)
+    ort = welt.roh.parent
+    for nr in (1, 2):
+        (ort / f"43-22-lauf-nc35-{nr}.txt").write_bytes((raw / f"43-22-lauf-nc35-{nr}.txt").read_bytes())
+    alle = []
+    for instanz, nr, aufgabe in (("nc35", 3, 1), ("nc33", 1, 2)):
+        m._LAUF_INSTANZ = None; f._ERSETZT.clear()
+        wolke = richte(welt, instanz); wolke.lesen_503 = instanz == "nc35"
+        welt.roh = ort / f"43-22-lauf-{instanz}-{nr}.txt"
+        assert fahre(welt, instanz) == 0
+        assert sum(e[0] == "MOVE" and "overwrite" not in e[2] for e in wolke.protokoll) == 1
+        b = welt.roh.read_bytes(); (AUS / welt.roh.name).write_bytes(b); alle.append(b)
+        z = b.decode("utf-8").splitlines()
+        assert offene_muster(aufgabe, z) == []
+        gut = l3(instanz[2:], welt.roh); print(gut.stdout); assert gut.returncode == 0, gut.stdout + gut.stderr
+        for alt, neu in ((" vorbei=ja ", " vorbei=nein "), ("ZEIT warten ", "ZEIT anders "), (f"programm={f._summe(Path(f.__file__))[:8]}", "programm=0a20e549")):
+            t = b.decode("utf-8"); assert alt in t
+            schlecht = ort / "schlecht.txt"; schlecht.write_bytes(t.replace(alt, neu).encode())
+            assert l3(instanz[2:], schlecht).returncode == 1, alt
+    # Another start on nc35 sends nothing more, mark put away or not.
+    marke = welt.scratch / "p43-ohne-overwrite-nc35.marke"
+    for nr in (4, 5):
+        m._LAUF_INSTANZ = None; f._ERSETZT.clear(); wolke = richte(welt, "nc35")
+        welt.roh = ort / f"43-22-lauf-nc35-{nr}.txt"
+        fahre(welt, "nc35", "--block", "belegt")
+        assert not [e for e in wolke.protokoll if e[0] == "MOVE" and "overwrite" not in e[2]]
+        marke.unlink(missing_ok=True)
+    ziel = AUS / "43-22-files-move.txt"; ziel.write_bytes(b"".join(alle))
+    r = ECHT([sys.executable, "-B", str(Path(__file__).parent / "abbruch_files.py"), str(ziel)], capture_output=True, text=True, encoding="utf-8", env={**__import__("os").environ, "PYTHONUTF8": "1"}, stdin=subprocess.DEVNULL)
+    print(r.stdout); assert r.returncode == 0, r.stdout + r.stderr
+    assert "BEFUND 43-22 keiner pr95_haelt=ja" in ziel.read_text(encoding="utf-8")

@@ -1,0 +1,29 @@
+"""L1 and A1: build the three programs of the run folder from the text copies in HEAD, compare.
+
+Deletes nothing but __pycache__ of the run folder; state files and marks are only named.
+"""
+import hashlib, shutil, subprocess, sys
+from pathlib import Path
+
+REPO = "C:/Users/Student/nextcloud-mcp-connector"
+RAW = ".planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw"
+ORT = Path(__file__).resolve().parent / "p43"
+SOLL = {
+    "messrahmen.py": ("43-28-messrahmen.py.txt", "d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349"),
+    "files_move.py": ("43-22-files-move.py.txt", "ad17f7f8d2b68a7eeacc7e91ec8e3d0a4e1110beb601fcb6eca964e7381734c7"),
+    "abbruch_files.py": ("43-22-abbruch-files.py.txt", "b42f60bc57b1b890fde500e653defbcb6b38ba8be0aab631ff384eab1319d406"),
+}
+gut = True
+shutil.rmtree(ORT / "__pycache__", ignore_errors=True)
+for ziel, (name, soll) in SOLL.items():
+    roh = subprocess.run(["git", "-C", REPO, "show", f"HEAD:{RAW}/{name}"], capture_output=True, check=True, stdin=subprocess.DEVNULL).stdout
+    (ORT / ziel).write_bytes(roh.replace(b"\r\n", b"\n"))
+    ist = hashlib.sha256((ORT / ziel).read_bytes()).hexdigest()
+    gut &= ist == soll
+    print(f"{ziel} sha256={ist} gleich={'ja' if ist == soll else 'NEIN'}")
+da = sorted(p.name for p in ORT.iterdir())
+print("ordner=" + ",".join(da))
+print("zustand=" + (",".join(n for n in da if n.startswith("p43-")) or "keiner"))
+gut &= "__pycache__" not in da
+print(f"bereit={'ja' if gut else 'NEIN'}")
+sys.exit(0 if gut else 1)

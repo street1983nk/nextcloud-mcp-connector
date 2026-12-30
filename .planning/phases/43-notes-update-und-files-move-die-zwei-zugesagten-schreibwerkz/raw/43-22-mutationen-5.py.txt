@@ -1,0 +1,184 @@
+"""Mutations of version 5: those of version 4 and the new ones (v5-); before that version 3: the 59 of version 2, three of review 2 and new ones for N77 to N81.
+
+Each runs against the named controls only, first unmutated (green), then mutated (red).
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+TEIL, TEILE = int(sys.argv[1]), int(sys.argv[2])
+MUT = HIER / f"mut4322-{TEIL}"
+P, A = "files_move.py", "abbruch_files.py"
+S = "sauberer_lauf"
+FAELLE = [
+    # the author's 23
+    ("overwrite-vergessen", P, '{"Overwrite": "F", "If-Match": etag}', '{"If-Match": etag}', S),
+    ("if-match-fest", P, '{"Overwrite": "F", "If-Match": etag}', '{"Overwrite": "F", "If-Match": "*"}', S),
+    ("einmal-ohne-gedaechtnis", P, "def schon_ersetzt(rahmen: m.Rahmen) -> bool:\n", "def schon_ersetzt(rahmen: m.Rahmen) -> bool:\n    return False\n\n\ndef _alt(rahmen: m.Rahmen) -> bool:\n", "nur_einmal"),
+    ("fremde-wegwerfdatei", P, "if stand(rahmen, auth, ziel) != Stand(200, ziel_summe):", "if False:", "fremde_datei"),
+    ("praefix-aus", P, '        raise m.Abbruch("pfad-ohne-praefix-p43")', "        pass", "ohne_praefix"),
+    ("auflage1-aus", P, "            if not gut:\n                raise m.Abbruch(f\"auflage1-abweichend auth={auth}\")", "            if False:\n                pass", "auflage1_haelt and nc35 and wirkungslos"),
+    ("aufraeumen-ohne-ordner", P, "        for konto, pfad in list(self.angelegt):\n            code", "        for konto, pfad in []:\n            code", "mitten_in_der_sperre"),
+    ("aufraeumen-ohne-freigaben", P, "        for nummer in list(self.nummern):", "        for nummer in []:", "mitten_in_der_sperre"),
+    ("aufraeumen-immer-gut", P, "geloescht={ja(gut)}", "geloescht={ja(True)}", "unvollstaendiges_aufraeumen"),
+    ("kontingent-kein-warten", P, "fertig = len(seit) == len(_AUTHS) and", "fertig = True or", "verzoegertes_kontingent"),
+    ("kontingent-bleibt", P, "zurueck = m.kontingent_zuruecksetzen(rahmen)", "zurueck = True", "nach_einem_abbruch_zurueckgesetzt"),
+    ("programm-nicht-geprueft", P, "if _summe(Path(__file__)) != geprueft:", "if False:", "andere_fassung and programm"),
+    ("rahmen-nicht-geprueft", P, "if _summe(Path(m.__file__)) != _RAHMEN_SOLL:", "if False:", "andere_fassung and rahmen"),
+    ("impersonation-ohne-nutzer", P, 'feld_ist(rahmen, m.KONTEN[_LESER][0], e.get("user"))', "True", "impersonation_nur"),
+    ("impersonation-ohne-app", P, 'feld_ist(rahmen, "APP_ID", e.get("app"))', "True", "impersonation_nur"),
+    ("verschoben-immer-ja", P, 'return "ja" if self.ziel_nach.getragen() == self.quelle_vor.getragen() else "unklar"', 'return "ja"', "falsches_secret_kommt"),
+    ("negativkontrolle-mit-richtigem-secret", P, "etag, falsches_secret=True)", "etag)", "falsches_secret_kommt"),
+    ("sperre-nicht-geloest", P, "        geloest = m.entsperre(gesetzt, auth=\"basic\")", "        geloest = True", S),
+    ("servertext-ohne-pruefung", P, "return m.sicherer_text(text)[:300]", "return text[:300]", "servertext_traegt"),
+    ("timeout-erinnert", P, "def lies_timeout(protokoll: m.Protokoll) -> float:\n", "def lies_timeout(protokoll: m.Protokoll) -> float:\n    return 30.0\n\n\ndef _alt2(protokoll: m.Protokoll) -> float:\n", "timeout_wird_gelesen"),
+    ("abbruch-blind", A, "def abort_files_move(", "def abort_files_move(zeilen: list[str]) -> tuple[bool, str]:\n    return False, \"blind\"\n\n\ndef _alt(", "gepflanztes_gegenbeispiel"),
+    ("luecken-blind", A, "def luecken(", "def luecken(zeilen: list[str]) -> list[str]:\n    return []\n\n\ndef _alt(", "ein_fehlender_fall and eigen"),
+    ("befunde-blind", A, "def befunde(", "def befunde(zeilen: list[str]) -> list[tuple[str, str, str]]:\n    return []\n\n\ndef _alt(", "reicht_nein"),
+    # review 1, the ones that survived and the ones that were not run
+    ("p1-entsperre-ohne-finally", P, "    finally:\n        geloest = m.entsperre(gesetzt, auth=\"basic\")", "    except m.Abbruch:\n        raise\n    geloest = m.entsperre(gesetzt, auth=\"basic\")", "mitten_in_der_sperre"),
+    ("p7-wartet-1200s", P, "_WIRKUNG_HOECHSTENS_S = 120.0", "_WIRKUNG_HOECHSTENS_S = 1200.0", "zeiten_des_kontingents"),
+    ("p8-rechte-nicht-geprueft", P, "if self.rechte.get(self.ro) != _RECHTE_RO or self.rechte.get(self.rw) != _RECHTE_RW:", "if False:", "zu_viel_recht"),
+    ("p9-keine-507-probe-vor-dem-move", P, "            if status != 507:\n                raise m.Abbruch(f\"kontingent-wirkt-nicht-vor", "            if False:\n                raise m.Abbruch(f\"kontingent-wirkt-nicht-vor", "noch_eine_507"),
+    ("p10-negativkontrolle-egal", P, "return v.status == 401 and v.klar()", "return True", "gescheiterte_kontrolle_macht and falsches"),
+    ("p11-ohne-overwrite-ohne-rohzeilen", P, "    for datei in {ziel, *ziel.parent.glob(\"43-22-lauf-*.txt\")}:", "    for datei in ():", "auch_nach_abbruch and True"),
+    ("p13-overwrite-T", P, '{"Overwrite": "F", "If-Match": etag}', '{"Overwrite": "T", "If-Match": etag}', S),
+    ("p14-ohne-if-match", P, '{"Overwrite": "F", "If-Match": etag}', '{"Overwrite": "F"}', "falsches_secret_kommt"),
+    ("p16-fileid-fest", P, "fileid_gleich={ja(nummer == nummer_nach)} etag_vorher", "fileid_gleich=ja etag_vorher", "abweichung_von_nc35 and neue"),
+    ("p18-sperre-frei-egal", P, 'frei = geloest and w.status == (201 if seite == "quelle" else 412)', "frei = geloest", "gescheiterte_kontrolle_macht and nach-loesen"),
+    ("p19-impersonation-wird-nicht-gewertet", P, "gut = impersonation(rahmen, name) and gut", "impersonation(rahmen, name)", "gescheiterte_kontrolle_macht and log-fehlt"),
+    ("p20-unbestaendig", P, "jetzt - max(seit.values()) >= _BESTAENDIG_S", "True", "kurze_wirkung"),
+    ("a1-matrix-ohne-seiten", A, "gleich = zweig == soll and ist == _SEITEN.get(soll, ruhe)", "gleich = zweig == soll", "jeder_unklare_zustand"),
+    ("a2-reicht-egal", A, 'if t is not None and t["reicht"] == "nein":', "if False:", "reicht_nein"),
+    ("a4-luecke-ist-gruen", A, "    if (fehlt or kaputt) and not any(", "    if False and not any(", "ein_fehlender_fall"),
+    ("a5-befund-ohne-abbruchfunktion", A, "    if feuert:\n        liste", "    if False:\n        liste", "abbruchfunktion_allein"),
+    ("a6-server-statt-pr95", A, '"kontingent": (("33",),', '"kontingent": (("33", "35"),', "festgelegten_antworten"),
+    ("a7-einmal-ohne-anzahl", A, "        if (anzahl, gesendet) != (1, 1):", "        if False:", "zwei_aufrufe"),
+    # new ones for the changes of version 2
+    ("n67-unklar-erlaubt", A, 'ist = (t["quelle"], t["ziel"], t["verschoben"])', 'ist = (t["quelle"], t["ziel"], "nein" if soll in ("konfliktsatz", "sperrsatz", "speichersatz") else "ja")', "jeder_unklare_zustand"),
+    ("n67-lauf-uebersieht-unklar", P, "return gleich and not unklar", "return gleich", "zerstoerter_inhalt"),
+    ("n67-klar-immer", P, '            return self.verschoben() == "ja" and self.ziel() == soll\n', "            return True\n", "falsches_secret_kommt"),
+    ("n67-wegwerf-egal", P, "return gleich and v.klar()", "return gleich", "zerstoerter_inhalt and wegwerf"),
+    ("n68-kontrollen-blind", A, "def kontrollen(", "def kontrollen(zeilen: list[str]) -> list[str]:\n    return []\n\n\ndef _alt(", "gescheiterte_kontrolle_neben"),
+    ("n68-schlechte-zeile-egal", A, "        if not all(treffer):", "        if treffer and not any(treffer):", "gescheiterte_kontrolle_neben"),
+    ("n68-fehlende-egal", A, "        elif len(treffer) < anzahl:", "        elif False:", "jede_fehlende_kontrolle"),
+    ("n68-unlesbare-zeile-egal", A, "        if form.match(zeile) and not muster.match(zeile)", "        if False", "gescheiterte_kontrolle_neben"),
+    ("n69-status-egal", A, 'server = t["nc"] in kanten and t["status"] in status and ist == seiten', 'server = t["nc"] in kanten', "festgelegten_antworten"),
+    ("n70-412-genuegt", P, 'geloest = aufgeraeumt and loesen == "200"', "geloest = aufgeraeumt", "nimmt_nur_200"),
+    ("n71-keine-marke", P, "        setze_marke(rahmen)\n", "", "verlorenem_protokoll"),
+    ("n71-gesendet-egal", A, "        if (anzahl, gesendet) != (1, 1):", "        if anzahl != 1:", "zwei_aufrufe"),
+    ("n71-menge-statt-liste", A, "for fall, nc_da, _ in alle)", "for fall, nc_da, _ in da)", "zwei_aufrufe"),
+    ("n73-ungewiss-egal", P, "and not self.nummern and not self.ungewiss", "and not self.nummern", "freigabe_ohne_antwort"),
+    ("n74-reste-verschwiegen", P, "            eintraege |= {", "            _ = {", "frueheren_laufs"),
+    ("n75-nach-dem-import", P, "    if not datei.is_file() or _summe(datei) != _RAHMEN_SOLL:", "    if False:", "vor_dem_import"),
+    ("n75-zwischenspeicher-egal", P, "    if Path(importlib.util.cache_from_source(str(datei))).exists():", "    if False:", "vor_dem_import"),
+    ("n76-ganze-zeile", P, 'feld_ist(rahmen, "APP_ID", e.get("app"))', 'rahmen.env.in_text("APP_ID", json.dumps(e), \'"\', \'"\')', "log-app-message"),
+    # review 2
+    ("q4-zweite-zeile-egal", P, "gefunden = code == 0 and treffer == 1 and len(eigene) == 1", "gefunden = code == 0 and treffer == 1", "log-zweite-fremd"),
+    ("q5-ordner-danach-ohne-kontrolle", P, 'gleichheit(rahmen, "M-F4", felder, {"ordner_danach": "404"})', 'gleichheit(rahmen, "M-F4", felder)', "neben_dem_ziel and ordner"),
+    ("q6-server-auch-500", A, '("403", "409", "412"), _RUHIG', '("403", "409", "412", "500"), _RUHIG', "festgelegten_antworten"),
+    # new ones for the changes of version 3
+    ("n77-gesperrt-mit-altem-etag", P, 'etag = frischer_etag(rahmen, auth, seite, quelle, etag, "gesperrt")', 'frischer_etag(rahmen, auth, seite, quelle, etag, "gesperrt")', "richtiger_server and etag"),
+    ("n77-geloest-mit-altem-etag", P, 'etag = frischer_etag(rahmen, auth, seite, quelle, etag, "geloest")', 'frischer_etag(rahmen, auth, seite, quelle, etag, "geloest")', "richtiger_server and etag"),
+    ("n77-zeile-sagt-immer-nein", P, "SPERRE etag_gewechselt={ja(neu != alt)}", "SPERRE etag_gewechselt={ja(False)}", "richtiger_server and etag"),
+    ("n77-412-an-der-sperre-erlaubt", A, '"sperre-quelle": "sperrsatz"', '"sperre-quelle": "konfliktsatz"', "412_an_der"),
+    ("n78-423-weiter-streng", P, "    if versuch.status == 423:\n", "    if False:\n", "richtiger_server and text"),
+    ("n78-kein-status-streng", P, "    if versuch.status == 423:\n", "    if True:\n", "anderen_status"),
+    ("n78-ohne-text-erlaubt", P, 'ja(art in ("vorhanden", "leer"))', "ja(True)", "423_ohne_text and fehlt"),
+    ("n78-geheimnis-erlaubt", P, '        return "zurueckgehalten"\n', '        return "vorhanden"\n', "423_ohne_text and geheim"),
+    ("n78-leer-ist-keiner", P, '        return "leer"\n', '        return "keiner"\n', "richtiger_server and leer"),
+    ("n78-nur-ein-weg-genuegt", P, '"{name}.text": art, ', '"{name}.text": "da", ', "423_ohne_text"),
+    ("n81-daneben-egal", P, '        if self.daneben != "0":\n', "        if False:\n", "neben_dem_ziel"),
+    ("n81-status-des-ordners-egal", P, "lesbar = status_nach == status_vor and status_nach in (207, 404)", "lesbar = status_nach in (207, 404)", "neben_dem_ziel and ordner"),
+    # new ones for version 4
+    ("v4-kontingent-per-get", P, "lies = eigenschaften if kontingent else stand", "lies = stand", "ob_der_server"),
+    ("v4-immer-eigenschaften", P, "lies = eigenschaften if kontingent else stand", "lies = eigenschaften", "ohne_kontingent_zaehlt"),
+    ("v4-ohne-laenge", P, ":{int(laengen[0])}", ":0", "507_das_etwas and kuerzt"),
+    ("v4-ohne-nummer", P, 'f"{m.datei_id(rahmen, auth, pfad, konto=_LESER)}:', 'f"{m.datei_id(rahmen, auth, pfad, konto=_LESER) * 0}:', "507_das_etwas and nummer"),
+    ("v4-ohne-etag", P, 'f"{stueck}:".encode() + etags[0]', 'f"{stueck}:".encode()', "507_das_etwas and aendert"),
+    ("v4-etag-muss-bleiben", P, "return self.stueck or self.summe", "return self.summe", "ganzes_verschieben_unter"),
+    ("v4-fehler-ist-weg", P, "    if antwort.status == 404:\n        return Stand(404)\n    etags", "    if antwort.status != 207:\n        return Stand(404)\n    etags", "507_das_etwas and liste"),
+    ("v4-ohne-nummer-weg", P, "            raise\n        return Stand(0, code=antwort.status)", "            raise\n        return Stand(404)", "507_das_etwas and nummer-500"),
+    ("v4-507-klar-ohne-ziel", P, 'return "nein" if self.quelle() == ruhig and ziel == "unveraendert" else "unklar"', 'return "nein" if self.quelle() == ruhig else "unklar"', "507_das_etwas and kopiert"),
+    ("v4-inhalt-danach-ungewertet", P, 'gleichheit(rahmen, "M-F7", felder, {"inhalt_danach": "ja"})', 'gleichheit(rahmen, "M-F7", felder)', "still_verdorbener"),
+    ("v4-inhalt-danach-immer-ja", P, "gleich = ja(hier == Stand(200, inhalt) and dort == Stand(404))", "gleich = ja(hier.status == 200 and dort == Stand(404))", "still_verdorbener"),
+    ("v4-inhalt-danach-nur-quelle", P, "else da[::-1]", "else da", "ganzes_verschieben_unter"),
+    ("v4-beobachtung-ohne-put", P, 'lesbar = "unklar" if danach != 507 else ', "lesbar = ", "nur_solange"),
+    ("v4-beobachtung-immer-ja", P, "ja(da == Stand(200, inhalt))", "ja(True)", "ob_der_server"),
+    ("v4-beobachtung-falsche-seite", P, 'da = gets[0] if ort == "quelle" else gets[1]', "da = gets[1]", "ob_der_server"),
+    ("v4-status-verschwiegen", P, "return self.code or self.status", "return self.status", "ob_der_server"),
+    ("v4-get-vor-dem-verschieben", P, "    status_vor, da_vor = neben(rahmen, auth, ziel)\n", "    status_vor, da_vor = neben(rahmen, auth, ziel)\n    stand(rahmen, auth, quelle)\n", "haengt_nichts"),
+    ("n83-gleicher-fehler-genuegt", P, " and status_nach in (207, 404)", "", "unlesbarer_zielordner"),
+    ("n83-404-nicht-erlaubt", P, "status_nach in (207, 404)", "status_nach == 207", "vorher_und_nachher_fehlt"),
+    ("l8-marke-egal", P, "    if marke_ohne_overwrite(rahmen).exists():\n        return True\n", "", "zweiter_aufruf_nur"),
+    ("l8-immer-erlaubt", P, "    return len(treffer) == 1 and (", "    return True or (", "zweiter_aufruf_nur or eine_andere_zeile"),
+    ("l8-nie-erlaubt", P, "    return len(treffer) == 1 and (", "    return False and (", "zweiter_aufruf_nur"),
+    ("l8-auch-ein-dritter", P, "return gesendet >= (2 if", "return gesendet >= (3 if", "zweiter_aufruf_nur"),
+    ("l8-nur-das-eigene-protokoll", P, "{ziel, *ziel.parent.glob(\"43-22-lauf-*.txt\")}", "{ziel}", "zweiter_aufruf_nur"),
+    ("l8-zwei-zeilen-genuegen", P, "len(treffer) == 1 and (", "len(treffer) >= 1 and (", "eine_andere_zeile"),
+    ("l8-antwort-egal", P, '{"antwort=ja", f"instanz=nc{_nc(rahmen)}"} <= set(treffer[0])', 'f"instanz=nc{_nc(rahmen)}" in treffer[0]', "eine_andere_zeile"),
+    ("l8-instanz-egal", P, '{"antwort=ja", f"instanz=nc{_nc(rahmen)}"} <= set(treffer[0])', '"antwort=ja" in treffer[0]', "eine_andere_zeile"),
+    ("l8-umfang-egal", P, 'any(wort.split(",")[0] == umfang for wort in treffer[0])', "True", "eine_andere_zeile"),
+    # new ones for version 5: the wait on the server's clock and the times in the run file
+    ("v5-kein-warten", P, "        warte_sekunde(rahmen, auth, quelle)\n", "", "serversekunde_ab"),
+    ("v5-abstand-null", P, "_SEKUNDE_ABSTAND_S = 2\n", "_SEKUNDE_ABSTAND_S = 0\n", "serversekunde_ab"),
+    ("v5-abstand-eins", P, "_SEKUNDE_ABSTAND_S = 2\n", "_SEKUNDE_ABSTAND_S = 1\n", "zeiten_des_wartens"),
+    ("v5-eigene-uhr", P, "jetzt - grenze >= _SEKUNDE_ABSTAND_S", "time.monotonic() - beginn >= 0", "serversekunde_ab"),
+    ("v5-grenze-nur-stempel", P, "max(jetzt if grenze is None else grenze, stempel)", "stempel", "ersten_serverzeit"),
+    ("v5-grenze-nur-date", P, "max(jetzt if grenze is None else grenze, stempel)", "(jetzt if grenze is None else grenze)", "lesbare_serverzeit and zukunft"),
+    ("v5-obergrenze-heisst-vorbei", P, '            grund = "serversekunde-nicht-vorbei"', "            vorbei = True", "lesbare_serverzeit and uhr"),
+    ("v5-kein-halt", P, "    if grund:\n        raise m.Abbruch(grund)\n", "", "lesbare_serverzeit"),
+    ("v5-stempel-egal", P, "        elif stempel is None:", "        elif stempel is None and False:", "lesbare_serverzeit and stempel"),
+    ("v5-zwei-date", P, "if len(werte) == 1 else None", "if werte else None", "zwei_koepfe"),
+    ("v5-ohne-gmt", P, '    if not text.endswith(" GMT"):\n        return None\n', "", "lesbare_serverzeit"),
+    ("v5-etag-gleich-egal", P, 'raise m.Abbruch("veraltet-etag-nicht-gewechselt")', "pass", "nie_wechselt"),
+    ("v5-schreiben-ohne-zeit", P, 'f"status={antwort.status} server={zeitwort(serverzeit(antwort))}"', 'f"status={antwort.status}"', "jedes_schreiben"),
+    ("v5-etag-ohne-stempel", P, 'f"geaendert={zeitwort(geaendert(antwort))} server=', 'f"server=', "jedes_schreiben"),
+    ("v5-move-ohne-zeit", P, "{zusatz} server={zeitwort(serverzeit(antwort))} {gelesen}", "{zusatz} {gelesen}", "jedes_schreiben"),
+]
+
+
+def lauf(auswahl: str) -> tuple[int, str]:
+    fertig = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-p", "no:xdist", "-p", "no:cacheprovider", "-o", "addopts=",
+         "--rootdir", str(MUT), "-q", "-x", "-k", auswahl, "test_p4322.py"],
+        cwd=MUT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, check=False,
+        stdin=subprocess.DEVNULL,
+    )
+    grund = next((z for z in fertig.stdout.splitlines() if z.startswith("E  ")), "")
+    return fertig.returncode, " ".join(grund.split())[:90]
+
+
+def main() -> int:
+    wahl = sys.argv[3:]
+    faelle = [f for f in FAELLE if not wahl or f[0].startswith(tuple(wahl))][TEIL::TEILE]
+    MUT.mkdir(exist_ok=True)
+    quellen = {q: (HIER / q).read_bytes() for q in (P, A, "test_p4322.py", "messrahmen.py", "test_messrahmen.py")}
+    for name, datei, alt, _, _ in faelle:
+        assert quellen[datei].decode("utf-8").count(alt) == 1, (name, quellen[datei].decode("utf-8").count(alt))
+    gut = 0
+    sauber: dict[str, int] = {}
+    for name, datei, alt, neu, auswahl in faelle:
+        shutil.rmtree(MUT, ignore_errors=True)
+        MUT.mkdir(exist_ok=True)
+        for q, inhalt in quellen.items():
+            (MUT / q).write_bytes(inhalt)
+        if auswahl not in sauber:
+            sauber[auswahl] = lauf(auswahl)[0]
+        (MUT / datei).write_bytes(quellen[datei].decode("utf-8").replace(alt, neu).encode("utf-8"))
+        rot, grund = lauf(auswahl)
+        erkannt = sauber[auswahl] == 0 and rot == 1
+        gut += erkannt
+        print(f"MUTANT {name} unmutiert_exit={sauber[auswahl]} mutiert_exit={rot} erkannt={'ja' if erkannt else 'NEIN'} {grund}", flush=True)
+    print(f"MUTATION 43-22-files-move-fassung5 teil={TEIL} erkannt={gut} von={len(faelle)}")
+    return 0 if gut == len(faelle) else 1
+
+
+assert re is not None
+raise SystemExit(main())

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# 43-22, version 5: exactly one run. Usage: bash lauf5.sh <nc35 3|nc33 1> <checked sum> [--nur-pruefen]
+# Before the mark is touched: the review of version 5 and the line of the owner in HEAD, the sums of
+# all four helpers (L13), and for nc33 a good run 3 on nc35 (L11). Then the instance and the RAM gate.
+# For nc35 the mark is kept in raw/ and only then removed (L8), right before the run.
+set -u
+i="${1:?instanz}"; nr="${2:?nr}"; summe="${3:?gepruefte Summe}"
+case "$i-$nr" in
+  nc35-3) vorher=1; soll="nc35-caddy nc35-harp nc35-nc nc_app_mcp_connector" ;;
+  nc33-1) vorher=0; soll="nc33-mcp-caddy nc33-mcp-harp nc33-mcp-nc" ;;
+  *) echo "halt=weder-nc35-3-noch-nc33-1"; exit 9 ;;
+esac
+[ "${#summe}" -eq 64 ] || { echo "halt=summe-nicht-ganz"; exit 9; }
+case "${4:-}" in ""|--nur-pruefen) ;; *) echo "halt=aufruf"; exit 9 ;; esac
+W=C:/Users/Student/AppData/Local/Temp/claude/s/002896005712/scratchpad/lauf4322
+P=C:/Users/Student/nextcloud-mcp-connector
+R=$P/.planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw
+A="$R/43-22-lauf-$i-$nr.txt"; m="$W/$i-$nr"; marke="$W/p43/p43-ohne-overwrite-$i.marke"
+cd "$P" || exit 9
+export PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1
+[ -e "$A" ] && { echo "halt=laufdatei-liegt-schon"; exit 9; }
+[ -e "$m.exit" ] && { echo "halt=lauf-schon-gestartet"; exit 9; }
+for d in nc35-1 nc35-2; do
+  [ -e "$R/43-22-lauf-$d.txt" ] || { echo "halt=laufdatei-$d-fehlt"; exit 9; }
+  git diff --quiet HEAD -- "$R/43-22-lauf-$d.txt" || { echo "halt=laufdatei-$d-geaendert"; exit 9; }
+done
+n=$(cat "$R"/43-22-lauf-"$i"-*.txt 2>/dev/null | grep -c "^FILES-MOVE ohne-overwrite nc=${i#nc} gesendet=beginnt")
+[ "$n" -eq "$vorher" ] || { echo "halt=gesendet-$n-statt-$vorher"; exit 9; }
+kopf() { git show "HEAD:${R#"$P"/}/$1" 2>/dev/null | tr -d '\r'; }
+u=$(kopf 43-22-review-5.txt)
+{ [ "$(grep -c "^URTEIL " <<<"$u")" -eq 1 ] && grep -qxE "URTEIL freigabe=ja( .*)?" <<<"$u" && grep -q "$summe" <<<"$u"; } || { echo "halt=kein-pruefurteil-ja-mit-dieser-summe"; exit 9; }
+for h in lauf5.sh bereit5.py l3-5.py marke4322.py; do
+  s=$(sha256sum < "$W/$h" | cut -c1-64)
+  [ "${#s}" -eq 64 ] && grep -q "$s" <<<"$u" || { echo "halt=hilfsprogramm-nicht-geprueft-$h"; exit 9; }
+done
+f=$(kopf 43-ablauf.txt | grep "^FREIGABE 43-22-fassung-5 ")
+{ [ "$(grep -c . <<<"$f")" -eq 1 ] && grep -q '^FREIGABE 43-22-fassung-5 .* antwort="Ok" ' <<<"$f"; } || { echo "halt=keine-freigabe-fassung-5"; exit 9; }
+l3() { uv run --no-sync python -B "$W/l3-5.py" 35 "$R/43-22-lauf-nc35-3.txt" </dev/null; }
+if [ "$i" = nc33 ]; then
+  [ "$(cat "$W/nc35-3.exit" 2>/dev/null)" = "exit=0" ] || { echo "halt=L11-nc35-3-nicht-exit-0"; exit 9; }
+  l3 > "$m.l11" 2>&1 || { echo "halt=L11-L3-nicht-ja"; cat "$m.l11"; exit 9; }
+fi
+uv run --no-sync python -B "$W/bereit5.py" </dev/null > "$m.bereit" 2>&1 || { echo "halt=nicht-bereit"; cat "$m.bereit"; exit 9; }
+grep -q "^files_move.py sha256=$summe gleich=ja" "$m.bereit" || { echo "halt=andere-summe"; exit 9; }
+l8() { uv run --no-sync python -B "$W/marke4322.py" "$W/p43" "$R" nc35 2 "$@" </dev/null; }
+if [ "$i" = nc35 ]; then l8 || { echo "halt=marke"; exit 9; }; else [ -e "$marke" ] && { echo "halt=marke-liegt"; exit 9; }; fi
+[ "${4:-}" = "--nur-pruefen" ] && { echo "pruefung=ok"; rm -f "$m.bereit" "$m.l11"; exit 0; }
+# What would stop the program anyway, asked while the one start is not used up yet.
+da=$(timeout 60 docker ps --format '{{.Names}}') || { echo "halt=docker-ps"; exit 9; }
+da=$(tr -d '\r' <<<"$da" | sort | tr '\n' ' '); [ "$da" = "$soll " ] || { echo "halt=andere-container laufend=$(wc -w <<<"$da")"; exit 9; }
+ram=$(timeout 60 powershell -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory" </dev/null | tr -d '\r ')
+[ "$ram" -ge 4194304 ] 2>/dev/null || { echo "halt=ram-gate-rot ram_frei_kib=$ram"; exit 8; }
+# noclobber: of two starts at the same moment only one gets past this line.
+(set -C; echo "exit=laeuft" > "$m.exit") 2>/dev/null || { echo "halt=lauf-schon-gestartet"; exit 9; }
+date +%Y-%m-%dT%H:%M:%S > "$m.zeit"
+if [ "$i" = nc35 ]; then l8 --ausfuehren > "$m.marke" || { echo "halt=marke"; cat "$m.marke"; exit 9; }
+  { [ ! -e "$marke" ] && [ -s "$R/43-22-marke-nc35-2.txt" ]; } || { echo "halt=marke-nicht-abgelegt"; exit 9; }
+fi
+timeout 3600 uv run --no-sync python -B "$W/p43/files_move.py" --instanz "$i" --geprueft "$summe" \
+  --scratch "$W/p43" --out "$A" </dev/null > "$m.stdout" 2> "$m.stderr"
+k=$?
+echo "exit=$k" > "$m.exit"; date +%Y-%m-%dT%H:%M:%S >> "$m.zeit"
+exit $k

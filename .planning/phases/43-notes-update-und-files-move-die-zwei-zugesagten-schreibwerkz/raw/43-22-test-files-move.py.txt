@@ -13,6 +13,7 @@ server on 127.0.0.1, and what arrived there is looked at byte by byte.
 from __future__ import annotations
 
 import dataclasses
+import email.utils
 import hashlib
 import http.server
 import importlib.util
@@ -39,6 +40,7 @@ sys.modules["messrahmen"] = m
 import abbruch_files as ab  # noqa: E402
 import files_move as f  # noqa: E402
 
+_SEKUNDE = (f._SEKUNDE_ABSTAND_S, f._SEKUNDE_HOECHSTENS_S, f._SEKUNDE_TAKT_S)
 _ZEITEN = (f._WIRKUNG_HOECHSTENS_S, f._WIRKUNG_TAKT_S, f._BESTAENDIG_S)
 welt = tm.welt
 Welt = tm.Welt
@@ -57,6 +59,8 @@ class Knoten:
     ordner: bool
     inhalt: bytes = b""
     etag: str = ""
+    #: The second of the server in which the content was written last.
+    geschrieben: int = 0
 
 
 class Wolke:
@@ -70,6 +74,7 @@ class Wolke:
         self.korb: list[tuple[str, str]] = []
         self.nummer = 100
         self.protokoll: list[tuple[str, str, dict[str, str], int]] = []
+        self.zeiten: list[int] = []
         self.verzug = 1
         self.kontingent_seit = 0
         self.letztes_kontingent: str | None = None
@@ -81,6 +86,18 @@ class Wolke:
         #: Whether the quota acts, request by request, before it follows ``verzug`` again.
         self.flattern: list[bool] = []
         self.geloest: set[int] = set()
+        #: The server's clock: a quarter of a second per request, or the real one.
+        self.echte_uhr = False
+        self.uhr = 1798639842.0
+        #: The header Date of every answer, if not the clock's: a text, or empty for none.
+        self.datum: str | None = None
+
+    def jetzt(self) -> int:
+        return int(time.time() if self.echte_uhr else self.uhr)
+
+    @staticmethod
+    def http_datum(sekunde: int) -> str:
+        return email.utils.formatdate(sekunde, usegmt=True)
 
     # - the tree -
 
@@ -104,7 +121,12 @@ class Wolke:
         alt = self.baum.get((eigner, dort))
         nummer = alt.nummer if alt else self.nummer
         etag = hashlib.md5(secrets.token_bytes(8), usedforsecurity=False).hexdigest()
-        self.baum[(eigner, dort)] = Knoten(nummer, ordner, inhalt, etag)
+        sekunde = self.jetzt()
+        gleiche = alt is not None and not ordner and alt.geschrieben == sekunde
+        if alt and (gleiche or self.fehler == "etag-wechselt-nie"):
+            # As docs/hardening.md has it: a second write of the same second keeps the ETag.
+            etag = alt.etag
+        self.baum[(eigner, dort)] = Knoten(nummer, ordner, inhalt, etag, sekunde)
 
     def entferne(self, konto: str, pfad: str, korb: bool = True) -> None:
         eigner, dort, _ = self.ort(konto, pfad)
@@ -132,8 +154,15 @@ class Wolke:
     def __call__(self, anfrage: httpx.Request) -> httpx.Response:
         kopf = {name.lower(): wert for name, wert in anfrage.headers.items()}
         roh = anfrage.url.raw_path.decode("ascii")
+        if self.fehler != "uhr-steht":
+            self.uhr += 0.25
+        # As Apache does it: the time at which the request came in.
+        datum = self.http_datum(self.jetzt()) if self.datum is None else self.datum
         antwort = self.antworte(anfrage.method, roh, kopf, anfrage.content)
+        if datum:
+            antwort.headers["Date"] = datum
         self.protokoll.append((anfrage.method, roh, kopf, antwort.status_code))
+        self.zeiten.append(self.jetzt())
         return antwort
 
     def antworte(
@@ -274,7 +303,9 @@ class Wolke:
                     for wer, stelle in self.baum
                     if wer == eigner and stelle.rsplit("/", 1)[0] == dort
                 ]
-            return self.multistatus(orte, da)
+            stempel = da.geschrieben + (3600 if self.fehler == "stempel-in-der-zukunft" else 0)
+            datum = "" if self.fehler == "ohne-stempel" else self.http_datum(stempel)
+            return self.multistatus(orte, da, datum)
         assert methode == "MOVE"
         antwort = self.verschiebe(konto, pfad, da, kopf, rechte)
         return self.anders(konto, kopf, antwort)
@@ -391,13 +422,17 @@ class Wolke:
         return httpx.Response(status, content=rumpf.encode())
 
     @staticmethod
-    def multistatus(orte: list[str], knoten: Knoten | None = None) -> httpx.Response:
+    def multistatus(
+        orte: list[str], knoten: Knoten | None = None, datum: str = ""
+    ) -> httpx.Response:
         werte = ""
         if knoten and not knoten.ordner:
             werte = (
                 f"<d:getetag>&quot;{knoten.etag}&quot;</d:getetag>"
                 f"<d:getcontentlength>{len(knoten.inhalt)}</d:getcontentlength>"
             )
+            if datum:
+                werte += f"<d:getlastmodified>{datum}</d:getlastmodified>"
         teile = "".join(f"<d:response><d:href>{o}</d:href>{werte}</d:response>" for o in orte)
         rumpf = f'<d:multistatus xmlns:d="DAV:">{teile}</d:multistatus>'
         return httpx.Response(207, content=rumpf.encode())
@@ -423,7 +458,8 @@ class Horcher:
                     content=inhalt,
                 )
                 antwort = welt.draht.behandle(anfrage)
-                self.send_response(antwort.status_code)
+                # send_response would add a Date of its own next to the one of the Wolke.
+                self.send_response_only(antwort.status_code)
                 for name, wert in antwort.headers.items():
                     if name.lower() != "content-length":
                         self.send_header(name, wert)
@@ -463,6 +499,8 @@ def schnell(
     monkeypatch.setattr(f, "_WIRKUNG_TAKT_S", 0.03)
     monkeypatch.setattr(f, "_WIRKUNG_HOECHSTENS_S", 3.0)
     monkeypatch.setattr(f, "_ERSETZT", [])
+    monkeypatch.setattr(f, "_SEKUNDE_TAKT_S", 0.0)
+    monkeypatch.setattr(f, "_SEKUNDE_HOECHSTENS_S", 1.0)
 
 
 def richte(welt: Welt, instanz: str, port: int | None = None) -> Wolke:
@@ -1954,3 +1992,166 @@ def test_dauer_steht_mit_einer_nachkommastelle(welt: Welt, monkeypatch: pytest.M
 
 
 assert subprocess is not None
+
+
+# BEFUND 43-22-06: within one second the server keeps the ETag, so the program waits by its clock.
+
+
+def schreibzeiten(wolke: Wolke, teil: str) -> list[int]:
+    """The server's second of every PUT that went through on a path that holds ``teil``."""
+    return [
+        sekunde
+        for (methode, pfad, _, status), sekunde in zip(wolke.protokoll, wolke.zeiten, strict=True)
+        if methode == "PUT" and teil in pfad and status in (201, 204)
+    ]
+
+
+def test_die_zeiten_des_wartens() -> None:
+    assert _SEKUNDE == (2, 15.0, 0.3)
+
+
+@pytest.mark.parametrize("instanz", ["nc33", "nc35"])
+def test_das_zweite_schreiben_wartet_die_serversekunde_ab(welt: Welt, instanz: str) -> None:
+    wolke = richte(welt, instanz)
+    assert fahre(welt, instanz, "--block", "veraltet") == 0
+    for auth in ("appapi", "basic"):
+        eins, zwei = schreibzeiten(wolke, f"p43-veraltet-{auth}/p43-q/p43-datei.txt")
+        assert zwei - eins >= 2
+    warten = [z for z in zeilen(welt) if z.startswith("ZEIT warten ")]
+    assert [f" auth={a} " in z for z, a in zip(warten, ("appapi", "basic"), strict=True)] == [
+        True,
+        True,
+    ]
+    for zeile in warten:
+        assert " vorbei=ja geaendert=2026-" in zeile
+        assert " geschrieben_spaetestens=2026-" in zeile
+        assert " server=2026-" in zeile
+
+
+def test_ohne_das_warten_haelt_der_lauf_an_wie_lauf_2(
+    welt: Welt, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The counterexample: the stand-in keeps the ETag, so version 4 would halt here too."""
+    richte(welt, "nc35").fehler = "uhr-steht"
+    monkeypatch.setattr(f, "warte_sekunde", lambda *_: None)
+    assert fahre(welt, "nc35", "--block", "veraltet") == 2
+    assert "ABBRUCH grund=veraltet-etag-nicht-gewechselt " in "\n".join(zeilen(welt))
+    # And the lines prove why: both writes and both reads carry the server's times.
+    pfad = "p43-q/p43-datei.txt "
+    schreiben = [z for z in zeilen(welt) if z.startswith("ZEIT schreiben ") and pfad in z]
+    etags = [z for z in zeilen(welt) if z.startswith("ZEIT etag ") and pfad in z]
+    assert [z.split(" status=")[1][:3] for z in schreiben] == ["201", "204"]
+    assert len({z.split(" etag=")[1].split(" ")[0] for z in etags}) == 1
+    assert len({z.split(" geaendert=")[1].split(" ")[0] for z in etags}) == 1
+
+
+def test_ein_etag_der_nie_wechselt_haelt_weiter_an(welt: Welt) -> None:
+    richte(welt, "nc35").fehler = "etag-wechselt-nie"
+    assert fahre(welt, "nc35", "--block", "veraltet") == 2
+    menge = zeilen(welt)
+    assert any(z.startswith("ZEIT warten ") and " vorbei=ja " in z for z in menge)
+    assert any(z.startswith("ABBRUCH grund=veraltet-etag-nicht-gewechselt ") for z in menge)
+    assert not [z for z in menge if z.startswith("FILES-MOVE if-match-veraltet ")]
+
+
+@pytest.mark.parametrize(
+    ("fehler", "datum", "grund"),
+    [
+        ("uhr-steht", None, "serversekunde-nicht-vorbei"),
+        ("stempel-in-der-zukunft", None, "serversekunde-nicht-vorbei"),
+        ("ohne-stempel", None, "aenderungszeit-unlesbar"),
+        ("", "", "serverzeit-unlesbar status=207"),
+        ("", "gestern", "serverzeit-unlesbar status=207"),
+        ("", "Wed, 30 Dec 2026 14:30:55 +0100", "serverzeit-unlesbar status=207"),
+    ],
+)
+def test_ohne_eine_lesbare_serverzeit_wird_angehalten_und_aufgeraeumt(
+    welt: Welt, fehler: str, datum: str | None, grund: str
+) -> None:
+    wolke = richte(welt, "nc35")
+    wolke.fehler, wolke.datum = fehler, datum
+    assert fahre(welt, "nc35", "--block", "veraltet") == 2
+    menge = zeilen(welt)
+    assert any(z.startswith(f"ABBRUCH grund={grund} zeit=") for z in menge)
+    assert " vorbei=nein " in eine(welt, "ZEIT warten ")
+    assert not [e for e in wolke.protokoll if e[0] == "MOVE"]
+    # Exactly the first write went out: nothing is written while the time is not known.
+    assert [e[3] for e in wolke.protokoll if e[0] == "PUT" and "p43-veraltet-" in e[1]] == [201]
+    assert wolke.baum == {}
+
+
+def test_zwei_koepfe_date_sind_keine_serverzeit() -> None:
+    kopf = {"date": ["Wed, 30 Dec 2026 14:30:55 GMT"] * 2}
+    antwort = m.Antwort(207, "", [], kopf, b"", "")
+    assert f.serverzeit(antwort) is None
+    assert f.serverzeit(dataclasses.replace(antwort, kopf={"date": kopf["date"][:1]})) is not None
+    assert f.zeitwort(None) == "fehlt"
+
+
+def test_die_grenze_kommt_auch_aus_der_ersten_serverzeit(welt: Welt) -> None:
+    """A write stamped too early (a coarse clock of the file system) ends no wait too soon."""
+    wolke = richte(welt, "nc35")
+    rahmen = welt.rahmen()
+    wolke.lege(LESER, "/p43-x.txt", False, b"x")
+    wolke.baum[(LESER, "/p43-x.txt")].geschrieben -= 60
+    beginn = wolke.uhr
+    f.warte_sekunde(rahmen, "basic", "/p43-x.txt")
+    assert wolke.uhr - beginn >= 2
+
+
+def test_jedes_schreiben_jeder_etag_und_jedes_verschieben_traegt_die_serverzeit(
+    welt: Welt,
+) -> None:
+    wolke = richte(welt, "nc35")
+    assert fahre(welt, "nc35") == 0
+    menge = zeilen(welt)
+    zeit = r"server=2026-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z(?: |$)"
+    schreiben = [z for z in menge if z.startswith("ZEIT schreiben nc=35 ")]
+    assert len(schreiben) == sum(e[0] == "PUT" and "/files/" in e[1] for e in wolke.protokoll)
+    etags = [z for z in menge if z.startswith("ZEIT etag nc=35 ")]
+    moves = [z for z in menge if z.startswith("FILES-MOVE zustand ")]
+    assert len(etags) >= 30
+    assert len(moves) == sum(e[0] == "MOVE" for e in wolke.protokoll)
+    assert all(re.search(zeit, z) for z in (*schreiben, *etags, *moves))
+    assert all(re.search(r" etag=[0-9a-f]{8} geaendert=2026-\S+Z ", z) for z in etags)
+
+
+def test_auf_dem_echten_draht_mit_echter_uhr_und_gleichem_etag_je_sekunde(
+    welt: Welt, horcher: Horcher, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real socket, clock and pauses: with the wait good, without it the halt of run 2."""
+    monkeypatch.setattr(f, "_SEKUNDE_TAKT_S", _SEKUNDE[2])
+    monkeypatch.setattr(f, "_SEKUNDE_HOECHSTENS_S", _SEKUNDE[1])
+    wolke = richte(welt, "nc35", horcher.port)
+    wolke.echte_uhr = True
+    assert fahre(welt, "nc35", "--block", "veraltet") == 0
+    for auth in ("appapi", "basic"):
+        eins, zwei = schreibzeiten(wolke, f"p43-veraltet-{auth}/p43-q/p43-datei.txt")
+        assert zwei - eins >= 2
+    # The server itself keeps the ETag of two writes in one second, over the same socket.
+    rahmen = welt.rahmen()
+    for _ in range(5):
+        wolke.baum.clear()
+        while time.time() % 1 > 0.3:
+            time.sleep(0.02)
+        assert f.datei_legen(rahmen, "basic", "/p43-a.txt", f.neuer_inhalt(rahmen, "a")) == 201
+        alt = wolke.baum[(LESER, "/p43-a.txt")]
+        assert f.datei_legen(rahmen, "basic", "/p43-a.txt", f.neuer_inhalt(rahmen, "b")) == 204
+        neu = wolke.baum[(LESER, "/p43-a.txt")]
+        if alt.geschrieben == neu.geschrieben:
+            break
+    assert alt.geschrieben == neu.geschrieben
+    assert alt.inhalt != neu.inhalt
+    assert alt.etag == neu.etag
+    # The same server and the program without the wait, which is what version 4 did. Two writes
+    # may fall into two seconds by chance, so a few runs; the first halt is the one of run 2.
+    monkeypatch.setattr(f, "warte_sekunde", lambda *_: None)
+    codes = []
+    for nr in range(8):
+        m._LAUF_INSTANZ = None
+        welt.roh = welt.roh.with_name(f"ohne-warten-{nr}.txt")
+        codes.append(fahre(welt, "nc35", "--block", "veraltet"))
+        if codes[-1]:
+            break
+    assert codes[-1] == 2, codes
+    assert any(z.startswith("ABBRUCH grund=veraltet-etag-nicht-gewechselt ") for z in zeilen(welt))

@@ -1,0 +1,32 @@
+"""Mutants of the start script and the mark helper; the sandbox has to go red for each."""
+import os, shutil, subprocess, sys
+from pathlib import Path
+H = Path(__file__).resolve().parent
+M = [
+ ("l11-exit", "lauf5.sh", '[ "$(cat "$W/nc35-3.exit" 2>/dev/null)" = "exit=0" ] ||', "true ||"),
+ ("l11-l3", "lauf5.sh", 'l3 > "$m.l11" 2>&1 ||', "true ||"),
+ ("exit-egal", "lauf5.sh", '[ -e "$m.exit" ] &&', "false &&"),
+ ("laufdatei-egal", "lauf5.sh", '[ -e "$A" ] &&', "false &&"),
+ ("hilfssummen-egal", "lauf5.sh", '[ "${#s}" -eq 64 ] && grep -q "$s" <<<"$u" ||', "true ||"),
+ ("freigabe-egal", "lauf5.sh", "&& grep -q '^FREIGABE 43-22-fassung-5 .* antwort=\"Ok\" ' <<<\"$f\"", ""),
+ ("freigabe-doppelt", "lauf5.sh", '[ "$(grep -c . <<<"$f")" -eq 1 ]', "true"),
+ ("ram-egal", "lauf5.sh", '[ "$ram" -ge 4194304 ] 2>/dev/null ||', "true ||"),
+ ("docker-egal", "lauf5.sh", '[ "$da" = "$soll " ] ||', "true ||"),
+ ("laufdateien-egal", "lauf5.sh", 'git diff --quiet HEAD -- "$R/43-22-lauf-$d.txt" ||', "true ||"),
+ ("nr4-erlaubt", "lauf5.sh", "  nc35-3) vorher=1;", "  nc35-3|nc35-4) vorher=1;"),
+ ("marke-bleibt", "lauf5.sh", 'l8 --ausfuehren > "$m.marke"', 'l8 > "$m.marke"'),
+ ("fremde-marke", "marke4322.py", "all(d.read_bytes() == marke.read_bytes() for d in marken)", "True"),
+ ("ablage-egal", "marke4322.py", '"ablage-frei": not ablage.exists()', '"ablage-frei": True'),
+]
+rot = 0
+M = [x for x in M if not sys.argv[1:] or x[0] in sys.argv[1:]]
+for name, datei, alt, neu in M:
+    o = H / "skm"; shutil.rmtree(o, ignore_errors=True); (o / "bau").mkdir(parents=True); shutil.copytree(H / "laeufe" / "aus", o / "laeufe" / "aus")
+    for d in ("lauf5.sh", "bereit5.py", "l3-5.py", "marke4322.py", "files_move.py"): shutil.copy(H / "bau" / d, o / "bau" / d)
+    t = (o / "bau" / datei).read_text(encoding="utf-8"); assert t.count(alt) == 1, name
+    (o / "bau" / datei).write_text(t.replace(alt, neu), encoding="utf-8", newline="\n")
+    r = subprocess.run([shutil.which("bash"), str(H / "sandkasten5.sh")], env={**os.environ, "N": "/c" + (o.as_posix()[2:])}, capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    z = r.stdout.splitlines(); erkannt = r.returncode not in (0,) and any("gut=nein" in x or x.startswith("  starts=") for x in z) and z[-1].startswith("SANDKASTEN rot=")
+    rot += not erkannt
+    print(f"MUTANT {name} erkannt={'ja' if erkannt else 'NEIN'} {z[-1] if z else r.stderr[-200:]}", flush=True)
+print(f"SKRIPTMUTATION erkannt={len(M) - rot} von={len(M)}"); sys.exit(rot)

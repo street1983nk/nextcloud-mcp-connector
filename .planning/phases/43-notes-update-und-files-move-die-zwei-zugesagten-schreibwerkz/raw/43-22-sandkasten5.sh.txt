@@ -1,0 +1,57 @@
+#!/bin/bash
+# Je Fall ein Wegwerf-Repo und ein Laufordner; uv, docker und powershell sind abgefangen. Kein Server.
+N=${N:-/c/Users/Student/AppData/Local/Temp/claude/s/924926303049/scratchpad/p4322f5}
+RP=.planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/raw
+ECHT=/c/Users/Student/nextcloud-mcp-connector/$RP; PYE=/c/Users/Student/nextcloud-mcp-connector/.venv/Scripts/python.exe
+SUM=$(sha256sum < $N/bau/files_move.py | cut -c1-64); rot=0
+FG='FREIGABE 43-22-fassung-5 datum=2026-12-30 antwort="Ok" x'
+fall() { # Name Urteilzeile Startexit Freigabezeile
+ B=$N/sk/$1; rm -rf $B; mkdir -p $B/w/p43 $B/r/$RP $B/bin; W=C:${B#/c}/w; R=C:${B#/c}/r
+ for x in lauf5.sh bereit5.py l3-5.py marke4322.py; do sed -e "s#C:/Users/Student/AppData/Local/Temp/claude/s/002896005712/scratchpad/lauf4322#$W#g" -e "s#C:/Users/Student/nextcloud-mcp-connector#$R#g" $N/bau/$x > $B/w/$x; done
+ grep -q "002896005712\|Student/nextcloud-mcp-connector" $B/w/* 2>/dev/null && { echo "SANDKASTEN UNDICHT"; exit 1; }
+ for x in 43-28-messrahmen.py.txt 43-22-abbruch-files.py.txt 43-22-lauf-nc35-1.txt 43-22-lauf-nc35-2.txt 43-22-marke-nc35-1.txt 43-freigaben.txt; do cp $ECHT/$x $B/r/$RP/; done
+ cp $N/bau/files_move.py $B/r/$RP/43-22-files-move.py.txt
+ { echo "PLAN x"; [ -n "$4" ] && printf '%s\r\n' "$4"; } > $B/r/$RP/43-ablauf.txt
+ [ -n "$2" ] && { echo "files_move.py $SUM"; (cd $B/w; sha256sum *.sh *.py); printf '%s\r\n' "$2"; } > $B/r/$RP/43-22-review-5.txt
+ (cd $B/r; git init -q .; git config user.name pruefer; git config user.email pruefer@example.invalid; git config core.autocrlf false; git add -A -f; git commit -q --no-verify -m sandkasten) || exit 1
+ cp $ECHT/43-22-marke-nc35-1.txt $B/w/p43/p43-ohne-overwrite-nc35.marke
+ cat > $B/bin/uv <<U
+#!/bin/bash
+shift 3; d="\$2"
+case "\$d" in */files_move.py)
+ echo "START \$* marke=\$([ -e $B/w/p43/p43-ohne-overwrite-nc35.marke ] && echo ja || echo nein) kopie=\$([ -e $B/r/$RP/43-22-marke-nc35-2.txt ] && echo ja || echo nein)" >> $B/starts.txt
+ while [ \$# -gt 0 ]; do [ "\$1" = --out ] && o="\$2"; shift; done
+ [ -e $B/ohnedatei ] || cp $N/laeufe/aus/\$(basename "\$o") "\$o"; exit \$(cat $B/startexit);; esac
+exec $PYE "\$@"
+U
+ printf '#!/bin/bash\n[ "$1" = ps ] || exit 7\ntr " " "\\n" < %s/da\n' $B > $B/bin/docker
+ printf '#!/bin/bash\ncat %s/ram\n' $B > $B/bin/powershell
+ chmod +x $B/bin/*; echo $3 > $B/startexit; echo 5000000 > $B/ram; echo "nc35-nc nc35-caddy nc35-harp nc_app_mcp_connector" > $B/da; }
+los() { # Sollexit Sollwort Startzahl Argumente...
+ s=$1; w=$2; z=$3; shift 3; aus=$( (PATH=$B/bin:$PATH bash $B/w/lauf5.sh "$@") 2>&1 ); k=$?
+ n=$(cat $B/starts.txt 2>/dev/null | wc -l); gut=nein; [ $k = $s ] && [ $n = $z ] && grep -q -- "$w" <<<"$aus" && gut=ja; [ $gut = ja ] || rot=$((rot+1))
+ echo "  gut=$gut [${*/$SUM/SUMME}] exit=$k starts=$n marke=$([ -e $B/w/p43/p43-ohne-overwrite-nc35.marke ] && echo ja || echo nein) ablage2=$([ -e $B/r/$RP/43-22-marke-nc35-2.txt ] && echo ja || echo nein) $(grep -E '^halt=|pruefung=' <<<"$aus" | head -1)"; [ $gut = ja ] || echo "$aus" | tail -5; }
+J="URTEIL freigabe=ja auflagen=x"
+echo "1 kein Bericht"; fall a "" 0 "$FG"; los 9 kein-pruefurteil 0 nc35 3 $SUM
+echo "2 Urteil nein"; fall b "URTEIL freigabe=nein" 0 "$FG"; los 9 kein-pruefurteil 0 nc35 3 $SUM
+echo "3 andere Summe"; fall c "$J" 0 "$FG"; los 9 kein-pruefurteil 0 nc35 3 0a20e549c61c74270306c650b9fa711a29ab0dc1c3837566f543a9c9d7a399f7
+echo "4 ohne, mit fremder und mit doppelter Freigabe"; fall d1 "$J" 0 ""; los 9 keine-freigabe 0 nc35 3 $SUM
+fall d2 "$J" 0 'FREIGABE 43-22-fassung-5 datum=x antwort="Nein" x'; los 9 keine-freigabe 0 nc35 3 $SUM
+fall d3 "$J" 0 "$FG"; echo "$FG" >> $B/r/$RP/43-ablauf.txt; (cd $B/r; git commit -qam y); los 9 keine-freigabe 0 nc35 3 $SUM
+echo "5 guter Weg: nur-pruefen, Lauf, nochmal, nc33, nc33 nochmal"; fall e "$J" 0 "$FG"
+los 9 L11 0 nc33 1 $SUM; los 0 pruefung=ok 0 nc35 3 $SUM --nur-pruefen; los 0 "" 1 nc35 3 $SUM; cat $B/starts.txt | grep -o "marke=.*"; cmp $B/r/$RP/43-22-marke-nc35-2.txt $ECHT/43-22-marke-nc35-1.txt && echo "  Ablage bytegleich"
+los 9 laufdatei-liegt 1 nc35 3 $SUM; rm $B/r/$RP/43-22-lauf-nc35-3.txt; los 9 lauf-schon-gestartet 1 nc35 3 $SUM; cp $N/laeufe/aus/43-22-lauf-nc35-3.txt $B/r/$RP/
+echo "nc33-mcp-nc nc33-mcp-caddy nc33-mcp-harp" > $B/da; los 0 "" 2 nc33 1 $SUM; los 9 laufdatei-liegt 2 nc33 1 $SUM
+echo "6 Lauf 3 mit Exit 2, danach weder nochmal noch nc33"; fall f "$J" 2 "$FG"; los 2 "" 1 nc35 3 $SUM; los 9 laufdatei-liegt 1 nc35 3 $SUM; los 9 L11-nc35-3-nicht 1 nc33 1 $SUM
+echo "7 Exit 0, aber L3 nein: nc33 gesperrt"; fall g "$J" 0 "$FG"; los 0 "" 1 nc35 3 $SUM; sed -i 's/ vorbei=ja / vorbei=nein /' $B/r/$RP/43-22-lauf-nc35-3.txt; los 9 L11-L3 1 nc33 1 $SUM
+echo "8 Hilfsprogramm nach der Prüfung geändert"; for hp in lauf5.sh bereit5.py l3-5.py marke4322.py; do fall h "$J" 0 "$FG"; echo "# x" >> $B/w/$hp; los 9 "hilfsprogramm-nicht-geprueft-$hp" 0 nc35 3 $SUM; done
+echo "9 Marke fehlt, andere Marke, Ablage 2 belegt"; fall i1 "$J" 0 "$FG"; rm $B/w/p43/*.marke; los 9 halt=marke 0 nc35 3 $SUM
+fall i2 "$J" 0 "$FG"; echo x >> $B/w/p43/p43-ohne-overwrite-nc35.marke; los 9 halt=marke 0 nc35 3 $SUM; fall i3 "$J" 0 "$FG"; echo x > $B/r/$RP/43-22-marke-nc35-2.txt; los 9 halt=marke 0 nc35 3 $SUM
+fall i4 "$J" 0 "$FG"; cp $ECHT/43-22-marke-nc35-1.txt $B/r/$RP/43-22-marke-nc35-2.txt; los 9 halt=marke 0 nc35 3 $SUM --nur-pruefen
+echo "10 RAM und Container"; fall j "$J" 0 "$FG"; echo 4194303 > $B/ram; los 8 ram-gate-rot 0 nc35 3 $SUM; echo > $B/ram; los 8 ram-gate-rot 0 nc35 3 $SUM; echo 5000000 > $B/ram; echo "nc35-nc" > $B/da; los 9 andere-container 0 nc35 3 $SUM; [ -e $B/w/nc35-3.exit ] && { echo "  Start verbraucht"; rot=$((rot+1)); }
+echo "11 frühere Laufdateien"; fall k "$J" 0 "$FG"; echo x >> $B/r/$RP/43-22-lauf-nc35-2.txt; los 9 laufdatei-nc35-2-geaendert 0 nc35 3 $SUM; rm $B/r/$RP/43-22-lauf-nc35-1.txt; los 9 laufdatei-nc35-1-fehlt 0 nc35 3 $SUM
+echo "12 falsche Nummern"; fall l "$J" 0 "$FG"; for a in "nc35 1" "nc35 2" "nc35 4" "nc33 2" "nc32 1"; do los 9 weder 0 $a $SUM; done; los 9 halt=aufruf 0 nc35 3 $SUM --anders; los 9 summe-nicht 0 nc35 3 ad17
+echo "13 andere Fassung im HEAD"; fall m "$J" 0 "$FG"; echo "# x" >> $B/r/$RP/43-22-files-move.py.txt; (cd $B/r; git commit -qam y); los 9 nicht-bereit 0 nc35 3 $SUM
+echo "14 Start ohne Laufdatei (Absturz), dann nochmal"; fall n "$J" 1 "$FG"; touch $B/ohnedatei; los 1 "" 1 nc35 3 $SUM; los 9 lauf-schon-gestartet 1 nc35 3 $SUM
+echo "15 zwei Starts zugleich"; fall o "$J" 0 "$FG"; (PATH=$B/bin:$PATH bash $B/w/lauf5.sh nc35 3 $SUM >/dev/null 2>&1 &); PATH=$B/bin:$PATH bash $B/w/lauf5.sh nc35 3 $SUM >/dev/null 2>&1; sleep 8; n=$(wc -l < $B/starts.txt); echo "  starts=$n"; [ "$n" = 1 ] || rot=$((rot+1))
+echo "SANDKASTEN rot=$rot"; exit $rot

@@ -1,0 +1,43 @@
+"""L2, L3, L4, L9, L10 and the wait of version 5 read off one run file, by patterns of their own. Reads, writes nothing."""
+import re, sys
+from pathlib import Path
+
+nc, zeilen = sys.argv[1], Path(sys.argv[2]).read_text(encoding="utf-8").splitlines()
+# Read as bytes too: a run file with the lines of two runs is no run file.
+def n(muster): return sum(re.search(muster, z) is not None for z in zeilen)
+def g(z, name):
+    t = re.search(rf"(?:^| ){name}=(\S+)", z)
+    return t[1] if t else None
+gleich = [z for z in zeilen if re.match(rf"M-F\d+ GLEICH nc={nc} ", z)]
+sperren = [z for z in zeilen if z.startswith(f"SPERRE nc={nc} ") and g(z, "status") != "gesetzt"]
+auflage = [z for z in zeilen if z.startswith(f"AUFLAGE1 nc={nc} ")]
+seiten = [z for z in zeilen if re.match(rf"FILES-MOVE sperre=(quelle|ziel) nc={nc} ", z)]
+texte = [z for z in zeilen if re.match(rf"FILES-MOVE meldungstext nc={nc} fall=sperre-", z)]
+warten = [z for z in zeilen if z.startswith("ZEIT warten ")]
+messung = [z for z in zeilen if z.startswith("MESSUNG 43-22 ")]
+p = {
+    "L2-messung": len(messung) == 1 and f" nc={nc} " in messung[0] and " abweichend=keine aufgeraeumt=ja " in messung[0],
+    "L2-kein-abbruch": n(r"^ABBRUCH ") == 0,
+    "A2-selbsttest": n(r"^SELBSTTEST auswertung .* ergebnis=erkannt") == 1,
+    "A1-fassung": n(r"^# files_move\.py .* programm=ad17f7f8\S+ fassung=d6d54002") == 1,
+    "wege": n(r"^KONTROLLE wege-43-(07|26) fassung_sha256=d6d54002\S+ .*host_fremd_oder_fehlend=abgelehnt .*kontrolle=erkannt") == 1,
+    "L3-impersonation": n(rf"^IMPERSONATION nc={nc} .* gefunden=ja ") == 1,
+    "L3-negativ": n(rf"^FILES-MOVE negativkontrolle nc={nc} status=401 verschoben=nein ") == 1,
+    "L3-gleich-8": len(gleich) == 8 and all(g(z, "appapi_basic") == "ja" and g(z, "abweichend") == "keine" and g(z, "unklar") == "keine" for z in gleich),
+    "L3-kein-unklar": n(r"verschoben=unklar") == 0,
+    "L3-ziel-gefunden": n(r"ziel=nicht-gefunden") == 0,
+    "L3-reste": n(rf"^RESTE nc={nc} schritt=nachher .*neu=0 ") == 1,
+    "L4-geloest": len(sperren) >= 6 and all(g(z, "status") == "geloest" and g(z, "http") == "200" for z in sperren),
+    "L4-auflage1": len(auflage) == 2 and all(g(z, "loesen_http") == "200" and g(z, "ergebnis") == "erfuellt" for z in auflage),
+    "L9-423": len(seiten) == 4 and all(g(z, "status") == "423" for z in seiten),
+    "L10-text": len(texte) == 4 and not any("AUSGABE zurueckgehalten" in z for z in texte),
+    "F5-warten": [g(z, "auth") for z in warten] == ["appapi", "basic"] and all(g(z, "nc") == nc and g(z, "vorbei") == "ja" for z in warten),
+    "T4318-einmal": n(rf"^FILES-MOVE ohne-overwrite nc={nc} gesendet=beginnt") == 1 and n(rf"^FILES-MOVE belegt-ohne-kopf nc={nc} ") == 1,
+}
+for name, gut in p.items():
+    print(f"{name}={'ja' if gut else 'NEIN'}")
+for z in zeilen:
+    if z.startswith("SPERRE etag_gewechselt=") or (z in seiten) or (z in texte):
+        print("  " + z[:200])
+print(f"L3-gesamt={'ja' if all(p.values()) else 'NEIN'} zeilen={len(zeilen)}")
+sys.exit(0 if all(p.values()) else 1)

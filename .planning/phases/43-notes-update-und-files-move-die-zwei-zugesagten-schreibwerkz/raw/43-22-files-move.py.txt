@@ -31,6 +31,10 @@ whose content it has just compared with what this program wrote there. The wrong
 last, so that no brake after a failed login stretches a measured duration. No content reaches
 a line: only answers of a comparison, eight characters of an ETag, status codes and times.
 
+Nextcloud keeps the ETag of a file that is written again within the same second. Where a new
+ETag is needed, the server's own clock says when that second is over (``warte_sekunde``), and
+every write, every ETag read and every move leaves the server's times in a line (``ZEIT``).
+
 A block is good only if every move in it is clear: 201 with the file gone here and new there,
 204 with it gone here and replaced there, or a refusal that changed neither side. ``unklar``
 is never good, and neither is a control that did not answer what it must. Started as a program
@@ -42,6 +46,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import datetime as dt
+import email.utils
 import hashlib
 import html
 import importlib.util
@@ -87,7 +92,7 @@ if __name__ == "__main__":
 
 import messrahmen as m  # noqa: E402
 
-_FASSUNG = "4"
+_FASSUNG = "5"
 _DAV = f"/remote.php/dav/files/{m.KONTO_PLATZHALTER}"
 _PAPIERKORB = f"/remote.php/dav/trashbin/{m.KONTO_PLATZHALTER}/trash"
 _GETEILTES = f"{m.FREIGABE_API}?shared_with_me=true&format=json"
@@ -104,6 +109,11 @@ _PROBE_LAENGE = 2045  # 2048 bytes on the wire: two quotes, and the line end as 
 _WIRKUNG_HOECHSTENS_S = 120.0
 _WIRKUNG_TAKT_S = 2.0
 _BESTAENDIG_S = 6.0
+#: A second write gives a new ETag only in a later second (BEFUND 43-22-06). The wait is over
+#: when the server's clock stands this many whole seconds after the first write.
+_SEKUNDE_ABSTAND_S = 2
+_SEKUNDE_HOECHSTENS_S = 15.0
+_SEKUNDE_TAKT_S = 0.3
 #: What 43-02 (nc35) and 43-27 (nc33) read from composer.lock.
 _SABRE_FRUEHER = {"35": ("43-02", "4.7.0"), "33": ("43-27", "4.7.0")}
 #: What the owner allowed; this program reads one line there and writes nothing (L8).
@@ -120,6 +130,7 @@ _ZEITGRENZE = re.compile(
 _XML = r"(?:[A-Za-z0-9]{1,10}:)?"
 _ETAG = re.compile(rf"<{_XML}getetag>([^<]{{1,200}})</{_XML}getetag>".encode())
 _LAENGE = re.compile(rf"<{_XML}getcontentlength>([0-9]{{1,18}})</{_XML}getcontentlength>".encode())
+_GEAENDERT = re.compile(rf"<{_XML}getlastmodified>([^<]{{1,64}})</{_XML}getlastmodified>".encode())
 _HREF = re.compile(rf"<{_XML}href>([^<]{{1,2000}})</{_XML}href>".encode())
 _MELDUNG = re.compile(rf"<{_XML}message>([^<]{{1,1000}})</{_XML}message>".encode())
 _MELDUNG_LEER = re.compile(rf"<{_XML}message(?: ?/|></{_XML}message)>".encode())
@@ -221,6 +232,80 @@ def eigenschaften(rahmen: m.Rahmen, auth: str, pfad: str) -> Stand:
     return Stand(200, summe, stueck, 207)
 
 
+def http_sekunde(text: str) -> int | None:
+    """An HTTP date as whole seconds since 1970, or ``None`` if it is none."""
+    if not text.endswith(" GMT"):
+        return None
+    try:
+        return int(email.utils.parsedate_to_datetime(text).timestamp())
+    except (ValueError, OverflowError):
+        return None
+
+
+def serverzeit(antwort: m.Antwort) -> int | None:
+    """The server's clock out of the one header Date of an answer."""
+    werte = antwort.kopf.get("date", [])
+    return http_sekunde(werte[0]) if len(werte) == 1 else None
+
+
+def geaendert(antwort: m.Antwort) -> int | None:
+    """The time of the last write out of the one getlastmodified of an answer."""
+    funde = _GEAENDERT.findall(antwort.rumpf)
+    return http_sekunde(funde[0].decode("ascii", errors="replace")) if len(funde) == 1 else None
+
+
+def zeitwort(sekunde: int | None) -> str:
+    if sekunde is None:
+        return "fehlt"
+    return dt.datetime.fromtimestamp(sekunde, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def warte_sekunde(rahmen: m.Rahmen, auth: str, pfad: str) -> None:
+    """Until the server's second in which this file was written is over for certain.
+
+    The write was answered before the first read here went out, so it is no later than the
+    later one of that read's Date and the file's getlastmodified. The local clock only bounds
+    the wait. Nothing is written here, and nothing is sent twice but this read.
+    """
+    beginn = time.monotonic()
+    grenze: int | None = None
+    gelesen = 0
+    while True:
+        antwort = m.aufruf(
+            rahmen, "direkt", auth, "PROPFIND", dav(pfad), konto=_LESER, kopf={"Depth": "0"}
+        )
+        gelesen += 1
+        jetzt, stempel = serverzeit(antwort), geaendert(antwort)
+        if antwort.status != 207 or jetzt is None:
+            grund = f"serverzeit-unlesbar status={antwort.status}"
+        elif stempel is None:
+            grund = "aenderungszeit-unlesbar"
+        else:
+            grund = ""
+            grenze = max(jetzt if grenze is None else grenze, stempel)
+        vorbei = (
+            not grund
+            and jetzt is not None
+            and grenze is not None
+            and jetzt - grenze >= _SEKUNDE_ABSTAND_S
+        )
+        dauer = time.monotonic() - beginn
+        if not vorbei and not grund and dauer >= _SEKUNDE_HOECHSTENS_S:
+            grund = "serversekunde-nicht-vorbei"
+        if vorbei or grund:
+            break
+        time.sleep(_SEKUNDE_TAKT_S)
+    rahmen.protokoll.zeile(
+        f"ZEIT warten nc={_nc(rahmen)} auth={auth} datei={pfad} vorbei={ja(vorbei)} "
+        f"geaendert={zeitwort(stempel)} geschrieben_spaetestens={zeitwort(grenze)} "
+        f"server={zeitwort(jetzt)} abstand_s={_SEKUNDE_ABSTAND_S} gelesen={gelesen} "
+        f"dauer_s={dauer:.1f} (Serverzeit aus Date und getlastmodified, die eigene Uhr begrenzt "
+        "nur das Warten)"
+    )
+    if grund:
+        raise m.Abbruch(grund)
+
+
 def lies_etag(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> tuple[str, int]:
     """getetag and getcontentlength of one own file, read with PROPFIND Depth 0."""
     antwort = m.aufruf(
@@ -233,6 +318,10 @@ def lies_etag(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) -> tu
     etag = html.unescape(etags[0].decode("ascii", errors="replace"))
     if not _ETAG_FORM.fullmatch(etag):
         raise m.Abbruch("etag-form-unerwartet")
+    rahmen.protokoll.zeile(
+        f"ZEIT etag nc={_nc(rahmen)} auth={auth} konto={konto} datei={pfad} etag={m.kurz(etag)} "
+        f"geaendert={zeitwort(geaendert(antwort))} server={zeitwort(serverzeit(antwort))}"
+    )
     return etag, int(laengen[0]) if len(laengen) == 1 else -1
 
 
@@ -265,7 +354,12 @@ def ordner_legen(rahmen: m.Rahmen, auth: str, pfad: str, konto: int = _LESER) ->
 
 
 def datei_legen(rahmen: m.Rahmen, auth: str, pfad: str, inhalt: str, konto: int = _LESER) -> int:
-    return m.aufruf(rahmen, "direkt", auth, "PUT", dav(pfad), konto=konto, rumpf=inhalt).status
+    antwort = m.aufruf(rahmen, "direkt", auth, "PUT", dav(pfad), konto=konto, rumpf=inhalt)
+    rahmen.protokoll.zeile(
+        f"ZEIT schreiben nc={_nc(rahmen)} auth={auth} konto={konto} datei={pfad} "
+        f"status={antwort.status} server={zeitwort(serverzeit(antwort))}"
+    )
+    return antwort.status
 
 
 def neue_datei(
@@ -432,7 +526,8 @@ def _miss(
     rahmen.protokoll.zeile(
         f"FILES-MOVE zustand nc={_nc(rahmen)} fall={fall} auth={auth} status={versuch.status} "
         f"quelle={versuch.quelle()} ziel={versuch.ziel()} verschoben={versuch.verschoben()} "
-        f"dauer_s={dauer:.1f} {zusatz} {gelesen} daneben={versuch.daneben}"
+        f"dauer_s={dauer:.1f} {zusatz} server={zeitwort(serverzeit(antwort))} {gelesen} "
+        f"daneben={versuch.daneben}"
     )
     return versuch
 
@@ -1032,6 +1127,7 @@ def block_veraltet(rahmen: m.Rahmen, haus: Haushalt) -> bool:
         quelle, ziel = (f"{feld}/{m.PRAEFIX}{s}/{m.PRAEFIX}datei.txt" for s in "qz")
         neue_datei(rahmen, auth, quelle, "veraltet")
         alt, _ = lies_etag(rahmen, auth, quelle)
+        warte_sekunde(rahmen, auth, quelle)
         if datei_legen(rahmen, auth, quelle, neuer_inhalt(rahmen, f"veraltet2-{auth}")) != 204:
             raise m.Abbruch("veraltet-datei-aendern")
         neu, _ = lies_etag(rahmen, auth, quelle)
