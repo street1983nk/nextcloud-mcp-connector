@@ -285,3 +285,293 @@ CLEANUP nc=35 ordner=/p43-20261230181910-92d2d6 freigaben=2 geloescht=ja praefix
 RESTE nc=35 schritt=nachher ordner=0 freigaben=0 neu=0 (Einträge mit Präfix p43- in den Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)
 MESSUNG 43-22 nc=35 bloecke=eigen,veraltet,belegt,ordner,rechte,sperre,kontingent,destination abweichend=keine aufgeraeumt=ja zeit=2026-12-30T18:21:23 (abweichend: Anmeldewege ungleich, ein Verschieben nicht eindeutig oder eine Kontrolle nicht erfüllt; das Urteil über die Statuszahlen fällt die Abbruchfunktion)
 GEHEIMNISPRUEFUNG lauf=4322-nc35 zeilen=285 blockiert=0 werte=98 formen=627 zeit=2026-12-30T18:21:23
+# Rohprotokoll Phase 43, geschrieben von messrahmen.py
+# files_move.py plan=43-22 instanz=nc33 start=2026-12-30T18:22:48 programm_fassung=5 programm=ad17f7f8d2b68a7eeacc7e91ec8e3d0a4e1110beb601fcb6eca964e7381734c7 fassung=d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 bloecke=eigen,veraltet,belegt,ordner,rechte,sperre,kontingent,destination env_werte=14
+KONTROLLE wege-43-07 fassung_sha256=d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 destination_fremder_wert=abgelehnt destination_selbst_gesetzt=abgelehnt konto2_ausserhalb_sharewith=abgelehnt sperre_fremder_pfad=abgelehnt kontingent_muster=eng behaltene_koepfe=wie-quelltext sperre_fremde_datei_id=abgelehnt pfad_punktsegment=abgelehnt kontingent_fehlerstrom=abgelehnt host_fremd_oder_fehlend=abgelehnt zeitgrenze_grenzen=abgelehnt hintergrund_zweiter=abgelehnt hintergrund_pfad_fremd=abgelehnt kontrolle=erkannt (nichts gesendet, gepflanzter Wert)
+KONTROLLE geheimnispruefung gepflanzt_voll=erkannt gepflanzt_12=erkannt zeile_blockiert=ja kopfname_blockiert=ja saubere_zeile_durchgelassen=ja formen_blockiert=9/9 stufe_ohne_probe=ja zweiter_durchgang=erkannt shell_zeile=zurueckgehalten ausnahme_ohne_text=ja strom_ueber_zeilengrenze=zurueckgehalten anfrage_mit_wert=abgelehnt auftrag_mit_wert=abgelehnt unterprozess_ausserhalb_der_tabelle=abgelehnt unterprozess_platz_mit_wert=abgelehnt unterprozess_platz_ohne_herkunft=abgelehnt unterprozess_eingabe_ohne_anmeldung=abgelehnt unterprozess_zeichenkette=abgelehnt festgehalten=ja env_werte=14 env_formen=63 pflicht_und_tokens=registriert kontrolle=erkannt (geprüft sind gepflanzte Werte und ihre Formen auf jedem Weg aus dem Prozess, nicht jeder Env-Wert einzeln; der zweite Durchgang auf Bytes im Speicher, ohne Instanz und ohne Anfrage)
+KONTROLLE ausgaenge stdout=geprueft stderr=geprueft haken_ausnahme=gesetzt haken_hintergrund=gesetzt haken_thread=gesetzt haken_warnung=gesetzt logging=aus prozessende=angemeldet pruefung=sehend kontrolle=erkannt (angesehen im laufenden Prozess: beide Standardströme, die vier Haken, logging, die Teilzeile am Prozessende und ob die Prüfung alle geladenen Werte noch hält)
+SELBSTTEST auswertung faelle=16 richtig=16 gegenbeispiele=10 klar_geprueft=64 ergebnis=erkannt (erfundene Zustände vor und nach einem Aufruf, nichts gesendet)
+RAM frei_kib=4506284 ergebnis=ok schwelle=4194304 gewartet_s=0 zeit=2026-12-30T18:22:48
+DOCKER fremd=0 laufend=3 eigene=3 zeit=2026-12-30T18:22:48 (docker ps, fremde Container nur gezählt und nicht angefasst)
+NC-VERSION nc33 ist=33.0.12.2 notes=6.1.2 notes_aktiv=ja notes_abgeschaltet=nein (occ status und occ app:list im Nextcloud-Container)
+EXAPP-IMAGE instanz=nc33 container=keiner aa_version=33.0.0 quelle=occ-app-list zeit=2026-12-30T18:22:49 (D-43-09: Instanz ohne ExApp-Container; AA-VERSION ist die Version der App app_api dieser Instanz, gelesen mit occ app:list; kein Container wurde angesehen)
+RESTE nc=33 schritt=vorher ordner=0 freigaben=0 neu=unlesbar (Einträge mit Präfix p43- in den Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)
+APP files_lock nc=33 aktiv=ja vorhanden=ja version=33.0.7 (occ app:list, exit=0)
+ZEIT schreiben nc=33 auth=appapi konto=1 datei=/p43-probe-7e9d01/p43-probe-appapi.txt status=201 server=2026-12-30T17:22:52Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-probe-7e9d01/p43-probe-appapi.txt status=204 server=2026-12-30T17:22:53Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-probe-7e9d01/p43-probe-appapi.txt status=423 server=2026-12-30T17:22:53Z
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-probe-7e9d01/p43-probe-appapi.txt status=204 server=2026-12-30T17:22:54Z
+AUFLAGE1 nc=33 gesetzt_unter=appapi geloest_ueber=raeume_auf-basic raeume_auf=ja loesen_http=200 schreiben_vorher=204 schreiben_gesperrt=423 schreiben_danach=204 loesen_nochmal=412 steht_danach=nein ergebnis=erfuellt (Konto 1 sperrt die eigene Datei in der Freigabe, Konto 2 schreibt sie: 423 ist die Positivkontrolle; loesen_nochmal 412 heißt, auf dieser Datei-ID steht keine Sperre mehr)
+ZEIT schreiben nc=33 auth=basic konto=1 datei=/p43-probe-7e9d01/p43-probe-basic.txt status=201 server=2026-12-30T17:22:54Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-probe-7e9d01/p43-probe-basic.txt status=204 server=2026-12-30T17:22:54Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-probe-7e9d01/p43-probe-basic.txt status=423 server=2026-12-30T17:22:55Z
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-probe-7e9d01/p43-probe-basic.txt status=204 server=2026-12-30T17:22:56Z
+AUFLAGE1 nc=33 gesetzt_unter=basic geloest_ueber=raeume_auf-basic raeume_auf=ja loesen_http=200 schreiben_vorher=204 schreiben_gesperrt=423 schreiben_danach=204 loesen_nochmal=412 steht_danach=nein ergebnis=erfuellt (Konto 1 sperrt die eigene Datei in der Freigabe, Konto 2 schreibt sie: 423 ist die Positivkontrolle; loesen_nochmal 412 heißt, auf dieser Datei-ID steht keine Sperre mehr)
+CLEANUP nc=33 ordner=/p43-probe-7e9d01 freigaben=1 geloescht=ja praefix_geprueft=ja status=f200,o204:404 zeit=2026-12-30T18:22:56 (Freigaben per OCS DELETE, Ordner beider Konten per WebDAV DELETE, nur Pfade mit Präfix p43-, danach PROPFIND 404; Gelöschtes liegt im Papierkorb der Messkonten)
+FREIGABEN nc=33 angelegt=2 rechte_ro=1 rechte_rw=15 eigentuemer=konto1 empfaenger=konto2 sicht_status=200 (Rechte als Zahl der Freigabe-API, wie Konto 2 sie sieht)
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-eigen-appapi/p43-q/p43-eigen-appapi-a37903.txt status=201 server=2026-12-30T17:22:58Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-eigen-appapi/p43-q/p43-eigen-appapi-a37903.txt etag=76031ca0 geaendert=2026-12-30T17:22:58Z server=2026-12-30T17:22:59Z
+FILES-MOVE zustand nc=33 fall=eigen auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:22:59Z gelesen_per=get antworten=200,404,404,200 daneben=0
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-eigen-appapi/p43-z/p43-eigen-appapi-a37903.txt etag=76031ca0 geaendert=2026-12-30T17:22:58Z server=2026-12-30T17:23:00Z
+FILES-MOVE eigen nc=33 auth=appapi weg=direkt status=201 quelle_danach=404 ziel_danach=200 fileid_gleich=ja etag_vorher=76031ca0 etag_nachher=76031ca0 inhalt_gleich=ja etag_gleich=ja bytes=41
+FILES-MOVE auflistung nc=33 verschoben_unter=appapi gelesen_unter=basic status=207,207 ziel_eintraege=1 quelle_eintraege=0 nur_die_datei_im_ziel=ja
+IMPERSONATION nc=33 nutzer=konto2 app=kennung-der-app methode=verschieben gefunden=ja zeilen=1 passend=1 exit=0 (exapp_impersonation.log: genau eine Zeile zu diesem Dateinamen und dieser Methode, und in ihr die Felder user und app gleich Konto 2 und der App-Kennung, im Speicher verglichen; der Rahmen lässt keine von beiden hinaus)
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-eigen-basic/p43-q/p43-eigen-basic-a37903.txt status=201 server=2026-12-30T17:23:01Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-eigen-basic/p43-q/p43-eigen-basic-a37903.txt etag=f41758fb geaendert=2026-12-30T17:23:01Z server=2026-12-30T17:23:02Z
+FILES-MOVE zustand nc=33 fall=eigen auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:03Z gelesen_per=get antworten=200,404,404,200 daneben=0
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-eigen-basic/p43-z/p43-eigen-basic-a37903.txt etag=f41758fb geaendert=2026-12-30T17:23:01Z server=2026-12-30T17:23:04Z
+FILES-MOVE eigen nc=33 auth=basic weg=direkt status=201 quelle_danach=404 ziel_danach=200 fileid_gleich=ja etag_vorher=f41758fb etag_nachher=f41758fb inhalt_gleich=ja etag_gleich=ja bytes=40
+FILES-MOVE auflistung nc=33 verschoben_unter=basic gelesen_unter=appapi status=207,207 ziel_eintraege=1 quelle_eintraege=0 nur_die_datei_im_ziel=ja
+FILES-MOVE eigen nc=33 weg=produktion status=entfaellt grund=d-43-12-ohne-exapp-container
+M-F1 GLEICH nc=33 appapi_basic=ja felder=7 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:04Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-datei.txt etag=c93dfde4 geaendert=2026-12-30T17:23:05Z server=2026-12-30T17:23:05Z
+ZEIT warten nc=33 auth=appapi datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-datei.txt vorbei=ja geaendert=2026-12-30T17:23:05Z geschrieben_spaetestens=2026-12-30T17:23:05Z server=2026-12-30T17:23:07Z abstand_s=2 gelesen=5 dauer_s=1.8 (Serverzeit aus Date und getlastmodified, die eigene Uhr begrenzt nur das Warten)
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-datei.txt status=204 server=2026-12-30T17:23:07Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-datei.txt etag=6b9e7190 geaendert=2026-12-30T17:23:07Z server=2026-12-30T17:23:07Z
+FILES-MOVE zustand nc=33 fall=if-match-veraltet auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:08Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE if-match-veraltet nc=33 auth=appapi status=412 verschoben=nein quelle_unveraendert=ja ziel_leer=ja
+FILES-MOVE meldungstext nc=33 fall=if-match-veraltet text="An If-Match header was specified, but none of the specified ETags matched." auth=appapi status=412
+FILES-MOVE zustand nc=33 fall=if-match-frisch auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:09Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE if-match-frisch nc=33 auth=appapi status=201 verschoben=ja
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-fort.txt status=201 server=2026-12-30T17:23:10Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-appapi/p43-q/p43-fort.txt etag=744cfb6f geaendert=2026-12-30T17:23:10Z server=2026-12-30T17:23:10Z
+FILES-MOVE zustand nc=33 fall=quelle-weg auth=appapi status=412 quelle=weg ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:11Z gelesen_per=get antworten=404,404,404,404 daneben=0
+FILES-MOVE quelle-weg nc=33 status=412 erwartet=412 auth=appapi ziel_leer=ja
+FILES-MOVE meldungstext nc=33 fall=quelle-weg text="An If-Match header was specified and the resource did not exist" auth=appapi status=412
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:12Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-datei.txt etag=26d41d5b geaendert=2026-12-30T17:23:12Z server=2026-12-30T17:23:12Z
+ZEIT warten nc=33 auth=basic datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-datei.txt vorbei=ja geaendert=2026-12-30T17:23:12Z geschrieben_spaetestens=2026-12-30T17:23:13Z server=2026-12-30T17:23:15Z abstand_s=2 gelesen=6 dauer_s=2.4 (Serverzeit aus Date und getlastmodified, die eigene Uhr begrenzt nur das Warten)
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-datei.txt status=204 server=2026-12-30T17:23:15Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-datei.txt etag=91ce38d4 geaendert=2026-12-30T17:23:15Z server=2026-12-30T17:23:15Z
+FILES-MOVE zustand nc=33 fall=if-match-veraltet auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:23:16Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE if-match-veraltet nc=33 auth=basic status=412 verschoben=nein quelle_unveraendert=ja ziel_leer=ja
+FILES-MOVE meldungstext nc=33 fall=if-match-veraltet text="An If-Match header was specified, but none of the specified ETags matched." auth=basic status=412
+FILES-MOVE zustand nc=33 fall=if-match-frisch auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:17Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE if-match-frisch nc=33 auth=basic status=201 verschoben=ja
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-fort.txt status=201 server=2026-12-30T17:23:18Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-veraltet-basic/p43-q/p43-fort.txt etag=b1c5ed83 geaendert=2026-12-30T17:23:18Z server=2026-12-30T17:23:18Z
+FILES-MOVE zustand nc=33 fall=quelle-weg auth=basic status=412 quelle=weg ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:19Z gelesen_per=get antworten=404,404,404,404 daneben=0
+FILES-MOVE quelle-weg nc=33 status=412 erwartet=412 auth=basic ziel_leer=ja
+FILES-MOVE meldungstext nc=33 fall=quelle-weg text="An If-Match header was specified and the resource did not exist" auth=basic status=412
+M-F2 GLEICH nc=33 appapi_basic=ja felder=12 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-belegt-appapi/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:20Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-belegt-appapi/p43-z/p43-datei.txt status=201 server=2026-12-30T17:23:21Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-belegt-appapi/p43-q/p43-datei.txt etag=ba8460dd geaendert=2026-12-30T17:23:20Z server=2026-12-30T17:23:21Z
+FILES-MOVE zustand nc=33 fall=belegt-overwrite-f auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:21Z gelesen_per=get antworten=200,200,200,200 daneben=0
+FILES-MOVE belegt-overwrite-f nc=33 auth=appapi status=412 ueberschrieben=nein quelle_hash_gleich=ja ziel_hash_gleich=ja
+FILES-MOVE meldungstext nc=33 fall=belegt-overwrite-f text="The destination node already exists, and the overwrite header is set to false" auth=appapi status=412
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-belegt-basic/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:23Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-belegt-basic/p43-z/p43-datei.txt status=201 server=2026-12-30T17:23:23Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-belegt-basic/p43-q/p43-datei.txt etag=30022bda geaendert=2026-12-30T17:23:23Z server=2026-12-30T17:23:24Z
+FILES-MOVE zustand nc=33 fall=belegt-overwrite-f auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:23:24Z gelesen_per=get antworten=200,200,200,200 daneben=0
+FILES-MOVE belegt-overwrite-f nc=33 auth=basic status=412 ueberschrieben=nein quelle_hash_gleich=ja ziel_hash_gleich=ja
+FILES-MOVE meldungstext nc=33 fall=belegt-overwrite-f text="The destination node already exists, and the overwrite header is set to false" auth=basic status=412
+M-F3 GLEICH nc=33 appapi_basic=ja felder=4 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-wegwerf-basic/p43-q/p43-wegwerf-a37903.txt status=201 server=2026-12-30T17:23:25Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-wegwerf-basic/p43-z/p43-wegwerf-a37903.txt status=201 server=2026-12-30T17:23:26Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-wegwerf-basic/p43-q/p43-wegwerf-a37903.txt etag=961d2b0d geaendert=2026-12-30T17:23:25Z server=2026-12-30T17:23:26Z
+FILES-MOVE ohne-overwrite nc=33 gesendet=beginnt (Marke vor dem Senden gesetzt; ein weiterer Lauf dieser Instanz sendet den Aufruf nicht noch einmal)
+FILES-MOVE zustand nc=33 fall=belegt-ohne-kopf auth=basic status=204 quelle=weg ziel=ersetzt verschoben=ja dauer_s=0.3 destination=voll overwrite=ohne server=2026-12-30T17:23:27Z gelesen_per=get antworten=200,404,200,200 daneben=0
+FILES-MOVE belegt-ohne-kopf nc=33 status=204 ueberschrieben=ja altes_ziel=papierkorb auth=basic papierkorb_vorher=0 papierkorb_nachher=1 verschoben=ja (der eine Aufruf ohne Overwrite dieser Instanz, auf eine eigens angelegte Wegwerfdatei)
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-ordner-appapi/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:29Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-ordner-appapi/p43-q/p43-datei.txt etag=60b1c7d8 geaendert=2026-12-30T17:23:29Z server=2026-12-30T17:23:29Z
+FILES-MOVE zustand nc=33 fall=ziel-ordner-fehlt auth=appapi status=409 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:30Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE ziel-ordner-fehlt nc=33 auth=appapi status=409 verschoben=nein ordner_danach=404
+FILES-MOVE meldungstext nc=33 fall=ziel-ordner-fehlt text="The destination node is not found" auth=appapi status=409
+FILES-MOVE zustand nc=33 fall=ziel-ordner-angelegt auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:31Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE ziel-ordner-angelegt nc=33 status=201 verschoben=ja auth=appapi
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-ordner-basic/p43-q/p43-datei.txt status=201 server=2026-12-30T17:23:32Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-ordner-basic/p43-q/p43-datei.txt etag=70b800c4 geaendert=2026-12-30T17:23:32Z server=2026-12-30T17:23:33Z
+FILES-MOVE zustand nc=33 fall=ziel-ordner-fehlt auth=basic status=409 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:23:33Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE ziel-ordner-fehlt nc=33 auth=basic status=409 verschoben=nein ordner_danach=404
+FILES-MOVE meldungstext nc=33 fall=ziel-ordner-fehlt text="The destination node is not found" auth=basic status=409
+FILES-MOVE zustand nc=33 fall=ziel-ordner-angelegt auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:35Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE ziel-ordner-angelegt nc=33 status=201 verschoben=ja auth=basic
+M-F4 GLEICH nc=33 appapi_basic=ja felder=9 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-rechte-appapi/p43-q/p43-rechte-appapi.txt status=201 server=2026-12-30T17:23:36Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-rechte-appapi/p43-q/p43-rechte-appapi.txt etag=c017682f geaendert=2026-12-30T17:23:36Z server=2026-12-30T17:23:36Z
+FILES-MOVE zustand nc=33 fall=ziel-ro auth=appapi status=403 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:37Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE ziel-ro nc=33 auth=appapi status=403 verschoben=nein rechte=1
+FILES-MOVE meldungstext nc=33 fall=ziel-ro text="leer" auth=appapi status=403
+FILES-MOVE ziel-ro eigentuemersicht nc=33 neu=0 status=207 auth=appapi
+FILES-MOVE zustand nc=33 fall=ziel-rw auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:38Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE ziel-rw kontrolle nc=33 status=201 verschoben=ja auth=appapi beim_eigentuemer=ja rechte=15
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-rechte-basic/p43-q/p43-rechte-basic.txt status=201 server=2026-12-30T17:23:39Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-rechte-basic/p43-q/p43-rechte-basic.txt etag=446c4033 geaendert=2026-12-30T17:23:40Z server=2026-12-30T17:23:40Z
+FILES-MOVE zustand nc=33 fall=ziel-ro auth=basic status=403 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:40Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE ziel-ro nc=33 auth=basic status=403 verschoben=nein rechte=1
+FILES-MOVE meldungstext nc=33 fall=ziel-ro text="leer" auth=basic status=403
+FILES-MOVE ziel-ro eigentuemersicht nc=33 neu=0 status=207 auth=basic
+FILES-MOVE zustand nc=33 fall=ziel-rw auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:42Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE ziel-rw kontrolle nc=33 status=201 verschoben=ja auth=basic beim_eigentuemer=ja rechte=15
+FILES-MOVE ziel-fremd nc=33 status=nicht-messbar grund=kennung-zweites-konto-nur-in-shareWith
+M-F5 GLEICH nc=33 appapi_basic=ja felder=10 abweichend=keine unklar=keine
+TIMEOUT dav heute=30.0 quelle=http.py:shared_client zeile=74 connect=5.0 uebrige=10.0 (Lesegrenze je Leseschritt aus dem Quelltext des Produkts, move_file setzt keine eigene)
+ZEIT schreiben nc=33 auth=appapi konto=1 datei=/p43-share-rw-a37903/p43-sperre-quelle-appapi.txt status=201 server=2026-12-30T17:23:43Z
+ZEIT schreiben nc=33 auth=appapi konto=1 datei=/p43-share-rw-a37903/p43-nachbar-quelle-appapi.txt status=201 server=2026-12-30T17:23:44Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-appapi.txt etag=dd700492 geaendert=2026-12-30T17:23:43Z server=2026-12-30T17:23:44Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-share-rw-a37903/p43-nachbar-quelle-appapi.txt etag=048504ec geaendert=2026-12-30T17:23:44Z server=2026-12-30T17:23:44Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-appapi.txt etag=6b353e21 geaendert=2026-12-30T17:23:43Z server=2026-12-30T17:23:45Z
+SPERRE etag_gewechselt=ja nc=33 seite=quelle auth=appapi schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=sperre-quelle auth=appapi status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:46Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE zustand nc=33 fall=nachbar-quelle auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:47Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=quelle nc=33 status=423 dauer_s=0.1 verschoben=nein auth=appapi weg=files_lock dauer_genau_s=0.137 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=33 fall=sperre-quelle text="leer" auth=appapi status=423
+FILES-MOVE sperre=keine nachbar nc=33 status=201 dauer_s=0.3 verschoben=ja seite=quelle auth=appapi
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-appapi.txt etag=6b353e23 geaendert=2026-12-30T17:23:43Z server=2026-12-30T17:23:47Z
+SPERRE etag_gewechselt=ja nc=33 seite=quelle auth=appapi schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=geloest-quelle auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:48Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE geloest=ja nc=33 seite=quelle auth=appapi weg=files_lock entsperre_basic=ja status_danach=201 verschoben_danach=ja (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+ZEIT schreiben nc=33 auth=appapi konto=1 datei=/p43-share-rw-a37903/p43-sperre-ziel-appapi.txt status=201 server=2026-12-30T17:23:49Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-sperre-ziel-appapi.txt status=201 server=2026-12-30T17:23:49Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-nachbar-ziel-appapi.txt status=201 server=2026-12-30T17:23:49Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-sperre-ziel-appapi.txt etag=7112f4a6 geaendert=2026-12-30T17:23:49Z server=2026-12-30T17:23:50Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-nachbar-ziel-appapi.txt etag=a7ed0dbf geaendert=2026-12-30T17:23:49Z server=2026-12-30T17:23:50Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=appapi konto=1
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-sperre-ziel-appapi.txt etag=7112f4a6 geaendert=2026-12-30T17:23:49Z server=2026-12-30T17:23:51Z
+SPERRE etag_gewechselt=nein nc=33 seite=ziel auth=appapi schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=sperre-ziel auth=appapi status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:23:51Z gelesen_per=get antworten=200,200,200,200 daneben=0
+FILES-MOVE zustand nc=33 fall=nachbar-ziel auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:52Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=ziel nc=33 status=423 dauer_s=0.2 verschoben=nein auth=appapi weg=files_lock dauer_genau_s=0.156 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=33 fall=sperre-ziel text="leer" auth=appapi status=423
+FILES-MOVE sperre=keine nachbar nc=33 status=201 dauer_s=0.3 verschoben=ja seite=ziel auth=appapi
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-sperre-appapi/p43-sperre-ziel-appapi.txt etag=7112f4a6 geaendert=2026-12-30T17:23:49Z server=2026-12-30T17:23:53Z
+SPERRE etag_gewechselt=nein nc=33 seite=ziel auth=appapi schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=geloest-ziel auth=appapi status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:54Z gelesen_per=get antworten=200,200,200,200 daneben=0
+SPERRE geloest=ja nc=33 seite=ziel auth=appapi weg=files_lock entsperre_basic=ja status_danach=412 verschoben_danach=nein (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+ZEIT schreiben nc=33 auth=basic konto=1 datei=/p43-share-rw-a37903/p43-sperre-quelle-basic.txt status=201 server=2026-12-30T17:23:55Z
+ZEIT schreiben nc=33 auth=basic konto=1 datei=/p43-share-rw-a37903/p43-nachbar-quelle-basic.txt status=201 server=2026-12-30T17:23:55Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-basic.txt etag=a2c4fa22 geaendert=2026-12-30T17:23:55Z server=2026-12-30T17:23:56Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-share-rw-a37903/p43-nachbar-quelle-basic.txt etag=ef9be154 geaendert=2026-12-30T17:23:55Z server=2026-12-30T17:23:56Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-basic.txt etag=6b353e2d geaendert=2026-12-30T17:23:55Z server=2026-12-30T17:23:57Z
+SPERRE etag_gewechselt=ja nc=33 seite=quelle auth=basic schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=sperre-quelle auth=basic status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:23:57Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE zustand nc=33 fall=nachbar-quelle auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:23:58Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=quelle nc=33 status=423 dauer_s=0.1 verschoben=nein auth=basic weg=files_lock dauer_genau_s=0.137 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=33 fall=sperre-quelle text="leer" auth=basic status=423
+FILES-MOVE sperre=keine nachbar nc=33 status=201 dauer_s=0.3 verschoben=ja seite=quelle auth=basic
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-share-rw-a37903/p43-sperre-quelle-basic.txt etag=6b353e2f geaendert=2026-12-30T17:23:55Z server=2026-12-30T17:23:59Z
+SPERRE etag_gewechselt=ja nc=33 seite=quelle auth=basic schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=geloest-quelle auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:24:00Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE geloest=ja nc=33 seite=quelle auth=basic weg=files_lock entsperre_basic=ja status_danach=201 verschoben_danach=ja (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+ZEIT schreiben nc=33 auth=basic konto=1 datei=/p43-share-rw-a37903/p43-sperre-ziel-basic.txt status=201 server=2026-12-30T17:24:00Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-sperre-ziel-basic.txt status=201 server=2026-12-30T17:24:01Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-nachbar-ziel-basic.txt status=201 server=2026-12-30T17:24:01Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-sperre-ziel-basic.txt etag=88f91861 geaendert=2026-12-30T17:24:01Z server=2026-12-30T17:24:02Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-nachbar-ziel-basic.txt etag=87ec48b3 geaendert=2026-12-30T17:24:01Z server=2026-12-30T17:24:02Z
+SPERRE nc=33 weg=files_lock status=gesetzt http=200 auth=basic konto=1
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-sperre-ziel-basic.txt etag=88f91861 geaendert=2026-12-30T17:24:01Z server=2026-12-30T17:24:03Z
+SPERRE etag_gewechselt=nein nc=33 seite=ziel auth=basic schritt=gesperrt (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=sperre-ziel auth=basic status=423 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:24:03Z gelesen_per=get antworten=200,200,200,200 daneben=0
+FILES-MOVE zustand nc=33 fall=nachbar-ziel auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:24:04Z gelesen_per=get antworten=200,404,404,200 daneben=0
+SPERRE nc=33 weg=files_lock status=geloest http=200 auth=basic konto=1
+FILES-MOVE sperre=ziel nc=33 status=423 dauer_s=0.1 verschoben=nein auth=basic weg=files_lock dauer_genau_s=0.148 (Konto 1 sperrt die Datei, Konto 2 verschiebt; die Wanduhr schließt die Zielprüfung des Rahmens über docker port ein)
+FILES-MOVE meldungstext nc=33 fall=sperre-ziel text="leer" auth=basic status=423
+FILES-MOVE sperre=keine nachbar nc=33 status=201 dauer_s=0.3 verschoben=ja seite=ziel auth=basic
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-sperre-basic/p43-sperre-ziel-basic.txt etag=88f91861 geaendert=2026-12-30T17:24:01Z server=2026-12-30T17:24:05Z
+SPERRE etag_gewechselt=nein nc=33 seite=ziel auth=basic schritt=geloest (ETag der Quelle, neu gelesen; der nächste Aufruf trägt ihn)
+FILES-MOVE zustand nc=33 fall=geloest-ziel auth=basic status=412 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:24:06Z gelesen_per=get antworten=200,200,200,200 daneben=0
+SPERRE geloest=ja nc=33 seite=ziel auth=basic weg=files_lock entsperre_basic=ja status_danach=412 verschoben_danach=nein (derselbe Aufruf nach dem Lösen: die gesperrte Quelle geht mit 201 durch, das belegte Ziel antwortet 412 statt der Sperre)
+BEFUND A9-FILES nc=33 sperre_quelle_s=0.1 sperre_ziel_s=0.2 timeout_heute=30.0 reicht=ja weg=files_lock (je Seite die längere Dauer beider Anmeldewege; die Sperre eines laufenden Uploads ist hier nicht gemessen)
+M-F6 GLEICH nc=33 appapi_basic=ja felder=28 abweichend=keine unklar=keine
+KONTINGENT occ-antwort nc=33 schluessel=vor-dem-setzen exit=1 stdout_zeilen=0 stderr_leer=ja wert=keiner
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=201 server=2026-12-30T17:24:07Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-kontingent-appapi/p43-q/p43-datei.bin status=201 server=2026-12-30T17:24:08Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-kontingent-appapi/p43-q/p43-datei.bin etag=97b1fce0 geaendert=2026-12-30T17:24:08Z server=2026-12-30T17:24:08Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:08Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-kontingent-basic/p43-q/p43-datei.bin status=201 server=2026-12-30T17:24:09Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-kontingent-basic/p43-q/p43-datei.bin etag=87416983 geaendert=2026-12-30T17:24:09Z server=2026-12-30T17:24:10Z
+KONTINGENT vorwert=nicht-gesetzt nc=nc33
+KONTINGENT gesetzt=ja wert=1B gelesen=1B exit=0 nc=nc33
+KONTINGENT occ-antwort nc=33 schluessel=gesetzt exit=0 stdout_zeilen=1 stderr_leer=ja wert=1B
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=201 server=2026-12-30T17:24:11Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:12Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:14Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:14Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:17Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:17Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:19Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:19Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:21Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:21Z
+KONTINGENT-WIRKUNG nc=33 schritt=wirkt auth=appapi soll=507 erreicht_nach_s=3.1 bestaendig=ja verlauf=201,507,507,507,507 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT-WIRKUNG nc=33 schritt=wirkt auth=basic soll=507 erreicht_nach_s=3.3 bestaendig=ja verlauf=201,507,507,507,507 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT nc=33 weg=standardkontingent vorwert=nicht-gesetzt frei_bytes=-8961 datei_bytes=4099 wert=1B (frei aus GET cloud/user von Konto 2, unter null, wenn mehr belegt ist als erlaubt)
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:22Z
+FILES-MOVE kontingent kontrolle=put-2kib nc=33 status=507 auth=appapi (unmittelbar vor dem Verschieben)
+FILES-MOVE zustand nc=33 fall=kontingent auth=appapi status=507 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:24:22Z gelesen_per=propfind antworten=207,207,404,404 get_unter_kontingent=200,404 daneben=0
+FILES-MOVE kontingent nc=33 status=507 verschoben=nein erwartet=507 auth=appapi
+FILES-MOVE meldungstext nc=33 fall=kontingent text="Insufficient space in p43-20261230182256-a37903/p43-kontingent-appapi/p43-z" auth=appapi status=507
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:23Z
+BEOBACHTUNG kontingent-lesen nc=33 auth=appapi ort=quelle get=200 lesbar=ja put_danach=507 (Konto 2 liest seine eigene Datei per GET, während sein Kontingent erschöpft ist; eine Beobachtung über den Server, kein Urteil über PR 95)
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:24Z
+FILES-MOVE kontingent kontrolle=put-2kib nc=33 status=507 auth=basic (unmittelbar vor dem Verschieben)
+FILES-MOVE zustand nc=33 fall=kontingent auth=basic status=507 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.2 destination=voll overwrite=F server=2026-12-30T17:24:24Z gelesen_per=propfind antworten=207,207,404,404 get_unter_kontingent=200,404 daneben=0
+FILES-MOVE kontingent nc=33 status=507 verschoben=nein erwartet=507 auth=basic
+FILES-MOVE meldungstext nc=33 fall=kontingent text="Insufficient space in p43-20261230182256-a37903/p43-kontingent-basic/p43-z" auth=basic status=507
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=507 server=2026-12-30T17:24:25Z
+BEOBACHTUNG kontingent-lesen nc=33 auth=basic ort=quelle get=200 lesbar=ja put_danach=507 (Konto 2 liest seine eigene Datei per GET, während sein Kontingent erschöpft ist; eine Beobachtung über den Server, kein Urteil über PR 95)
+KONTINGENT zurueckgesetzt=ja wert_vorher=nicht-gesetzt wert_nachher=nicht-gesetzt gleich=ja exit=0 nc=nc33
+KONTINGENT occ-antwort nc=33 schluessel=nach-dem-zuruecksetzen exit=1 stdout_zeilen=0 stderr_leer=ja wert=keiner
+KONTINGENT nc=33 zurueckgesetzt=ja wert=nicht-gesetzt gleich=ja
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=507 server=2026-12-30T17:24:26Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:27Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=201 server=2026-12-30T17:24:29Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:30Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=201 server=2026-12-30T17:24:32Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:32Z
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-probe-appapi.bin status=201 server=2026-12-30T17:24:35Z
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-probe-basic.bin status=201 server=2026-12-30T17:24:35Z
+KONTINGENT-WIRKUNG nc=33 schritt=weg auth=appapi soll=201 erreicht_nach_s=3.1 bestaendig=ja verlauf=507,201,201,201 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+KONTINGENT-WIRKUNG nc=33 schritt=weg auth=basic soll=201 erreicht_nach_s=0.6 bestaendig=ja verlauf=201,201,201,201 (PUT von 2 KiB als Konto 2, jeder durchgegangene Versuch sofort gelöscht)
+FILES-MOVE kontingent-inhalt nc=33 auth=appapi get=200,404 inhalt_gleich=ja (Quelle und Ziel per GET nach dem Zurücksetzen: der Inhalt von vor dem Kontingent steht genau dort, wo die Eigenschaften die Datei zeigten)
+FILES-MOVE zustand nc=33 fall=kontingent-unbegrenzt auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:24:37Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE kontingent unbegrenzt nc=33 status=201 verschoben=ja auth=appapi
+FILES-MOVE kontingent-inhalt nc=33 auth=basic get=200,404 inhalt_gleich=ja (Quelle und Ziel per GET nach dem Zurücksetzen: der Inhalt von vor dem Kontingent steht genau dort, wo die Eigenschaften die Datei zeigten)
+FILES-MOVE zustand nc=33 fall=kontingent-unbegrenzt auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:24:38Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE kontingent unbegrenzt nc=33 status=201 verschoben=ja auth=basic
+M-F7 GLEICH nc=33 appapi_basic=ja felder=9 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-voll.txt status=201 server=2026-12-30T17:24:39Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-voll.txt etag=5ff05294 geaendert=2026-12-30T17:24:39Z server=2026-12-30T17:24:40Z
+FILES-MOVE zustand nc=33 fall=destination-voll auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:24:40Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=voll nc=33 status=201 ziel=p43-z/p43-voll.txt auth=appapi verschoben=ja
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-pfad.txt status=201 server=2026-12-30T17:24:41Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-pfad.txt etag=8abae193 geaendert=2026-12-30T17:24:41Z server=2026-12-30T17:24:42Z
+FILES-MOVE zustand nc=33 fall=destination-pfad auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=pfad overwrite=F server=2026-12-30T17:24:42Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=pfad nc=33 status=201 ziel=p43-z/p43-pfad.txt auth=appapi verschoben=ja
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-fremder-host.txt status=201 server=2026-12-30T17:24:43Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-destination-appapi/p43-q/p43-fremder-host.txt etag=029847b4 geaendert=2026-12-30T17:24:43Z server=2026-12-30T17:24:43Z
+FILES-MOVE zustand nc=33 fall=destination-fremder-host auth=appapi status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=fremder-host overwrite=F server=2026-12-30T17:24:44Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=fremder-host nc=33 status=201 ziel=p43-z/p43-fremder-host.txt auth=appapi verschoben=ja
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-voll.txt status=201 server=2026-12-30T17:24:45Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-voll.txt etag=98507040 geaendert=2026-12-30T17:24:45Z server=2026-12-30T17:24:46Z
+FILES-MOVE zustand nc=33 fall=destination-voll auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=voll overwrite=F server=2026-12-30T17:24:46Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=voll nc=33 status=201 ziel=p43-z/p43-voll.txt auth=basic verschoben=ja
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-pfad.txt status=201 server=2026-12-30T17:24:47Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-pfad.txt etag=e139e845 geaendert=2026-12-30T17:24:47Z server=2026-12-30T17:24:48Z
+FILES-MOVE zustand nc=33 fall=destination-pfad auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=pfad overwrite=F server=2026-12-30T17:24:48Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=pfad nc=33 status=201 ziel=p43-z/p43-pfad.txt auth=basic verschoben=ja
+ZEIT schreiben nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-fremder-host.txt status=201 server=2026-12-30T17:24:49Z
+ZEIT etag nc=33 auth=basic konto=2 datei=/p43-20261230182256-a37903/p43-destination-basic/p43-q/p43-fremder-host.txt etag=541cddef geaendert=2026-12-30T17:24:49Z server=2026-12-30T17:24:49Z
+FILES-MOVE zustand nc=33 fall=destination-fremder-host auth=basic status=201 quelle=weg ziel=neu verschoben=ja dauer_s=0.3 destination=fremder-host overwrite=F server=2026-12-30T17:24:50Z gelesen_per=get antworten=200,404,404,200 daneben=0
+FILES-MOVE destination=fremder-host nc=33 status=201 ziel=p43-z/p43-fremder-host.txt auth=basic verschoben=ja
+SABRE nc=33 version=4.7.0 quelle=composer.lock gleich_wie_43-27=ja
+M-F10 GLEICH nc=33 appapi_basic=ja felder=12 abweichend=keine unklar=keine
+ZEIT schreiben nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-negativ-appapi/p43-q/p43-datei.txt status=201 server=2026-12-30T17:24:51Z
+ZEIT etag nc=33 auth=appapi konto=2 datei=/p43-20261230182256-a37903/p43-negativ-appapi/p43-q/p43-datei.txt etag=557d8c9d geaendert=2026-12-30T17:24:52Z server=2026-12-30T17:24:52Z
+FILES-MOVE zustand nc=33 fall=negativkontrolle auth=appapi status=401 quelle=unveraendert ziel=unveraendert verschoben=nein dauer_s=0.1 destination=voll overwrite=F server=2026-12-30T17:24:53Z gelesen_per=get antworten=200,200,404,404 daneben=0
+FILES-MOVE negativkontrolle nc=33 status=401 verschoben=nein auth=appapi secret=falsch weg=direkt
+CLEANUP nc=33 ordner=/p43-20261230182256-a37903 freigaben=2 geloescht=ja praefix_geprueft=ja status=f200,f200,o204:404,o204:404,o204:404 zeit=2026-12-30T18:24:55 (Freigaben per OCS DELETE, Ordner beider Konten per WebDAV DELETE, nur Pfade mit Präfix p43-, danach PROPFIND 404; Gelöschtes liegt im Papierkorb der Messkonten)
+RESTE nc=33 schritt=nachher ordner=0 freigaben=0 neu=0 (Einträge mit Präfix p43- in den Wurzeln beider Konten und unter den Freigaben an Konto 2; nur gezählt, nicht gelöscht)
+MESSUNG 43-22 nc=33 bloecke=eigen,veraltet,belegt,ordner,rechte,sperre,kontingent,destination abweichend=keine aufgeraeumt=ja zeit=2026-12-30T18:24:55 (abweichend: Anmeldewege ungleich, ein Verschieben nicht eindeutig oder eine Kontrolle nicht erfüllt; das Urteil über die Statuszahlen fällt die Abbruchfunktion)
+GEHEIMNISPRUEFUNG lauf=4322-nc33 zeilen=288 blockiert=0 werte=83 formen=546 zeit=2026-12-30T18:24:55
