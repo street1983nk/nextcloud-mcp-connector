@@ -1525,3 +1525,14 @@ HINWEIS 43-12 annahmen-in-einer-tabelle (A1 bis A5 und A9 aus Teil A in den Absc
 DASH 43-12 task-2 dateien=docs/spike-notes-move.md,43-12-teil-b.txt,43-12-teil-b-check.py.txt,43-12-abbruch-files-gesamt.py.txt,43-ablauf.txt befunde=0 positivkontrolle=erkannt
 UMLAUT raw/43-12-teil-b.txt geprueft=17 fehler=0 (Klammerprosa durchgesehen, Treffer nur in Markern und Schlüsseln)
 SCAN 43-12 lauf=c dateien=5 rot=0 ergebnis=gruen exit=0 (Rahmen d6d54002, Instanzen nc33, nc35 und nc32, über die Doku, dieses Protokoll, raw/43-12-teil-b.txt und die zwei Textkopien im Endstand dieses Commits; bei rot wäre nicht committet worden)
+TASK 43-12 task-2 commit=baeefb08 dateien=5 (Doku, dieses Protokoll, raw/43-12-teil-b.txt und die zwei Textkopien)
+GATE 43-12 pytest-unit-contract exit=0 passed=10398 skipped=35 (uv run --no-sync pytest tests/unit tests/contract -o addopts="" -m "not integration and not matrix" -p no:xdist -q --import-mode=importlib, 463 s; Ausgabe <scratch>/p43/gate-43-12-unit.txt)
+GATE 43-12 tool-budget exit=0 standard=28-werkzeuge-19571-bytes alle_schalter=36-werkzeuge-26975-bytes budget=30000
+GATE 43-12 ruff-check exit=0
+GATE 43-12 ruff-format exit=0 dateien=2353
+GATE 43-12 pyright exit=0 fehler=0 warnungen=0
+GATE 43-12 vulture exit=0 funde=0
+GATE 43-12 pytest-gesamt exit=0 passed=10398 skipped=35 gesammelt=10433 (uv run --no-sync pytest -q -p no:xdist; gezählt aus den Fortschrittszeilen, 10398 Punkte und 35 s, kein F und kein E, gegengeprüft mit --collect-only -q)
+DIFFBEWEIS 43-12 fremd=0 produktcode=0 (git diff --quiet e8833eae -- src tests scripts appinfo pyproject.toml uv.lock Exit 0, Arbeitsbaum dort sauber; geändert oder neu sind nur docs/spike-notes-move.md, raw/43-ablauf.txt, raw/43-12-teil-b.txt, raw/43-12-teil-b-check.py.txt und raw/43-12-abbruch-files-gesamt.py.txt; STATE.md und ROADMAP.md nicht angefasst)
+PLAN 43-12 halt grund=checkpoint-task-3-teil-b (Task 1 und Task 2 committet, Gates grün; der Entscheid über den Beleg und die zwei Abweichungen gehört dem Owner, die Vorlage geht an die Hauptsitzung; in der Doku steht kept, pending owner decision; die Zeile FREIGABE teil-b schreibt die Hauptsitzung nach der Antwort in raw/43-freigaben.txt; 43-12-SUMMARY.md entsteht erst danach)
+SCAN 43-12 lauf=d dateien=1 rot=0 ergebnis=gruen exit=0 (Rahmen d6d54002, Instanzen nc33, nc35 und nc32, über dieses Protokoll im Endstand; DASH und UMLAUT der elf neuen Zeilen vor dem Commit geprüft, befunde=0)
