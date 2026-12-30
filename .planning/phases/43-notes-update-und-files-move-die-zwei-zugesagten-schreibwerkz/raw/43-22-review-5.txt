@@ -1,0 +1,120 @@
+# 43-22 Prüfung 5: Messprogramm files_move, Fassung 5 (Commit fea87de3)
+
+Datum 30.12.2026. Unabhängige Prüfung des Unterschieds zu Fassung 4 (bf247797..fea87de3). Ohne Instanz, ohne Docker, ohne Env-Dateien, ohne Internet. Arbeitsordner: `C:/Users/Student/p4322review5`, Kopien aus dem HEAD. Laufordner, Sicherung und Marke vorher und nachher gehasht: gleich.
+
+## 1. Prüflinge
+
+sha256 über LF. Textkopie im HEAD, Datei im Laufordner und in der Sicherung sind bei den vier Hilfsprogrammen byteweise gleich.
+
+| Datei | sha256 | Stand |
+|---|---|---|
+| 43-22-files-move.py.txt | ad17f7f8d2b68a7eeacc7e91ec8e3d0a4e1110beb601fcb6eca964e7381734c7 | gleich Auftrag |
+| lauf5.sh | 7bce09fc6fa554cc9bb590dc338f006fb3fd6eefb2c7691e4a8dab4b85a37873 | gleich Auftrag |
+| bereit5.py | e679f8d8f61b936ccfd447a88c677f2962814e2fd9cce2c513a147880230e268 | gleich Auftrag |
+| l3-5.py | 2fe61a3155ba937c2c4e630388d51c8d4aee64fcbdb2eae1f3e4f14929e940d4 | gleich Auftrag |
+| marke4322.py | 45ae9200184a60d5d0e1035b7610f23c826e90a4f2c5fab6bd152fe6fcdd0586 | gleich Auftrag |
+| Auswertung abbruch_files.py | b42f60bc57b1b890fde500e653defbcb6b38ba8be0aab631ff384eab1319d406 | unverändert |
+| Rahmen messrahmen.py | d6d5400244b3545a686c168712cd5ba6d5efdfb836d385a1328b37c4f80d8349 | unverändert |
+| Kontrollen test_p4322.py | f6e4ff9c1a7dd4a946263ff27af17a1b4adaaa55dc7d5e0e99ad1ed9b2461b51 | gleich Ablauf |
+
+Im Laufordner liegt unter p43/ noch files_move.py in Fassung 4. Das ist richtig so: bereit5.py baut sie vor dem Start aus dem HEAD neu und vergleicht. Die Marke hat 512836cb2ac7a26308459c051876297c65baabe200fe3f873a03b3e8487259e5, gleich raw/43-22-marke-nc35-1.txt.
+
+## 2. Was gelaufen ist
+
+| Satz | Fälle | Ergebnis |
+|---|---|---|
+| Kontrollen des Autors, sechs Teile | 517 | 517 bestanden, sechsmal Exit 0 |
+| Eigener Loopback-Server mit echter Uhr, nur warte_sekunde | 70 | 70 wie erwartet |
+| Zufällige Zeitangaben für http_sekunde | 200000 | einmal eine Ausnahme (N93); zwei gezielt gebaute Mischformen falsch gelesen (N93) |
+| Eigene Fälle über das ganze Programm | 35 | bestanden, 4 davon erst nach Korrektur meines Tests |
+| Eigene Mutanten am Warten | 12 | 10 erkannt, 2 überlebt (N97) |
+| Sandkasten des Autors für lauf5.sh | 41 Aufrufe | rot=0 |
+| Eigene Aufrufe von lauf5.sh und den alten Skripten | 27 einzeln, dazu 6 zugleich | alle wie erwartet, nie ein zweiter Start |
+| Ganzer Lauf nc35-3 und nc33-1 gegen die Attrappe, samt l3-5.py und Auswertung | 1 | bestanden |
+| l3-5.py gegen die echte Laufdatei 1 | 2 | siehe Frage 3 |
+| Server und Fälle der Prüfungen 1 bis 3, um Serverzeiten und das ETag-Verhalten in derselben Sekunde ergänzt | 138 | alle bestanden, ein Teil erst in der Wiederholung (siehe unten) |
+| Mutanten des Autors am Warten (v5) | 15 | 15 erkannt |
+
+- Vier eigene Fälle waren zuerst rot: Meine Serveruhr lief hundertmal langsamer als die echte und stieß an die für Kontrollen verkürzte Obergrenze von 1 s. Mit weiter Obergrenze alle vier bestanden.
+- 105 der 138 Fälle liefen zuerst mit acht Prozessen zugleich. Davon waren 25 rot, und auch viele grüne Fälle trugen http-fehler-ConnectError, darunter Fälle ohne eingebauten Fehler. Meine Deutung: Dem Rechner gingen die lokalen Ports aus (16384 vorhanden, bei drei Prozessen schon rund 9000 im Wartezustand). Direkt gemessen habe ich das im Moment des Fehlers nicht. Mit zwei oder drei Prozessen bestanden alle roten und alle gestörten Fälle ohne einen einzigen ConnectError. Danach liegt für alle 112 Lagen der Fehlermatrix eine ungestörte Messung vor, ohne Leck von Zugangsdaten.
+- Nicht wiederholt: die 102 älteren Mutanten des Autors, seine 14 Skriptmutanten und die 254 Fälle aus Prüfung 4.
+
+## 3. Antworten
+
+**1. Das Warten ist richtig gebaut.**
+
+- Obere Schranke: Das erste Schreiben ist beantwortet, bevor die erste Abfrage hinausgeht. Deren Date liegt also nicht davor. Kommt eine spätere Änderungszeit, gilt diese. Eine Uhr des Dateisystems, die 10 ms oder 1 s nachgeht, ändert nichts.
+- 2 s reichen, und das ist auf nc35 selbst schon gemessen (raw/41-03-etag.txt aus Phase 41, Nextcloud 35.0.0, Container nc35-nc): bei 2 s Abstand 0 gleiche ETags in 80 Paaren, in derselben Sekunde 159 in 160.
+- Die Ursache steht auch im Quelltext: Scanner.php übernimmt in 33 und 35 den alten ETag, wenn sich die Änderungszeit in ganzen Sekunden nicht geändert hat. BEFUND 43-22-06 ist damit erklärt, aber für Lauf 2 weiter nicht direkt belegt, weil die Laufdatei keine Zeiten trägt.
+- 40 Lagen innerhalb der Sekunde: jedes Mal ein neuer ETag, Wartezeit 1,3 bis 2,2 s.
+- Abbruch vor dem zweiten Schreiben bei fehlendem, doppeltem, leerem oder unlesbarem Date, bei +0100 und CET, bei fehlendem, doppeltem oder anders geformtem getlastmodified und bei Status 200, 404 und 503. RFC-850-Form wird gelesen.
+- Uhr springt 5 s zurück: wartet länger, dann gut. Springt sie 1 h zurück oder steht Date fest (Zwischenspeicher), hält das Programm nach 15 s an. Springt sie 1 h vor, geht es weiter, und der ETag ist neu.
+- Nicht abgedeckt ist ein Rücksprung genau zwischen letzter Abfrage und zweitem Schreiben. Dann hält der alte Riegel veraltet-etag-nicht-gewechselt an.
+
+**2. Die Durchsicht je Block hält.**
+
+- Ich habe alle Blöcke gelesen. Nur "veraltet" beschreibt dieselbe Datei zweimal und braucht einen neuen ETag. In 16 Läufen, bei denen bis zu 100 Anfragen in eine Serversekunde fielen, blieb alles andere grün und es blieb bei einem Aufruf ohne Overwrite.
+- **Date und getlastmodified auf nc35: belegt.** Der Autor nennt getlastmodified auf nc35 offen. raw/41-03-etag.txt zeigt beide auf nc35 ("SIGNAL getlastmodified", 80 von 80 lesbar, und der Vergleich mit Date in derselben Zeile LIVE). Genau ein Date-Kopf auf dem direkten Weg: raw/43-04-notes-sekunde.txt. Das Messprogramm fragt ohne Rumpf; dann liefert sabre getlastmodified immer mit, gelesen in 4.7.0, der Fassung, die der Rahmen auf nc33 und nc35 gemessen hat (Zeilen SABRE in raw/). Offen bleibt nur Date auf nc33, das nie eigens gemessen ist.
+- **Impersonation-Zeile:** AppAPI 35 schreibt sie beim Anmelden der Anfrage, also vor der Antwort. Einen Wettlauf sehe ich am Quelltext nicht. Ein Rest bliebe nur, wenn die Protokolldatei genau dann rotiert.
+- **Sperre:** Der ETag der Quelle wird unter der Sperre und nach dem Lösen neu gelesen. Der Nachbar ist eine andere Datei. In Lauf 1 so bestätigt.
+- **Kontingent (N90):** Der Quelltext spricht weiter dafür, dass PROPFIND geht. Eine Abfrage ohne Rumpf verlangt sieben Eigenschaften, keine davon öffnet die Datei, und die Bremse in Quota.php sitzt am Öffnen und Schreiben. Gemessen ist es nicht. Lauf 1 hilft hier nicht: daneben=0 hieß in Fassung 3 nur, dass die Auflistung vorher und nachher denselben Status hatte, nicht 207.
+
+**3. Skripte: L11, L12 und L13 halten, ein zweiter Start ist ausgeschlossen, solange nur lauf5.sh benutzt wird.**
+
+- Reihenfolge: Bericht und Freigabe im HEAD, Summen, L11, Bau, Marke, Container, RAM, dann erst exit=laeuft, dann die Marke weg, dann das Programm. Bis exit=laeuft verbraucht ein Halt nichts.
+- Sechs gleichzeitige Starts: einer läuft, fünf halten an. lauf5.sh mitten im Lauf hart beendet: danach weder nc35 noch nc33 noch --nur-pruefen.
+- Fehlstart, Marke nach L12 zurückgelegt, danach Laufdatei und sogar nc35-3.exit gelöscht: kein Start, die Ablage 2 hält ihn auf. Ist die Laufdatei nur umbenannt und die Ablage gelöscht, hält die Zählung ihn auf (gesendet-2-statt-1).
+- lauf4.sh und lauf.sh starten mit Fassung 5 im HEAD nichts mehr.
+- nc33 startet nur bei exit=0 und L3-gesamt=ja. Leer, exit=laeuft und exit=01 halten an.
+- l3-5.py gegen die echte Laufdatei 1 sagt nein, und zwar nur bei den Punkten, die dort wirklich anders sind (Fassung, Block kontingent, Warten). Setze ich genau diese Zeilen auf den Sollstand, sagt es ja. Seine Muster passen also auf echte Zeilen von nc35.
+- Form des Berichts: Die Prüfschritte aus lauf5.sh habe ich auf diesen Bericht angewandt, sie nehmen ihn an. bereit5.py liest ihn nicht, es vergleicht nur die drei Programme.
+
+**4. Aufräumen.** Abgerissene Verbindung, 404 und 500 an fünf Stellen des Wartens: jedes Mal Exit 2, keine Datei, keine Freigabe, keine Sperre, kein Kontingent übrig, nichts ohne Overwrite gesendet, keine Kontonamen im Protokoll. In der Fehlermatrix blieb in 110 von 112 Lagen nichts Eigenes liegen, Fremdes in allen unberührt. Die Ausnahme ist die bekannte verlorene Antwort auf das Anlegen einer Freigabe (N73): Ein Freigabeeintrag bleibt, das Programm meldet geloescht=nein und f-ungewiss und endet mit Exit 2. Wird der Prozess hart beendet, räumt er nicht auf (N96).
+
+**5. Summen:** Abschnitt 1. **Mutanten:** Abschnitt 2 und N97.
+
+**6. Umfang der Freigabe, nur festgestellt.** Die Frage vom 30.12.2026 lautet wörtlich: "Darf ich Fassung 5 des Messprogramms bauen und nach bestandener Prüfung einmal auf der Testinstanz mit Nextcloud 35 starten, mit höchstens einem Aufruf von `files_move` ohne Überschreibschutz, und nur bei sauberem Ergebnis danach auf der Testinstanz mit Nextcloud 33?" Die Antwort: "Ok".
+
+- Für nc33 deckt sie den Start nach sauberem Ergebnis auf nc35. Einen Aufruf ohne Overwrite auf nc33 nennt sie nicht ausdrücklich. "Höchstens einem Aufruf" steht beim Start auf Nextcloud 35; ob es auch für den Satzteil zu Nextcloud 33 gilt, sagt der Wortlaut nicht.
+- Lauf 1 auf nc33 enthält genau einen solchen Aufruf. Ihn nennen die Zeile FREIGABE lauf-mit-fassung-d6d54002-43-22 vom 26.12.2026 (umfang=genau-die-bloecke-aus-43-22, instanzen=nc33,nc35) und der Plan (T-43-18, genau einmal je Instanz). Diese Zeile bindet an die geprüfte Prüfsumme, nicht an eine Fassungsnummer.
+- lauf5.sh fragt danach nicht. Entscheiden muss es die Hauptsitzung oder der Owner (L18).
+
+## 4. Funde
+
+Keiner ist ein Hindernis.
+
+**N91 (NIEDRIG). Am Startskript vorbei ist ein weiterer Aufruf auf nc35 möglich.** Wer files_move.py von Hand startet und die Ausgabe in einen anderen Ordner legt, ohne Marke im Scratch, bekommt einen Aufruf ohne Overwrite (gefahren). Dasselbe gilt, wenn Marke und Laufdatei 3 beide fehlen. Mit der Laufdatei in raw/ sendet das Programm auch ohne Marke nicht. Bekannt aus HINWEIS 43-22 eigene-datei-je-lauf. Auflage L14.
+
+**N92 (NIEDRIG). Ein paralleler Aufruf kann den Start stören.** bereit5.py schreibt die drei Programme in p43/ jedes Mal neu, auch bei --nur-pruefen. Kommt ein zweiter Aufruf kurz vor exit=laeuft dazu, kann er schreiben, während der erste sein Programm lädt. Die Folge wäre ein Halt und ein verbrauchter Start, kein zweiter Aufruf. In meinen Läufen nicht eingetreten. Auflage L14.
+
+**N93 (INFO). Ein Date mit unsinnigem Jahr endet als unerwartete-ausnahme statt mit benanntem Grund.** Jahr 9999 löst unter Windows OSError aus. Exit 2, aufgeräumt, kein Aufruf ohne Overwrite gesendet. Außerdem liest http_sekunde die Mischformen "-0000 GMT" und "+0100 GMT" ohne Einwand und um eine Stunde versetzt. Beides ist von Apache nicht zu erwarten.
+
+**N94 (NIEDRIG). Der Aufruf ohne Overwrite geht auch hinaus, wenn ein früherer Block schon abweicht, und vor dem Block kontingent.** Weicht "eigen" oder "veraltet" ab, ohne anzuhalten, ist nc35 schon ohne Aussicht auf Exit 0, und der eine Aufruf wird trotzdem verbraucht. Dasselbe gilt für N90. War in Fassung 4 genauso; der Aufruf trifft nur die eigene Wegwerfdatei.
+
+**N95 (NIEDRIG). Das RAM-Gate ist knapp.** lauf5.sh und das Programm verlangen dieselben 4194304 KiB. Vor Lauf 2 waren mit laufender Instanz 4705092 KiB frei. Fällt der Wert nach lauf5.sh darunter und bleibt 300 s dort, hält das Programm an, und der Start ist verbraucht. Auflage L15.
+
+**N96 (NIEDRIG). Ein harter Abbruch räumt nicht auf.** timeout beendet unter Windows auch den Python-Prozess hinter uv, sofort (mit einem harmlosen Skript gefahren, damit ist der offene Punkt aus Prüfung 4 beantwortet). Das Kontingent setzt danach das Kommando endzustand zurück, eine Sperre löst erst der nächste Lauf mit dem Rahmen, Testordner und Freigaben bleiben (gefahren: vier Einträge und zwei Freigaben, der nächste Lauf endet trotzdem mit Exit 0). Auf nc35 gibt es nach L17 keinen nächsten Lauf von files_move.py, eine Sperre braucht dort also einen eigenen Schritt. Ist der Server beim Aufräumen nicht erreichbar, bleibt ebenfalls etwas liegen; das meldet das Programm mit geloescht=nein und Exit 2. Lauf 1 brauchte etwa 4 min von 60. Auflage L16.
+
+**N97 (INFO). Zwei eigene Mutanten überleben die Kontrollen des Autors.** z5: zwei getlastmodified in einer Antwort erlaubt; dafür fehlt dem Autor eine Gegenprobe. Mein Loopback-Server stellt den Fall, und das unveränderte Programm hält dort richtig an. z3: Status 207 nicht verlangt; ein Fehler ohne getlastmodified hält trotzdem an, nur unter anderem Namen.
+
+**N98 (INFO). Das Programm bindet die Zeile zum zweiten Aufruf nicht an die Fassung.** Es liest FREIGABE 43-22-zweiter-aufruf-ohne-overwrite-nc35, die im Text Fassung 4 nennt. Für Fassung 5 trägt die Antwort vom 30.12.2026, und die verlangt lauf5.sh.
+
+## 5. Geltende Auflagen
+
+- L1 bis L13, sinngemäß für Lauf 3: L11 mit l3-5.py und raw/43-22-lauf-nc35-3.txt, L12 mit raw/43-22-marke-nc35-2.txt und nc35-3.exit, L13 mit den Summen aus Abschnitt 1.
+- **L14 (neu). Nur lauf5.sh, nur einmal zugleich.** files_move.py nicht von Hand starten. Erst --nur-pruefen, sein Ende abwarten, dann der Start. Kein zweiter Aufruf von lauf5.sh oder bereit5.py, solange der Lauf nicht zu Ende ist.
+- **L15 (neu). RAM.** Mit laufender Instanz und unmittelbar vor dem Start mindestens 4500000 KiB frei, sonst nicht starten.
+- **L16 (neu). Harter Abbruch.** Steht in nc35-3.exit laeuft, 124 oder 137, vor dem Stopp das Kommando endzustand des Rahmens fahren, seine Zeilen KONTINGENT und SPERRE und die Reste in raw/43-ablauf.txt schreiben, Zustandsdateien nicht löschen, anhalten. Dasselbe gilt, wenn eine Zeile CLEANUP geloescht=nein sagt.
+- **L17 (neu). Nach Lauf 3 kein weiterer Start auf nc35.** Mit Lauf 3 ist der erlaubte Start verbraucht, gleich wie er endet, auch wenn der Aufruf ohne Overwrite nicht hinausging. Hält er an, bleibt nc33 aus, und der Owner entscheidet.
+- **L18 (neu). nc33.** Vor lauf5.sh nc33 1 in raw/43-ablauf.txt festhalten, auf welcher Zeile der eine Aufruf ohne Overwrite auf nc33 beruht, mit der Bestätigung der Hauptsitzung oder des Owners. Die neue Zeile darf nicht mit "FREIGABE 43-22-fassung-5 " beginnen: lauf5.sh verlangt genau eine solche Zeile.
+- Laufdatei 3 und raw/43-22-marke-nc35-2.txt vor dem Commit durch den Scan.
+- Diese Freigabe gilt nur für die Summen aus Abschnitt 1.
+
+## 6. Nicht geprüft
+
+- Nichts gegen eine echte Instanz. Offen am Server: PROPFIND auf eine vorhandene Datei unter vollem Kontingent (N90), Date auf nc33, files_lock auf nc33, die Zeile IMPERSONATION auf nc33.
+- Der Quelltext von Nextcloud lag für 33 und 35 nur teilweise vor (lib/private), der von apps/dav nur aus 34.0.5.
+- Docker-Gate, RAM-Gate und Startskripte der Instanzen nur mit abgefangenen Programmen.
+- Der Scan, ruff, pyright und vulture nicht wiederholt.
+
+URTEIL freigabe=ja fassung=5 programm=ad17f7f8d2b68a7eeacc7e91ec8e3d0a4e1110beb601fcb6eca964e7381734c7 hindernisse=0 funde=n91-bis-n98 auflagen=l1-bis-l18 umfang=ein-start-nc35-3-danach-nc33-1-nur-nach-l11-und-l18
