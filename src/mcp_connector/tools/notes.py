@@ -67,6 +67,8 @@ _DIGITS = re.compile(r"[0-9]+")
 #: 6.1.2): characters that are illegal in a file name, then leading dots and blanks.
 _CATEGORY_ILLEGAL = re.compile(r'[*|\\:"<>?]')
 _CATEGORY_LEADING = re.compile(r"^[.\s\u180e]+", re.MULTILINE)
+#: What Notes drops as well where the database stores no four-byte characters (MySQL).
+_CATEGORY_FOUR_BYTE = re.compile("[\U00010000-\U0010ffff]")
 #: What PHP ``trim`` removes; ``str.strip`` would take a no-break space as well.
 _PHP_BLANKS = " \n\r\t\v\0"
 
@@ -285,9 +287,13 @@ async def create(
     suffix = raw_suffix if isinstance(raw_suffix, str) and raw_suffix.startswith(".") else ".md"
     candidate = f"{folder}/{wanted}{suffix}"
 
-    stored_category = _stored_category(wanted_category)
-    stored_folder = f"{root}/{stored_category}" if stored_category else root
-    outside = next((f for f in (folder, stored_folder) if not dav.in_files_root(f)), None)
+    # Which of the stored forms applies depends on the database, which Notes does not name.
+    stored = (
+        _stored_category(wanted_category),
+        _stored_category(_CATEGORY_FOUR_BYTE.sub("", wanted_category)),
+    )
+    folders = (folder, *(f"{root}/{stored_as}" if stored_as else root for stored_as in stored))
+    outside = next((f for f in folders if not dav.in_files_root(f)), None)
     if outside is not None:
         raise ToolError(
             message=f"Notes are stored in {outside}, outside the folder this server may access.",
@@ -296,7 +302,7 @@ async def create(
                 "or write the text with files_upload instead."
             ),
         )
-    if scope.excludes(path=candidate) or scope.excludes(path=f"{stored_folder}/{wanted}{suffix}"):
+    if any(scope.excludes(path=f"{f}/{wanted}{suffix}") for f in folders):
         raise dav.parent_missing(candidate)
 
     note = await notes_client.create_note(

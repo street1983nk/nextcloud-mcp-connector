@@ -362,6 +362,42 @@ async def test_read_checks_the_path_the_note_names(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("folder", ["SMB/Notizen", "NTFS", "Notes", "Ablage/N"])
+async def test_read_checks_the_named_path_on_every_storage(clients: NcClients, folder: str) -> None:
+    answer = {**note("940"), "internalPath": f"/{folder}/GEHEIM.md"}
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, (f"{folder}/Geheim.md", "933", False))
+        mock.get(f"{NOTES_BASE}/940").mock(return_value=httpx.Response(200, json=answer))
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.read(clients, note_id="note:940")
+
+    assert triple(excinfo.value) == triple(notes_tools._note_not_found("940"))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("named", [None, 5, "", "SMB/Notizen/Offen.md", ["/x"], {"a": 1}])
+async def test_read_leaves_an_unusable_path_to_the_id(clients: NcClients, named: Any) -> None:
+    """What Notes names is foreign data: no error of ours, and the id still decides."""
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, ("SMB/Notizen/Geheim.md", "933", False))
+        for note_id in ("933", "940"):
+            answer = {**note(note_id), "internalPath": named}
+            mock.get(f"{NOTES_BASE}/{note_id}").mock(return_value=httpx.Response(200, json=answer))
+        assert (await notes_tools.read(clients, note_id="note:940"))["id"] == "note:940"
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.read(clients, note_id="note:933")
+
+    assert triple(excinfo.value) == triple(notes_tools._note_not_found("933"))
+
+
+@pytest.mark.parametrize("spelling", ["note:0", "0", "note:000", "000"])
+def test_zero_stays_a_number(spelling: str) -> None:
+    assert notes_tools._plain_note_id(spelling) == "0"
+
+
+@pytest.mark.anyio
 async def test_read_with_leading_zeros_reads_the_note(clients: NcClients) -> None:
     with respx.mock(assert_all_called=False) as mock:
         mock_capabilities(mock)
@@ -630,6 +666,56 @@ def test_the_stored_category_loses_the_blanks_php_trims_and_no_others() -> None:
     assert notes_tools._stored_category("Geheim \t\n\r\x0b\x00/Unter") == "Geheim/Unter"
     for kept in ("\u00a0", "\u2003", "\u3000", "\x0c", "\x85"):
         assert notes_tools._stored_category(f"Geheim{kept}/Unter") == f"Geheim{kept}/Unter"
+
+
+def test_the_stored_category_loses_leading_dots_and_blanks_on_every_line() -> None:
+    assert notes_tools._stored_category("\n.\n Geheim\n/Unter") == "Geheim/Unter"
+    assert notes_tools._stored_category("Ge\n. heim") == "Ge\nheim"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "category",
+    [
+        "Ge\U0001f600heim",
+        "\U0001f600.Geheim",
+        "Geheim \U00020000",
+        "\U0001f600/Geheim",
+        "Geheim\U0010ffff",
+    ],
+)
+@pytest.mark.parametrize("sandboxed", [False, True])
+async def test_create_checks_the_category_without_four_byte_characters(
+    clients: NcClients, monkeypatch: pytest.MonkeyPatch, category: str, sandboxed: bool
+) -> None:
+    """Notes drops them where the database cannot store them, and does not say so."""
+    if sandboxed:
+        monkeypatch.setenv("NC_MCP_FILES_ROOT", f"/Notes/{category.split('/')[0]}")
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        if sandboxed:
+            guard_routes.untagged(mock)
+        else:
+            guard_routes.active(mock, GEHEIM)
+        mock_settings(mock)
+        post = mock_post(mock)
+        with pytest.raises(ToolError) as excinfo:
+            await notes_tools.create(clients, title="Plan", content="x\n", category=category)
+
+    assert ("outside the folder this server" in excinfo.value.message) is sandboxed
+    assert post.call_count == 0
+
+
+@pytest.mark.anyio
+async def test_create_in_a_category_with_an_emoji_still_writes(clients: NcClients) -> None:
+    with respx.mock(assert_all_called=False) as mock:
+        mock_capabilities(mock)
+        guard_routes.active(mock, GEHEIM)
+        mock_settings(mock)
+        post = mock_post(mock)
+        await notes_tools.create(clients, title="Plan", content="x\n", category="\U0001f600 Ideen")
+
+    assert json.loads(post.calls[0].request.content)["category"] == "\U0001f600 Ideen"
 
 
 @pytest.mark.anyio
