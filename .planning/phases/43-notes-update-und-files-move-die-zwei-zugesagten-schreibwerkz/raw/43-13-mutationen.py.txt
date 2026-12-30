@@ -1,0 +1,90 @@
+"""Gegenproben zu 43-13: je Schutz eine Mutation an der Kopie, die Tests muessen rot werden."""
+import os, re, subprocess, sys
+from pathlib import Path
+K = Path(__file__).resolve().parent / "kopie"
+Z = K / "src/mcp_connector/nextcloud/clients/notes.py"
+ORIG = Z.read_bytes()
+T = ORIG.decode("utf-8").replace("\r\n", "\n")
+START = T.index("async def update_note"); ENDE = T.index("def _path_id")
+TEIL = T[START:ENDE]
+PUT = '''        response = await client.put(
+            api_url(creds, f"/notes/{note_id}"),
+            json={"content": content},
+            # Spelled out, not spread from _HEADERS: the contract gate reads the literal.
+            headers={
+                "OCS-APIRequest": "true",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "If-Match": etag,
+            },
+            auth=creds.auth(),
+        )
+'''
+def zweimal(ausnahme):
+    ein = "".join("    " + z + "\n" for z in PUT.splitlines())
+    return "        try:\n" + ein + f"        except {ausnahme}:\n" + ein
+M = [
+ ("if-match-fehlt", '                "If-Match": etag,\n', ""),
+ ("if-match-leer", '"If-Match": etag', '"If-Match": ""'),
+ ("if-match-stern", '"If-Match": etag', '"If-Match": "*"'),
+ ("etag-nicht-normalisiert", "    etag = dav.normalize_etag(etag)\n    try", "    try"),
+ ("kennung-ungeprueft", "    note_id = _path_id(note_id)\n", ""),
+ ("zweites-feld-title", 'json={"content": content}', 'json={"content": content, "title": "x"}'),
+ ("zweites-feld-modified", 'json={"content": content}', 'json={"content": content, "modified": 1}'),
+ ("412-faellt-durch", "if status in (404, 412):", "if status == 404:"),
+ ("404-faellt-durch", "if status in (404, 412):", "if status == 412:"),
+ ("404-eigener-grund", "    if status in (404, 412):\n        raise change_refused(note_id)\n",
+  "    if status == 412:\n        raise change_refused(note_id)\n    if status == 404:\n        e = change_refused(note_id)\n        e.reason = \"unknown_id\"\n        raise e\n"),
+ ("412-rumpf-im-hinweis", "        raise change_refused(note_id)\n",
+  "        e = change_refused(note_id)\n        e.hint = e.hint + response.text\n        raise e\n"),
+ ("412-rumpf-als-attribut", "        raise change_refused(note_id)\n",
+  "        e = change_refused(note_id)\n        e.body = response.json()\n        raise e\n"),
+ ("412-rumpf-nur-geparst", "    status = response.status_code\n", "    status = response.status_code\n    _ = response.text\n"),
+ ("412-ueber-parse_app_json", "    _check_change(response, note_id)\n    note", "    note"),
+ ("403-faellt-durch", "if status == 403:", "if status == 1403:"),
+ ("403-ohne-grund", "            reason=REASON_PERMISSION_DENIED,\n", ""),
+ ("423-faellt-durch", "if status == 423:", "if status == 1423:"),
+ ("507-faellt-durch", "if status == 507:", "if status == 1507:"),
+ ("3xx-401-429-faellt-durch", "if 300 <= status < 400 or status in (401, 429):", "if False:"),
+ ("5xx-faellt-durch", "if status >= 500:", "if status >= 5000:"),
+ ("204-gilt", "if status == 200:", "if status in (200, 204):"),
+ ("jeder-2xx-gilt", "if status == 200:", "if 200 <= status < 300:"),
+ ("servertext-im-sammelsatz", 'f"{status}."', 'f"{status}. {response.text}"'),
+ ("200-ohne-notiz-roh", "    except ToolError:\n        raise ToolError(\n            message=(\n                f\"Outcome unknown: Nextcloud answered",
+  "    except KeyError:\n        raise ToolError(\n            message=(\n                f\"Outcome unknown: Nextcloud answered"),
+ ("timeout-nicht-behandelt", "except httpx.TimeoutException:", "except KeyError:"),
+ ("verbindungsfehler-nicht-behandelt", "except httpx.RequestError:", "except KeyError:"),
+ ("connecterror-als-unklar", "    except httpx.ConnectError:\n        raise  # The connection never opened, so nothing about the outcome is open.\n", ""),
+ ("zweiter-versuch-timeout", PUT, zweimal("httpx.TimeoutException")),
+ ("zweiter-versuch-verbindung", PUT, zweimal("httpx.NetworkError")),
+ ("zweiter-versuch-protokoll", PUT, zweimal("httpx.RemoteProtocolError")),
+ ("zweiter-versuch-connect", PUT, zweimal("httpx.ConnectError")),
+ ("zweiter-versuch-412", "    _check_change(response, note_id)\n    note", "    if response.status_code == 412:\n        await client.get(api_url(creds, \"/x\"))\n    _check_change(response, note_id)\n    note"),
+ ("validator-aus-kopf", '"etag": _validator_of(note)', '"etag": response.headers.get("etag", "")'),
+ ("validator-blank", '"etag": _validator_of(note)', '"etag": note.get("etag")'),
+ ("validator-wirft", "    except ToolError:\n        return \"\"\n", "    except KeyError:\n        return \"\"\n"),
+ ("zeitablauf-satz-als-misserfolg", 'f"Outcome unknown: Nextcloud did not answer the change', 'f"Failed: Nextcloud did not answer the change'),
+ ("412-satz-ohne-sperre", "is locked or has changed since", "has changed since"),
+ ("etag-mit-vorgabe", "    content: str,\n    etag: str,\n", "    content: str,\n    etag: str = \"x\",\n"),
+]
+env = {**os.environ, "PYTHONPATH": str(K / "src"), "PYTHONUTF8": "1"}
+def lauf():
+    r = subprocess.run([sys.executable, "-m", "pytest", "-p", "no:xdist", "-p", "no:cacheprovider", "-o", "addopts=", "--import-mode=importlib", "-q", "--tb=no", "tests/unit/test_notes_update_client.py"], cwd=K, env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    z = [x for x in r.stdout.splitlines() if " passed" in x or " failed" in x][-1]
+    return r.returncode, z
+schlecht = 0
+try:
+    c, z = lauf(); print(f"KONTROLLE unveraendert exit={c} {z}")
+    for name, alt, neu in M:
+        assert TEIL.count(alt) >= 1, name
+        teil = TEIL.replace(alt, neu, 1)
+        Z.write_bytes((T[:START] + teil + T[ENDE:]).encode("utf-8"))
+        c, z = lauf()
+        rot = re.search(r"(\d+) failed", z)
+        ok = c == 1 and rot
+        schlecht += not ok
+        print(f"MUTATION {name} erkannt={'ja' if ok else 'NEIN'} rot={rot.group(1) if rot else 0}", flush=True)
+finally:
+    Z.write_bytes(ORIG)
+c, z = lauf(); print(f"KONTROLLE zurueckgenommen exit={c} {z}")
+print(f"SUMME mutationen={len(M)} nicht_erkannt={schlecht}")

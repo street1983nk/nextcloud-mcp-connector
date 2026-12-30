@@ -1,0 +1,119 @@
+diff --git a/tests/contract/test_no_destructive_calls.py b/tests/contract/test_no_destructive_calls.py
+index e1ae148d..8c46a329 100644
+--- a/tests/contract/test_no_destructive_calls.py
++++ b/tests/contract/test_no_destructive_calls.py
+@@ -7,8 +7,9 @@ threat this file answers (T-01-94).
+ 
+ Since plan 33-03 the sentence is narrower, and this file is where it is exact: deleting,
+ renaming and re-sharing stay forbidden everywhere; overwriting and relocating are allowed at
+-exactly the named places, and only under a precondition. The overwriting PUT lives in
+-``clients/tasks.put_existing_todo`` with ``If-Match`` (counted in ``EXPECTED_PUT_CALLS``),
++exactly the named places, and only under a precondition. The overwriting PUTs live in
++``clients/tasks.put_existing_todo`` and, since plan 43-13, in ``clients/notes.update_note``,
++each with ``If-Match`` (counted in ``EXPECTED_PUT_CALLS``),
+ and a MOVE lives only in the chunk assembly of ``clients/dav.py``, in
+ ``clients/tasks.move_todo`` and in ``clients/dav.move_file`` (issue 52), each with
+ ``Overwrite: F``, the last two with ``If-Match`` as well (pinned by the syntax tree in
+@@ -595,7 +596,11 @@ UNCONDITIONAL_PUTS = {
+ #: pinned by ``test_contact_writes_are_create_only``. It has no entry in
+ #: ``UNCONDITIONAL_PUTS`` either, because it carries a usable precondition and the general
+ #: check above holds it like every other PUT.
+-EXPECTED_PUT_CALLS = 8
++#: Nine since plan 43-13: the one overwriting PUT of ``clients/notes.update_note`` (NUPD-01),
++#: which always carries ``If-Match`` on a normalized strong ETag and is pinned by
++#: ``test_the_note_change_is_a_compare_and_swap_put``. It has no entry in
++#: ``UNCONDITIONAL_PUTS`` either.
++EXPECTED_PUT_CALLS = 9
+ 
+ 
+ def _usable_precondition(call: ast.Call) -> bool:
+@@ -925,7 +930,8 @@ def test_the_mkcol_gate_flags_each_planted_bypass() -> None:
+ #
+ # Deleting and renaming stay forbidden everywhere. Overwriting and relocating are allowed at
+ # exactly the named places below, and always under a precondition: the PUT of
+-# ``clients/tasks.put_existing_todo`` with ``If-Match``, the relocations of
++# ``clients/tasks.put_existing_todo`` and of ``clients/notes.update_note`` with ``If-Match``,
++# the relocations of
+ # ``clients/tasks.move_todo`` and ``clients/dav.move_file`` with ``Overwrite: F`` and
+ # ``If-Match``. The needle gate above exempts a line by file and text only, so a second
+ # ``"MOVE",`` line in the same file would walk through it; the syntax tree pins below are
+@@ -1168,6 +1174,37 @@ def test_task_writes_keep_create_and_compare_and_swap_puts_distinct() -> None:
+     assert change == [], change
+ 
+ 
++#: Forms of the note writer the pin must report, each the whole of ``clients/notes.py``.
++_NOTE_FN = "async def update_note(client, url, body, etag):\n"
++_NOTE_ETAG = "    etag = dav.normalize_etag(etag)\n"
++_PLANTED_NOTE_PUTS = {
++    "etag not normalized": _NOTE_FN
++    + '    await client.put(url, json=body, headers={"If-Match": etag})\n',
++    "no precondition": _NOTE_FN + _NOTE_ETAG + "    await client.put(url, json=body, headers={})\n",
++    "create-only": _NOTE_FN
++    + _NOTE_ETAG
++    + '    await client.put(url, json=body, headers={"If-None-Match": "*"})\n',
++    "star": _NOTE_FN + _NOTE_ETAG + '    await client.put(url, headers={"If-Match": "*"})\n',
++    "two PUTs": _NOTE_FN
++    + _NOTE_ETAG
++    + '    await client.put(url, headers={"If-Match": etag})\n' * 2,
++}
++
++
++def test_the_note_change_is_a_compare_and_swap_put() -> None:
++    """NUPD-01: the overwriting PUT of notes.py carries If-Match on a normalized ETag."""
++    findings = _put_pin_findings(
++        _parsed("nextcloud/clients/notes.py"), "update_note", create_only=False
++    )
++    assert findings == [], findings
++
++
++@pytest.mark.parametrize("case", sorted(_PLANTED_NOTE_PUTS))
++def test_the_note_put_pin_reports_each_planted_form(case: str) -> None:
++    tree = ast.parse(_PLANTED_NOTE_PUTS[case])
++    assert _put_pin_findings(tree, "update_note", create_only=False), case
++
++
+ def test_contact_writes_are_create_only() -> None:
+     """CONT-03, D-36-01: the one contact write is a create-only PUT in the CardDAV client."""
+     findings = _put_pin_findings(
+@@ -1209,14 +1246,14 @@ def _copy_of_src(target: Path) -> Path:
+     return copy
+ 
+ 
+-def test_a_ninth_put_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
+-    """Counter proof of EXPECTED_PUT_CALLS = 8 on a real copy of the code base (36-04).
++def test_a_tenth_put_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
++    """Counter proof of EXPECTED_PUT_CALLS = 9 on a real copy of the code base (36-04).
+ 
+     The same function as the gate, ``_put_gate``, counts a copy of ``SRC`` with one more
+-    create-only PUT appended to the CardDAV client: nine, and nine is not the pin.
++    create-only PUT appended to the CardDAV client: ten, and ten is not the pin.
+     """
+     copy = _copy_of_src(tmp_path)
+-    assert _put_gate(copy) == ([], EXPECTED_PUT_CALLS), "the untouched copy must count eight"
++    assert _put_gate(copy) == ([], EXPECTED_PUT_CALLS), "the untouched copy must count nine"
+ 
+     module = copy / "nextcloud" / "clients" / "carddav.py"
+     module.write_text(
+@@ -1226,9 +1263,9 @@ def test_a_ninth_put_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
+         encoding="utf-8",
+     )
+     findings, total = _put_gate(copy)
+-    assert total == 9
++    assert total == 10
+     assert total != EXPECTED_PUT_CALLS
+-    assert findings == [], "an honest ninth PUT is caught by the count, not by the check"
++    assert findings == [], "an honest tenth PUT is caught by the count, not by the check"
+ 
+ 
+ def test_a_put_without_a_precondition_in_a_copy_of_the_tree_is_reported(tmp_path: Path) -> None:
+@@ -1442,8 +1479,8 @@ def test_the_put_count_gate_also_reports_an_overwriting_put_with_star() -> None:
+     assert findings
+ 
+ 
+-def test_a_planted_ninth_put_changes_the_count() -> None:
+-    """EXPECTED_PUT_CALLS is a review event: one more honest PUT is eight plus one."""
++def test_a_planted_tenth_put_changes_the_count() -> None:
++    """EXPECTED_PUT_CALLS is a review event: one more honest PUT is nine plus one."""
+     total = 0
+     for relative, tree in _with(tools__planted_py=_HONEST_TASK_PUT):
+         total += _unconditional_puts(relative, tree)[1]

@@ -1,0 +1,170 @@
+diff --git a/src/mcp_connector/nextcloud/clients/notes.py b/src/mcp_connector/nextcloud/clients/notes.py
+index 146f95ce..2aa40495 100644
+--- a/src/mcp_connector/nextcloud/clients/notes.py
++++ b/src/mcp_connector/nextcloud/clients/notes.py
+@@ -20,7 +20,13 @@ from typing import Any
+ import httpx
+ 
+ from ... import ids
+-from ...errors import ToolError
++from ...errors import (
++    REASON_PERMISSION_DENIED,
++    REASON_TIMEOUT,
++    REASON_UNREACHABLE,
++    ConflictError,
++    ToolError,
++)
+ from ..credentials import Credentials
+ from . import ocs
+ 
+@@ -121,6 +127,150 @@ async def create_note(
+     return _as_note(ocs.parse_app_json(response, what="the new note"))
+ 
+ 
++async def update_note(
++    client: httpx.AsyncClient,
++    creds: Credentials,
++    note_id: str,
++    *,
++    content: str,
++    etag: str,
++) -> dict[str, Any]:
++    """Replace the text of one note."""
++    try:
++        response = await client.put(
++            api_url(creds, f"/notes/{note_id}"),
++            json={"content": content},
++            # Spelled out, not spread from _HEADERS: the contract gate reads the literal.
++            headers={
++                "OCS-APIRequest": "true",
++                "Accept": "application/json",
++                "Content-Type": "application/json",
++                "If-Match": etag,
++            },
++            auth=creds.auth(),
++        )
++    except httpx.ConnectError:
++        raise  # The connection never opened, so nothing about the outcome is open.
++    except httpx.TimeoutException:
++        raise ToolError(
++            message=_unanswered(note_id), hint=_READ_AGAIN, reason=REASON_TIMEOUT
++        ) from None
++    except httpx.RequestError:
++        raise ToolError(
++            message=_unanswered(note_id), hint=_READ_AGAIN, reason=REASON_UNREACHABLE
++        ) from None
++    _check_change(response, note_id)
++    return _changed_note(response, note_id)
++
++
++#: The hint after every answer that leaves the stored note unknown or stale. The one way
++#: forward is a new read, which also brings the ETag the next attempt needs.
++_READ_AGAIN = (
++    "Nothing was retried: read the note again with notes_read, then decide with its new etag."
++)
++
++
++def change_refused(note_id: str) -> ConflictError:
++    """The one sentence for every conflict of a note change.
++
++    It names the lock next to the change because Notes answers a running upload of the same
++    file with 412 as well, on Nextcloud 33 and 35 alike (``BEFUND A9-NOTES-33``), so a 412
++    does not prove that somebody edited the note. An unknown note gets the same sentence:
++    otherwise the answer would tell which ids exist.
++    """
++    return ConflictError(
++        message=(
++            f"The note {note_id} is locked or has changed since it was read; nothing was written."
++        ),
++        hint=(
++            "Read the note again with notes_read, then decide with its new etag. If the etag "
++            "is still the same, the note is locked: try again in a moment."
++        ),
++    )
++
++
++def _unanswered(note_id: str) -> str:
++    """A write without an answer may still land, so it is never reported as a failure.
++
++    Measured on Nextcloud 33 and 35 (``BEFUND VORBEDINGUNG-C``): a PUT this side gave up
++    after one second wrote its text anyway once the lock on the note was released, in 6 of 6
++    rounds on each. Only a new read can tell, so nothing is repeated here.
++    """
++    return f"Outcome unknown: Nextcloud did not answer the change of the note {note_id}."
++
++
++def _check_change(response: httpx.Response, note_id: str) -> None:
++    """Only a 200 is a change. Everything else is decided by the status alone.
++
++    This runs before anything parses the answer, and it does not live in
++    ``ocs._status_error`` for two reasons. ``ocs.parse_app_json`` opens the body first, and
++    the body of a 412 is the complete stored note, content included. And a 412 branch in
++    there would change the answers of every other app client of this package.
++
++    The 423 was measured on Nextcloud 33 and 35 under a lock of the files_lock app, after
++    about 4.5 seconds; the longest answer under any lock took 7.9 seconds, well inside the
++    read timeout of 30 seconds, which is why the write has no timeout of its own
++    (``BEFUND A9-NOTES-33``).
++    """
++    status = response.status_code
++    if status == 200:
++        return
++    if status in (404, 412):
++        raise change_refused(note_id)
++    if status == 403:
++        raise ToolError(
++            message=f"No permission to change the note {note_id}.",
++            hint="Ask the owner of the note for write permission in Nextcloud.",
++            reason=REASON_PERMISSION_DENIED,
++        )
++    if status == 423:
++        raise ToolError(
++            message=f"The note {note_id} is locked in Nextcloud; nothing was written.",
++            hint=(
++                "Trying again only helps once the lock is released. Read the note again with "
++                "notes_read then, and use its new etag."
++            ),
++        )
++    if status == 507:
++        raise ToolError(
++            message=f"Not enough space in Nextcloud to change the note {note_id}.",
++            hint="Free up quota in Nextcloud and try again.",
++        )
++    if 300 <= status < 400 or status in (401, 429):
++        # These three have one sentence in this package, and it is raised off the status
++        # line, before the body is opened.
++        ocs.parse_app_json(response, what=f"the change of the note {note_id}")
++    if status >= 500:
++        raise ToolError(
++            message=(
++                f"Nextcloud reported a server error ({status}) for the change of the note "
++                f"{note_id}; the outcome is unknown."
++            ),
++            hint=_READ_AGAIN,
++        )
++    raise ToolError(
++        message=(
++            f"Nextcloud answered the change of the note {note_id} with an unexpected status "
++            f"{status}."
++        ),
++        hint=_READ_AGAIN,
++    )
++
++
++def _changed_note(response: httpx.Response, note_id: str) -> dict[str, Any]:
++    """The note a 200 carries. A 200 without one may have written, so it is no failure."""
++    try:
++        return _as_note(ocs.parse_app_json(response, what=f"the change of the note {note_id}"))
++    except ToolError:
++        raise ToolError(
++            message=(
++                f"Outcome unknown: Nextcloud answered the change of the note {note_id} "
++                "without the changed note."
++            ),
++            hint=_READ_AGAIN,
++        ) from None
++
++
+ def _path_id(value: str | int, what: str = "note id") -> str:
+     """Ids are numeric in Notes; anything else is a bug or an attempt (T-01-63, IN-05).
+ 
