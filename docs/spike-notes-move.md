@@ -1,14 +1,14 @@
 # Measuring spike: notes_update and files_move (MEAS-01)
 
-**Status:** Part A (Notes REST API v1) written in plan 43-06 on 2026-12-25; the owner answered `FREIGABE teil-a antwort=nacharbeit:sperrmessung-nc33` on the same day. Plan 43-29 added the new lower edge Nextcloud 33 on 2026-12-26 from the measurements of plans 43-27 and 43-28, and Part A is again awaiting the owner's acceptance (a new line `FREIGABE teil-a` in `raw/43-freigaben.txt`). Part B (Files, the merged `files_move` from PR 95) follows in plan 43-12. This document measures nothing itself: it reads the raw lines that plans 43-01 to 43-05, 43-25, 43-27 and 43-28 wrote, and every number below is copied from those lines, never rounded and never derived unless the text says "derived".
+**Status:** Part A (Notes REST API v1) written in plan 43-06 on 2026-12-25; the owner answered `FREIGABE teil-a antwort=nacharbeit:sperrmessung-nc33` on the same day. Plan 43-29 added the new lower edge Nextcloud 33 on 2026-12-26 from the measurements of plans 43-27 and 43-28, and the owner accepted Part A and decided the preconditions for plan 43-13 on the same day (`raw/43-freigaben.txt:55-56`). Part B (Files, the merged `files_move` from PR 95) was written in plan 43-12 on 2026-12-30 from the measurements of plan 43-22; it is retrospective evidence and awaits the owner's acceptance. This document measures nothing itself: it reads the raw lines that plans 43-01 to 43-05, 43-22, 43-25, 43-27 and 43-28 wrote, and every number below is copied from those lines, never rounded and never derived unless the text says "derived".
 **Raw protocols:** all paths `raw/...` are relative to `.planning/phases/43-notes-update-und-files-move-die-zwei-zugesagten-schreibwerkz/`. A cited line is given as `file:line` with its marker; long lines are cut after their identifying fields.
-**Measurement period:** 2026-12-22 17:05 (first Notes request, M-N1, `raw/43-01-notes-etag.txt:22`) to 2026-12-26 04:08 (last line of plan 43-28 with a time, `raw/43-28-notes-nc33.txt:882`), times as written by the measuring framework. The Nextcloud 32 lines end on 2026-12-25 06:00 (last lock series on Nextcloud 32, `raw/43-05-notes-fehlerfaelle.txt:481`); the Nextcloud 33 lines run from 2026-12-25 18:21 (M-N8, `raw/43-27-instanzen.txt:81`) to the end of 43-28.
+**Measurement period:** Part A 2026-12-22 17:05 (first Notes request, M-N1, `raw/43-01-notes-etag.txt:22`) to 2026-12-26 04:08 (last line of plan 43-28 with a time, `raw/43-28-notes-nc33.txt:882`), times as written by the measuring framework. The Nextcloud 32 lines end on 2026-12-25 06:00 (last lock series on Nextcloud 32, `raw/43-05-notes-fehlerfaelle.txt:481`); the Nextcloud 33 lines run from 2026-12-25 18:21 (M-N8, `raw/43-27-instanzen.txt:81`) to the end of 43-28. Part B 2026-12-30 18:18:59 to 18:24:55 (`raw/43-22-files-move.txt:2`, `:576`).
 **Instances:**
 - Nextcloud 32.0.15 (build 32.0.15.1) with Notes 5.0.2, AppAPI 32.0.0 through a `manual-install` daemon without an ExApp container (D-43-09), image `nextcloud:32.0.15-apache`, read with `occ status` and `occ app:list` (`raw/43-02-instanzen.txt:39`, `raw/43-03-notes-ifmatch.txt:43-44`).
 - Nextcloud 33.0.12 (build 33.0.12.2) with Notes 6.1.2, AppAPI 33.0.0 through a `manual-install` daemon without an ExApp container (D-43-09 applied to 33, D-43-12), image `nextcloud:33.0.12-apache`, read with `occ status` and `occ app:list` (`raw/43-27-instanzen.txt:79-80`, `:99`, `raw/43-28-notes-nc33.txt:8`). `files_lock` 33.0.7 was installed but off for the transactional lock series and switched on exactly once afterwards (`raw/43-28-notes-nc33.txt:188`, `:351`); sabre/dav 4.7.0 (`raw/43-27-instanzen.txt:84`).
 - Nextcloud 35.0.0 (build 35.0.0.10) with Notes 6.1.0, AppAPI 35.0.0, the ExApp container of this app (image built 2026-12-22, tag equal to the registered app version), read the same way (`raw/43-01-notes-etag.txt:19-20`); `files_lock` 35.0.0 on during the counter-check of 43-28 (`raw/43-28-notes-nc33.txt:569`).
 - sabre/dav 4.7.0 on 32 and 35, read from `3rdparty/composer.lock` (`raw/43-02-instanzen.txt:41`, `:66`).
-- Nextcloud 33 is measured for Part A (M-N1 on the direct way, M-N2, M-N3, M-N4, M-N7 a to c, M-N8, precondition c); Nextcloud 34 was not measured.
+- Nextcloud 33 is measured for Part A (M-N1 on the direct way, M-N2, M-N3, M-N4, M-N7 a to c, M-N8, precondition c) and for Part B; Nextcloud 34 was not measured. Part B ran on 33 and 35 only, in the same versions (`raw/43-22-files-move.txt:9`, `:296`), with `files_lock` on both (`:12`, `:299`).
 **Login ways:** every measurement ran twice, under AppAPI impersonation (`auth=appapi`) and with an app password of the same account (`auth=basic`), and records the comparison as a line `... GLEICH appapi_basic=<ja|nein>`. On Nextcloud 35 the ETag header was also read from inside the ExApp container against `http://caddy` (the production way); on Nextcloud 32 and 33 there is no ExApp container, so only the direct way exists there.
 **Measuring framework:** `raw/43-01-messrahmen.py.txt` and its successors, each run released by its own line in `raw/43-freigaben.txt`; the lock and quota measurements of 43-25 ran with framework version `8dee649a` (`raw/43-ablauf.txt`, `PLAN 43-25 fortsetzung`). For Nextcloud 33, plan 43-26 built framework version `8e4ea63d` (instance nc33, a time limit for exactly one request, exactly one Notes PUT in the background), released by `FREIGABE lauf-mit-fassung-8e4ea63d antwort=ja datum=2026-12-25` (`raw/43-freigaben.txt:43`); plan 43-28 ran its lock series and precondition c with version `d6d54002`, which adds only the field `Upload.inhalt_sha256`, released by `FREIGABE lauf-mit-fassung-d6d54002 antwort=ja datum=2026-12-26` (`raw/43-freigaben.txt:54`).
 **Test data:** throwaway notes with title prefix `p43-` and categories `p43-<random>`; every run deletes only its own data after checking the prefix (`CLEANUP ... praefix_geprueft=ja`). No raw protocol contains note content: the 412 body is only probed for a canary string (`kanarie_im_rumpf=<ja|nein>`), ETags of real objects appear shortened to 8 characters.
@@ -247,3 +247,192 @@ Known limits, accepted on purpose or named as open:
 - **Locks longer than 25 s:** not measured, on any edge. A lock that leaves the content unchanged and a client-side abort under a lock are measured since 43-28 (precondition c).
 - **The GET before the PUT under a lock** is not timed; on Nextcloud 32 the wait of 3.5 to 5.6 s is derived.
 - **Quota:** on Nextcloud 32 one run showed a delayed effect of the default quota (BEFUND 43-25-05), cause unmeasured; the valid quota lines are those of the first run. On Nextcloud 33 the first run showed the same delay (BEFUND 43-28-01); the valid quota lines are those of the released second run, where the quota took effect after 0.2 and 0.4 s.
+
+## Teil B: Files DAV relocation (retrospective)
+
+`files_move` was merged before this measurement: PR 95 by jlipworth, squash `4284eab2`. This part is retrospective evidence for the merged code, not the gate MEAS-01 describes ("measure before product code"). It says whether the server answers the way the merged code assumes; it could no longer stop the code from being written (D-43-10).
+
+**What was measured:** plan 43-22 sent the request that `dav.move_file` builds (`MOVE` on `/remote.php/dav/files/<account>/<source>` with `Destination`, `Overwrite: F` and `If-Match`, no `Depth`) from the measuring framework, not through the product function. The branch PR 95 takes for a status is read from the text of `_check_move` (`src/mcp_connector/nextcloud/clients/dav.py:1343-1373`). Running the tool itself on 33 and 35, the production way through the ExApp container included, belongs to plan 43-20.
+**Edges:** Nextcloud 33.0.12 and Nextcloud 35.0.0, sabre/dav 4.7.0 on both, each under AppAPI impersonation on the direct way (`auth=appapi`) and with an app password (`auth=basic`). Files was not measured on Nextcloud 32 and will not be, because the minimum version becomes 33 (D-43-11).
+**Runs:** `raw/43-22-files-move.txt` holds exactly two complete runs of 2026-12-30: Nextcloud 35 from 18:18:59 to 18:21:23 (lines 2 to 287) and Nextcloud 33 from 18:22:48 to 18:24:55 (lines 289 to 577), with framework version `d6d54002` and measuring program version 5 (`ad17f7f8`). Two earlier runs on Nextcloud 35 stopped at faults of the measuring program (BEFUND 43-22-04 and 43-22-06 in `raw/43-ablauf.txt:1365`, `:1416`); they are kept in files of their own and no number below comes from them.
+**Two accounts:** account 2 moves; account 1 owns the shared folders and sets the locks. All files and folders are throwaway data with the prefix `p43-`. After every request both sides are read again, by default with GET and a content comparison.
+
+### M-F1 Current validator
+
+- **Command:** `MOVE` of a file in the account's own folder with `Destination` (full URL), `Overwrite: F` and `If-Match: "<etag from PROPFIND>"`.
+- **Expected:** 201, source 404 afterwards, destination 200, content byte-identical, same file id; whether the ETag stays the same is an observation.
+- **Measured, Nextcloud 33:** 201 under both logins, source 404, destination 200, `fileid_gleich=ja inhalt_gleich=ja etag_gleich=ja`.
+- **Measured, Nextcloud 35:** the same under both logins.
+- **Counter-check:** the listing of both folders over the other login way shows the file in the destination only (`nur_die_datei_im_ziel=ja`); the same request with a wrong app secret answers 401 and moves nothing.
+- **Positive control:** `exapp_impersonation.log` holds exactly one line for this file and method, naming account 2 and the app.
+- **Production way:** not measured in 43-22. On Nextcloud 35 the framework allows this request only on the direct way (`status=nicht-messbar ... beleg=43-20`), on Nextcloud 33 there is no ExApp container (D-43-12).
+- **Raw lines:** `raw/43-22-files-move.txt:320`, `:327` (Nextcloud 33), `:33`, `:40` (Nextcloud 35), `FILES-MOVE eigen ... status=201 quelle_danach=404 ziel_danach=200`; listings `:321`, `:328`, `:34`, `:41`; impersonation `:322`, `:35`; wrong secret `:573`, `:283`; production way `:329`, `:42`; `M-F1 GLEICH ... appapi_basic=ja` `:330`, `:43`.
+- **What this means for FMOV-01:** a move with the current ETag is a real move: one file, same id, same ETag. The ETag stays valid across the move.
+
+### M-F2 Stale validator
+
+- **Command:** read the ETag, overwrite the file with new content in a later server second, then the request of M-F1 with the old ETag; separately, the same with a source deleted before the request.
+- **Expected:** 412, nothing moved, source unchanged; the deleted source gives 412 as well.
+- **Measured, Nextcloud 33:** 412 under both logins, `verschoben=nein quelle_unveraendert=ja ziel_leer=ja`; deleted source 412, destination empty.
+- **Measured, Nextcloud 35:** the same under both logins.
+- **Counter-check:** content and status of both sides are read before and after with GET.
+- **Positive control:** the same request with the fresh ETag answers 201 and moves the file, so the 412 comes from the ETag.
+- **Raw lines:** stale `raw/43-22-files-move.txt:337`, `:352` (Nextcloud 33), `:50`, `:65` (Nextcloud 35); fresh `:340`, `:355`, `:53`, `:68`; deleted source `:344`, `:359`, `:57`, `:72`; `M-F2 GLEICH` `:361`, `:74`.
+- **What this means for FMOV-01 and FMOV-02:** the server itself refuses a stale move, also without any check on our side. A changed and a deleted source give the same status; only the server text differs (`:338` against `:345`), and PR 95 copies no server text.
+
+### M-F3 Occupied destination, with and without `Overwrite: F`
+
+- **Command:** (a) the request of M-F1 onto a name that is taken; (b) the same request without the `Overwrite` header, on a throwaway pair of files.
+- **Expected:** (a) 412, both sides unchanged; (b) 204, the previous destination is gone or in the trash.
+- **Measured (a), Nextcloud 33:** 412 under both logins, `ueberschrieben=nein quelle_hash_gleich=ja ziel_hash_gleich=ja`.
+- **Measured (a), Nextcloud 35:** the same under both logins.
+- **Measured (b), both edges, app password only:** 204, destination replaced, the old destination in the trash (`papierkorb_vorher=0 papierkorb_nachher=1`).
+- **Counter-check:** content hashes of both sides before and after; for (b) the trash is counted before and after.
+- **Positive control:** (b) is the control of (a): the same pair is replaced as soon as the header is missing, so the header is what protects the destination.
+- **Raw lines:** (a) `raw/43-22-files-move.txt:366`, `:372` (Nextcloud 33), `:79`, `:85` (Nextcloud 35), `M-F3 GLEICH` `:374`, `:87`; (b) `:380` (Nextcloud 33), `:94` (Nextcloud 35).
+- **What this means for FMOV-02:** `Overwrite: F` is mandatory, and only 201 counts as success. A 204 would mean that a file was replaced; PR 95 reports it as an error.
+
+### M-F4 Missing destination folder
+
+- **Command:** the request of M-F1 into a folder that does not exist; then the same after creating the folder.
+- **Expected:** 409, nothing moved; 201 once the folder exists.
+- **Measured, Nextcloud 33:** 409 under both logins, `verschoben=nein ordner_danach=404`; 201 after creating the folder.
+- **Measured, Nextcloud 35:** the same under both logins.
+- **Counter-check:** the folder still answers 404 afterwards, so the server does not create it on the way.
+- **Positive control:** the 201 after creating the folder.
+- **Raw lines:** `raw/43-22-files-move.txt:384`, `:391` (Nextcloud 33), `:98`, `:105` (Nextcloud 35); after creating `:387`, `:394`, `:101`, `:108`; `M-F4 GLEICH` `:395`, `:109`.
+- **What this means for FMOV-02:** 409 belongs on the one conflict sentence, where PR 95 has it.
+
+### M-F5 Destination without write permission
+
+- **Command:** (a) the request of M-F1 into a folder account 1 shares read-only (permissions 1); (b) into a folder of the other account that is not shared at all.
+- **Expected:** (a) 403 or 404, nothing moved; (b) 409.
+- **Measured (a), Nextcloud 33:** 403 under both logins, `verschoben=nein`, server text empty.
+- **Measured (a), Nextcloud 35:** the same under both logins.
+- **Counter-check:** the owner of the share sees nothing new in the folder (`neu=0`).
+- **Positive control:** the same request into a share with write permission (permissions 15) answers 201, and the owner sees the file (`beim_eigentuemer=ja`).
+- **M-F5b, destination in a folder that is not shared: not measured.** Reason: such a folder has no address in the namespace of the moving account, and the framework may use the id of the second account only in `shareWith` (`grund=kennung-zweites-konto-nur-in-shareWith`). In the account's own namespace the case is the missing folder of M-F4.
+- **Raw lines:** (a) `raw/43-22-files-move.txt:399`, `:407` (Nextcloud 33), `:113`, `:121` (Nextcloud 35); view of the owner `:401`, `:409`, `:115`, `:123`; with write permission `:403`, `:411`, `:117`, `:125`; (b) `:412`, `:126`; `M-F5 GLEICH` `:413`, `:127`.
+- **What this means for FMOV-02:** the server refuses a destination that is not writable by itself, and moves nothing. PR 95 relies on that refusal instead of checking beforehand, see "Deviations from the research design".
+
+### M-F6 Locked source, locked destination
+
+- **Command:** account 1 locks the source, later the destination, through `files_lock`; account 2 sends the request of M-F1; wall clock around the request.
+- **Expected:** 423 in both cases, nothing moved.
+- **Measured, Nextcloud 33:** 423 under both logins, nothing moved; locked source after 0.137 s twice, locked destination after 0.156 and 0.148 s.
+- **Measured, Nextcloud 35:** 423 under both logins, nothing moved; locked source after 0.154 and 0.163 s, locked destination after 0.158 and 0.197 s.
+- **Counter-check:** a neighbour file that is not locked moves with 201 in the same block, for each side.
+- **Positive control:** before the block, a lock set by account 1 makes a write of account 2 answer 423 (`AUFLAGE1 ... ergebnis=erfuellt`); after the release the same request answers 201 for the source, and 412 instead of 423 for the destination, which is still occupied.
+- **Not measured:** the transactional lock of a running upload. The Notes API answers 412 instead of 423 there (M-N7); what the Files request answers is not known.
+- **Raw lines:** source `raw/43-22-files-move.txt:425`, `:460` (Nextcloud 33), `:139`, `:174` (Nextcloud 35); destination `:443`, `:478`, `:157`, `:192`; neighbours `:427`, `:445`, `:462`, `:480`, `:141`, `:159`, `:176`, `:194`; after the release `:431`, `:449`, `:466`, `:484`, `:145`, `:163`, `:180`, `:198`; `BEFUND A9-FILES ... reicht=ja` `:485`, `:199`; `M-F6 GLEICH` `:486`, `:200`; lock control `:306`, `:313`, `:19`, `:26`.
+- **What this means for FMOV-01:** a lock through `files_lock` is a clear and fast 423 and has its own sentence in PR 95. The read timeout of 30.0 s is far away.
+
+### M-F7 Full quota
+
+- **Command:** set the default quota of the instance to 1 byte, wait until a 2 KiB write answers 507 under both logins, then the request of M-F1; reset the quota and send it again.
+- **Expected:** 507 on 33 and on 35, nothing moved; 201 without the limit.
+- **Measured, Nextcloud 33:** 507 under both logins, `verschoben=nein`.
+- **Measured, Nextcloud 35:** the same under both logins.
+- **Counter-check:** under the quota both sides are read with PROPFIND (207 for the source, 404 for the destination); after the reset GET shows the same content at the source and nothing at the destination.
+- **Positive control:** the 2 KiB write answers 507 directly before the request; after the reset the same move answers 201.
+- **Nextcloud 32 and 34:** not measured (D-43-11). That Nextcloud 32 lets such a move through is a source reading only (RESEARCH 2.4).
+- **Raw lines:** `raw/43-22-files-move.txt:513`, `:520` (Nextcloud 33), `:225`, `:232` (Nextcloud 35); quota in effect `:507-508`, `:219-220`; write control `:511`, `:518`, `:223`, `:230`; reset `:526`, `:238`; content afterwards `:537`, `:540`, `:247`, `:250`; without the limit `:539`, `:542`, `:249`, `:252`; `M-F7 GLEICH` `:543`, `:253`.
+- **What this means for FMOV-01:** the 507 branch of PR 95 is needed and says the right thing on both edges. What the same quota does to reading a file is a finding about the server, see "Limits of part B".
+
+### M-F8 Folder with `If-Match`
+
+- **Not measured.** Reason: no longer load-bearing. `files_move` refuses folders by itself: a trailing slash or the root before any request (`src/mcp_connector/tools/files.py:1408-1412`), an existing folder after the read and before the move (`:1440-1444`). No statement in the product or its documentation rests on the sabre reason (a folder has no ETag there, RESEARCH 2.1, source reading).
+
+### M-F9 Renaming in the same folder
+
+- **Not measured.** Reason: D-43-04, `files_move` moves and does not rename. The tool has no parameter for a name and refuses the source's own folder before any request (`src/mcp_connector/tools/files.py:1415-1420`).
+
+### M-F10 Form of the `Destination` header and the sabre version
+
+- **Command:** the request of M-F1 with `Destination` (a) as a full URL, (b) as a path only, (c) as a URL with a foreign host; the sabre version read from `3rdparty/composer.lock`.
+- **Expected:** as measured for CalDAV: 201 for all three, only the path counts.
+- **Measured, Nextcloud 33:** 201 for all three under both logins, the file lies at the given path of the same instance; sabre 4.7.0.
+- **Measured, Nextcloud 35:** the same under both logins; sabre 4.7.0.
+- **Counter-check:** after each request the file is looked up at the given path of the instance (`ziel=p43-z/...`).
+- **Positive control:** the source of each request is gone and the content at the destination is the one that was written.
+- **Raw lines:** `raw/43-22-files-move.txt:547`, `:551`, `:555`, `:559`, `:563`, `:567` (Nextcloud 33), `:257`, `:261`, `:265`, `:269`, `:273`, `:277` (Nextcloud 35); `SABRE nc=33 version=4.7.0` `:568`, `SABRE nc=35 version=4.7.0` `:278`; `M-F10 GLEICH` `:569`, `:279`; first read in `raw/43-27-instanzen.txt:84` and `raw/43-02-instanzen.txt:66`.
+- **What this means for FMOV-01:** PR 95 always sends form (a). A proxy that changes the host does not send a file elsewhere.
+
+Not measured, because the tool cannot produce them: destination equal to the source, destination below the source (both would need a folder or the source's own folder, refused at `src/mcp_connector/tools/files.py:1408-1419`), a request without `Destination`, and any `Depth` header (`tests/contract/test_no_destructive_calls.py` reports a fourth header).
+
+## Status matrix of Part B
+
+Lifted from the 82 `MATRIX` lines of `raw/43-22-files-move.txt:580-661`, not measured again. Each row stands for both edges and both logins, which agree in every case; `belegt-ohne-kopf` ran once per edge, with the app password. "Branch" is the protocol word for what `_check_move` of PR 95 does with the status: `erfolg` (success), `laut-204` (error that names the 204), `konfliktsatz` (the one conflict sentence), `sperrsatz` (locked), `speichersatz` (not enough space), `ausgang-offen` (outcome unknown). Every line reads `gleich=ja`: branch, source and destination are as expected.
+
+| Case | Marker | Status on 33 | Status on 35 | Source afterwards | Destination afterwards | Moved | Branch in PR 95 | Raw lines |
+|---|---|---|---|---|---|---|---|---|
+| M-F1 current validator | `eigen` | 201 | 201 | gone | new | yes | `erfolg` | `:621`, `:622` (33), `:580`, `:581` (35) |
+| M-F2 stale validator | `if-match-veraltet` | 412 | 412 | unchanged | unchanged | no | `konfliktsatz` | `:623`, `:626` (33), `:582`, `:585` (35) |
+| M-F2 fresh validator, control | `if-match-frisch` | 201 | 201 | gone | new | yes | `erfolg` | `:624`, `:627` (33), `:583`, `:586` (35) |
+| M-F2 source deleted before the request | `quelle-weg` | 412 | 412 | gone, before the request already | still empty | no | `konfliktsatz` | `:625`, `:628` (33), `:584`, `:587` (35) |
+| M-F3 occupied destination, `Overwrite: F` | `belegt-overwrite-f` | 412 | 412 | unchanged | unchanged | no | `konfliktsatz` | `:629`, `:630` (33), `:588`, `:589` (35) |
+| M-F3 occupied destination, no `Overwrite` | `belegt-ohne-kopf` | 204 | 204 | gone | replaced | yes | `laut-204` | `:631` (33), `:590` (35) |
+| M-F4 destination folder missing | `ziel-ordner-fehlt` | 409 | 409 | unchanged | unchanged | no | `konfliktsatz` | `:632`, `:634` (33), `:591`, `:593` (35) |
+| M-F4 folder created, control | `ziel-ordner-angelegt` | 201 | 201 | gone | new | yes | `erfolg` | `:633`, `:635` (33), `:592`, `:594` (35) |
+| M-F5 share without write permission | `ziel-ro` | 403 | 403 | unchanged | unchanged | no | `konfliktsatz` | `:636`, `:638` (33), `:595`, `:597` (35) |
+| M-F5 share with write permission, control | `ziel-rw` | 201 | 201 | gone | new | yes | `erfolg` | `:637`, `:639` (33), `:596`, `:598` (35) |
+| M-F6 source locked | `sperre-quelle` | 423 | 423 | unchanged | unchanged | no | `sperrsatz` | `:640`, `:646` (33), `:599`, `:605` (35) |
+| M-F6 unlocked neighbour of the source, control | `nachbar-quelle` | 201 | 201 | gone | new | yes | `erfolg` | `:641`, `:647` (33), `:600`, `:606` (35) |
+| M-F6 lock on the source released, control | `geloest-quelle` | 201 | 201 | gone | new | yes | `erfolg` | `:642`, `:648` (33), `:601`, `:607` (35) |
+| M-F6 destination locked | `sperre-ziel` | 423 | 423 | unchanged | unchanged | no | `sperrsatz` | `:643`, `:649` (33), `:602`, `:608` (35) |
+| M-F6 unlocked neighbour of the destination, control | `nachbar-ziel` | 201 | 201 | gone | new | yes | `erfolg` | `:644`, `:650` (33), `:603`, `:609` (35) |
+| M-F6 lock on the destination released, still occupied | `geloest-ziel` | 412 | 412 | unchanged | unchanged | no | `konfliktsatz` | `:645`, `:651` (33), `:604`, `:610` (35) |
+| M-F7 quota used up | `kontingent` | 507 | 507 | unchanged | unchanged | no | `speichersatz` | `:652`, `:653` (33), `:611`, `:612` (35) |
+| M-F7 no quota, control | `kontingent-unbegrenzt` | 201 | 201 | gone | new | yes | `erfolg` | `:654`, `:655` (33), `:613`, `:614` (35) |
+| M-F10 `Destination` as full URL | `destination-voll` | 201 | 201 | gone | new | yes | `erfolg` | `:656`, `:659` (33), `:615`, `:618` (35) |
+| M-F10 `Destination` as path | `destination-pfad` | 201 | 201 | gone | new | yes | `erfolg` | `:657`, `:660` (33), `:616`, `:619` (35) |
+| M-F10 `Destination` with foreign host | `destination-fremder-host` | 201 | 201 | gone | new | yes | `erfolg` | `:658`, `:661` (33), `:617`, `:620` (35) |
+
+The one conflict sentence (`konfliktsatz`) was reached by the measured statuses 403, 409 and 412. `dav.py:1356` maps 403, 404, 409 and 412 to it; a 404 never came, because a missing source answers 412 as soon as `If-Match` is sent. The 404 stays as a precaution. No measured status took the branch `ausgang-offen`. A wrong app secret answers 401 (`raw/43-22-files-move.txt:573`, `:283`); that is a login error and no row of this matrix.
+
+### What Part B means for the promise to issue 52
+
+Four numbers carry the promise to budachst (issue 52), a move that never works on a changed file and never replaces one. On Nextcloud 33 and 35, under both logins:
+
+- current validator: 201, the same file at the destination (M-F1);
+- stale validator: 412, nothing moved (M-F2);
+- occupied destination with `Overwrite: F`: 412, both files unchanged (M-F3);
+- the same without the header: 204, the destination replaced (M-F3, app password only), which is why the header is always sent and 204 is never a success.
+
+## Deviations from the research design
+
+The research (RESEARCH 4.3) asked for two checks before the request that the merged code does not make, or not in every case. Both are kept, pending owner decision (plan 43-12, task 3).
+
+1. **No check beforehand whether the destination folder is writable.** RESEARCH 4.3 point 3 asks for it. PR 95 reads the folder only for existence and type (`src/mcp_connector/tools/files.py:1426-1440`, `dav.probe_folder`) and leaves the permission to the server.
+   - What the server does: 403, nothing moved, nothing new at the owner (`raw/43-22-files-move.txt:399`, `:407`, `:113`, `:121`; `:401`, `:409`, `:115`, `:123`).
+   - What the user sees: the one conflict sentence, whose hint names "the target folder is missing or not writable" among the possible reasons (`src/mcp_connector/nextcloud/clients/dav.py:1273-1287`; test `tests/unit/test_files_move.py:167`, live `tests/integration/test_files_move_live.py:172-207`).
+   - Why there is no data risk: the refusal comes before anything is written, and a check beforehand could not replace it, since a permission can change in between. A check would not improve the answer either: all conflicts share one sentence on purpose (FMOV-02). Folder creation follows the same rule since phase 31 (D-31-05, "no rights pre-check, the 403 is the answer").
+2. **The ETag comparison before the request is skipped when the PROPFIND answer of the source carries no ETag** (`src/mcp_connector/tools/files.py:1445`, `info["etag"] and ...`; `files_update` does the same at `:1289`).
+   - What the server does: it compares `If-Match` by itself and answers 412 to a stale one, nothing moved (`raw/43-22-files-move.txt:337`, `:352`, `:50`, `:65`). The measured requests went out without any check of ours, so they show exactly this second line of defence.
+   - How it could happen: not seen. The measuring program asked for the ETag of a file 84 times in the two runs and stops when it is missing; it never was. Nextcloud always builds the property (RESEARCH 2.1, source reading). It would take a server or proxy that drops it between the read of the caller, who needs an ETag to call the tool at all, and the move. The answer without an ETag itself is not measured.
+   - Why there is no data risk: the caller's ETag is still required, still normalized and still sent. A file for which the server has no ETag cannot match and is refused with 412 (RESEARCH 2.1, source reading).
+
+## Limits of part B
+
+- **Retrospective:** see the first paragraph of Teil B. A different result would have been a finding against merged code, not a reason to build it differently from the start.
+- **Request, not tool:** the framework sent the requests; the tool `files_move` itself ran neither on 33.0.12 nor on 35.0.0 here. The mapping of a status to its sentence rests on the source text and the unit tests. Plan 43-20 runs the tool, on 35 also through the ExApp container.
+- **One request without `Overwrite`:** a deliberate single case, once per edge in the runs that count, only with the app password and only on throwaway files. On Nextcloud 35 the discarded first run had sent one as well, so 35 received two in total; the second had its own owner release (`FREIGABE 43-22-zweiter-aufruf-ohne-overwrite-nc35`).
+- **sabre version:** 4.7.0 on both edges (`SABRE nc=33`, `SABRE nc=35`). The check of the `Depth` header that sabre 4.7.1 added does not apply there; PR 95 sends no `Depth` header, so it would pass that check too (RESEARCH 2.5, source reading).
+- **Locks:** only `files_lock`, not the lock of a running upload (M-F6).
+- **Not measured at all:** Nextcloud 32 and 34, M-F5b, M-F8, M-F9.
+
+### Finding about the server: a full quota on Nextcloud 35 also blocks reading
+
+`BEFUND 43-22-05` and `BEFUND 43-22-08`, both `art=server` (`raw/43-ablauf.txt:1366`, `:1492`), with the observation `43-22-07` (`:1482`). No promise of PR 95 is touched.
+
+- **Measured:** with the quota used up, a GET of the account's own file answers 503 on Nextcloud 35 and 200 on Nextcloud 33, under both logins (`raw/43-22-files-move.txt:228`, `:235` against `:516`, `:523`); a write answers 507 on both directly afterwards. PROPFIND still works on both: 207 for the same file (`:224`, `:231`, `:512`, `:519`). So on 35 the properties of the file can be read, its content cannot. After the reset the content is unchanged.
+- **Cause, source reading only:** the quota wrapper of 34.0.0 and 35.0.0 refuses to open a file in any mode when no space is left; 33.0.12 and the branch `stable35` exempt reading (`BEFUND 43-22-05`). Nextcloud 34 was not measured.
+- **What the tools tell a user then** (read in the code, not run against an instance):
+
+| Tool | What it does | What the user reads |
+|---|---|---|
+| `files_move` | reads both sides with PROPFIND only (`tools/files.py:1425-1429`), sends the request, gets 507; nothing is moved | "Not enough space in Nextcloud to move ..." with "Free up quota in Nextcloud and try again." (`dav.py:1363-1367`) |
+| `files_update` | checks the file with PROPFIND only (`tools/files.py:1274-1292`), sends the write; a 507 writes nothing | "Not enough space in Nextcloud for ..." with the same hint (`dav.py:1005-1009`). Measured is the 507 for a new 2 KiB file, not for replacing an existing one |
+| `files_read`, `files_download`, `files_read_as_markdown` | read the content with GET (`dav.get_range`), get 503 | "Nextcloud reported a server error (503) for ..." with "This is a problem on the Nextcloud side. Retry later or check its log." (`dav.py:1520-1524`) |
+
+- **Consequence:** the two writing tools name the real reason. But both need an ETag, which only the three reading tools hand out, and those fail on Nextcloud 35 for every file that is not empty; `files_list` returns no ETag. Someone whose quota is already full and who has no ETag yet meets the message about a server error first, which does not mention the quota, and waiting does not help until space is freed. No file is lost or changed. This is recorded as an observation; no product code was changed for it.
