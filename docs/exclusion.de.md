@@ -333,6 +333,23 @@ fehlenden Elternordners; neben einem sichtbaren Elternordner zeigt diese Abweisu
 dass dort etwas besonders ist, was sich ohne Schreiben nicht vermeiden lässt.
 Quelle: [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#folder-next-to-a-tagged-folder).
 
+<a id="tech-external-storage"></a>
+### Externer Speicher und Namen in anderer Schreibweise
+
+Ein externer Speicher wie SMB oder NTFS kann einen Eintrag unter mehreren Schreibweisen
+ausliefern, und Nextcloud gibt jeder eine eigene Datei-Id. Der Connector vergleicht Pfade deshalb
+ohne Rücksicht auf Groß- und Kleinschreibung und Unicode-Form. Ein Ordner ohne Tag, dessen Name
+sich nur in der Groß- und Kleinschreibung von einem getaggten unterscheidet, wird dadurch
+mitgesperrt, auf jedem Speicher. Dasselbe gilt für einen Namen in der Windows-Kurzform
+(`REPORT~1`) in einem Ordner, der einen getaggten Eintrag enthält oder zu ihm führt, und für einen
+Pfad mit einem Buchstaben, den das Python des Connectors noch nicht kennt.
+Was bleibt: Sind nur einzelne Dateien getaggt und kein Ordner, entscheidet bei Treffern der Unified
+Search, der Notizsuche sowie in Talk, Tables und Forms allein die Datei-Id. Eine zweite
+Schreibweise einer getaggten Datei auf einem solchen Speicher kann dort mit Name und Auszug
+erscheinen. Abhilfe: den Ordner taggen, dann entscheidet überall der Pfad. Andere Namen, die
+ein Server für einen Eintrag vergibt, etwa Verknüpfungen auf dem Speicher, werden nicht erkannt.
+Gemessen am 30.12.2026 mit Nextcloud 33.0.12 und 35.0.3, über SMB und auf NTFS.
+
 <a id="tech-tables-talk-sandbox"></a>
 ### Tables und Talk ohne Sandbox
 

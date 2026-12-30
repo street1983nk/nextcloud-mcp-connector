@@ -323,6 +323,22 @@ folder; next to a visible parent folder that refusal still shows that something 
 there, which cannot be avoided without writing.
 Source: [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#folder-next-to-a-tagged-folder).
 
+<a id="tech-external-storage"></a>
+### External storage and names in another spelling
+
+An external storage such as SMB or NTFS may serve one entry under several spellings, and
+Nextcloud gives each its own file id, so the connector compares paths without regard to case or
+Unicode form. An untagged folder whose name differs from a tagged one only in case is therefore
+withheld as well, on every storage. The same goes for a name in the short Windows form
+(`REPORT~1`) in a folder that holds or leads to a tagged entry, and for a path with a letter that
+the Python of the connector does not know yet.
+What remains: when only single files are tagged and no folder is, the hits of the unified search,
+the notes search, Talk, Tables and Forms are decided by file id alone, so a second spelling of a
+tagged file on such a storage can appear there with its name and excerpt. Tag the folder instead;
+then the path decides everywhere. Other names that a server invents for an entry, such as links on
+the storage, are not recognised.
+Measured on 30 December 2026 with Nextcloud 33.0.12 and 35.0.3, over SMB and on NTFS.
+
 <a id="tech-tables-talk-sandbox"></a>
 ### Tables and Talk without a sandbox
 
