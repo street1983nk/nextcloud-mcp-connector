@@ -45,3 +45,12 @@ Funde außerhalb des Auftrags eines Plans. Sie sind hier benannt und nicht behob
 - **Gefunden in:** unabhängige Durchsicht zu 43-13 (N1).
 - **Gefolgert, nicht gemessen:** Notes vergleicht den ETag und schreibt danach. Dazwischen liegt ein kleines Fenster, in dem eine andere Änderung landen und überschrieben werden kann.
 - **Regel für 43-14, 43-16, 43-19, 43-20 und 43-24:** Kein Text verspricht, ein Überschreiben sei "ausgeschlossen". Richtig ist: Der Schreibvorgang geht nur mit dem gelesenen ETag hinaus, und Nextcloud lehnt ihn ab, wenn der ETag beim Vergleich nicht mehr passt.
+
+## DI-43-06: Ein Zeittest wird rot, wenn der Rechner langsamer läuft
+
+- **Stand: offen (2026-12-31).** Nicht durch 43-14 entstanden, nicht behoben.
+- **Gefunden in:** Gates zu 43-14.
+- **Gemessen:** `tests/unit/test_documents_docx.py::test_twenty_thousand_paragraphs_convert_quickly` verlangt weniger als 2 s Wanduhr. In drei von sechs vollen Läufen waren es 2,12 bis 2,93 s. Eine halbe Stunde später brauchte der ganze Test einzeln 0,80 bis 1,13 s. Test und Umwandlung sind seit Planstart unverändert, am Planstart sind die Zeiten gleich.
+- **Folge:** Ein rotes Gate ohne Fehler im Code, vermutlich wenn mehrere Agenten zugleich testen (nicht bewiesen).
+- **Nicht behoben, weil:** Die Datei liegt außerhalb von 43-14, und die Grenze eines roten Tests wird nicht nebenbei angehoben.
+- **Vorschlag:** das Wachstum messen statt der Wanduhr, zum Beispiel 20000 gegen 5000 Absätze im selben Lauf.

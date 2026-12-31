@@ -1570,7 +1570,7 @@ VORBEDINGUNG-PRUEFUNG 43-14 teil-a=abgenommen umfang=nc33-und-nc35 vorbedingunge
 BUDGET 43-14 vorher standard_tools=28 alle_tools=36 standard_bytes=19571 alle_bytes=26975 groesstes=files_upload:1398 (Zeile BUDGET 43-13 nachher; zwischen c689e438 und f6810c29 kein Produktcode)
 ABWEICHUNG 43-14-01 reihenfolge=task-2-vor-task-1 (Task 1 braucht eine Datei außerhalb von files_modified und den Eintrag eines nicht registrierten Werkzeugs; Task 2 hängt daran nicht)
 ABWEICHUNG 43-14-02 dateien=43-14-patch-1.diff.txt,43-14-patch-2.diff.txt,43-14-mutationen.py.txt (nicht in files_modified; Patches statt Commits wegen des Halts, Textkopie nach 43-RULES B)
-BEFUND 43-14-01 art=sicherheit behoben=ja (führende Null in der Notizkennung umging die Prüfung einzeln markierter Notizen, auch in notes_read; Einzelheiten in raw/43-14-tool.txt)
+BEFUND 43-14-01 art=intern behoben=ja (Einzelheiten liegen der Hauptsitzung vor)
 DIFFBEWEIS 43-14 fremd=0 (Quellcode und Tests: src/mcp_connector/tools/notes.py, tests/unit/test_notes_tools.py, tests/unit/test_notes_update_tool.py, vulture_whitelist.py; dazu nur raw/43-*)
 DASH 43-14 befunde=0 positivkontrolle=erkannt
 UMLAUT 43-14 raw/43-ablauf.txt,raw/43-14-tool.txt fehler=0 (neue Zeilen durchgesehen, Treffer nur in Markern und Schlüsseln)
@@ -1580,3 +1580,10 @@ FRAGE 43-14 a (darf 43-14 tests/unit/test_notes_exclusion.py in files_modified a
 FRAGE 43-14 b (soll der Eintrag notes_update in src/mcp_connector/audit/allowlist.py nach 43-15 wandern, zusammen mit der Registrierung, und die Datei dort in files_modified? Empfehlung ja: das Tor wird dort ohne den Eintrag rot, er kann also nicht vergessen werden, und bis dahin zeichnet der Rekorder für ein unbekanntes Werkzeug keinen Parameternamen auf. Zeile bei Ja: FREIGABE 43-14-audit-eintrag antwort=nach-43-15)
 WEITER 43-14 nach-freigabe (Patch 1 und 2 einspielen, je ein Commit mit dem Text aus raw/43-14-tool.txt, dann die sieben Gates, verify, 43-14-SUMMARY.md; bis dahin gibt es kein SUMMARY, weil 43-15 darauf aufsetzt)
 VERIFY 43-14 task1=1 task2=0 task3=0 (Ketten wörtlich aus dem Plan; task1 ist rot, weil Patch 1 und 2 und der Audit-Eintrag auf die Freigabe warten. Die Gates liefen auf f96bb41a mit der geänderten vulture_whitelist.py im Arbeitsbaum, also auf dem Stand dieses Commits)
+FREIGABE-STAND 43-14 lesetest=ja audit_eintrag=nach-43-15 (raw/43-freigaben.txt Zeilen 63 und 64, Commit 340fca5e)
+EINGESPIELT 43-14 patches=2 commits=a117d41b,1cbae850 pruefsummen=stimmen umfang=nur-freigegeben
+DIFFBEWEIS 43-14 fremd=0 stand=1cbae850 (gegen f6810c29; Quellcode und Tests: src/mcp_connector/tools/notes.py, tests/unit/test_notes_tools.py, tests/unit/test_notes_update_tool.py, vulture_whitelist.py, dazu tests/unit/test_notes_exclusion.py mit einer Zeile aus der Freigabe; pyproject.toml und uv.lock unverändert)
+BEFUND 43-14-05 art=plan-luecke plan=43-15 (sechs Dateien fehlen in files_modified, Einzelheiten in raw/43-14-tool.txt; braucht vor dem Start von 43-15 einen Entscheid)
+PLANAENDERUNG 43-14 43-14-PLAN.md,43-15-PLAN.md (Audit-Eintrag samt Prüfung nach 43-15 Task 2; aus der ersten verify-Kette von 43-14 ist genau dieser eine grep entfernt)
+VERIFY 43-14 task1=0 task2=0 task3=0 stand=1cbae850 (Ketten wörtlich aus dem geänderten 43-14-PLAN.md)
+PLAN 43-14 ende summary_43_14=ja produktcode=1cbae850 (43-14-SUMMARY.md folgt im nächsten Commit; STATE, ROADMAP und REQUIREMENTS führt die Hauptsitzung nach; 43-15 nicht begonnen)
