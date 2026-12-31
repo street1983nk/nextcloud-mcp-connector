@@ -924,11 +924,11 @@ crypto = [
 
 [[package]]
 name = "pypdf"
-version = "7.4.1"
+version = "7.4.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a3/55/7918ddc750266280cd85ed9d059f429e1130fd4e40b33641217e05b211c0/pypdf-7.4.1.tar.gz", hash = "sha256:b4bea2fabd23f45eb2857fa96260314b8303e65d9d2e616b73f7ab81147724b8", size = 7299631, upload-time = "2026-12-17T14:23:33.751Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/eb/29d0fc2724ebf0d78be78e6d3f48b2eb3bb44440136b666a0becc2ce99b9/pypdf-7.4.2.tar.gz", hash = "sha256:f1051628b0743fbbb547b7d2a2cfac8a66dafd038605502b8a0f5fd815ce9f59", size = 7301874, upload-time = "2026-12-19T09:25:11.256Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/98/7f/2652eb83be862f3486bbebd884f1a5418ee3cc8f771247348b3874548811/pypdf-7.4.1-py3-none-any.whl", hash = "sha256:0704ea479dc0c794e559dfc90fa0855abf13b92dc3a8c67ceef09b77b822391a", size = 440882, upload-time = "2026-12-17T14:23:31.906Z" },
+    { url = "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl", hash = "sha256:50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7", size = 441183, upload-time = "2026-12-19T09:25:08.781Z" },
 ]
 
 [[package]]
@@ -1313,7 +1313,7 @@ wheels = [
 
 [[package]]
 name = "vobject"
-version = "0.9.12"
+version = "0.9.13"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "python-dateutil" },
@@ -1321,9 +1321,9 @@ dependencies = [
     { name = "six" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/64/18/9bc4bb4b4e63d944fe5a534d5ecc4ef71951f3e4bfcde8b49f7d3e2a4d40/vobject-0.9.12.tar.gz", hash = "sha256:60f5f173521cf755449e30d2bbcddfaaf6424d40e6d70ce37e2d0d00147b694e", size = 1232737, upload-time = "2026-12-07T22:32:41.685Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ed/1a/54232320647d3bcaa3cecbd10878ee8c2da4fc4c4be07c4bdec4b37a8ad7/vobject-0.9.13.tar.gz", hash = "sha256:e8b94c3bd3e77ba8cf8f4f3cd98528be88602910e7370345fb70517b73620008", size = 1235071, upload-time = "2026-12-21T04:14:05.217Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/58/a0f0604547ead2a77d710cc19efad92a448396af611bc53305e8adfae8c9/vobject-0.9.12-py2.py3-none-any.whl", hash = "sha256:47c043daae3bf7a11170ab8c2e5a5f96379fd44fa6dc9a3ecf36e69fb853592e", size = 55959, upload-time = "2026-12-07T22:32:38.159Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/61/3157f8881e8508f7254d45cc373907b369fda25e302e5a26b61da0494b9f/vobject-0.9.13-py2.py3-none-any.whl", hash = "sha256:63cf3d8ff8b8b59ade359006009e9de40b8bc8cc622b2187f4f08e0909b7ddde", size = 56504, upload-time = "2026-12-21T04:13:59.752Z" },
 ]
 
 [[package]]

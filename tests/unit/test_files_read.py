@@ -165,7 +165,11 @@ async def test_binary_file_is_rejected_without_base64(clients: NcClients) -> Non
 
 
 @pytest.mark.anyio
-async def test_download_returns_a_complete_binary_file(clients: NcClients) -> None:
+async def test_download_returns_a_complete_binary_file(
+    clients: NcClients, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(config.ENV_FILES_UPDATE_ATTACHMENT, raising=False)
+    monkeypatch.delenv(config.ENV_FILES_MOVE, raising=False)
     body = b"%PDF-1.7\nhandwritten notes\n%%EOF"
     url = f"{FILES_ROOT}/Docs/scan.pdf"
     with respx.mock(assert_all_called=True) as mock:
