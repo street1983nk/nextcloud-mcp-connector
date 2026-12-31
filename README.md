@@ -377,5 +377,4 @@ App id, package names and repository name are frozen, see
 
 ## Licence
 
-AGPL-3.0-or-later, see [LICENSE](LICENSE). Donations: [PayPal](https://www.paypal.com/paypalme/KhaledCherifDev)
-and [Stripe](https://buy.stripe.com/3cI14n2ke6AbdTPfG22VG00).
+AGPL-3.0-or-later, see [LICENSE](LICENSE).

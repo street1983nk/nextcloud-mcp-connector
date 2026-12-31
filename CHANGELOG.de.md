@@ -37,6 +37,10 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   auch die verbleibenden Grenzen.
 - Die Pfadprüfung solcher Treffer kostet eine weitere Anfrage an Nextcloud je 50 Datei-Ids.
 
+### Entfernt
+
+- Die Spendenlinks im App Store und in den drei READMEs.
+
 ## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt

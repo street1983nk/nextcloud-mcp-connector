@@ -119,7 +119,7 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 	<namespace>McpConnector</namespace>
 	<!--
 	  - The order of the elements below is the order info.xsd declares, and it is binding:
-	  - documentation before category, website before bugs, donation after screenshot.
+	  - documentation before category, website before bugs, screenshot before dependencies.
 	  - A correct element in the wrong place fails the store upload with a schema error.
 	  -->
 	<documentation>
@@ -145,20 +145,6 @@ Le journal d'audit est intégré et désactivé par défaut ; ensuite viendront 
 	-->
 	<screenshot>https://raw.githubusercontent.com/street1983nk/nextcloud-mcp-connector/main/docs/screenshots/connections-0101.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/street1983nk/nextcloud-mcp-connector/main/docs/screenshots/connections-page-v2.png</screenshot>
-	<!--
-	  - The donation buttons of the store, and they are the last elements before the
-	  - dependencies: info.xsd declares donation after screenshot, and the order is binding.
-	  - Both are secure-url, which the schema spells as "https://.+" with 256 characters at
-	  - most, and both answered 200 when they were added on 2026-08-22. Nextcloud keeps no
-	  - commission, the money goes to the author directly. The buttons show up on the store
-	  - page and in the app detail view of every instance.
-	  -
-	  - Neither of the two addresses carries an ampersand today. Should a future one carry
-	  - it, it has to be written as the entity &amp;, because this is XML: a bare ampersand
-	  - here is a parse error, and the store would then never see the file.
-	  -->
-	<donation title="Donate with PayPal" type="paypal">https://www.paypal.com/paypalme/KhaledCherifDev</donation>
-	<donation title="Donate with Stripe" type="stripe">https://buy.stripe.com/3cI14n2ke6AbdTPfG22VG00</donation>
 	<dependencies>
 		<!--
 		  - min 32: HaRP is the recommended deploy daemon from Nextcloud 32 on, and the

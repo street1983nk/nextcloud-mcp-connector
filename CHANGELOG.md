@@ -34,6 +34,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   spelling" in `docs/exclusion.md`, which names the remaining limits too.
 - Checking the paths of such hits costs one more request to Nextcloud per 50 file ids.
 
+### Removed
+
+- The donation links in the app store and in the three READMEs.
+
 ## [0.10.1] - 2026-12-17
 
 ### Added

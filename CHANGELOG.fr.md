@@ -39,6 +39,10 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - La vérification des chemins de ces résultats coûte une requête de plus à Nextcloud par tranche
   de 50 identifiants de fichier.
 
+### Supprimé
+
+- Les liens de don dans l'App Store et dans les trois README.
+
 ## [0.10.1] - 2026-12-17
 
 ### Ajouté
