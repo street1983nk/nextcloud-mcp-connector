@@ -9,6 +9,7 @@ back, not the one the model asked for.
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import guard_routes
@@ -16,6 +17,7 @@ import httpx
 import pytest
 import respx
 
+from mcp_connector.audit.record import set_parameter_names
 from mcp_connector.errors import AppMissingError, ToolError
 from mcp_connector.nextcloud import NcClients, capabilities, exclusion
 from mcp_connector.nextcloud.clients import notes as notes_client
@@ -217,9 +219,54 @@ async def test_read_returns_the_stable_fields_of_one_note(clients: NcClients) ->
         "category": "Meetings",
         "modified": 1755180000,
         "favorite": False,
+        "etag": '"abc123"',
         "url": f"{BASE}/index.php/apps/notes/note/12",
     }
     assert route.calls[0].request.headers["Accept"] == "application/json"
+
+
+#: The answer of ``notes_read``, spelled out: an eighth field is a decision, a lost one a bug.
+READ_KEYS = {"id", "title", "text", "category", "modified", "favorite", "etag", "url"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("stored", "etag"),
+    [
+        ({"etag": "abc123"}, '"abc123"'),
+        ({"etag": '"abc123"'}, '"abc123"'),
+        ({}, ""),
+        ({"etag": ""}, ""),
+        ({"etag": None}, ""),
+        ({"etag": 7}, ""),
+        ({"etag": "W/abc"}, ""),
+        ({"etag": "abc\x00"}, ""),
+        ({"etag": "\u00fc"}, ""),
+    ],
+    ids=["bare", "quoted", "missing", "empty", "null", "number", "weak", "nul", "umlaut"],
+)
+async def test_the_answer_keys_of_read_are_fixed_and_the_etag_is_quoted_or_empty(
+    clients: NcClients, stored: dict[str, Any], etag: str
+) -> None:
+    """One shape whatever the server says, and never a validator the server did not name."""
+    note = {name: value for name, value in NOTE_12.items() if name != "etag"} | stored
+    with respx.mock(assert_all_called=True) as mock:
+        mock_capabilities(mock)
+        mock.get(f"{NOTES_BASE}/12").mock(
+            return_value=httpx.Response(200, json=note, headers={"ETag": '"of-the-transport"'})
+        )
+        result = await notes_tools.read(clients, note_id="note:12")
+
+    assert set(result) == READ_KEYS
+    assert result["etag"] == etag
+
+
+def test_a_read_leaves_one_parameter_name_in_the_audit_log() -> None:
+    """The etag is part of the answer now, and an answer never enters an entry (NUPD-02)."""
+    params = {"name": "notes_read", "arguments": {"note_id": "note:12", "etag": "x", "text": "x"}}
+    context = SimpleNamespace(request_context=SimpleNamespace(params=params))
+
+    assert set_parameter_names(context, "notes_read") == ["note_id"]
 
 
 @pytest.mark.anyio
