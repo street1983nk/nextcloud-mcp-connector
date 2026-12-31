@@ -208,6 +208,33 @@ async def test_a_tagged_side_reads_like_any_other_conflict(node: tuple[str, str,
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("node", "moves"),
+    [
+        (("PLANS/Plan.md", "91", False), False),
+        (("PLANS", "92", True), False),
+        (("ARCHIVE", "93", True), False),
+        (("archive/PLAN.md", "94", False), False),
+        (("Archive/other.md", "95", False), True),
+    ],
+    ids=["source", "folder of the source", "target folder", "occupant", "neighbour"],
+)
+async def test_a_tag_covers_both_sides_in_another_spelling(
+    node: tuple[str, str, bool], moves: bool
+) -> None:
+    """The tagged entry has an id of its own here, so only the spelling of the path decides."""
+    with _mock() as mock:
+        guard_routes.active(mock, node)
+        cloud = _Cloud(mock)
+        if moves:
+            assert (await _call())["path"] == TARGET
+        else:
+            assert _words(await _refused()) == _words(dav.move_refused(SOURCE))
+
+    assert cloud.move.call_count == (1 if moves else 0)
+
+
+@pytest.mark.anyio
 async def test_a_tag_wins_over_the_form_of_the_source() -> None:
     """A tagged folder must not be told apart from a missing file."""
     with _mock() as mock:

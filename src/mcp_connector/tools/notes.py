@@ -26,7 +26,8 @@ entry cannot point this server or its user at a foreign host (threat T-01-39).
 The ``kein-ki`` guard and the sandbox (EXCL-05, SBX-02). A note id is the file id of the
 note's file (25-MESSBERICHT K4), so the tagged file id set decides directly. The path comes
 from ``dav.paths_of_fileids`` only when it is needed, that is when a folder is tagged (a
-tagged category folder covers every note below it) or when ``NC_MCP_FILES_ROOT`` is not
+tagged category folder covers every note below it), when a tagged file lies on a mount (another
+spelling of it has an id of its own) or when ``NC_MCP_FILES_ROOT`` is not
 ``/``; the same lookup is the sandbox check, because its scope is the sandbox. The search
 drops a tagged note silently and counts a note outside the sandbox in ``skipped`` like any
 other unusable hit (D-27-04). ``notes_read`` answers every miss with one sentence,
@@ -64,8 +65,17 @@ MAX_LIMIT = 100
 
 _ID_HINT = "Use an id from notes_search, for example note:12."
 
-#: ``str.isdigit`` takes a superscript two and other scripts as well, and PHP stops there.
+#: ASCII digits only; ``str.isdigit`` also takes a superscript two and other scripts.
 _DIGITS = re.compile(r"[0-9]+")
+
+#: What Notes drops from each segment of a category (``NoteUtil::sanitisePath``, Notes
+#: 6.1.2): characters that are illegal in a file name, then leading dots and blanks.
+_CATEGORY_ILLEGAL = re.compile(r'[*|\\:"<>?]')
+_CATEGORY_LEADING = re.compile(r"^[.\s\u180e]+", re.MULTILINE)
+#: What Notes drops as well where the database stores no four-byte characters (MySQL).
+_CATEGORY_FOUR_BYTE = re.compile("[\U00010000-\U0010ffff]")
+#: What PHP ``trim`` removes; ``str.strip`` would take a no-break space as well.
+_PHP_BLANKS = " \n\r\t\v\0"
 
 #: ``modified`` as text: twelve digits reach far beyond any date, and ``int`` stays cheap.
 _UNIX_SECOND = re.compile(r"[0-9]{1,12}")
@@ -209,7 +219,7 @@ async def read(
         raise _note_not_found(raw) from None
     if isinstance(fetched, BaseException):
         raise fetched
-    if scope.excludes(fileid=raw):
+    if scope.excludes(path=_named_path(fetched), fileid=raw):
         raise _note_not_found(raw)
     if withhold.needs_paths(scope):
         await _check_note_path(clients, scope, raw, batch)
@@ -278,23 +288,29 @@ async def create(
     if not isinstance(notes_path, str) or not notes_path.strip().strip("/"):
         raise withhold.unavailable_error()
 
-    folder = "/" + notes_path.strip().strip("/")
+    root = "/" + notes_path.strip().strip("/")
     wanted_category = (category or "").strip().strip("/")
-    if wanted_category:
-        folder = f"{folder}/{wanted_category}"
+    folder = f"{root}/{wanted_category}" if wanted_category else root
     raw_suffix = settings.get("fileSuffix")
     suffix = raw_suffix if isinstance(raw_suffix, str) and raw_suffix.startswith(".") else ".md"
     candidate = f"{folder}/{wanted}{suffix}"
 
-    if not dav.in_files_root(folder):
+    # Which of the stored forms applies depends on the database, which Notes does not name.
+    stored = (
+        _stored_category(wanted_category),
+        _stored_category(_CATEGORY_FOUR_BYTE.sub("", wanted_category)),
+    )
+    folders = (folder, *(f"{root}/{stored_as}" if stored_as else root for stored_as in stored))
+    outside = next((f for f in folders if not dav.in_files_root(f)), None)
+    if outside is not None:
         raise ToolError(
-            message=f"Notes are stored in {folder}, outside the folder this server may access.",
+            message=f"Notes are stored in {outside}, outside the folder this server may access.",
             hint=(
                 "Ask an administrator to include the Notes folder in NC_MCP_FILES_ROOT, "
                 "or write the text with files_upload instead."
             ),
         )
-    if scope.excludes(path=candidate):
+    if any(scope.excludes(path=f"{f}/{wanted}{suffix}") for f in folders):
         raise dav.parent_missing(candidate)
 
     note = await notes_client.create_note(
@@ -357,7 +373,7 @@ async def update(clients: NcClients, note_id: str, content: str, etag: str) -> d
 
     try:
         note, server_date = await _note_and_date(clients, raw)
-        if scope.excludes(fileid=raw):
+        if scope.excludes(path=_named_path(note), fileid=raw):
             raise _note_not_found(raw)
         if withhold.needs_paths(scope):
             await _check_note_path(clients, scope, raw)
@@ -475,6 +491,25 @@ def _stored_etag(note: Mapping[str, Any]) -> str:
         return ""
 
 
+def _stored_category(category: str) -> str:
+    """The category as Notes turns it into a folder path, so the check sees the same folder."""
+    segments = (
+        _CATEGORY_LEADING.sub("", _CATEGORY_ILLEGAL.sub("", segment)).strip(_PHP_BLANKS)
+        for segment in category.split("/")
+    )
+    return "/".join(segment for segment in segments if segment)
+
+
+def _named_path(note: Mapping[str, Any]) -> str | None:
+    """The path Notes names for a note (``internalPath``, relative to the home), if usable.
+
+    A storage without case gives another spelling of a tagged file its own id, so the guard
+    has to see this path beside the id.
+    """
+    named = note.get("internalPath")
+    return named if isinstance(named, str) and named.startswith("/") else None
+
+
 def _note_not_found(note_id: str) -> ToolError:
     """The one answer of every note ``notes_read`` does not hand out.
 
@@ -546,8 +581,8 @@ async def _ready(clients: NcClients) -> None:
 def _plain_note_id(raw: str) -> str:
     """Accept ``note:12`` and a bare ``12``; refuse an id of any other kind.
 
-    The answer has no leading zeros: PHP reads ``0012`` as 12, while the guard and the path
-    lookup compare text, so a tagged note must not get a second name nobody asked about.
+    The answer has no leading zeros: Notes reads ``0012`` as 12, and the guard, the path
+    lookup and the request have to mean the same note.
     """
     value = (raw or "").strip()
     if _DIGITS.fullmatch(value):

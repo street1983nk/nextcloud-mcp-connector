@@ -310,6 +310,34 @@ async def test_a_tagged_note_stays_withheld_under_another_spelling_of_its_id(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("named", "writable"),
+    [
+        ("/SMB/Notizen/GEHEIM.md", False),
+        ("/smb/NOTIZEN/geheim.md", False),
+        ("/SMB/Notizen/GEHEIM~1.MD", False),
+        ("/SMB/Notizen/Offen.md", True),
+        ("SMB/Notizen/Offen.md", True),
+        (None, True),
+        (5, True),
+    ],
+)
+async def test_a_second_id_of_a_tagged_note_is_withheld_by_the_path_notes_names(
+    guard: Callable[[TagScope], list[int]], named: object, writable: bool
+) -> None:
+    """A storage without case gives another spelling of a tagged note an id of its own."""
+    guard(TagScope("active", paths=frozenset({"/SMB/Notizen/Geheim.md"}), fileids=frozenset({"7"})))
+    server = Nextcloud(get=stored(internalPath=named))
+
+    if writable:
+        await change(server)
+    else:
+        assert told(await refusal(server)) == CONFLICT
+
+    assert len(server.sent("PUT")) == (1 if writable else 0)
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("status", [403, 500, 503])
 async def test_a_failing_read_answers_a_tagged_and_a_free_note_alike(
     guard: Callable[[TagScope], list[int]], status: int

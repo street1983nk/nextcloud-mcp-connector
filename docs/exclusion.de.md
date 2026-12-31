@@ -300,7 +300,8 @@ Quelle: [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIEW
 <a id="limit-talk-file-room"></a>
 ### Talk-Datei-Räume bei ausfallender Pfadsuche
 
-Fällt die Pfadsuche aus, während ein Ordner getaggt ist, antwortet Talk für einen Datei-Raum
+Fällt die Pfadsuche aus, während ein Ordner getaggt ist oder eine Datei auf externem Speicher, in
+einer Freigabe oder in einem Gruppenordner, antwortet Talk für einen Datei-Raum
 anders als für ein erfundenes Token, ein Aufrufer kann also erkennen, dass ein Token zu einem
 Datei-Raum gehört, auch bei einer getaggten Datei.
 Quelle: [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).
@@ -332,6 +333,29 @@ Das Anlegen eines Ordners in einem getaggten Ordner oder darunter bekommt die Ab
 fehlenden Elternordners; neben einem sichtbaren Elternordner zeigt diese Abweisung trotzdem,
 dass dort etwas besonders ist, was sich ohne Schreiben nicht vermeiden lässt.
 Quelle: [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#folder-next-to-a-tagged-folder).
+
+<a id="tech-external-storage"></a>
+### Externer Speicher und Namen in anderer Schreibweise
+
+Ein externer Speicher wie SMB oder NTFS kann einen Eintrag unter mehreren Schreibweisen
+ausliefern, und Nextcloud gibt jeder eine eigene Datei-Id. Der Connector vergleicht Pfade deshalb
+ohne Rücksicht auf Groß- und Kleinschreibung und Unicode-Form. Ein Ordner ohne Tag, dessen Name
+sich nur in der Groß- und Kleinschreibung von einem getaggten unterscheidet, wird dadurch
+mitgesperrt, auf jedem Speicher; `ß` und `ss` gelten dabei als gleich. Dasselbe gilt für einen
+Namen in der Kurzform, die Windows (`REPORT~1`) oder Samba (`RX4T9Z~B`) einem langen Namen gibt, in
+einem Ordner, der einen getaggten Eintrag enthält oder zu ihm führt. Das trifft auch jeden
+gewöhnlichen Namen derselben Form, etwa `foto~2.jpg`, und das Hauptverzeichnis führt zu jedem
+getaggten Eintrag. Dasselbe gilt für einen Pfad mit einem Buchstaben, den das Python des Connectors
+noch nicht kennt.
+Treffer der Unified Search, der Notizsuche sowie aus Talk, Tables und Forms tragen nur eine
+Datei-Id. Sobald eine getaggte Datei auf einem Mount liegt (externer Speicher, Freigabe,
+Gruppenordner) oder ein Ordner getaggt ist, schlägt der Connector auch ihre Pfade nach, was eine
+weitere Anfrage je 50 Datei-Ids kostet.
+Was bleibt: Andere Namen, die ein Server für einen Eintrag vergibt, etwa Verknüpfungen auf dem
+Speicher, werden nicht erkannt. Und ein Datenverzeichnis, das selbst auf einem Speicher ohne Groß-
+und Kleinschreibung liegt, meldet Nextcloud nicht als Mount. Abhilfe dort: den Ordner taggen statt
+der Datei, dann entscheidet überall der Pfad.
+Gemessen am 30.12.2026 mit Nextcloud 33.0.12 und 35.0.3, über SMB und auf NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>
 ### Tables und Talk ohne Sandbox

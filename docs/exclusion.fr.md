@@ -306,7 +306,8 @@ Source : [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIE
 <a id="limit-talk-file-room"></a>
 ### Conversations de fichier Talk pendant un échec de la recherche de chemin
 
-Si la recherche de chemin échoue alors qu'un dossier est étiqueté, Talk répond différemment pour
+Si la recherche de chemin échoue alors qu'un dossier est étiqueté, ou un fichier sur un stockage
+externe, dans un partage ou dans un dossier de groupe, Talk répond différemment pour
 une conversation de fichier que pour un jeton inventé, un appelant peut donc savoir qu'un jeton
 appartient à une conversation de fichier, même pour un fichier étiqueté.
 Source : [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).
@@ -338,6 +339,28 @@ La création d'un dossier dans un dossier étiqueté ou en dessous reçoit le re
 parent manquant ; à côté d'un dossier parent visible, ce refus montre quand même que quelque
 chose est particulier à cet endroit, ce qui ne peut être évité sans écrire.
 Source : [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#folder-next-to-a-tagged-folder).
+
+<a id="tech-external-storage"></a>
+### Stockage externe et noms écrits autrement
+
+Un stockage externe comme SMB ou NTFS peut servir un même élément sous plusieurs graphies, et
+Nextcloud donne à chacune son propre identifiant de fichier. Le connecteur compare donc les chemins
+sans tenir compte de la casse ni de la forme Unicode. Un dossier sans étiquette dont le nom ne
+diffère d'un dossier étiqueté que par la casse est ainsi bloqué lui aussi, sur tout stockage ; `ß`
+et `ss` comptent comme identiques. Il en va de même pour un nom de la forme courte que Windows
+(`REPORT~1`) ou Samba (`RX4T9Z~B`) donne à un nom long, dans un dossier qui contient un élément
+étiqueté ou y mène. Cela touche aussi tout nom ordinaire de la même forme, par exemple
+`photo~2.jpg`, et le dossier personnel lui-même mène à chaque élément étiqueté. Il en va encore de
+même pour un chemin contenant une lettre que le Python du connecteur ne connaît pas encore.
+Les résultats de la recherche unifiée, de la recherche de notes, de Talk, de Tables et de Forms ne
+portent qu'un identifiant de fichier. Dès qu'un fichier étiqueté se trouve sur un montage (stockage
+externe, partage, dossier de groupe) ou qu'un dossier est étiqueté, le connecteur recherche aussi
+leurs chemins, ce qui coûte une requête de plus par tranche de 50 identifiants.
+Ce qui reste : les autres noms qu'un serveur attribue à un élément, par exemple des liens sur le
+stockage, ne sont pas reconnus, et Nextcloud ne signale pas comme montage un répertoire de données
+qui se trouve lui-même sur un stockage sans casse. Dans ce cas, étiquetez le dossier plutôt que le
+fichier : le chemin décide alors partout.
+Mesuré le 30 décembre 2026 avec Nextcloud 33.0.12 et 35.0.3, par SMB et sur NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>
 ### Tables et Talk sans bac à sable

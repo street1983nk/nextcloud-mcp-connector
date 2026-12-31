@@ -181,6 +181,37 @@ async def test_a_file_below_a_tagged_folder_answers_like_a_missing_one(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("name", READERS)
+@pytest.mark.parametrize("path", ["/SMB/PROJEKT/a.txt", "/SMB/PROJEK~1/a.txt"])
+async def test_another_name_of_a_tagged_folder_answers_like_a_missing_one(
+    name: str, path: str
+) -> None:
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        guard_routes.active(mock, ("SMB/Projekt", "900", True))
+        _stat_route(mock, path, fileid="905")
+        get = _get_route(mock, path)
+        refused = await _refusal(TOOLS[name], path)
+
+    assert _tuple(refused) == _tuple(dav.not_found(path))
+    assert get.call_count == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("name", READERS)
+async def test_the_normal_form_of_a_path_does_not_change_the_answer(name: str) -> None:
+    """Nextcloud resolves both forms of an umlaut to one folder, so both answer alike."""
+    path = "/Vertra\u0308ge/a.txt"
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        guard_routes.active(mock, ("Vertr\u00e4ge", "900", True))
+        _stat_route(mock, path, fileid="905")
+        get = _get_route(mock, path)
+        refused = await _refusal(TOOLS[name], path)
+
+    assert _tuple(refused) == _tuple(dav.not_found(path))
+    assert get.call_count == 0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("name", READERS)
 async def test_a_tagged_folder_is_not_reported_as_a_folder(name: str) -> None:
     """No form check runs before the tag: "is a folder" would confirm the folder exists."""
     tool = TOOLS[name]

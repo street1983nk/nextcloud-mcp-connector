@@ -420,5 +420,4 @@ App-ID, Paketnamen und Repository-Name sind eingefroren, siehe
 
 ## Lizenz
 
-AGPL-3.0-or-later, siehe [LICENSE](LICENSE). Spenden: [PayPal](https://www.paypal.com/paypalme/KhaledCherifDev)
-und [Stripe](https://buy.stripe.com/3cI14n2ke6AbdTPfG22VG00).
+AGPL-3.0-or-later, siehe [LICENSE](LICENSE).
