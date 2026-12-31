@@ -25,6 +25,9 @@ one family of two tools: a reader and the one create of the Forms app. They regi
 
 Issue 52 adds ``files_move`` behind ``NC_MCP_FILES_MOVE``, in ``server/reg_files.py`` beside
 ``files_update`` and independent of its switch.
+
+Issue 58 adds ``notes_update`` behind ``NC_MCP_NOTES_UPDATE``, in ``server/reg_notes.py``
+beside the three standard notes tools.
 """
 
 import functools
@@ -44,6 +47,7 @@ OPTIONAL_TOOLS: dict[str, str] = {
     "tasks_complete": "NC_MCP_TASKS_UPDATE",
     "tasks_update": "NC_MCP_TASKS_UPDATE",
     "tasks_move": "NC_MCP_TASKS_UPDATE",
+    "notes_update": "NC_MCP_NOTES_UPDATE",
     "profile_fields_browse": "NC_MCP_PROFILE_FIELDS_READ",
     "forms_browse": "NC_MCP_FORMS",
     "forms_create": "NC_MCP_FORMS",

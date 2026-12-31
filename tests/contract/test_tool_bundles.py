@@ -26,6 +26,9 @@ from test_tool_surface import EXPECTED_TOOLS
 
 from mcp_connector.server import bundle_names
 
+#: What each bundle registers with every switch off. The optional tools of a bundle are no
+#: members here, because the union below has to be the frozen default surface; that they
+#: leave with their bundle is held by the tests with a switch on.
 BUNDLE_TOOLS: dict[str, frozenset[str]] = {
     "calendar": frozenset({"calendar_list_events", "calendar_create_event"}),
     "chatgpt": frozenset({"search", "fetch"}),
@@ -160,6 +163,35 @@ def test_the_optional_move_tool_hangs_on_its_own_switch_and_goes_with_the_files_
 
     without_files = _tools("files", NC_MCP_FILES_MOVE="true", NC_MCP_FILES_UPDATE="true")
     assert without_files == EXPECTED_TOOLS - BUNDLE_TOOLS["files"]
+
+
+def test_the_optional_note_tool_hangs_on_its_own_switch_and_goes_with_the_notes_bundle() -> None:
+    """Issue 58: exactly one tool more with the switch on, and none of it without the bundle.
+
+    The switches of the files and the tasks do not arm it, and it does not arm theirs.
+    """
+    switch = OPTIONAL_TOOLS["notes_update"]
+    assert switch == "NC_MCP_NOTES_UPDATE"
+    enabled = _tools(None, **{switch: "true"})
+    assert enabled == EXPECTED_TOOLS | {"notes_update"}
+
+    others = {"NC_MCP_FILES_UPDATE": "true", "NC_MCP_FILES_MOVE": "true"}
+    assert "notes_update" not in _tools(None, **others, **{TASKS_UPDATE_SWITCH: "true"})
+
+    without_notes = _tools("notes", **{switch: "true"})
+    assert without_notes == EXPECTED_TOOLS - BUNDLE_TOOLS["notes"]
+
+
+@pytest.mark.parametrize("value", ["", "off", "vielleicht"])
+def test_without_an_understood_on_value_the_note_tool_does_not_exist(value: str) -> None:
+    """Off, empty or a typo: the surface is the frozen default, and only a typo says so."""
+    done = _run(None, NC_MCP_NOTES_UPDATE=value)
+    assert done.returncode == 0, done.stderr
+    assert set(json.loads(done.stdout.strip().splitlines()[-1])) == EXPECTED_TOOLS
+
+    said = [line for line in done.stderr.splitlines() if "NC_MCP_NOTES_UPDATE" in line]
+    assert len(said) == (1 if value == "vielleicht" else 0), done.stderr
+    assert "vielleicht" not in done.stderr
 
 
 def test_the_tasks_update_switch_adds_exactly_its_own_tools() -> None:

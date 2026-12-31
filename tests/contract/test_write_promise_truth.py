@@ -32,10 +32,16 @@ ROOT = Path(__file__).resolve().parents[2]
 SWITCH_BY_PREFIX = {
     "files_": "NC_MCP_FILES_UPDATE",
     "tasks_": "NC_MCP_TASKS_UPDATE",
+    "notes_": "NC_MCP_NOTES_UPDATE",
 }
 #: The tools whose switch is not the one of their family.
 SWITCH_BY_TOOL = {"files_move": "NC_MCP_FILES_MOVE"}
-ALL_SWITCHES = ("NC_MCP_FILES_UPDATE", "NC_MCP_FILES_MOVE", "NC_MCP_TASKS_UPDATE")
+ALL_SWITCHES = (
+    "NC_MCP_FILES_UPDATE",
+    "NC_MCP_FILES_MOVE",
+    "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_NOTES_UPDATE",
+)
 MOVE_TOOLS = ("files_move", "tasks_move")
 
 #: file, heading of the "cannot do" section, start of the delete point, word for tasks,
@@ -160,12 +166,13 @@ def modifying_tools() -> list[str]:
     return [str(name) for name in found]
 
 
-def test_the_registry_names_exactly_the_five_modifying_tools(modifying_tools: list[str]) -> None:
+def test_the_registry_names_exactly_the_six_modifying_tools(modifying_tools: list[str]) -> None:
     assert modifying_tools, "positive control: the registry must report modifying tools"
     assert "files_update" in modifying_tools
     assert set(modifying_tools) == {
         "files_update",
         "files_move",
+        "notes_update",
         "tasks_complete",
         "tasks_update",
         "tasks_move",
@@ -251,8 +258,11 @@ def test_counter_check_a_delete_point_without_tasks_is_reported() -> None:
 
 
 def test_counter_check_a_section_without_the_task_tools_is_reported() -> None:
-    problems = missing_tools(OLD_SECTION, ["files_update", "tasks_update"])
-    assert problems == ["tasks_update (NC_MCP_TASKS_UPDATE)"]
+    problems = missing_tools(OLD_SECTION, ["files_update", "notes_update", "tasks_update"])
+    assert problems == [
+        "notes_update (NC_MCP_NOTES_UPDATE)",
+        "tasks_update (NC_MCP_TASKS_UPDATE)",
+    ]
 
 
 def test_counter_check_an_unknown_modifying_tool_has_no_switch() -> None:

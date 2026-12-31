@@ -37,6 +37,7 @@ from optional_surface import (
     switched_on_surface,
 )
 
+from mcp_connector.audit.allowlist import FORBIDDEN_PARAMS, PARAM_ALLOWLIST
 from mcp_connector.server import (
     CREATE_IDEMPOTENT,
     CREATE_ONLY,
@@ -117,10 +118,10 @@ CREATE_TOOLS = {
     "forms_create",
 }
 
-# The two file tools that need the ETag of an earlier read, each behind a switch of its own.
-# A second identical call names a stale ETag or an old path and is refused, so neither is
-# idempotent (issues 9 and 52).
-CONDITIONAL_FILE_TOOLS: frozenset[str] = frozenset({"files_update", "files_move"})
+# The two file tools and the note tool that need the ETag of an earlier read, each behind a
+# switch of its own. A second identical call names a stale ETag or an old path and is refused,
+# so none of them is idempotent (issues 9, 52 and 58).
+CONDITIONAL_TOOLS: frozenset[str] = frozenset({"files_update", "files_move", "notes_update"})
 
 # The one write that is a no-op the second time (E5, FOLD-03): the folder is there after the
 # first call, a second call with the same path answers created false and changes nothing. It
@@ -887,7 +888,7 @@ def _check_annotations(name: str, annotations: ToolAnnotations | None) -> None:
     assert annotations.open_world_hint is False, (
         f"{name} talks to one known Nextcloud, never to the open web"
     )
-    if name in CONDITIONAL_FILE_TOOLS:
+    if name in CONDITIONAL_TOOLS:
         assert annotations.read_only_hint is False
         assert annotations.destructive_hint is True
         assert annotations.idempotent_hint is False
@@ -957,12 +958,26 @@ def test_every_tool_of_the_switched_on_surface_carries_honest_annotations() -> N
     assert surface_findings(surface, EXPECTED_TOOLS) == []
     assert set(surface) == EXPECTED_TOOLS | OPTIONAL_TOOLS.keys()
     assert OPTIONAL_TOOLS.keys() >= MODIFY_TOOLS, "a modifying tool always hangs on a switch"
-    assert not MODIFY_TOOLS & (CREATE_TOOLS | IDEMPOTENT_CREATE_TOOLS | CONDITIONAL_FILE_TOOLS), (
+    assert not MODIFY_TOOLS & (CREATE_TOOLS | IDEMPOTENT_CREATE_TOOLS | CONDITIONAL_TOOLS), (
         "a tool belongs to one class only"
     )
 
     for name, entry in sorted(surface.items()):
         _check_annotations(name, annotations_of(entry))
+
+
+def test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else() -> None:
+    """Issue 58: no title, no category and no folder, because a write with one of them makes
+    the Notes app relocate the file (docs/spike-notes-move.md, M-N6). The audit log may name
+    the note and its ETag, and never that a text was sent."""
+    entry = switched_on_surface()["notes_update"]
+
+    assert set(entry["input_schema"]["properties"]) == {"note_id", "content", "etag"}
+    assert set(entry["input_schema"]["required"]) == {"note_id", "content", "etag"}
+    for part in ("whole text", "Title, category and location stay unchanged", "read it again"):
+        assert part in entry["description"], part
+    assert PARAM_ALLOWLIST["notes_update"] == {"etag", "note_id"}
+    assert "content" in FORBIDDEN_PARAMS
 
 
 def test_the_surface_check_reports_a_missing_and_an_unknown_tool() -> None:
@@ -1349,7 +1364,7 @@ def _readme_levels(readme: Path) -> dict[str, str]:
 def _expected_level(name: str) -> str:
     return (
         "conditional-update"
-        if name in CONDITIONAL_FILE_TOOLS
+        if name in CONDITIONAL_TOOLS
         else "modify"
         if name in MODIFY_TOOLS
         else "create-only"
@@ -1448,6 +1463,14 @@ def _bundle_entry(text: str, bundle: str) -> str:
             break
         entry.append(line)
     return " ".join(entry)
+
+
+@pytest.mark.parametrize("readme", READMES, ids=lambda path: path.name)
+def test_each_readme_lists_the_optional_note_tool_in_its_bundle(readme: Path) -> None:
+    """Issue 58: the tool leaves with the notes bundle, so the bundle list has to name it."""
+    entry = _bundle_entry(readme.read_text(encoding="utf-8"), "notes")
+    assert "`notes_create`" in entry, "positive control: the entry of the bundle was found"
+    assert "`notes_update`" in entry
 
 
 def _switch_findings(name: str, text: str) -> list[str]:
@@ -1693,6 +1716,15 @@ def test_the_instruction_names_files_move_only_with_its_switch_on(others: str) -
     assert "files_move" not in _instructions({**switches, "NC_MCP_FILES_MOVE": "off"})
 
 
+@pytest.mark.parametrize("others", ["off", "on"])
+def test_the_notes_update_switch_leaves_the_instruction_alone(others: str) -> None:
+    """Issue 58: byte for byte the same text, so the 512 character check below, which leaves
+    this switch out, holds with it on as well."""
+    switches = dict.fromkeys(_INSTRUCTION_SWITCHES, others)
+
+    assert _instructions({**switches, "NC_MCP_NOTES_UPDATE": "on"}) == _instructions(switches)
+
+
 _WIRE_INSTRUCTIONS = """
 import asyncio, json
 from mcp import Client
@@ -1705,7 +1737,8 @@ async def main():
 print(json.dumps(asyncio.run(main())))
 """
 
-#: Every switch that can change the instructions or tools/list (config.py, pull request 54).
+#: Every switch that can change the instructions (config.py, pull request 54), and the two
+#: of Profile Fields and Forms. NC_MCP_NOTES_UPDATE changes tools/list only, see the test above.
 _INSTRUCTION_SWITCHES = (
     "NC_MCP_FILES_UPDATE",
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
