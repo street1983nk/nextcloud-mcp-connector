@@ -26,6 +26,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 - Treffer der Unified Search, der Notizsuche sowie aus Talk, Tables und Forms tragen nur eine
   Datei-Id. Jetzt werden auch ihre Pfade geprüft, sobald eine getaggte Datei auf externem
   Speicher, in einer Freigabe oder in einem Gruppenordner liegt oder ein Ordner getaggt ist.
+- `notes_create` prüft das Tag und `NC_MCP_FILES_ROOT` jetzt gegen den Ordner, in dem Notes die
+  Notiz tatsächlich ablegt. Bisher zählte die Kategorie so, wie der Assistent sie schrieb.
 
 ### Geändert
 

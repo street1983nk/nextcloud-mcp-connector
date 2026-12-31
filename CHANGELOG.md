@@ -24,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Hits of the unified search, the notes search, Talk, Tables and Forms carry a file id only.
   Their paths are now checked as well, as soon as a tagged file lies on external storage, in a
   share or in a group folder, or a folder is tagged.
+- `notes_create` now checks the tag and `NC_MCP_FILES_ROOT` against the folder in which Notes
+  actually stores the note. Until now it checked the category as the assistant wrote it.
 
 ### Changed
 

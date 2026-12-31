@@ -28,6 +28,9 @@ dans [CHANGELOG.md](CHANGELOG.md).
   ne portent qu'un identifiant de fichier. Leurs chemins sont désormais vérifiés aussi, dès qu'un
   fichier étiqueté se trouve sur un stockage externe, dans un partage ou dans un dossier de
   groupe, ou qu'un dossier est étiqueté.
+- `notes_create` vérifie désormais l'étiquette et `NC_MCP_FILES_ROOT` par rapport au dossier où
+  Notes range réellement la note. Jusqu'ici, la catégorie comptait telle que l'assistant l'avait
+  écrite.
 
 ### Modifié
 
