@@ -17,8 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The `kein-ki` tag now also covers a tagged file, folder or note when its path or note id
   arrives in another spelling. Before, an assistant could read tagged content that way and
-  create new files and notes in a tagged folder, always within the rights of the signed-in
-  user. Versions 0.4.0 to 0.10.1 are affected. If you use the tag, please update.
+  create new files and notes in a tagged folder, or edit a tagged file where the admin allows
+  changing files, always within the rights of the signed-in user. Versions 0.4.0 to 0.10.1 are
+  affected. If you use the tag, please update.
 - On external storage such as SMB or NTFS, this includes upper and lower case and the short
   names that Windows and Samba give to long names. Measured on 0.10.1.
 - Hits of the unified search, the notes search, Talk, Tables and Forms carry a file id only.

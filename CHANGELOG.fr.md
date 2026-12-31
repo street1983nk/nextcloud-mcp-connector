@@ -20,7 +20,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - L'étiquette `kein-ki` couvre désormais un fichier, un dossier ou une note étiquetés même quand
   leur chemin ou l'identifiant de la note arrive sous une autre graphie. Auparavant, un assistant
   pouvait ainsi lire un contenu étiqueté et créer de nouveaux fichiers et notes dans un dossier
-  étiqueté, toujours dans la limite des droits de l'utilisateur connecté. Les versions 0.4.0 à
+  étiqueté, ou modifier un fichier étiqueté là où l'administrateur autorise la modification des
+  fichiers, toujours dans la limite des droits de l'utilisateur connecté. Les versions 0.4.0 à
   0.10.1 sont concernées. Si vous utilisez l'étiquette, mettez à jour.
 - Sur un stockage externe comme SMB ou NTFS, cela comprend la casse et les noms courts que
   Windows et Samba donnent aux noms longs. Mesuré sur 0.10.1.

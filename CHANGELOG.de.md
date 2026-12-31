@@ -19,8 +19,9 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 - Das Tag `kein-ki` gilt jetzt auch dann für eine getaggte Datei, einen Ordner oder eine Notiz,
   wenn Pfad oder Notiz-Id in einer anderen Schreibweise ankommen. Bisher konnte ein Assistent
   auf diesem Weg getaggte Inhalte lesen und in einem getaggten Ordner neue Dateien und Notizen
-  anlegen, immer nur mit den Rechten des angemeldeten Nutzers. Betroffen sind die Versionen
-  0.4.0 bis 0.10.1. Wer das Tag nutzt, sollte aktualisieren.
+  anlegen oder, wo der Admin das Ändern von Dateien freigeschaltet hat, eine getaggte Datei
+  ändern, immer nur mit den Rechten des angemeldeten Nutzers. Betroffen sind die Versionen 0.4.0
+  bis 0.10.1. Wer das Tag nutzt, sollte aktualisieren.
 - Auf externem Speicher wie SMB oder NTFS gehören dazu die Groß- und Kleinschreibung und die
   Kurznamen, die Windows und Samba langen Namen geben. Gemessen an 0.10.1.
 - Treffer der Unified Search, der Notizsuche sowie aus Talk, Tables und Forms tragen nur eine
