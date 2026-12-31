@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 43 of 43 (notes_update und files_move), in Ausfuehrung
-Plan: 43-14 komplett (31.12.2026, Stand 627fd65c, 10615 Tests grün); nächster 43-15, wartet auf Owner-Ja zu sieben weiteren Dateien (43-14-SUMMARY.md, "Was 43-15 braucht")
-Status: Messteil abgeschlossen, notes_update und files_move belegt und abgenommen (MEAS-01). Die Änderung einer Notiz steht in der Werkzeugschicht (43-14), noch nicht registriert. main wird erst nach dem Store-Release 0.10.2 gepusht. Vor dem Release Owner-Ja zu DI-43-02 (PUT-Tor sieht nur zwei Schreibweisen); DI-43-06 zeitabhängiger DOCX-Test
-Last activity: 2026-12-25 -- 43-25 komplett (NC35 Sperre 423 nach 4,5 s; NC32 PUT unter Sperre wartet bis Sperrende und antwortet 412, schreibt nie; A9 folge=pruefen-in-43-13; Rahmen 8dee649a nach vier unabhaengigen Pruefungen)
+Plan: 43-15 komplett (31.12.2026, Stand 5757be3c); 0.10.2 danach in main übernommen (a5e96968, 10804 bestanden, 35 übersprungen). PAUSE: nächster Plan 43-16 erst, wenn die GSD-Capabilities fertig sind (Owner 31.12.2026)
+Status: notes_update ist registriert, ab Werk aus; das Kästchen wirkt in der ExApp erst mit 43-19. Aus main wird bis 43-24 kein Store-Release gebaut. Seit der Übernahme von 0.10.2 prüft notes_update auch den Pfad, den Notes nennt. Vor dem Release Owner-Ja zu DI-43-02 (PUT-Tor sieht nur zwei Schreibweisen); DI-43-06 zeitabhängiger DOCX-Test
+Last activity: 2026-12-31 -- 43-15 komplett, Sicherheitsrelease 0.10.2 in main übernommen
 
 Progress: [███░░░░░░░] 33%
 
