@@ -188,6 +188,7 @@ def test_opt_in_is_the_only_way_to_extend_the_28_tool_registry(
     env.pop(config.ENV_PROFILE_FIELDS_READ, None)
     env.pop("NC_MCP_DISABLED_TOOLS", None)
     env.pop("NC_MCP_FILES_UPDATE", None)
+    env.pop(config.ENV_FILES_MOVE, None)
     env.pop("NC_MCP_TASKS_UPDATE", None)
     if raw is not None:
         env[config.ENV_PROFILE_FIELDS_READ] = raw

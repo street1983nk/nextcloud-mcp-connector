@@ -1496,6 +1496,7 @@ async def test_download_without_the_attachment_switch_answers_as_without_it(
     """Review of pull request 54: with the switch off, no ETag joins the first chunk."""
     monkeypatch.setenv(config.ENV_FILES_UPDATE, "on")
     monkeypatch.delenv(config.ENV_FILES_UPDATE_ATTACHMENT, raising=False)
+    monkeypatch.delenv(config.ENV_FILES_MOVE, raising=False)
     with respx.mock(assert_all_called=True) as mock:
         _stat_route(mock, etag='"dl-etag"')
         mock.route(method="GET", url=DOCX_URL).mock(
