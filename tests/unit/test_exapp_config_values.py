@@ -88,6 +88,7 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
     Forms switch of issue 61 appends its key. ``attachment_hosts`` (issues 88 and 89) is
     the thirteenth and sits right after ``files_update_attachment``, the switch whose
     downloads it widens. ``files_move`` (issue 52) closes the file family.
+    ``notes_update`` (issue 58) follows the task switch as the fifteenth.
     """
     assert config_values.CONFIG_KEYS == (
         "public_url",
@@ -102,6 +103,7 @@ def test_the_keys_are_the_field_ids_of_the_admin_form() -> None:
         "attachment_hosts",
         "files_move",
         "tasks_update",
+        "notes_update",
         "profile_fields_read",
         "forms",
     )
@@ -122,6 +124,7 @@ def test_every_key_maps_to_the_variable_the_existing_code_already_reads() -> Non
         "attachment_hosts": config.ENV_ATTACHMENT_HOSTS,
         "files_move": config.ENV_FILES_MOVE,
         "tasks_update": config.ENV_TASKS_UPDATE,
+        "notes_update": config.ENV_NOTES_UPDATE,
         "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
         "forms": config.ENV_FORMS,
     }
@@ -151,6 +154,13 @@ def test_the_tasks_update_switch_is_validated_like_every_other_checkbox() -> Non
     """D-33-01: a refused value leaves the key out of the overlay, so the deploy variable and
     then ``config.tasks_update_enabled`` decide, and that last one says off."""
     assert "tasks_update" in config_values.SWITCH_KEYS
+
+
+def test_the_notes_update_switch_is_validated_like_every_other_checkbox() -> None:
+    """A refused value leaves the key out of the overlay, so the deploy variable and then
+    ``config.notes_update_enabled`` decide, and that last one says off (issue 58)."""
+    assert "notes_update" in config_values.SWITCH_KEYS
+    assert config.notes_update_enabled({}) is False
 
 
 def test_the_profile_fields_switch_is_validated_like_every_other_checkbox() -> None:
@@ -208,6 +218,7 @@ async def test_one_request_asks_for_every_key() -> None:
             "attachment_hosts",
             "files_move",
             "tasks_update",
+            "notes_update",
             "profile_fields_read",
             "forms",
         ]

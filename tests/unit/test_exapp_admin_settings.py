@@ -151,7 +151,8 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
     The Forms switch of issue 61 is the eleventh, and the attachment switch of pull request 54,
     right after ``files_update`` because it hangs on it, makes twelve. The list of exact
     extra attachment hosts (issues 88 and 89) follows that switch and makes thirteen, and
-    ``files_move`` (issue 52) closes the file family as the fourteenth.
+    ``files_move`` (issue 52) closes the file family as the fourteenth. ``notes_update``
+    (issue 58) follows the task switch and makes fifteen.
     """
     route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
 
@@ -171,6 +172,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "attachment_hosts",
         "files_move",
         "tasks_update",
+        "notes_update",
         "profile_fields_read",
         "forms",
     ]
@@ -186,6 +188,7 @@ async def test_the_fields_are_the_config_keys_in_order() -> None:
         "checkbox",
         "checkbox",
         "text",
+        "checkbox",
         "checkbox",
         "checkbox",
         "checkbox",
@@ -425,6 +428,32 @@ async def test_the_tasks_update_field_is_a_checkbox_that_ships_off() -> None:
     assert tasks_update["title"] == strings.ADMIN_FIELD_TASKS_UPDATE_LABEL
     assert tasks_update["description"] == strings.ADMIN_FIELD_TASKS_UPDATE_DESCRIPTION
     assert "sensitive" not in json.dumps(tasks_update).lower()
+
+
+@pytest.mark.anyio
+@respx.mock
+async def test_the_notes_update_field_is_a_checkbox_that_ships_off() -> None:
+    """Issue 58: changing a note is its own opt-in, and the form names the limits of it."""
+    route = respx.post(SETTINGS_URL).mock(return_value=httpx.Response(200, json={}))
+
+    await admin_settings.register_admin_form(env=ENV)
+
+    fields = json.loads(route.calls.last.request.content)["formScheme"]["fields"]
+    switch = next(field for field in fields if field["id"] == "notes_update")
+    assert switch["type"] == "checkbox"
+    assert switch["default"] is False
+    assert switch["title"] == strings.ADMIN_FIELD_NOTES_UPDATE_LABEL
+    assert switch["description"] == strings.ADMIN_FIELD_NOTES_UPDATE_DESCRIPTION
+    for limit in (
+        "Off by default.",
+        "notes_update",
+        "whole text",
+        "ETag returned by notes_read",
+        "title, category and location stay unchanged",
+        "disable and enable this app",
+    ):
+        assert limit in switch["description"], limit
+    assert "sensitive" not in json.dumps(switch).lower()
 
 
 def test_the_tasks_update_texts_are_the_ones_of_the_plan() -> None:

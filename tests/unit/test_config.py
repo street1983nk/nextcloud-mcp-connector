@@ -537,6 +537,70 @@ def test_files_move_switch_reads_the_process_environment_when_no_mapping_is_give
     assert config.files_move_enabled() is False
 
 
+# --- the switch that enables changing existing notes (issue 58) -------------------
+
+
+def test_the_notes_update_switch_carries_the_expected_name() -> None:
+    assert config.ENV_NOTES_UPDATE == "NC_MCP_NOTES_UPDATE"
+
+
+@pytest.mark.parametrize("raw", [*sorted(config._TRUE_VALUES), "ON", "  True  ", "\tYES\n"])
+def test_every_understood_on_spelling_enables_notes_update(raw: str) -> None:
+    assert config.notes_update_enabled({config.ENV_NOTES_UPDATE: raw}) is True
+
+
+@pytest.mark.parametrize("raw", [*sorted(config._FALSE_VALUES), "", "   ", "\t\n"])
+def test_every_off_spelling_and_a_blank_disable_notes_update_without_a_word(
+    raw: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="mcp_connector.config"):
+        assert config.notes_update_enabled({config.ENV_NOTES_UPDATE: raw}) is False
+
+    assert caplog.records == []
+
+
+def test_notes_update_ships_off_and_hangs_on_no_other_switch() -> None:
+    assert config.notes_update_enabled({}) is False
+    others = {
+        config.ENV_FILES_UPDATE: "on",
+        config.ENV_FILES_MOVE: "on",
+        config.ENV_TASKS_UPDATE: "on",
+    }
+    assert config.notes_update_enabled(others) is False
+
+    alone = {config.ENV_NOTES_UPDATE: "on"}
+    assert config.notes_update_enabled(alone) is True
+    assert config.files_update_enabled(alone) is False
+    assert config.files_move_enabled(alone) is False
+    assert config.tasks_update_enabled(alone) is False
+
+
+@pytest.mark.parametrize("raw", ["vielleicht", "enabled", "2", "onoff"])
+def test_an_unrecognised_notes_update_value_keeps_notes_unchanged_and_says_so_once(
+    raw: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One line, with the variable and every spelling that is understood, never the value."""
+    with caplog.at_level(logging.WARNING, logger="mcp_connector.config"):
+        assert config.notes_update_enabled({config.ENV_NOTES_UPDATE: raw}) is False
+
+    assert len(caplog.records) == 1
+    message = caplog.records[0].getMessage()
+    assert config.ENV_NOTES_UPDATE in message
+    assert ", ".join(sorted(config._TRUE_VALUES)) in message
+    assert ", ".join(sorted(config._FALSE_VALUES)) in message
+    assert raw not in message.replace(config.ENV_NOTES_UPDATE, "")
+
+
+def test_notes_update_switch_reads_the_process_environment_when_no_mapping_is_given(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(config.ENV_NOTES_UPDATE, config_values.SWITCH_ON)
+    assert config.notes_update_enabled() is True
+
+    monkeypatch.delenv(config.ENV_NOTES_UPDATE)
+    assert config.notes_update_enabled() is False
+
+
 # --- the switch that enables changing existing tasks (D-33-00d, D-33-01) ---------
 
 
