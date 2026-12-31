@@ -1,0 +1,51 @@
+"""Zaehlt die zwoelf Fundstellen der Schalterkette aus 43-RULES D fuer ein Werkzeug.
+
+Aufruf: kette.py <repo> <werkzeug>. Je Fundstelle ein Pfad und Suchmuster, die alle treffen
+muessen. {w} ist der Werkzeugname, {W} derselbe in Grossbuchstaben, {f} die Familie.
+"""
+import re
+import sys
+from pathlib import Path
+
+REPO, WERKZEUG = Path(sys.argv[1]), sys.argv[2]
+STELLEN = [
+    (1, "src/mcp_connector/config.py", [r'^ENV_{W} = "NC_MCP_{W}"$', r"^def {w}_enabled\("]),
+    (2, "src/mcp_connector/exapp/config_values.py", [
+        r'^CONFIG_KEYS: [^)]*?^    "{w}",$', r'^    "{w}": config\.ENV_{W},$', r'^SWITCH_KEYS: [^}}]*?^        "{w}",$']),
+    (3, "src/mcp_connector/exapp/admin_settings.py", [
+        r"^        {w}_field,$", r'"id": {w}_field,(?:(?!"id":)[\s\S])*?"default": False,']),
+    (4, "src/mcp_connector/exapp/ui/strings.py", [
+        r'^    "ADMIN_FIELD_{W}_LABEL",$', r'^    "ADMIN_FIELD_{W}_DESCRIPTION",$',
+        r"^ADMIN_FIELD_{W}_LABEL = ", r"^ADMIN_FIELD_{W}_DESCRIPTION = "]),
+    (5, "scripts/check_tool_budget.py", [r'^SWITCHES = \([^)]*"NC_MCP_{W}",']),
+    (6, "tests/contract/optional_surface.py", [r'^    "{w}": "NC_MCP_{W}",$']),
+    (7, "scripts/acceptance_all_tools.py", [
+        r'^FORWARDED_SWITCHES = \([^)]*"NC_MCP_{W}",', r'^{W} = "{w}"$', r"if {W} not in registered"]),
+    (8, "tests/contract/test_tool_bundles.py", [
+        r'OPTIONAL_TOOLS\["{w}"\]', r'EXPECTED_TOOLS \| \{{"{w}"\}}', r'EXPECTED_TOOLS - BUNDLE_TOOLS\["{f}"\]']),
+    (9, "src/mcp_connector/audit/allowlist.py", [r'^    "{w}": frozenset\(\{{(?![^}}]*"content")[^}}]+\}}\),$']),
+    (10, "tests/contract/test_no_destructive_calls.py", [r'^MOVE_HOMES = frozenset\((?:(?!^\)$)[\s\S])*"{c}"']),
+    (11, "tests/integration/test_canary.py", [r"NC_MCP_{W}"]),
+    (12, "src/mcp_connector/server/reg_{f}.py", [r"^if config\.{w}_enabled\(\):[\s\S]*?^    async def {w}\("]),
+]
+ENTFAELLT = {
+    10: "nur-die-Dateifamilie-verschiebt,ein-PUT-hat-keine-MOVE-Heimat",
+    11: "Kanarie-Lauf-schaltet-das-Werkzeug-erst-mit-43-19-ein",
+}
+werte = {"w": WERKZEUG, "W": WERKZEUG.upper(), "f": WERKZEUG.split("_")[0]}
+werte["c"] = "_".join(WERKZEUG.split("_")[1:]) + "_" + werte["f"][:-1]  # files_move steht dort als move_file
+da, weg = [], []
+for nr, pfad, muster in STELLEN:
+    datei = REPO / pfad.format(**werte)
+    text = datei.read_text(encoding="utf-8") if datei.exists() else ""
+    treffer = [bool(re.search(m.format(**werte), text, re.M)) for m in muster]
+    (da if all(treffer) else weg).append(nr)
+    print(f"KETTE stelle={nr} datei={pfad.format(**werte)} gefunden={'ja' if all(treffer) else 'nein'} muster={sum(treffer)}/{len(treffer)}")
+echt = [n for n in weg if n not in ENTFAELLT or WERKZEUG != "notes_update"]
+if not weg:
+    fehlend = "keine"
+elif echt:
+    fehlend = ",".join(map(str, echt))
+else:
+    fehlend = "entfaellt:" + ";".join(f"{n}={ENTFAELLT[n]}" for n in weg)
+print(f"KETTE {WERKZEUG} gefunden={len(da)} von={len(STELLEN)} fehlend={fehlend}")

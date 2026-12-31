@@ -1,0 +1,39 @@
+"""Gegenproben zu Task 1: je eine Aenderung am Quelltext, der Test muss rot werden; danach zurueck."""
+import os, subprocess, sys
+from pathlib import Path
+R = Path("C:/Users/Student/nextcloud-mcp-connector")
+T = ["tests/unit/test_config.py", "tests/unit/test_exapp_config_values.py", "tests/unit/test_exapp_admin_settings.py", "tests/unit/test_docs_admin_form_truth.py"]
+C, V, A, G, D = ("src/mcp_connector/config.py", "src/mcp_connector/exapp/config_values.py", "src/mcp_connector/exapp/admin_settings.py", "src/mcp_connector/exapp/ui/strings.py", "docs/oauth-setup.md")
+def lauf():
+    e = dict(os.environ, PYTHONPATH="src", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
+    d = subprocess.run([sys.executable, "-m", "pytest", *T, "-p", "no:xdist", "-q", "-o", "addopts=", "--import-mode=importlib"], cwd=R, env=e, capture_output=True, text=True)
+    return d.returncode, d.stdout.strip().splitlines()[-1]
+def nach(text, anker, alt, neu):
+    i = text.index(anker); j = text.index(alt, i)
+    return text[:j] + neu + text[j + len(alt):]
+F = "def notes_update_enabled"
+M = [
+    ("unverstaendlich-schaltet-an", C, lambda t: nach(t, F, "    )\n    return False", "    )\n    return True")),
+    ("unverstaendlich-ohne-logzeile", C, lambda t: nach(t, F, "    logger.warning(", "    logger.debug(")),
+    ("ungesetzt-schaltet-an", C, lambda t: nach(t, F, "    if not value:\n        return False", "    if not value:\n        return True")),
+    ("haengt-an-files_update", C, lambda t: nach(t, F, "source.get(ENV_NOTES_UPDATE)", "source.get(ENV_FILES_UPDATE)")),
+    ("log-nennt-den-wert", C, lambda t: nach(t, F, "        ENV_NOTES_UPDATE,\n", "        ENV_NOTES_UPDATE + value,\n")),
+    ("nicht-in-switch_keys", V, lambda t: nach(t, "SWITCH_KEYS: frozenset", '        "notes_update",\n', "")),
+    ("falsche-variable", V, lambda t: t.replace('"notes_update": config.ENV_NOTES_UPDATE', '"notes_update": config.ENV_TASKS_UPDATE')),
+    ("formular-ab-werk-an", A, lambda t: nach(t, '"id": notes_update_field', '"default": False', '"default": True')),
+    ("reihenfolge-vertauscht", V, lambda t: nach(t, "CONFIG_KEYS: tuple", '    "tasks_update",\n    "notes_update",\n', '    "notes_update",\n    "tasks_update",\n')),
+    ("doku-ohne-zeile", D, lambda t: t.replace("| Allow editing existing notes | `notes_update` | `NC_MCP_NOTES_UPDATE` |\n", "")),
+    ("beschreibung-ohne-notizen", G, lambda t: t.replace("change the text of existing notes, ", "")),
+]
+print("KONTROLLE unveraendert exit=%d %s" % lauf()); schlecht = 0
+for name, pfad, f in M:
+    p = R / pfad; roh = p.read_bytes()
+    text = roh.decode().replace("\r\n", "\n"); neu = f(text)
+    assert neu != text, name
+    try:
+        p.write_bytes(neu.replace("\n", "\r\n").encode()); rc, s = lauf()
+    finally:
+        p.write_bytes(roh)
+    schlecht += rc != 1
+    print("MUTATION %s erkannt=%s %s" % (name, "ja" if rc == 1 else "nein", s))
+print("KONTROLLE zurueckgenommen exit=%d %s" % lauf()); print("SUMME mutationen=%d nicht_erkannt=%d" % (len(M), schlecht))

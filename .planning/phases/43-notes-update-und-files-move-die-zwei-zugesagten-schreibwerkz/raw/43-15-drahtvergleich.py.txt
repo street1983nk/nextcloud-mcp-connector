@@ -1,0 +1,69 @@
+"""tools/list und Serveranweisung byteweise: Baum HEAD gegen die Quellen von v0.10.1.
+
+Aufruf: drahtvergleich.py <repo> <v0101/src>. Je Zustand ein frischer Interpreter. Verglichen
+wird die Antwort, wie sie der Client bekommt, samt Reihenfolge der Werkzeuge.
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+REPO, ALT = sys.argv[1], sys.argv[2]
+CODE = """
+import asyncio, json
+import mcp_connector
+from mcp import Client
+from mcp_connector.server import mcp
+
+async def main():
+    async with Client(mcp, raise_exceptions=True) as client:
+        result = await client.list_tools()
+        said = client.instructions
+    tools = result.model_dump(by_alias=True, exclude_none=True, mode="json")
+    return {"ort": mcp_connector.__file__, "tools": tools["tools"], "text": said}
+
+print(json.dumps(asyncio.run(main())))
+"""
+
+
+def lies(src: str, **schalter: str) -> tuple[dict, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("NC_MCP_")}
+    env.update(PYTHONUTF8="1", PYTHONPATH=src, **schalter)
+    done = subprocess.run([sys.executable, "-c", CODE], capture_output=True, text=True, env=env, timeout=120)
+    if done.returncode:
+        raise SystemExit(done.stderr)
+    return json.loads(done.stdout.strip().splitlines()[-1]), done.stderr
+
+
+def sha(x: object) -> str:
+    return hashlib.sha256(json.dumps(x, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+ja = lambda x: "ja" if x else "nein"  # noqa: E731
+neu = os.path.join(REPO, "src")
+alt, _ = lies(ALT)
+print("ORT alt=" + ja("v0101" in alt["ort"]) + " werkzeuge=%d" % len(alt["tools"]))
+faelle = {
+    "schalter-ungesetzt": {},
+    "schalter-aus": {"NC_MCP_NOTES_UPDATE": "off"},
+    "schalter-unverstaendlich": {"NC_MCP_NOTES_UPDATE": "vielleicht"},
+    "schalter-an": {"NC_MCP_NOTES_UPDATE": "on"},
+    "schalter-an-notes-abgeschaltet": {"NC_MCP_NOTES_UPDATE": "on", "NC_MCP_DISABLED_TOOLS": "notes"},
+}
+for name, env in faelle.items():
+    ist, err = lies(neu, **env)
+    namen = [t["name"] for t in ist["tools"]]
+    altnamen = [t["name"] for t in alt["tools"]]
+    zeilen = sum("NC_MCP_NOTES_UPDATE" in z for z in err.splitlines())
+    print(
+        "DRAHT fall=%s werkzeuge=%d sha=%s gleich_0101=%s anweisung_gleich_0101=%s dazu=%s weg=%s logzeilen=%d wert_im_log=%s"
+        % (name, len(namen), sha(ist["tools"])[:16], ja(ist["tools"] == alt["tools"] and sha(ist["tools"]) == sha(alt["tools"])),
+           ja(ist["text"] == alt["text"]), ",".join(n for n in namen if n not in altnamen) or "nichts",
+           ",".join(n for n in altnamen if n not in namen) or "nichts", zeilen, ja("vielleicht" in err))
+    )
+rest, _ = lies(neu, NC_MCP_NOTES_UPDATE="on")
+ohne = [t for t in rest["tools"] if t["name"] != "notes_update"]
+print("DRAHT an-ohne-notes_update gleich_0101=" + ja(ohne == alt["tools"]))
+gedreht = list(reversed(alt["tools"]))
+print("KONTROLLE vertauschte_reihenfolge_erkannt=" + ja(sha(gedreht) != sha(alt["tools"])))

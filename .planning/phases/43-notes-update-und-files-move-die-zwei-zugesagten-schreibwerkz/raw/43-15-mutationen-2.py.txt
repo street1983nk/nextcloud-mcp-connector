@@ -1,0 +1,47 @@
+"""Gegenproben zu Task 2: je eine Aenderung am Quelltext, ein Tor muss rot werden; danach zurueck."""
+import os, subprocess, sys
+from pathlib import Path
+R = Path("C:/Users/Student/nextcloud-mcp-connector")
+A, N, B, X, E = ("src/mcp_connector/audit/allowlist.py", "src/mcp_connector/server/reg_notes.py", "scripts/check_tool_budget.py", "scripts/acceptance_all_tools.py", "README.md")
+S, U, G, T, W = ("tests/contract/test_audit_surface.py", "tests/contract/test_tool_bundles.py", "tests/contract/test_tool_text_assurances.py", "tests/contract/test_tool_surface.py", "tests/contract/test_write_promise_truth.py")
+def lauf(ziel):
+    e = dict(os.environ, PYTHONPATH="src", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
+    d = subprocess.run([sys.executable, "-m", "pytest", *ziel, "-p", "no:xdist", "-q", "-o", "addopts=", "--import-mode=importlib"], cwd=R, env=e, capture_output=True, text=True)
+    rot = [z.split("::")[1].split(" ")[0] for z in d.stdout.splitlines() if z.startswith("FAILED")]
+    return d.returncode, d.stdout.strip().splitlines()[-1], rot
+def r(alt, neu): return lambda t: t.replace(alt, neu)
+EIN = '    "notes_update": frozenset({"etag", "note_id"}),\n'
+ANN = "@mcp.tool(annotations=UPDATE_EXISTING, structured_output=False)"
+K1 = [S, G, W, T + "::test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else"]
+SUB = [U + "::test_the_optional_note_tool_hangs_on_its_own_switch_and_goes_with_the_notes_bundle", U + "::test_without_an_understood_on_value_the_note_tool_does_not_exist"]
+SURF = [T + "::" + n for n in ("test_every_tool_of_the_switched_on_surface_carries_honest_annotations", "test_the_byte_gate_measures_with_every_switch_on", "test_the_acceptance_run_hands_on_every_switch_of_the_gates", "test_the_readme_permission_table_matches_the_live_registry", "test_each_readme_lists_the_optional_note_tool_in_its_bundle")]
+M = [
+    ("audit-nennt-content", A, r(EIN, '    "notes_update": frozenset({"content", "etag", "note_id"}),\n'), K1),
+    ("audit-eintrag-fehlt", A, r(EIN, ""), K1),
+    ("audit-ohne-etag", A, r(EIN, '    "notes_update": frozenset({"note_id"}),\n'), K1),
+    ("text-verspricht-nie", N, r("Title, category and location stay unchanged.", "Title, category and location stay unchanged. It never changes them."), K1),
+    ("parameter-titel-dazu", N, r('        ctx: Context | None = None,\n    ) -> str:\n        """Replace', '        title: str = "",\n        ctx: Context | None = None,\n    ) -> str:\n        """Replace'), K1),
+    ("ohne-schalter-registriert", N, r("if config.notes_update_enabled():", "if True:"), SUB),
+    ("an-fremdem-schalter", N, r("if config.notes_update_enabled():", "if config.files_update_enabled():"), SUB),
+    ("als-create-only-ausgewiesen", N, r(ANN, ANN.replace("UPDATE_EXISTING", "CREATE_ONLY")), SURF),
+    ("budget-tor-ohne-schalter", B, r('    "NC_MCP_NOTES_UPDATE",\n', ""), SURF),
+    ("abnahme-ohne-schalter", X, r('    "NC_MCP_NOTES_UPDATE",\n', ""), SURF),
+    ("readme-falsche-stufe", E, r("| `notes_update` | conditional-update |", "| `notes_update` | create-only |"), SURF),
+    ("readme-ohne-satz", E, r("- Existing notes stay unchanged unless the admin turns on `NC_MCP_NOTES_UPDATE`", "- Existing notes stay unchanged unless the admin allows it"), [W]),
+]
+schlecht = 0
+if __name__ == "__main__":
+    for n, z in (("k1", K1), ("sub", SUB), ("surf", SURF)):
+        rc, s, _ = lauf(z); print("KONTROLLE", n, "unveraendert exit=%d %s" % (rc, s), flush=True); schlecht += rc != 0
+    for name, pfad, f, ziel in M:
+        p = R / pfad; roh = p.read_bytes(); text = roh.decode().replace("\r\n", "\n"); neu = f(text)
+        assert neu != text, name
+        try:
+            p.write_bytes(neu.replace("\n", "\r\n").encode()); rc, s, rot = lauf(ziel)
+        finally:
+            p.write_bytes(roh)
+        schlecht += rc != 1
+        print("MUTATION %s erkannt=%s %s durch=%s" % (name, "ja" if rc == 1 else "nein", s, ",".join(rot[:4])), flush=True)
+    for n, z in (("k1", K1), ("sub", SUB), ("surf", SURF)):
+        rc, s, _ = lauf(z); print("KONTROLLE", n, "zurueckgenommen exit=%d %s" % (rc, s), flush=True); schlecht += rc != 0
+    print("SUMME mutationen=%d nicht_erkannt=%d" % (len(M), schlecht))

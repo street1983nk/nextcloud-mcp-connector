@@ -1,0 +1,45 @@
+"""Probe des Abnahmeschritts _update_note gegen einen Client, der nach Drehbuch antwortet."""
+import importlib.util, json, sys
+from types import SimpleNamespace
+import pytest
+from mcp.types import TextContent
+s = importlib.util.spec_from_file_location("abn", "C:/Users/Student/nextcloud-mcp-connector/scripts/acceptance_all_tools.py")
+A = importlib.util.module_from_spec(s); sys.modules["abn"] = A; s.loader.exec_module(A); A.ETAG_SECONDS_APART = 0.0
+NEU = "Abnahmelauf M, geändert."
+def lies(etag, text="alt", title="T", category="C"):
+    return json.dumps({"id": "note:1", "title": title, "category": category, "text": text, "etag": etag}), False
+GE = (json.dumps({"id": "note:1", "etag": '"2"'}), False); GLEICH = (json.dumps({"id": "note:1", "etag": '"1"'}), False)
+NEIN = ("ConflictError: refused", True)
+class C:
+    def __init__(self, *a): self.a = list(a); self.calls = []
+    async def call_tool(self, n, arg):
+        self.calls.append((n, arg)); t, e = self.a.pop(0)
+        return SimpleNamespace(content=[TextContent(type="text", text=t)], is_error=e)
+async def lauf(c, an=True):
+    r = A.Report(); await A._update_note(c, r, "M", "note:1", registered={"notes_update"} if an else set()); return r
+@pytest.fixture
+def anyio_backend(): return "asyncio"
+@pytest.mark.anyio
+async def test_gut():
+    c = C(lies('"1"'), GE, NEIN, lies('"2"', NEU)); r = await lauf(c)
+    assert r.failures() == [] and "notes_update" in r.called() and not c.a
+    u = [a for n, a in c.calls if n == "notes_update"]
+    assert u[0] == {"note_id": "note:1", "content": NEU, "etag": '"1"'} and u[1]["etag"] == '"1"'
+@pytest.mark.anyio
+@pytest.mark.parametrize("a", [
+    pytest.param((NEIN,), id="lesen-scheitert"),
+    pytest.param((lies(""),), id="kein-etag"),
+    pytest.param((lies('"1"'), NEIN), id="aenderung-scheitert"),
+    pytest.param((lies('"1"'), GLEICH, NEIN, lies('"2"', NEU)), id="kein-neues-etag"),
+    pytest.param((lies('"1"'), GE, GE, lies('"2"', NEU)), id="altes-etag-angenommen"),
+    pytest.param((lies('"1"'), GE, NEIN, lies('"2"', "veraltet")), id="text-verloren"),
+    pytest.param((lies('"1"'), GE, NEIN, lies('"2"', NEU, title="X")), id="titel-anders"),
+    pytest.param((lies('"1"'), GE, NEIN, lies('"2"', NEU, category="X")), id="kategorie-anders"),
+    pytest.param((lies('"1"'), GE, NEIN, NEIN), id="zweites-lesen-scheitert"),
+])
+async def test_jede_kaputte_antwort_faellt(a):
+    assert (await lauf(C(*a))).failures()
+@pytest.mark.anyio
+async def test_schalter_aus_ruft_nicht(capsys):
+    c = C(); r = await lauf(c, an=False)
+    assert c.calls == [] and "notes_update" not in r.called() and "not registered (switch off)" in capsys.readouterr().out

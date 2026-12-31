@@ -1,0 +1,80 @@
+# Phase 43 Plan 15: der Schalter und das Werkzeug notes_update, Protokoll (2026-12-31)
+RED 43-15 tests=554 rot=27 task=1 commit=77ddd356
+LAUF 43-15 task=1 tests=555 rot=1 (test_no_field_of_the_form_offers_a_level_of_recording: feste Feldzahl 14, auf 15 fortgeschrieben)
+GREEN 43-15 tests=555 gruen=555 task=1 commit=cb926274
+RED 43-15 tests=185 rot=19 task=2 commit=535a0f1e (ohne die 64 Fälle der Anweisungslänge)
+LAUF 43-15 task=2 tests=211 rot=1 (die Beschreibung brach mitten im geprüften Satz um, Text umgebrochen, Test unverändert)
+GREEN 43-15 tests=364 gruen=364 task=2 commit=57b6dc61 (dieselben Dateien, dazu test_tool_text_assurances.py und test_no_destructive_calls.py)
+WHITELIST eintraege_entfernt=0 (update_note ist seit 43-14 weg; neu steht notes_update in der Liste der registrierten Werkzeuge)
+KETTE stelle=1 datei=src/mcp_connector/config.py gefunden=ja muster=2/2
+KETTE stelle=2 datei=src/mcp_connector/exapp/config_values.py gefunden=ja muster=3/3
+KETTE stelle=3 datei=src/mcp_connector/exapp/admin_settings.py gefunden=ja muster=2/2
+KETTE stelle=4 datei=src/mcp_connector/exapp/ui/strings.py gefunden=ja muster=4/4
+KETTE stelle=5 datei=scripts/check_tool_budget.py gefunden=ja muster=1/1
+KETTE stelle=6 datei=tests/contract/optional_surface.py gefunden=ja muster=1/1
+KETTE stelle=7 datei=scripts/acceptance_all_tools.py gefunden=ja muster=3/3
+KETTE stelle=8 datei=tests/contract/test_tool_bundles.py gefunden=ja muster=3/3
+KETTE stelle=9 datei=src/mcp_connector/audit/allowlist.py gefunden=ja muster=1/1
+KETTE stelle=10 datei=tests/contract/test_no_destructive_calls.py gefunden=nein muster=0/1
+KETTE stelle=11 datei=tests/integration/test_canary.py gefunden=nein muster=0/1
+KETTE stelle=12 datei=src/mcp_connector/server/reg_notes.py gefunden=ja muster=1/1
+KETTE notes_update gefunden=10 von=12 fehlend=entfaellt:10=nur-die-Dateifamilie-verschiebt,ein-PUT-hat-keine-MOVE-Heimat;11=Kanarie-Lauf-schaltet-das-Werkzeug-erst-mit-43-19-ein
+KETTE kontrolle=erkannt (Suchbegriff gibt_es_nicht: alle zwölf fehlen; Quellstand vom Planstart: keine der zwölf gefunden; files_move trifft das Muster der Stelle 10)
+BUDGET 43-15 nachher standard_tools=28 alle_tools=37 standard_bytes=19571 alle_bytes=27598 groesstes=files_upload:1398 neues_werkzeug=notes_update:622
+TOOLS 43-15 standard_sha=b411b9b9ceba4c46c3ebe1deac4fe390e1c22cce2960f733e25e8f50ebcd7561 gleich_wie_0101=ja alle_sha=4ef7d7a3c2bfc892e5bf4ea9b4769f10265b57bd5909f6e6d158df4c79d62ab1 gleich_wie_0101=nein
+TOOLS 43-15 gegen-planstart standard_gleich=ja alle_gleich=nein alle_sha_planstart=ccda9fec68a4e82b1ed4b891a6dbc5ffd7c498336b4be49cc25c8f43cb6c5492 (der Vergleich aller Schalter mit 0.10.1 wäre seit files_move auch ohne notes_update verschieden, deshalb zusätzlich der Planstart)
+ORT alt=ja werkzeuge=28
+DRAHT fall=schalter-ungesetzt werkzeuge=28 sha=eb1301e29c354bab gleich_0101=ja anweisung_gleich_0101=ja dazu=nichts weg=nichts logzeilen=0 wert_im_log=nein
+DRAHT fall=schalter-aus werkzeuge=28 sha=eb1301e29c354bab gleich_0101=ja anweisung_gleich_0101=ja dazu=nichts weg=nichts logzeilen=0 wert_im_log=nein
+DRAHT fall=schalter-unverstaendlich werkzeuge=28 sha=eb1301e29c354bab gleich_0101=ja anweisung_gleich_0101=ja dazu=nichts weg=nichts logzeilen=1 wert_im_log=nein
+DRAHT fall=schalter-an werkzeuge=29 sha=7ca2b6e8da532fea gleich_0101=nein anweisung_gleich_0101=ja dazu=notes_update weg=nichts logzeilen=0 wert_im_log=nein
+DRAHT fall=schalter-an-notes-abgeschaltet werkzeuge=25 sha=764332928758e3da gleich_0101=nein anweisung_gleich_0101=ja dazu=nichts weg=notes_search,notes_read,notes_create logzeilen=0 wert_im_log=nein
+DRAHT an-ohne-notes_update gleich_0101=ja
+KONTROLLE vertauschte_reihenfolge_erkannt=ja
+AUDIT abgelehnt=False zeilen=1 werkzeug=True parameter=['["etag","note_id"]'] inhalt_im_eintrag=False wort_content=False
+AUDIT abgelehnt=True zeilen=1 werkzeug=True parameter=['["etag","note_id"]'] inhalt_im_eintrag=False wort_content=False
+AUDIT kontrolle content_auf_der_liste wort_content=True
+ABNAHMEPROBE 43-15 tests=11 gruen=11 (Schritt _update_note gegen einen Client nach Drehbuch: ein guter Lauf, neun kaputte Antworten, Schalter aus; nicht gegen eine Nextcloud)
+KONTROLLE unveraendert exit=0 555 passed, 1 warning in 11.11s
+MUTATION unverstaendlich-schaltet-an erkannt=ja 4 failed, 551 passed, 1 warning in 10.90s
+MUTATION unverstaendlich-ohne-logzeile erkannt=ja 4 failed, 551 passed, 1 warning in 12.33s
+MUTATION ungesetzt-schaltet-an erkannt=ja 6 failed, 549 passed, 1 warning in 13.13s
+MUTATION haengt-an-files_update erkannt=ja 13 failed, 542 passed, 1 warning in 10.18s
+MUTATION log-nennt-den-wert erkannt=ja 4 failed, 551 passed, 1 warning in 12.17s
+MUTATION nicht-in-switch_keys erkannt=ja 1 failed, 553 passed, 1 warning in 11.70s
+MUTATION falsche-variable erkannt=ja 2 failed, 553 passed, 1 warning in 13.22s
+MUTATION formular-ab-werk-an erkannt=ja 1 failed, 554 passed, 1 warning in 11.08s
+MUTATION reihenfolge-vertauscht erkannt=ja 6 failed, 549 passed, 1 warning in 9.01s
+MUTATION doku-ohne-zeile erkannt=ja 1 failed, 554 passed, 1 warning in 11.83s
+MUTATION beschreibung-ohne-notizen erkannt=ja 1 failed, 554 passed, 1 warning in 9.52s
+KONTROLLE zurueckgenommen exit=0 555 passed, 1 warning in 9.00s
+SUMME mutationen=11 nicht_erkannt=0
+KONTROLLE k1 unveraendert exit=0 64 passed, 1 warning in 12.33s
+KONTROLLE sub unveraendert exit=0 4 passed, 1 warning in 10.39s
+KONTROLLE surf unveraendert exit=0 9 passed, 1 warning in 5.17s
+MUTATION audit-nennt-content erkannt=ja 2 failed, 62 passed, 1 warning in 13.49s durch=test_no_allowlisted_name_is_on_the_block_list,test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else
+MUTATION audit-eintrag-fehlt erkannt=ja 3 failed, 61 passed, 1 warning in 13.69s durch=test_every_registered_tool_has_an_allowlist_entry,test_the_allowlist_gate_still_reports_a_stale_and_a_missing_entry,test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else
+MUTATION audit-ohne-etag erkannt=ja 1 failed, 63 passed, 1 warning in 14.06s durch=test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else
+MUTATION text-verspricht-nie erkannt=ja 1 failed, 63 passed, 1 warning in 14.56s durch=test_the_switched_on_tool_texts_carry_no_assurance
+MUTATION parameter-titel-dazu erkannt=ja 1 failed, 63 passed, 1 warning in 14.32s durch=test_notes_update_takes_a_note_its_whole_text_and_the_etag_and_nothing_else
+MUTATION ohne-schalter-registriert erkannt=ja 4 failed, 1 warning in 10.56s durch=test_the_optional_note_tool_hangs_on_its_own_switch_and_goes_with_the_notes_bundle,test_without_an_understood_on_value_the_note_tool_does_not_exist[],test_without_an_understood_on_value_the_note_tool_does_not_exist[off],test_without_an_understood_on_value_the_note_tool_does_not_exist[vielleicht]
+MUTATION an-fremdem-schalter erkannt=ja 2 failed, 2 passed, 1 warning in 8.96s durch=test_the_optional_note_tool_hangs_on_its_own_switch_and_goes_with_the_notes_bundle,test_without_an_understood_on_value_the_note_tool_does_not_exist[vielleicht]
+MUTATION als-create-only-ausgewiesen erkannt=ja 1 failed, 8 passed, 1 warning in 7.18s durch=test_every_tool_of_the_switched_on_surface_carries_honest_annotations
+MUTATION budget-tor-ohne-schalter erkannt=ja 1 failed, 8 passed, 1 warning in 2.73s durch=test_the_byte_gate_measures_with_every_switch_on
+MUTATION abnahme-ohne-schalter erkannt=ja 1 failed, 8 passed, 1 warning in 5.32s durch=test_the_acceptance_run_hands_on_every_switch_of_the_gates
+MUTATION readme-falsche-stufe erkannt=ja 1 failed, 8 passed, 1 warning in 6.03s durch=test_the_readme_permission_table_matches_the_live_registry[README.md]
+MUTATION readme-ohne-satz erkannt=ja 1 failed, 23 passed, 1 warning in 4.14s durch=test_the_cannot_do_section_names_every_modifying_tool_with_its_switch[README.md]
+KONTROLLE k1 zurueckgenommen exit=0 64 passed, 1 warning in 11.21s
+KONTROLLE sub zurueckgenommen exit=0 4 passed, 1 warning in 9.60s
+KONTROLLE surf zurueckgenommen exit=0 9 passed, 1 warning in 5.52s
+SUMME mutationen=12 nicht_erkannt=0
+RELEASE-SPERRE 43-15 notes_update=registriert min_version=32 freigegeben_ab=43-24
+GATE 43-15 pytest-unit-contract exit=0 passed=10649 skipped=35 abdeckung=95-prozent befehl=ci-ungeteilt stand=57b6dc61
+GATE 43-15 pytest-unit exit=0 passed=10173 skipped=35 stand=57b6dc61
+GATE 43-15 pytest-contract exit=0 passed=476 skipped=0 stand=57b6dc61
+GATE 43-15 tool-budget exit=0 standard=28-werkzeuge-19571-bytes alle_schalter=37-werkzeuge-27598-bytes budget=30000 stand=57b6dc61
+GATE 43-15 ruff-check exit=0 stand=57b6dc61
+GATE 43-15 ruff-format exit=0 stand=57b6dc61
+GATE 43-15 pyright exit=0 stand=57b6dc61
+GATE 43-15 vulture exit=0 stand=57b6dc61
+GATE 43-15 pytest-gesamt exit=0 passed=10649 skipped=35 gesammelt=10684 stand=57b6dc61 (die Summenzeile fehlt bei doppeltem -q, gezählt sind die Zeichen des Verlaufs samt der einen Zeile, die eine Testausgabe unterbricht)

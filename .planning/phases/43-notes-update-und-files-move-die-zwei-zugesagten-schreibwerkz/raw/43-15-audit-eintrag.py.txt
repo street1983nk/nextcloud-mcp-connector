@@ -1,0 +1,28 @@
+"""Ein echter Aufruf des registrierten Werkzeugs mit Recorder: was steht danach im Audit?"""
+import asyncio, json, os, sqlite3, sys, tempfile
+from pathlib import Path
+os.environ["NC_MCP_NOTES_UPDATE"] = "on"
+REPO = Path("C:/Users/Student/nextcloud-mcp-connector")
+quelle = (REPO / "tests/contract/test_audit_surface.py").read_text(encoding="utf-8")
+code = quelle.split('_RECORD_CALLS = """')[1].split('"""')[0]
+# Dasselbe Geruest wie das Tor der Aufgaben, nur mit dem Notizwerkzeug als Ziel.
+for alt, neu in (("from mcp_connector.tools import tasks as tasks_tools", "from mcp_connector.tools import notes as tasks_tools"),
+                 ('("complete_task", "update_task", "move_task")', '("update",)'), ('kwargs["task_id"]', 'kwargs["note_id"]')):
+    assert code.count(alt) == 1, alt
+    code = code.replace(alt, neu)
+MARKE = "PAYLOADMARK"
+arg = {"note_id": "note:12", "content": MARKE, "etag": '"e1"'}
+faelle = [{"tool": "notes_update", "arguments": arg, "refuse": r} for r in (False, True)]
+import subprocess
+def lauf(c):
+    with tempfile.TemporaryDirectory() as t:
+        d = subprocess.run([sys.executable, "-c", c, t, json.dumps(faelle)], capture_output=True, text=True, cwd=REPO, timeout=120)
+    assert d.returncode == 0, d.stderr
+    return json.loads(d.stdout.strip().splitlines()[-1])
+for f, e in zip(faelle, lauf(code)):
+    z = e["rows"]; assert len(z) == 1
+    text = json.dumps(z[0])
+    print("AUDIT abgelehnt=%s zeilen=%d werkzeug=%s parameter=%s inhalt_im_eintrag=%s wort_content=%s" % (f["refuse"], len(z), "notes_update" in text, [v for k, v in z[0].items() if "param" in k], MARKE in text, "content" in text))
+# Positivkontrolle: mit content auf der Liste erscheint der Name im Eintrag, die Suche sieht ihn also.
+k = code.replace("folder = Path(sys.argv[1])", "from mcp_connector.audit import allowlist, record\nneu = {**allowlist.PARAM_ALLOWLIST, 'notes_update': frozenset({'content','etag','note_id'})}\nallowlist.PARAM_ALLOWLIST = neu\nif hasattr(record, 'PARAM_ALLOWLIST'): record.PARAM_ALLOWLIST = neu\nfolder = Path(sys.argv[1])")
+print("AUDIT kontrolle content_auf_der_liste wort_content=%s" % ("content" in json.dumps(lauf(k)[0]["rows"])))
