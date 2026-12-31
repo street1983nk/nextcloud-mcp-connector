@@ -13,7 +13,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
-## [0.10.2] - YYYY-MM-DD
+## [0.10.2] - 2026-12-31
 
 ### Sécurité
 

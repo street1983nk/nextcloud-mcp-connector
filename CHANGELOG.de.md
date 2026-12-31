@@ -12,7 +12,7 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
-## [0.10.2] - YYYY-MM-DD
+## [0.10.2] - 2026-12-31
 
 ### Sicherheit
 
