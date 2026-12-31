@@ -26,9 +26,9 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
 ## Was er kann
 
 - 28 Tools über zehn App-Familien: Dateien, Kalender, Aufgaben (Tasks), Notizen, Deck,
-  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 33, wenn der Admin die optionalen
+  Kontakte, Tables, Talk, Mail und die cloud-weite Suche; 34, wenn der Admin die optionalen
   Schreib-Tools einschaltet (`files_update`, `files_move`, `tasks_complete`, `tasks_update`,
-  `tasks_move`)
+  `tasks_move`, `notes_update`)
 - OAuth 2.1 nach der MCP-Autorisierungsspezifikation: dynamische Client-Registrierung,
   PKCE S256, zielgebundene Token, Refresh-Rotation mit Wiederverwendungserkennung und
   sofortigem Entzug. Claude.ai und ChatGPT bekommen eine URL und sehen nie ein Passwort
@@ -85,6 +85,11 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
   `occ app_api:app:config:set mcp_connector tasks_update --value on --update-only`, siehe
   [docs/exapp-install.md](docs/exapp-install.md#write-switches). Eine Änderung des Schalters
   wirkt, nachdem die App aus- und wieder eingeschaltet wurde.
+- Bestehende Notizen bleiben unverändert, solange der Admin `NC_MCP_NOTES_UPDATE` (in der
+  Oberfläche englisch "Allow editing existing notes", ab Werk aus) nicht einschaltet. Ist der
+  Schalter an, ersetzt `notes_update` jeweils den ganzen Text einer Notiz, und zwar nur mit dem
+  ETag, das `notes_read` geliefert hat; eine seither geänderte Notiz wird abgelehnt. Titel,
+  Kategorie und Ort bleiben unverändert
 - Kein Verschieben und kein Umbenennen von Dateien, Ordnern oder anderen Objekten, mit zwei
   Ausnahmen, die ab Werk aus sind: `tasks_move` für eine einzelne Aufgabe bei eingeschaltetem
   `NC_MCP_TASKS_UPDATE` und `files_move` für eine einzelne Datei bei eingeschaltetem
@@ -106,9 +111,9 @@ Das Modell bringen Sie mit, und kein Inhalt verlässt Ihren Server.
 - Keine Volltextsuche in Dateiinhalten, solange keine Such-App wie Findling installiert ist
 
 Das ist eine Design-Einschränkung und kein Versprechen guten Verhaltens: Ein Contract-Test
-liest die Module, erlaubt genau die benannten Ausnahmen (`files_update`, `files_move` und die
-drei Aufgaben-Tools, jeweils nur mit ETag, das MOVE der privaten Chunk-Montage und je ein MOVE
-in `move_todo` und `move_file`) und wird bei jedem anderen zerstörenden Aufruf rot,
+liest die Module, erlaubt genau die benannten Ausnahmen (`files_update`, `files_move`,
+`notes_update` und die drei Aufgaben-Tools, jeweils nur mit ETag, das MOVE der privaten
+Chunk-Montage und je ein MOVE in `move_todo` und `move_file`) und wird bei jedem anderen zerstörenden Aufruf rot,
 [tests/contract/test_no_destructive_calls.py](tests/contract/test_no_destructive_calls.py).
 
 ## Tools
@@ -143,6 +148,7 @@ abweicht.
 | `notes_search` | read | Notizen nach Titel und Inhalt, über den Notes-Suchprovider von Nextcloud |
 | `notes_read` | read | Eine Notiz |
 | `notes_create` | create-only | Eine neue Notiz; bestehende Notizen werden nie geändert |
+| `notes_update` | conditional-update | Ersetzt den ganzen Text einer bestehenden Notiz, nur mit dem ETag aus `notes_read`; Titel, Kategorie und Ort bleiben unverändert; nur verfügbar, wenn der Admin `NC_MCP_NOTES_UPDATE` aktiviert |
 | `deck_browse` | read | Deck-Boards, Stapel und Karten |
 | `deck_create_card` | create-only | Eine neue Karte in einem Stapel; bestehende Karten werden nie geändert |
 | `tables_browse` | read | Tables: die Tabellen, die Spalten einer Tabelle oder ihre Zeilen |
@@ -269,7 +275,7 @@ Satz beantwortet, nie mit einem leeren Ergebnis.
     `files_read_as_markdown`, `files_upload`, `files_create_folder` sowie `files_update`
     und `files_move` (nur wenn aktiviert)
   - `mail`: `mail_browse`
-  - `notes`: `notes_search`, `notes_read`, `notes_create`
+  - `notes`: `notes_search`, `notes_read`, `notes_create` und `notes_update` (nur wenn aktiviert)
   - `search`: `unified_search`
   - `tables`: `tables_browse`, `tables_create_row`
   - `talk`: `talk_browse`, `talk_send`

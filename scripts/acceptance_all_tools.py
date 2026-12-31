@@ -88,6 +88,13 @@ path has to be gone and the new one has to be there, and a second move with an E
 does not have has to be refused. A move keeps the ETag, so that second one is made up. With the
 switch off it is named as not registered and is not called.
 
+With ``NC_MCP_NOTES_UPDATE=on`` ``notes_update`` replaces the text of the note this run created,
+with the ETag ``notes_read`` hands back. Title and category have to stay as they were, and a
+second change with that first ETag, stale by then, has to be refused, after which ``notes_read``
+has to hand back the text of the first change. ``notes_update`` refuses while the last change of
+the note falls into the server's current second, so both writes wait ``ETAG_SECONDS_APART``.
+With the switch off it is named as not registered and is not called.
+
 With ``NC_MCP_PROFILE_FIELDS_READ=on`` the server registers ``profile_fields_browse``, and the
 run calls it once with ``level=me``, the one read every account may make: its own values. The
 tool reads the OCS routes of the app Profile Fields (``profile_fields``), which the test
@@ -138,6 +145,7 @@ FORWARDED_SWITCHES = (
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
     "NC_MCP_FILES_MOVE",
     "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_NOTES_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",
 )
@@ -152,6 +160,9 @@ FOREIGN_ETAG = f'"{"0" * 32}"'
 
 #: The modifying task tools, registered only behind ``NC_MCP_TASKS_UPDATE`` (TMOD-05).
 MODIFY_TASK_TOOLS = ("tasks_update", "tasks_complete", "tasks_move")
+
+#: The tool that changes a note, registered only behind ``NC_MCP_NOTES_UPDATE`` (issue 58).
+NOTES_UPDATE = "notes_update"
 
 #: The one reading tool behind a switch, registered only behind ``NC_MCP_PROFILE_FIELDS_READ``.
 PROFILE_FIELDS_BROWSE = "profile_fields_browse"
@@ -403,6 +414,7 @@ async def run(client: Client, report: Report) -> set[str]:
         await call(client, report, "notes_read", {"note_id": note_id})
     else:
         report.add("notes_read", "FAIL", "notes_create returned no id to read back")
+    await _update_note(client, report, marker, note_id, registered=set(names))
 
     # --- deck -------------------------------------------------------------------------
     boards = loads(await call(client, report, "deck_browse", {"level": "boards"}))
@@ -566,9 +578,9 @@ async def _contacts(client: Client, report: Report, marker: str) -> None:
 TASKS_MORE_THAN_ONE = "more than one task list"
 
 
-#: Seconds between two writes of the same file in this run. Nextcloud keeps a file's ETag when a
-#: second write lands in the same second (plan 39-06); since plan 41-03 files_update refuses
-#: while the file's last change falls into the server's current second, so
+#: Seconds between two writes of the same file or note in this run. Nextcloud keeps a file's
+#: ETag when a second write lands in the same second (plan 39-06); since plan 41-03 files_update
+#: refuses while the file's last change falls into the server's current second, so
 #: the same-second case is refused and is measured on its own there. Two seconds keep the
 #: stale-ETag probe of ``files_update`` a probe of the ETag guard, not of that refusal.
 ETAG_SECONDS_APART = 2.0
@@ -670,6 +682,63 @@ async def _move_file(
         report.add(FILES_MOVE, "OK", f"stale etag refused: {text_of(stale)}")
     else:
         report.add(FILES_MOVE, "FAIL", f"a stale etag was accepted: {text_of(stale)}")
+
+
+async def _update_note(
+    client: Client, report: Report, marker: str, note_id: str, *, registered: set[str]
+) -> None:
+    """notes_update with the ETag of notes_read, then that ETag once more, which is stale.
+
+    The first call replaces the text of the note this run created and has to answer with a new
+    ETag; title and category have to stay as they were. The second call names the first ETag
+    again, so anything but a refusal is a ``FAIL``, and so is a note whose text is no longer the
+    text of the first change after that. With ``NC_MCP_NOTES_UPDATE`` off the tool is not
+    registered and is named as such, not called.
+    """
+    if NOTES_UPDATE not in registered:
+        print(f"  {'-':<7} {NOTES_UPDATE:<22} not registered (switch off)", flush=True)
+        return
+    # The same wait as in ``_update_file``: a note written in the current second is refused.
+    await asyncio.sleep(ETAG_SECONDS_APART)
+    read = await client.call_tool("notes_read", {"note_id": note_id})
+    before = {} if read.is_error else loads(text_of(read))
+    first_etag = str(before.get("etag") or "")
+    if not first_etag:
+        report.add(NOTES_UPDATE, "FAIL", "notes_read handed back no etag to change the note with")
+        return
+    content = f"Abnahmelauf {marker}, geändert."
+    updated = loads(
+        await call(
+            client,
+            report,
+            NOTES_UPDATE,
+            {"note_id": note_id, "content": content, "etag": first_etag},
+        )
+    )
+    if not updated:
+        return
+    if str(updated.get("etag") or "") in ("", first_etag):
+        report.add(NOTES_UPDATE, "FAIL", f"the change handed back no new etag: {updated}")
+    await asyncio.sleep(ETAG_SECONDS_APART)
+    stale = await client.call_tool(
+        NOTES_UPDATE, {"note_id": note_id, "content": "veraltet", "etag": first_etag}
+    )
+    if stale.is_error:
+        report.add(NOTES_UPDATE, "OK", f"stale etag refused: {text_of(stale)}")
+    else:
+        report.add(NOTES_UPDATE, "FAIL", f"a stale etag was accepted: {text_of(stale)}")
+    read = await client.call_tool("notes_read", {"note_id": note_id})
+    after = {} if read.is_error else loads(text_of(read))
+    kept = all(after.get(name) == before.get(name) for name in ("title", "category"))
+    if after.get("text") == content and kept:
+        report.add(NOTES_UPDATE, "OK", "the note holds the first change, title and category kept")
+    else:
+        report.add(
+            NOTES_UPDATE,
+            "FAIL",
+            f"after both calls: text kept={after.get('text') == content}, "
+            f"title and category kept={kept}",
+        )
 
 
 async def _tasks(client: Client, report: Report, marker: str, *, registered: set[str]) -> None:

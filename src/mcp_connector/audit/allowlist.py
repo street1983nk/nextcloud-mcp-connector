@@ -54,6 +54,9 @@ FORBIDDEN_PARAMS: frozenset[str] = frozenset(
 #: ``questions`` are content, and content never enters an entry (D-06). An explicit empty
 #: set and not a missing entry, because the empty set is the decision.
 #:
+#: ``notes_update`` (issue 58) records ``etag`` and ``note_id``, which say which note was
+#: addressed in which state, and not ``content``, which is the text a person wrote.
+#:
 #: The name has to be spelled in capitals, and that is not taste:
 #: ``tests/contract/test_no_destructive_calls.py:635`` takes ``target.id.isupper()`` as the
 #: only exemption from the ban on module level mutable state (D-20), so a lowercase
@@ -82,6 +85,7 @@ PARAM_ALLOWLIST: Mapping[str, frozenset[str]] = {
     "notes_create": frozenset({"category"}),
     "notes_read": frozenset({"note_id"}),
     "notes_search": frozenset({"limit", "query"}),
+    "notes_update": frozenset({"etag", "note_id"}),
     "prepare_context": frozenset({"detail", "query"}),
     "profile_fields_browse": frozenset({"level", "limit", "offset"}),
     "search": frozenset({"query"}),

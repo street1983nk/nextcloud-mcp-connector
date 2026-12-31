@@ -30,6 +30,7 @@ calendar_create_event
 notes_search
 notes_read
 notes_create
+notes_update
 deck_browse
 deck_create_card
 tables_browse
@@ -432,10 +433,6 @@ background
 
 # --- Notes writer ahead of its tool, plan 43-13 -----------------------------------------
 # Empty again: update_note left with plan 43-14, whose tools/notes.py update calls it.
-
-# --- Notes switch ahead of the registration that reads it, plan 43-15 -------------------
-# Leaves with the next commit of the same plan, whose server/reg_notes.py calls it.
-notes_update_enabled
 
 # --- Handlers of the expat parser in tools/attachment_type.py -------------------------------
 # Assigned to the parser object and called by expat while it parses, never from our own code.

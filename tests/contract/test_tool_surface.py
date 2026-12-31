@@ -1720,7 +1720,7 @@ def test_the_instruction_names_files_move_only_with_its_switch_on(others: str) -
 def test_the_notes_update_switch_leaves_the_instruction_alone(others: str) -> None:
     """Issue 58: byte for byte the same text, so the 512 character check below, which leaves
     this switch out, holds with it on as well."""
-    switches = dict.fromkeys(_INSTRUCTION_SWITCHES, others)
+    switches: dict[str, str] = dict.fromkeys(_INSTRUCTION_SWITCHES, others)
 
     assert _instructions({**switches, "NC_MCP_NOTES_UPDATE": "on"}) == _instructions(switches)
 

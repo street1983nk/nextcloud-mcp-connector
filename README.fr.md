@@ -26,9 +26,9 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
 ## Ce qu'il sait faire
 
 - 28 outils répartis sur dix familles d'applications : fichiers, agenda, tâches (Tasks),
-  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 33 lorsque
+  notes, Deck, contacts, Tables, Talk, Mail et la recherche à l'échelle du cloud ; 34 lorsque
   l'administrateur active les outils d'écriture optionnels (`files_update`, `files_move`,
-  `tasks_complete`, `tasks_update`, `tasks_move`)
+  `tasks_complete`, `tasks_update`, `tasks_move`, `notes_update`)
 - OAuth 2.1 conforme à la spécification d'autorisation MCP : enregistrement dynamique des
   clients, PKCE S256, jetons liés à leur audience, rotation des jetons de rafraîchissement
   avec détection de réutilisation et révocation immédiate. Claude.ai et ChatGPT reçoivent une
@@ -86,6 +86,11 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
   `occ app_api:app:config:set mcp_connector tasks_update --value on --update-only`, voir
   [docs/exapp-install.md](docs/exapp-install.md#write-switches). Un changement de
   l'interrupteur prend effet une fois l'application désactivée puis réactivée.
+- Les notes existantes restent inchangées tant que l'administrateur n'active pas
+  `NC_MCP_NOTES_UPDATE` (en anglais dans l'interface : « Allow editing existing notes »,
+  désactivé par défaut). Une fois l'interrupteur activé, `notes_update` remplace tout le texte
+  d'une note à la fois, uniquement avec l'ETag renvoyé par `notes_read` ; une note modifiée
+  depuis est refusée. Le titre, la catégorie et l'emplacement restent inchangés
 - Aucun déplacement ni renommage de fichiers, de dossiers ou d'autres objets, à deux
   exceptions près, désactivées par défaut : `tasks_move` pour une seule tâche lorsque
   `NC_MCP_TASKS_UPDATE` est activé, et `files_move` pour un seul fichier lorsque
@@ -109,8 +114,8 @@ Le modèle, c'est vous qui l'apportez, et aucun contenu ne quitte votre serveur.
 
 C'est une contrainte de conception et non une promesse de bon comportement : un test de
 contrat lit les modules, autorise exactement les exceptions nommées (`files_update`,
-`files_move` et les trois outils de tâches, chacun uniquement avec un ETag, le MOVE de
-l'assemblage privé de blocs et un MOVE dans `move_todo` et dans `move_file`) et échoue à tout autre appel destructeur,
+`files_move`, `notes_update` et les trois outils de tâches, chacun uniquement avec un ETag, le
+MOVE de l'assemblage privé de blocs et un MOVE dans `move_todo` et dans `move_file`) et échoue à tout autre appel destructeur,
 [tests/contract/test_no_destructive_calls.py](tests/contract/test_no_destructive_calls.py).
 
 ## Outils
@@ -145,6 +150,7 @@ qu'un nom ou un niveau diverge.
 | `notes_search` | read | Des notes par titre et contenu, via le fournisseur de recherche de notes Nextcloud |
 | `notes_read` | read | Une note |
 | `notes_create` | create-only | Une nouvelle note ; les notes existantes ne sont jamais modifiées |
+| `notes_update` | conditional-update | Remplace tout le texte d'une note existante, uniquement avec l'ETag fourni par `notes_read` ; le titre, la catégorie et l'emplacement restent inchangés ; disponible seulement si l'admin active `NC_MCP_NOTES_UPDATE` |
 | `deck_browse` | read | Les tableaux, piles et cartes de Deck |
 | `deck_create_card` | create-only | Une nouvelle carte dans une pile ; les cartes existantes ne sont jamais modifiées |
 | `tables_browse` | read | Tables : les tables, les colonnes d'une table ou ses lignes |
@@ -281,7 +287,7 @@ manquante reçoit une réponse en une phrase, jamais un résultat vide.
     `files_read_as_markdown`, `files_upload`, `files_create_folder`, `files_update`
     et `files_move` (seulement si activés)
   - `mail` : `mail_browse`
-  - `notes` : `notes_search`, `notes_read`, `notes_create`
+  - `notes` : `notes_search`, `notes_read`, `notes_create` et `notes_update` (seulement si activé)
   - `search` : `unified_search`
   - `tables` : `tables_browse`, `tables_create_row`
   - `talk` : `talk_browse`, `talk_send`

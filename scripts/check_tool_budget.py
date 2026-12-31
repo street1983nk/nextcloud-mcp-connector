@@ -6,7 +6,8 @@ immediately attributable.
 
 Measured with every switch on since phase 33 (TMOD-05, pitfall 6 of 33-RESEARCH.md): the
 optional tools register only behind ``NC_MCP_FILES_UPDATE``, ``NC_MCP_TASKS_UPDATE``,
-``NC_MCP_PROFILE_FIELDS_READ`` (since 0.9.0) and ``NC_MCP_FORMS`` (since issue 61), and
+``NC_MCP_PROFILE_FIELDS_READ`` (since 0.9.0), ``NC_MCP_FORMS`` (since issue 61),
+``NC_MCP_FILES_MOVE`` (since issue 52) and ``NC_MCP_NOTES_UPDATE`` (since issue 58), and
 ``NC_MCP_FILES_UPDATE_ATTACHMENT`` adds the ``file`` parameter to ``files_update`` (since
 pull request 54). A gate that weighs the default registry never sees them, neither in the
 total nor under the per tool ceiling. The switches are read when ``mcp_connector.server``
@@ -28,6 +29,7 @@ SWITCHES = (
     "NC_MCP_FILES_UPDATE_ATTACHMENT",
     "NC_MCP_FILES_MOVE",
     "NC_MCP_TASKS_UPDATE",
+    "NC_MCP_NOTES_UPDATE",
     "NC_MCP_PROFILE_FIELDS_READ",
     "NC_MCP_FORMS",
 )
@@ -236,6 +238,11 @@ print(json.dumps(asyncio.run(main())))
 #   Measurement 2026-12-24, files_move behind NC_MCP_FILES_MOVE (issue 52): 26975 bytes with
 #               every switch on, 36 tools; standard state 19571 bytes, 28 tools, unchanged by
 #               it. files_move is 580 bytes, below the per tool ceiling.
+#   Budget      unchanged at 30000, because the measurement fits below it.
+#
+#   Measurement 2026-12-31, notes_update behind NC_MCP_NOTES_UPDATE (issue 58): 27598 bytes
+#               with every switch on, 37 tools; standard state 19571 bytes, 28 tools, unchanged
+#               by it. notes_update is 622 bytes, below the per tool ceiling.
 #   Budget      unchanged at 30000, because the measurement fits below it.
 BUDGET_BYTES = 30_000
 
