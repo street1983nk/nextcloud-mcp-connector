@@ -169,7 +169,10 @@ def test_a_short_name_beside_a_tagged_entry_is_withheld(asked: str) -> None:
     [
         ("~Geheim alt", "~GEHEI~1"),
         ("~Geheim alt", "~QIPJR~7"),
+        ("~Geheim alt", "~GEHE~12"),
+        ("~Geheim alt", "~QIPJR~H"),
         ("Kd~Geheimakte", "KD~GEH~1"),
+        ("a~b c", "A~BC~1"),
         ("Maß 2026", "MA\u00df~1"),
         ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1"),
         ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1.DOC"),
