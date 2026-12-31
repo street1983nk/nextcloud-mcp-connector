@@ -758,8 +758,8 @@ async def _excerpts(
     check their path in the same SEARCH (a note id is a file id, K4): a note starts its
     guard and its read at once and waits for the lookup only where ``notes.read`` needs the
     path, so a note without a path check and every card never wait for it. A bundle without
-    a file excerpt starts no shared lookup at all, because without a tagged folder its
-    notes check no path and the SEARCH would be one request more.
+    a file excerpt starts no shared lookup at all, because without a tagged folder or
+    a tagged file on a mount its notes check no path and the SEARCH would be one request more.
     When the shared lookup fails, every excerpt takes the single route of ``fetch``
     and so gets exactly the sentence it always got. The entries live in this call only and
     the task is cancelled before the answer leaves (E3, D-25-05).

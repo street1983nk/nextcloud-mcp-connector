@@ -26,7 +26,8 @@ entry cannot point this server or its user at a foreign host (threat T-01-39).
 The ``kein-ki`` guard and the sandbox (EXCL-05, SBX-02). A note id is the file id of the
 note's file (25-MESSBERICHT K4), so the tagged file id set decides directly. The path comes
 from ``dav.paths_of_fileids`` only when it is needed, that is when a folder is tagged (a
-tagged category folder covers every note below it) or when ``NC_MCP_FILES_ROOT`` is not
+tagged category folder covers every note below it), when a tagged file lies on a mount (another
+spelling of it has an id of its own) or when ``NC_MCP_FILES_ROOT`` is not
 ``/``; the same lookup is the sandbox check, because its scope is the sandbox. The search
 drops a tagged note silently and counts a note outside the sandbox in ``skipped`` like any
 other unusable hit (D-27-04). ``notes_read`` answers every miss with one sentence,

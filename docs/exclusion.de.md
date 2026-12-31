@@ -300,7 +300,8 @@ Quelle: [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIEW
 <a id="limit-talk-file-room"></a>
 ### Talk-Datei-Räume bei ausfallender Pfadsuche
 
-Fällt die Pfadsuche aus, während ein Ordner getaggt ist, antwortet Talk für einen Datei-Raum
+Fällt die Pfadsuche aus, während ein Ordner getaggt ist oder eine Datei auf externem Speicher, in
+einer Freigabe oder in einem Gruppenordner, antwortet Talk für einen Datei-Raum
 anders als für ein erfundenes Token, ein Aufrufer kann also erkennen, dass ein Token zu einem
 Datei-Raum gehört, auch bei einer getaggten Datei.
 Quelle: [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).

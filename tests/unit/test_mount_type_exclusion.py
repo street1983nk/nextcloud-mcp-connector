@@ -14,7 +14,7 @@ import httpx
 import pytest
 import respx
 
-from mcp_connector.nextcloud import NcClients, exclusion
+from mcp_connector.nextcloud import NcClients, capabilities, exclusion
 from mcp_connector.nextcloud.clients import systemtags
 from mcp_connector.nextcloud.clients import xml as davxml
 from mcp_connector.nextcloud.credentials import Credentials
@@ -45,8 +45,9 @@ MOUNTS = [
 
 
 @pytest.fixture(autouse=True)
-def _fresh_tag_cache() -> None:
+def _fresh_caches() -> None:
     guard_routes.reset()
+    capabilities.clear_cache()
 
 
 def fresh() -> NcClients:

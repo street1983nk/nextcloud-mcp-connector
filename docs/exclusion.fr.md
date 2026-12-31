@@ -306,7 +306,8 @@ Source : [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIE
 <a id="limit-talk-file-room"></a>
 ### Conversations de fichier Talk pendant un échec de la recherche de chemin
 
-Si la recherche de chemin échoue alors qu'un dossier est étiqueté, Talk répond différemment pour
+Si la recherche de chemin échoue alors qu'un dossier est étiqueté, ou un fichier sur un stockage
+externe, dans un partage ou dans un dossier de groupe, Talk répond différemment pour
 une conversation de fichier que pour un jeton inventé, un appelant peut donc savoir qu'un jeton
 appartient à une conversation de fichier, même pour un fichier étiqueté.
 Source : [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).

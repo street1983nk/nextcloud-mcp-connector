@@ -290,8 +290,8 @@ Source: [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIEW
 <a id="limit-talk-file-room"></a>
 ### Talk file conversations during a failing path lookup
 
-If the path lookup fails while a folder is tagged, Talk answers differently for a file
-conversation than for an invented token, so a caller can tell that a token belongs to a file
+If the path lookup fails while a folder is tagged, or a file on external storage, in a share or
+in a group folder, Talk answers differently for a file conversation than for an invented token, so a caller can tell that a token belongs to a file
 conversation, also for a tagged file.
 Source: [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).
 
