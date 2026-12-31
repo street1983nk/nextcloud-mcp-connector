@@ -16,7 +16,8 @@ tenth followed as opt-in switches that ship off as well: ``NC_MCP_FILES_UPDATE``
 ``NC_MCP_FILES_UPDATE_ATTACHMENT``, which joins with pull request 54. The thirteenth,
 ``NC_MCP_ATTACHMENT_HOSTS`` (issues 88 and 89), is no switch but a list of exact host
 names, and it ships empty: only the built-in OpenAI hosts are trusted. The fourteenth,
-``NC_MCP_FILES_MOVE`` (issue 52), is an opt-in switch again and ships off.
+``NC_MCP_FILES_MOVE`` (issue 52), is an opt-in switch again and ships off, and so is the
+fifteenth, ``NC_MCP_NOTES_UPDATE`` (issue 58).
 
 Three facts carry this module, and each of them is measured rather than assumed:
 
@@ -117,7 +118,7 @@ PUBLIC_URL_KEY = "public_url"
 #: The field id of the exact extra attachment hosts (issues 88 and 89).
 ATTACHMENT_HOSTS_KEY = "attachment_hosts"
 
-#: The fourteen keys, in the order the form declares its fields. They are the field ids of the
+#: The fifteen keys, in the order the form declares its fields. They are the field ids of the
 #: admin form and the configuration keys at the same time (see the module docstring).
 #: ``oauth_cimd`` stands next to ``oauth_dcr`` because the code reads the two as one answer
 #: (``registry.client_policy``: this switch AND the DCR switch), and two coupled switches
@@ -130,7 +131,9 @@ ATTACHMENT_HOSTS_KEY = "attachment_hosts"
 #: ``profile_fields_read`` and ``forms`` follow it. ``attachment_hosts`` sits right after
 #: ``files_update_attachment``: it widens where the attachments of that switch (and of
 #: files_upload) may be downloaded from, so the two are read together. ``files_move`` closes
-#: the file family; it hangs on none of the switches before it.
+#: the file family; it hangs on none of the switches before it. ``notes_update`` stands
+#: after ``tasks_update``, so the switches that let a tool change something existing stay
+#: together; it hangs on none of them either.
 CONFIG_KEYS: tuple[str, ...] = (
     PUBLIC_URL_KEY,
     "oauth_dcr",
@@ -144,6 +147,7 @@ CONFIG_KEYS: tuple[str, ...] = (
     "attachment_hosts",
     "files_move",
     "tasks_update",
+    "notes_update",
     "profile_fields_read",
     "forms",
 )
@@ -163,6 +167,7 @@ KEY_TO_ENV: Mapping[str, str] = {
     "attachment_hosts": config.ENV_ATTACHMENT_HOSTS,
     "files_move": config.ENV_FILES_MOVE,
     "tasks_update": config.ENV_TASKS_UPDATE,
+    "notes_update": config.ENV_NOTES_UPDATE,
     "profile_fields_read": config.ENV_PROFILE_FIELDS_READ,
     "forms": config.ENV_FORMS,
 }
@@ -176,8 +181,10 @@ KEY_TO_ENV: Mapping[str, str] = {
 #: defaults in code are off. Eight since 0.9.0: ``profile_fields_read`` is the opt-in switch
 #: of a read tool, follows the same rule, and its default in code is off as well. Nine since
 #: issue 61: ``forms`` is the opt-in switch of the two Forms tools, follows the same rule,
-#: and its default in code is off as well. ``files_move`` (issue 52) is one more opt-in write
-#: switch under that rule, off in code too.
+#: and its default in code is off as well. Ten since pull request 54
+#: (``files_update_attachment``), eleven since issue 52 (``files_move``) and twelve since
+#: issue 58 (``notes_update``): three more opt-in write switches under that rule, off in
+#: code too.
 SWITCH_KEYS: frozenset[str] = frozenset(
     {
         "oauth_dcr",
@@ -189,6 +196,7 @@ SWITCH_KEYS: frozenset[str] = frozenset(
         "files_update_attachment",
         "files_move",
         "tasks_update",
+        "notes_update",
         "profile_fields_read",
         "forms",
     }
@@ -202,7 +210,7 @@ SWITCH_KEYS: frozenset[str] = frozenset(
 TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 
-#: What the four switches become. One spelling leaves this module, whatever came in.
+#: What every switch becomes. One spelling leaves this module, whatever came in.
 SWITCH_ON = "on"
 SWITCH_OFF = "off"
 

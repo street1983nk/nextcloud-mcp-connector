@@ -55,6 +55,8 @@ __all__ = [
     "ADMIN_FIELD_FILES_UPDATE_LABEL",
     "ADMIN_FIELD_FORMS_DESCRIPTION",
     "ADMIN_FIELD_FORMS_LABEL",
+    "ADMIN_FIELD_NOTES_UPDATE_DESCRIPTION",
+    "ADMIN_FIELD_NOTES_UPDATE_LABEL",
     "ADMIN_FIELD_PROFILE_FIELDS_READ_DESCRIPTION",
     "ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL",
     "ADMIN_FIELD_PUBLIC_URL_DESCRIPTION",
@@ -696,13 +698,13 @@ ADMIN_SETTINGS_TITLE = "MCP Connector"
 ADMIN_SETTINGS_DESCRIPTION = (
     "Settings an installation from the app store needs. A field left empty keeps whatever the "
     "deploy environment of the container sets, and a value set here wins over it. Of the "
-    "fourteen fields, the first five are about connecting an assistant app. The switches "
+    "fifteen fields, the first five are about connecting an assistant app. The switches "
     "after them decide whether an assistant may send a Talk message through this app, whether "
     "this app keeps a record of tool calls, and whether assistants may edit existing text "
     "files, replace an existing file with an attachment, move files, change existing tasks, "
-    "read Profile Fields, and read and create forms; the text field after the attachment "
-    "switch lists extra hosts that ChatGPT attachments may also be downloaded from. Changes "
-    "take effect after you disable and enable this app again."
+    "change the text of existing notes, read Profile Fields, and read and create forms; the "
+    "text field after the attachment switch lists extra hosts that ChatGPT attachments may "
+    "also be downloaded from. Changes take effect after you disable and enable this app again."
 )
 
 #: Where the administration form of this app sits, named once so a move is one edit. The
@@ -905,6 +907,18 @@ ADMIN_FIELD_TASKS_UPDATE_DESCRIPTION = (
     "Off by default. When on, assistants can complete, reopen, edit and move existing tasks "
     "with tasks_complete, tasks_update and tasks_move, and only with the ETag returned by "
     "tasks_read. A change takes effect after you disable and enable this app again."
+)
+
+ADMIN_FIELD_NOTES_UPDATE_LABEL = "Allow editing existing notes"
+
+#: The form half of ``NC_MCP_NOTES_UPDATE`` (issue 58), an opt-in write capability of its own.
+#: The text names the measured limit (docs/spike-notes-move.md, A4): only the text of a note
+#: is written, so its title, its category and its place stay as they are.
+ADMIN_FIELD_NOTES_UPDATE_DESCRIPTION = (
+    "Off by default. When on, assistants can replace the whole text of one existing note at a "
+    "time with notes_update, and only with the ETag returned by notes_read; a note that "
+    "changed since then is refused. The title, category and location stay unchanged. It needs "
+    "the Notes app. A change takes effect after you disable and enable this app again."
 )
 
 ADMIN_FIELD_PROFILE_FIELDS_READ_LABEL = "Allow reading Profile Fields"

@@ -123,7 +123,7 @@ variable. A store installation needs this: with a single Docker daemon, Nextclou
 an ExApp without asking for deploy options, so `--env` never happens and every declared
 variable arrives empty.
 
-The form sits in **Administration settings, Security, MCP Connector** and carries fourteen fields:
+The form sits in **Administration settings, Security, MCP Connector** and carries fifteen fields:
 
 | Field | Config key | What it sets |
 |-------|------------|--------------|
@@ -139,12 +139,15 @@ The form sits in **Administration settings, Security, MCP Connector** and carrie
 | Extra hosts for ChatGPT attachments | `attachment_hosts` | `NC_MCP_ATTACHMENT_HOSTS` |
 | Allow moving existing files | `files_move` | `NC_MCP_FILES_MOVE` |
 | Allow changing existing tasks | `tasks_update` | `NC_MCP_TASKS_UPDATE` |
+| Allow editing existing notes | `notes_update` | `NC_MCP_NOTES_UPDATE` |
 | Allow reading Profile Fields | `profile_fields_read` | `NC_MCP_PROFILE_FIELDS_READ` |
 | Allow reading and creating forms | `forms` | `NC_MCP_FORMS` |
 
-**Not every field of this form is about OAuth.** The last nine are not. The eight after
-`talk_send` ship off or, for the attachment host list, empty; the write switches, the Profile Fields switch and the Forms switch are
-described in [exapp-install.md](./exapp-install.md). The Talk field decides whether
+**Not every field of this form is about OAuth.** The last ten are not. The nine after
+`talk_send` ship off or, for the attachment host list, empty; the write switches for files and
+tasks, the Profile Fields switch and the Forms switch are described in
+[exapp-install.md](./exapp-install.md). The notes switch lets `notes_update` replace the whole
+text of an existing note, only with the ETag from `notes_read`. The Talk field decides whether
 `talk_send` may post a message into a Talk conversation at all, for every account of this
 instance and regardless of what an account is allowed to do in Talk itself. It is on unless
 it is switched off, reading conversations and their history is never affected by it, and like

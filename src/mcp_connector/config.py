@@ -53,6 +53,7 @@ ENV_FILES_UPDATE_ATTACHMENT = "NC_MCP_FILES_UPDATE_ATTACHMENT"
 ENV_FILES_MOVE = "NC_MCP_FILES_MOVE"
 ENV_ATTACHMENT_HOSTS = "NC_MCP_ATTACHMENT_HOSTS"
 ENV_TASKS_UPDATE = "NC_MCP_TASKS_UPDATE"
+ENV_NOTES_UPDATE = "NC_MCP_NOTES_UPDATE"
 ENV_PROFILE_FIELDS_READ = "NC_MCP_PROFILE_FIELDS_READ"
 ENV_FORMS = "NC_MCP_FORMS"
 # Comma separated tool bundle names whose tools are not registered (issue #15).
@@ -759,6 +760,31 @@ def files_move_enabled(env: Mapping[str, str] | None = None) -> bool:
     logger.warning(
         "%s is neither on nor off, so files_move stays disabled (understood are %s and %s).",
         ENV_FILES_MOVE,
+        ", ".join(sorted(_TRUE_VALUES)),
+        ", ".join(sorted(_FALSE_VALUES)),
+    )
+    return False
+
+
+def notes_update_enabled(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the notes_update tool is available at all (issue 58).
+
+    The promise of issue 58 is a change of an existing note that cannot overwrite somebody
+    else's edit unnoticed. It ships off: the direction of :func:`files_update_enabled`, and
+    independent of every other switch. Unset, blank and unrecognised all keep the tool
+    unregistered; only an explicitly understood true value enables it.
+    """
+    source = os.environ if env is None else env
+    value = (source.get(ENV_NOTES_UPDATE) or "").strip().lower()
+    if not value:
+        return False
+    if value in _TRUE_VALUES:
+        return True
+    if value in _FALSE_VALUES:
+        return False
+    logger.warning(
+        "%s is neither on nor off, so notes_update stays disabled (understood are %s and %s).",
+        ENV_NOTES_UPDATE,
         ", ".join(sorted(_TRUE_VALUES)),
         ", ".join(sorted(_FALSE_VALUES)),
     )
