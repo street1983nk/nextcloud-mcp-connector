@@ -113,10 +113,11 @@ def file_refs(base_url: str, provider_id: str, entry: Mapping[str, Any]) -> File
 def needs_paths(scope: TagScope) -> bool:
     """Whether file ids have to be resolved into paths before an entry may be kept.
 
-    The sandbox needs the path, and so does a tagged folder (it covers what lies below it).
-    Without either, the file id alone decides and the lookup can be saved.
+    The sandbox needs the path, and so does a tagged folder (it covers what lies below it) or
+    a tagged file on a mount (it may have a second id there). Without any of them the file id
+    alone decides and the lookup can be saved.
     """
-    return config.files_root() != "/" or scope.has_folders
+    return config.files_root() != "/" or scope.needs_paths
 
 
 def _plain_home_path(raw: Any) -> str | None:

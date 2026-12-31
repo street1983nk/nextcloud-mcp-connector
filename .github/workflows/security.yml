@@ -76,5 +76,16 @@ jobs:
       # installing it; without the flag pip tried to build lxml from source
       # on the runner and the job failed on a missing libxml2, not on an
       # advisory.
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, pillow <= 13.0.0, published
+      # 2026-12-22): ImageMath integer divide/modulo of INT32_MIN by -1 traps
+      # with SIGFPE. Severity medium (CVSS 4.0: 5.7, availability only). This
+      # code base never calls ImageMath (pillow only arrives under python-pptx),
+      # and every document conversion runs in its own bounded worker process,
+      # so a crash cannot take the server down. No fixed pillow release exists
+      # yet (the fix is merged upstream, python-pillow/Pillow#10641). REMOVE
+      # this ignore as soon as the next pillow release lands in uv.lock.
       - name: Audit against the advisory databases
-        run: uvx pip-audit --strict --disable-pip -r "${RUNNER_TEMP}/requirements-audit.txt"
+        run: >-
+          uvx pip-audit --strict --disable-pip
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          -r "${RUNNER_TEMP}/requirements-audit.txt"

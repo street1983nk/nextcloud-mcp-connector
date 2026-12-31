@@ -13,6 +13,40 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-31
+
+### Sécurité
+
+- L'étiquette `kein-ki` couvre désormais un fichier, un dossier ou une note étiquetés même quand
+  leur chemin ou l'identifiant de la note arrive sous une autre graphie. Auparavant, un assistant
+  pouvait ainsi lire un contenu étiqueté et créer de nouveaux fichiers et notes dans un dossier
+  étiqueté, ou modifier un fichier étiqueté là où l'administrateur autorise la modification des
+  fichiers, toujours dans la limite des droits de l'utilisateur connecté. Les versions 0.4.0 à
+  0.10.1 sont concernées. Si vous utilisez l'étiquette, mettez à jour.
+- Sur un stockage externe comme SMB ou NTFS, cela comprend la casse et les noms courts que
+  Windows et Samba donnent aux noms longs. Mesuré sur 0.10.1.
+- Les résultats de la recherche unifiée, de la recherche de notes, de Talk, de Tables et de Forms
+  ne portent qu'un identifiant de fichier. Leurs chemins sont désormais vérifiés aussi, dès qu'un
+  fichier étiqueté se trouve sur un stockage externe, dans un partage ou dans un dossier de
+  groupe, ou qu'un dossier est étiqueté.
+- `notes_create` vérifie désormais l'étiquette et `NC_MCP_FILES_ROOT` par rapport au dossier où
+  Notes range réellement la note. Jusqu'ici, la catégorie comptait telle que l'assistant l'avait
+  écrite.
+
+### Modifié
+
+- L'étiquette bloque désormais aussi un dossier sans étiquette dont le nom ne diffère d'un dossier
+  étiqueté que par la casse, sur tout stockage.
+- Elle bloque aussi les noms de la forme courte, par exemple `photo~2.jpg`, dans tout dossier qui
+  contient un élément étiqueté ou y mène, dossier personnel compris. Voir « Stockage externe et
+  noms écrits autrement » dans `docs/exclusion.fr.md`, qui nomme aussi les limites restantes.
+- La vérification des chemins de ces résultats coûte une requête de plus à Nextcloud par tranche
+  de 50 identifiants de fichier.
+
+### Supprimé
+
+- Les liens de don dans l'App Store et dans les trois README.
+
 ## [0.10.1] - 2026-12-17
 
 ### Ajouté
@@ -374,7 +408,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
   voyait jamais (#42). Un test maintient désormais les déclarations identiques à
   la liste dans laquelle le code les lit.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2

@@ -242,7 +242,7 @@ async def file_screen(
     pending += [((fileid, ""), None, _digits(fileid)) for fileid in rooms]
 
     resolved: dict[str, str] = {}
-    if scope.has_folders:
+    if scope.needs_paths:
         ask = sorted({fileid for _, path, fileid in pending if path is None and fileid})
         if ask:
             try:
@@ -252,7 +252,7 @@ async def file_screen(
 
     hidden: set[tuple[str, str]] = set()
     for key, path, fileid in pending:
-        if path is None and fileid and scope.has_folders:
+        if path is None and fileid and scope.needs_paths:
             path = resolved.get(fileid)
             if path is None:
                 hidden.add(key)

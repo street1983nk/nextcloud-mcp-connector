@@ -52,6 +52,7 @@ _DIGITS = re.compile(r"[0-9]+")
 
 _FILEID = f"{{{xml.OC}}}fileid"
 _RESOURCETYPE = f"{{{xml.DAV}}}resourcetype"
+_MOUNT_TYPE = f"{{{xml.NC}}}mount-type"
 _TAG_ID = f"{{{xml.OC}}}id"
 _TAG_NAME = f"{{{xml.OC}}}display-name"
 _TAG_VISIBLE = f"{{{xml.OC}}}user-visible"
@@ -91,11 +92,16 @@ class TagListing:
 
 @dataclass(frozen=True, slots=True)
 class TaggedNode:
-    """One node carrying the tag. ``path`` is ``None`` when the href is not mappable."""
+    """One node carrying the tag. ``path`` is ``None`` when the href is not mappable.
+
+    ``on_mount`` is ``nc:mount-type`` being anything but empty. An answer without the property
+    counts as a mount, because then the path decides and not the file id alone.
+    """
 
     path: str | None
     fileid: str
     is_collection: bool
+    on_mount: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +165,7 @@ def filter_files_body(tag_id: str) -> bytes:
     prop = etree.SubElement(root, f"{{{xml.DAV}}}prop")
     etree.SubElement(prop, _FILEID)
     etree.SubElement(prop, _RESOURCETYPE)
+    etree.SubElement(prop, _MOUNT_TYPE)
     rules = etree.SubElement(root, f"{{{xml.OC}}}filter-rules")
     etree.SubElement(rules, f"{{{xml.OC}}}systemtag").text = tag_id
     return etree.tostring(root, xml_declaration=True, encoding="utf-8")
@@ -234,6 +241,7 @@ async def tagged_nodes(client: httpx.AsyncClient, creds: Credentials, tag_id: st
                 path=path,
                 fileid=fileid,
                 is_collection=f"{{{xml.DAV}}}collection" in props.get(_RESOURCETYPE, ""),
+                on_mount=props.get(_MOUNT_TYPE) != "",
             )
         )
     return TaggedSet(status=207, nodes=tuple(nodes))

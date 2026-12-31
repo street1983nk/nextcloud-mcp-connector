@@ -35,7 +35,7 @@ def client() -> httpx.AsyncClient:
 def multistatus(*responses: str) -> bytes:
     return (
         '<?xml version="1.0" encoding="utf-8"?>'
-        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{davxml.OC}">'
+        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{davxml.OC}" xmlns:nc="{davxml.NC}">'
         f"{''.join(responses)}</d:multistatus>"
     ).encode()
 
@@ -50,7 +50,7 @@ def response(href: str, props: str) -> str:
 def node(href: str, fileid: str | None, *, folder: bool = False) -> str:
     props = "" if fileid is None else f"<oc:fileid>{fileid}</oc:fileid>"
     kind = "<d:collection/>" if folder else ""
-    return response(href, f"{props}<d:resourcetype>{kind}</d:resourcetype>")
+    return response(href, f"{props}<d:resourcetype>{kind}</d:resourcetype><nc:mount-type/>")
 
 
 def tag(tag_id: str | None, name: str) -> str:
@@ -73,10 +73,17 @@ def test_the_filter_body_carries_exactly_one_tag_rule() -> None:
     prop = body.find(f"{{{davxml.DAV}}}prop")
     assert prop is not None
     asked = {str(element.tag) for element in prop}
-    assert asked == {f"{{{davxml.OC}}}fileid", f"{{{davxml.DAV}}}resourcetype"}
+    assert asked == {
+        f"{{{davxml.OC}}}fileid",
+        f"{{{davxml.DAV}}}resourcetype",
+        f"{{{davxml.NC}}}mount-type",
+    }
     rules = list(body.iter(f"{{{davxml.OC}}}systemtag"))
     assert len(rules) == 1
     assert rules[0].text == "64"
+    filters = body.find(f"{{{davxml.OC}}}filter-rules")
+    assert filters is not None
+    assert list(filters) == rules
 
 
 @pytest.mark.parametrize("tag_id", ["²", "", "6 4", "64<"])

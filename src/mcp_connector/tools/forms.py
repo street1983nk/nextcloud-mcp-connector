@@ -418,8 +418,8 @@ async def screen_file_answers(
     *   no answer of a ``file`` question in the window: nothing is asked, not one request;
     *   ``untagged``: every answer stays as it came;
     *   ``unverifiable``: every file answer is withheld, and ``unavailable`` is set;
-    *   ``active`` without a tagged folder: the file id alone decides;
-    *   ``active`` with a tagged folder: the readable ids are resolved into paths with one
+    *   ``active`` without a tagged folder or mount: the file id alone decides;
+    *   ``active`` with a tagged folder or mount: the readable ids are resolved into paths with one
         ``dav.paths_of_fileids`` call. An id that does not resolve is withheld, and a
         failing lookup withholds every file answer like ``unverifiable`` does;
     *   an id that is not a positive whole number cannot be read and is withheld while
@@ -456,7 +456,7 @@ async def screen_file_answers(
         return FileAnswerScreenResult(_blank_answers(submissions, found), unavailable=True)
 
     resolved: dict[str, str] = {}
-    if scope.has_folders:
+    if scope.needs_paths:
         ask = sorted({fileid for fileid in found.values() if fileid})
         if ask:
             try:
@@ -470,7 +470,7 @@ async def screen_file_answers(
             hidden.add(position)
             continue
         path: str | None = None
-        if scope.has_folders:
+        if scope.needs_paths:
             path = resolved.get(fileid)
             if path is None:
                 hidden.add(position)

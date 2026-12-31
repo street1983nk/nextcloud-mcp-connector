@@ -11,6 +11,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-31
+
+### Security
+
+- The `kein-ki` tag now also covers a tagged file, folder or note when its path or note id
+  arrives in another spelling. Before, an assistant could read tagged content that way and
+  create new files and notes in a tagged folder, or edit a tagged file where the admin allows
+  changing files, always within the rights of the signed-in user. Versions 0.4.0 to 0.10.1 are
+  affected. If you use the tag, please update.
+- On external storage such as SMB or NTFS, this includes upper and lower case and the short
+  names that Windows and Samba give to long names. Measured on 0.10.1.
+- Hits of the unified search, the notes search, Talk, Tables and Forms carry a file id only.
+  Their paths are now checked as well, as soon as a tagged file lies on external storage, in a
+  share or in a group folder, or a folder is tagged.
+- `notes_create` now checks the tag and `NC_MCP_FILES_ROOT` against the folder in which Notes
+  actually stores the note. Until now it checked the category as the assistant wrote it.
+
+### Changed
+
+- The tag now also withholds an untagged folder whose name differs from a tagged one only in
+  case, on every storage.
+- It also withholds names in the short form, such as `photo~2.jpg`, in every folder that holds
+  or leads to a tagged entry, the home included. See "External storage and names in another
+  spelling" in `docs/exclusion.md`, which names the remaining limits too.
+- Checking the paths of such hits costs one more request to Nextcloud per 50 file ids.
+
+### Removed
+
+- The donation links in the app store and in the three READMEs.
+
 ## [0.10.1] - 2026-12-17
 
 ### Added
@@ -1378,7 +1408,8 @@ First release, submitted to the Nextcloud App Store.
   never sees more than that user sees in the web interface.
 - A privacy and data flow description, see [docs/privacy.md](docs/privacy.md).
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2

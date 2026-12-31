@@ -467,8 +467,8 @@ async def screen_links(clients: NcClients, payload: list[list[Any]]) -> LinkScre
 
     *   ``untagged``: every cell stays as it came.
     *   ``unverifiable``: every file link cell is withheld, and ``unavailable`` is set.
-    *   ``active`` without a tagged folder: the file id decides.
-    *   ``active`` with a tagged folder: the file ids are resolved into paths with one
+    *   ``active`` without a tagged folder or mount: the file id decides.
+    *   ``active`` with a tagged folder or mount: the file ids are resolved into paths with one
         ``dav.paths_of_fileids`` call. An id that does not resolve is withheld, and a failing
         lookup withholds every file link like the ``unverifiable`` state does.
     *   A file link whose id cannot be read is withheld while a tag is active.
@@ -527,7 +527,7 @@ async def screen_links(clients: NcClients, payload: list[list[Any]]) -> LinkScre
                 found[position] = "" if room_file == "-" else room_file
 
     resolved: dict[str, str] = {}
-    if scope.has_folders:
+    if scope.needs_paths:
         ask = sorted({fileid for fileid in found.values() if fileid})
         if ask:
             try:
@@ -541,7 +541,7 @@ async def screen_links(clients: NcClients, payload: list[list[Any]]) -> LinkScre
             hidden.add(position)
             continue
         path: str | None = None
-        if scope.has_folders:
+        if scope.needs_paths:
             path = resolved.get(fileid)
             if path is None:
                 hidden.add(position)

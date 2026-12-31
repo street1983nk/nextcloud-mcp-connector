@@ -28,7 +28,8 @@ because the payload claims contents are not indexed (pitfall 5, both directions)
 
 **A hit that carries a file passes the sandbox and the tag (EXCL-03, SBX-01).** Every
 provider counts, not only files: Findling, comments and notes hits name their file by id
-only, so that id is resolved into a path when the sandbox or a tagged folder needs it
+only, so that id is resolved into a path when the sandbox, a tagged folder or a
+tagged file on a mount needs it
 (:func:`_screen`). A sandbox drop is counted in ``skipped``; a ``kein-ki`` drop leaves no
 trace at all. When the exclusion check cannot be answered, every file-bearing hit is held
 back and ``degraded`` names that once.
@@ -311,7 +312,8 @@ def _screen(clients: NcClients, provider_id: str, entries: list[Any], scope: Tag
        file entry of the systemtags provider.
     5. Neither a usable path nor a file id: unusable, counted.
     6. Only a file id (Findling, comments, notes) and the path matters, because a sandbox
-       is set or a folder is tagged: the id is queued for one lookup of all providers.
+       is set, a folder is tagged or a tagged file lies on a mount: the id is
+       queued for one lookup of all providers.
        Before phase 27 such an entry passed the sandbox unchecked, because only the files
        provider was expected to carry a path (SBX-01, SBX-02).
     7. Otherwise kept; the tag stage in :func:`_settle` decides it by its file id.

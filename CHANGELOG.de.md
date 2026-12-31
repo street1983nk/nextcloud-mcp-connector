@@ -12,6 +12,38 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-31
+
+### Sicherheit
+
+- Das Tag `kein-ki` gilt jetzt auch dann für eine getaggte Datei, einen Ordner oder eine Notiz,
+  wenn Pfad oder Notiz-Id in einer anderen Schreibweise ankommen. Bisher konnte ein Assistent
+  auf diesem Weg getaggte Inhalte lesen und in einem getaggten Ordner neue Dateien und Notizen
+  anlegen oder, wo der Admin das Ändern von Dateien freigeschaltet hat, eine getaggte Datei
+  ändern, immer nur mit den Rechten des angemeldeten Nutzers. Betroffen sind die Versionen 0.4.0
+  bis 0.10.1. Wer das Tag nutzt, sollte aktualisieren.
+- Auf externem Speicher wie SMB oder NTFS gehören dazu die Groß- und Kleinschreibung und die
+  Kurznamen, die Windows und Samba langen Namen geben. Gemessen an 0.10.1.
+- Treffer der Unified Search, der Notizsuche sowie aus Talk, Tables und Forms tragen nur eine
+  Datei-Id. Jetzt werden auch ihre Pfade geprüft, sobald eine getaggte Datei auf externem
+  Speicher, in einer Freigabe oder in einem Gruppenordner liegt oder ein Ordner getaggt ist.
+- `notes_create` prüft das Tag und `NC_MCP_FILES_ROOT` jetzt gegen den Ordner, in dem Notes die
+  Notiz tatsächlich ablegt. Bisher zählte die Kategorie so, wie der Assistent sie schrieb.
+
+### Geändert
+
+- Das Tag sperrt jetzt auch einen Ordner ohne Tag mit, dessen Name sich nur in der Groß- und
+  Kleinschreibung von einem getaggten unterscheidet, auf jedem Speicher.
+- Mitgesperrt werden auch Namen in der Kurzform, etwa `foto~2.jpg`, in jedem Ordner, der einen
+  getaggten Eintrag enthält oder zu ihm führt, das Hauptverzeichnis eingeschlossen. Siehe
+  "Externer Speicher und Namen in anderer Schreibweise" in `docs/exclusion.de.md`, dort stehen
+  auch die verbleibenden Grenzen.
+- Die Pfadprüfung solcher Treffer kostet eine weitere Anfrage an Nextcloud je 50 Datei-Ids.
+
+### Entfernt
+
+- Die Spendenlinks im App Store und in den drei READMEs.
+
 ## [0.10.1] - 2026-12-17
 
 ### Hinzugefügt
@@ -358,7 +390,8 @@ Deutsche Fassung ab 0.7.2; ältere Einträge stehen in [CHANGELOG.md](CHANGELOG.
   Ein Test hält die Deklarationen jetzt gleich mit der Liste, aus der der Code sie
   liest.
 
-[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/street1983nk/nextcloud-mcp-connector/compare/v0.9.1...v0.9.2

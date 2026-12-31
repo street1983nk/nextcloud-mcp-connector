@@ -45,9 +45,11 @@ after trimming blanks, and nothing else.
 """
 
 import asyncio
+import re
 import time
+import unicodedata
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 import httpx
@@ -157,13 +159,40 @@ def ancestors(path: str) -> tuple[str, ...]:
     return tuple(result)
 
 
+#: The short name that Windows (``GEHEIM~1``) or Samba (``GO53Z6~7``) gives a long one.
+_SHORT_NAME = re.compile(
+    r"(?:(?=[^.]{3,8}(?:\.|$))[^.\s]+~[0-9]+|[^.\s]{6}~[0-9A-Za-z])(?:\.[^.]{1,3})?"
+)
+
+
+def _folded(path: str) -> str:
+    """``path`` in the one form that every spelling of the same entry shares.
+
+    Normal form C, because Nextcloud resolves every path in it (``normalizePath``), and
+    without case, because an external storage (SMB, NTFS) may serve every spelling of a name.
+    """
+    composed = unicodedata.normalize("NFC", path)
+    return unicodedata.normalize("NFC", composed.casefold())
+
+
+def _has_unknown_letter(path: str) -> bool:
+    """Whether Nextcloud may compose a letter here that this Python does not know yet.
+
+    The emoji planes are left out: nothing in them composes, and new emoji are common.
+    """
+    return not path.isascii() and any(
+        unicodedata.category(char) == "Cn" and not 0x1F000 <= ord(char) <= 0x1FFFF for char in path
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class TagScope:
     """The answer to "what is tagged ``kein-ki``" for one tool call, as a value.
 
-    ``has_folders`` says whether a folder is among the tagged nodes. Without a tagged
-    folder the file id alone decides, so a family can skip resolving ids into paths
-    when nothing but files carries the tag (and the sandbox is off).
+    ``has_folders`` says whether a folder is among the tagged nodes, ``on_mount`` whether one
+    of them lies on a mount (external storage, share, group folder), where one file may have
+    several ids. Without either the file id alone decides (``needs_paths``), so a family can
+    skip resolving ids into paths (when the sandbox is off).
     """
 
     state: State
@@ -171,6 +200,21 @@ class TagScope:
     fileids: frozenset[str] = frozenset()
     has_folders: bool = False
     reason: Why | None = None
+    on_mount: bool = False
+    #: ``paths`` as :func:`_folded` compares them, and every folder above one of them.
+    _tagged: frozenset[str] = field(init=False, repr=False, compare=False)
+    _above: frozenset[str] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        tagged = frozenset(_folded(path) for path in self.paths)
+        above = frozenset(parent for path in tagged for parent in ancestors(path)[1:])
+        object.__setattr__(self, "_tagged", tagged)
+        object.__setattr__(self, "_above", above)
+
+    @property
+    def needs_paths(self) -> bool:
+        """Whether ids have to be resolved into paths, because an id alone does not decide."""
+        return self.has_folders or self.on_mount
 
     def excludes(self, path: str | None = None, fileid: str | None = None) -> bool:
         """Whether the node at ``path`` or with ``fileid`` has to be withheld.
@@ -183,6 +227,10 @@ class TagScope:
         and a caller that pulls its values from the wrong keys would filter nothing, ever.
         Only ``untagged`` keeps answering ``False`` unconditionally: that state excludes
         nothing whatever the question, so no misuse can open a way past a tag.
+
+        Paths are compared as :func:`_folded` gives them. Two things that cannot be decided
+        are withheld: a short name in a folder that holds or leads to a tagged entry, and a
+        path with a letter this Python does not know.
         """
         if self.state == "unverifiable":
             raise ValueError(
@@ -196,7 +244,17 @@ class TagScope:
             raise ValueError(f"excludes takes an absolute home path, got {path!r}")
         if fileid is not None and fileid in self.fileids:
             return True
-        return path is not None and any(a in self.paths for a in ancestors(path))
+        if path is None:
+            return False
+        if _has_unknown_letter(path):
+            return True
+        chain = ancestors(_folded(path))
+        # Folding can lengthen a name (a sharp s gives two letters), so its length is read here.
+        names = (node.rsplit("/", 1)[-1] for node in ancestors(unicodedata.normalize("NFC", path)))
+        return any(
+            node in self._tagged or (parent in self._above and _SHORT_NAME.fullmatch(name))
+            for node, parent, name in zip(chain, (*chain[1:], ""), names, strict=True)
+        )
 
 
 #: The one value every "nothing is tagged" answer shares. Immutable, so not module state.
@@ -304,6 +362,7 @@ def _active(sets: Iterable[systemtags.TaggedSet]) -> TagScope:
     paths: set[str] = set()
     fileids: set[str] = set()
     has_folders = False
+    on_mount = False
     for tagged in sets:
         for node in tagged.nodes:
             if node.path is None:
@@ -311,11 +370,13 @@ def _active(sets: Iterable[systemtags.TaggedSet]) -> TagScope:
             paths.add(node.path)
             fileids.add(node.fileid)
             has_folders = has_folders or node.is_collection
+            on_mount = on_mount or node.on_mount
     return TagScope(
         "active",
         paths=frozenset(paths),
         fileids=frozenset(fileids),
         has_folders=has_folders,
+        on_mount=on_mount,
     )
 
 

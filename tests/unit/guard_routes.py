@@ -41,7 +41,7 @@ OTHER_TAG = ("70", "projekt")
 def _multistatus(*responses: str) -> bytes:
     return (
         '<?xml version="1.0" encoding="utf-8"?>'
-        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{davxml.OC}">'
+        f'<d:multistatus xmlns:d="DAV:" xmlns:oc="{davxml.OC}" xmlns:nc="{davxml.NC}">'
         f"{''.join(responses)}</d:multistatus>"
     ).encode()
 
@@ -73,7 +73,7 @@ def report_207(*nodes: tuple[str, str, bool], user: str = USER) -> bytes:
             _response(
                 f"/remote.php/dav/files/{user}/{suffix}",
                 f"<oc:fileid>{fileid}</oc:fileid><d:resourcetype>"
-                f"{'<d:collection/>' if folder else ''}</d:resourcetype>",
+                f"{'<d:collection/>' if folder else ''}</d:resourcetype><nc:mount-type/>",
             )
             for suffix, fileid, folder in nodes
         )

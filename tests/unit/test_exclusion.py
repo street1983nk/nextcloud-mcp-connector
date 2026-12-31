@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import time
+import unicodedata
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -79,6 +80,156 @@ def test_an_active_scope_matches_file_ids() -> None:
 
     assert scope.excludes(fileid="957") is True
     assert scope.excludes(fileid="958") is False
+
+
+#: One folder name in the two Unicode normal forms, and one with a compatibility letter that
+#: normalizes to plain ASCII. Nextcloud resolves each pair to the same folder.
+NORMAL_FORMS = [
+    ("/Vertr\u00e4ge", "/Vertra\u0308ge"),
+    ("/Kunden", "/\u212aunden"),
+]
+
+
+@pytest.mark.parametrize(("composed", "other"), NORMAL_FORMS)
+def test_an_active_scope_compares_paths_in_one_normal_form(composed: str, other: str) -> None:
+    node = systemtags.TaggedNode
+    for tagged, asked in ((composed, other), (other, composed)):
+        nodes = (node(fileid="955", path=tagged, is_collection=True),)
+        scope = exclusion._active([systemtags.TaggedSet(status=207, nodes=nodes)])
+
+        assert scope.excludes(path=asked) is True
+        assert scope.excludes(path=f"{asked}/Unter/a.txt") is True
+        assert scope.excludes(path=f"{asked}-2/a.txt") is False
+
+
+def _variants(name: str) -> set[str]:
+    """Spellings that a storage without case, or Nextcloud itself, may take for ``name``."""
+    cased = {name, name.upper(), name.lower(), name.swapcase(), name.title()}
+    return cased | {unicodedata.normalize("NFD", spelling) for spelling in cased}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Geheimakten",
+        "Vertr\u00e4ge \u00c4",
+        "\u0416\u0443\u0440\u043d\u0430\u043b",
+        "\u00c9t\u00e9.d",
+    ],
+)
+def test_an_active_scope_compares_paths_without_case(name: str) -> None:
+    """A storage without case serves every spelling, each with a file id of its own."""
+    for tagged in _variants(name):
+        scope = exclusion.TagScope("active", paths=frozenset({f"/SMB/{tagged}"}))
+        assert scope.paths == {f"/SMB/{tagged}"}
+        for asked in _variants(name):
+            assert scope.excludes(path=f"/smb/{asked}") is True
+            assert scope.excludes(path=f"/SMB/{asked}/Unter/a.txt", fileid="1") is True
+            assert scope.excludes(path=f"/SMB/{asked}2/a.txt") is False
+            assert scope.excludes(path=f"/Andere/{asked}/a.txt") is False
+
+
+def test_every_letter_with_a_single_other_case_folds_to_it() -> None:
+    """The dotless i is left out: no storage measured takes it for an i."""
+    for code in range(0x110000):
+        char = chr(code)
+        if unicodedata.category(char) not in {"Lu", "Ll", "Lt"} or char == "\u0131":
+            continue
+        for other in (char.upper(), char.lower()):
+            if len(other) == 1:
+                assert exclusion._folded(char) == exclusion._folded(other), hex(code)
+
+
+def test_folding_composes_again_what_it_has_taken_apart() -> None:
+    """A sharp s folds to two letters, and an accent behind it then belongs to the second."""
+    assert exclusion._folded("\u00df\u0301") == exclusion._folded("SS\u0301")
+
+
+@pytest.mark.parametrize("asked", ["/\uff27eheim", "/Geheim\u200b", "/Geheim ", "/\u2160I"])
+def test_an_active_scope_keeps_compatibility_letters_apart(asked: str) -> None:
+    """Nextcloud uses normal form C, not KC: these are other folders and stay visible."""
+    scope = exclusion.TagScope("active", paths=frozenset({"/Geheim", "/III"}))
+
+    assert scope.excludes(path=asked) is False
+
+
+@pytest.mark.parametrize(
+    "asked",
+    ["/N/GEHEIM~1", "/N/gehei~12", "/N/GEHEIM~1/a.txt", "/N/GO53Z6~H/a", "/N/AB12CD~1.TXT"],
+)
+def test_a_short_name_beside_a_tagged_entry_is_withheld(asked: str) -> None:
+    """A short name does not say which long name it stands for, so it may be the tagged one."""
+    scope = exclusion.TagScope("active", paths=frozenset({"/N/Geheimakten"}))
+
+    assert scope.excludes(path=asked) is True
+
+
+@pytest.mark.parametrize(
+    ("tagged", "short"),
+    [
+        ("~Geheim alt", "~GEHEI~1"),
+        ("~Geheim alt", "~QIPJR~7"),
+        ("~Geheim alt", "~GEHE~12"),
+        ("~Geheim alt", "~QIPJR~H"),
+        ("Kd~Geheimakte", "KD~GEH~1"),
+        ("a~b c", "A~BC~1"),
+        ("Maß 2026", "MA\u00df~1"),
+        ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1"),
+        ("Stra\u00dfenverzeichnis", "STRA\u00dfE~1.DOC"),
+        ("M\u00e4rz 2026", "M\u00c4~1"),
+        ("M\u00e4rz 2026", "MA\u0308~12"),
+        ("a b", "AB~1"),
+    ],
+)
+def test_a_short_name_may_be_short_or_carry_a_tilde_or_a_sharp_s(tagged: str, short: str) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({f"/N/{tagged}"}))
+
+    for asked in (short, short.lower(), f"{short}/a.txt"):
+        assert scope.excludes(path=f"/N/{asked}") is True
+        assert scope.excludes(path=f"/M/{asked}") is False
+
+
+@pytest.mark.parametrize("length", range(3, 9))
+def test_a_short_name_has_three_to_eight_characters(length: int) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/N/Geheimakten"}))
+
+    assert scope.excludes(path=f"/N/{'G' * (length - 2)}~1") is True
+    assert scope.excludes(path=f"/N/{'G' * 7}~1") is False
+
+
+@pytest.mark.parametrize("asked", ["Strasse", "STRASSE", "STRA\u1e9eE", "stra\u00dfe"])
+def test_a_sharp_s_and_two_s_are_one_name(asked: str) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/Stra\u00dfe"}))
+
+    assert scope.excludes(path=f"/{asked}/a.txt") is True
+
+
+def test_a_short_name_above_a_tagged_entry_is_withheld() -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/N/Projekte 2026/Innen/Geheim"}))
+
+    assert scope.excludes(path="/N/PROJEK~1/Innen/Geheim/a.txt") is True
+    assert scope.excludes(path="/M/PROJEK~1/Innen/Geheim/a.txt") is False
+
+
+@pytest.mark.parametrize(
+    "asked",
+    ["~$Plan.docx", "Plan.txt~", "Plan~A", "Plan~final.md", "Protokoll~1.md", "a.~1~", "~1", "1~"],
+)
+def test_ordinary_names_with_a_tilde_stay_visible(asked: str) -> None:
+    scope = exclusion.TagScope("active", paths=frozenset({"/N/Geheimakten"}))
+
+    assert scope.excludes(path=f"/N/{asked}") is False
+
+
+def test_a_letter_this_python_does_not_know_is_withheld_but_a_new_emoji_is_not() -> None:
+    """Without its composition data the normal form of such a path cannot be told."""
+    scope = exclusion.TagScope("active", paths=frozenset({"/Geheim"}))
+
+    unknown = "\U000105d2"  # Unicode 16
+    if unicodedata.category(unknown) == "Cn":
+        assert scope.excludes(path=f"/{unknown}\u0307/a.txt") is True
+    assert scope.excludes(path="/\U0001fae9 Notiz.txt") is False
+    assert exclusion.UNTAGGED.excludes(path=f"/{unknown}\u0307") is False
 
 
 def test_an_active_scope_refuses_to_be_asked_about_nothing() -> None:

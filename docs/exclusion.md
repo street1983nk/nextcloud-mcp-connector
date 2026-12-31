@@ -290,8 +290,8 @@ Source: [28-REVIEW.md, WR-03](../.planning/phases/28-gates-und-beweise/28-REVIEW
 <a id="limit-talk-file-room"></a>
 ### Talk file conversations during a failing path lookup
 
-If the path lookup fails while a folder is tagged, Talk answers differently for a file
-conversation than for an invented token, so a caller can tell that a token belongs to a file
+If the path lookup fails while a folder is tagged, or a file on external storage, in a share or
+in a group folder, Talk answers differently for a file conversation than for an invented token, so a caller can tell that a token belongs to a file
 conversation, also for a tagged file.
 Source: [28-REVIEW.md, IN-02](../.planning/phases/28-gates-und-beweise/28-REVIEW.md).
 
@@ -322,6 +322,25 @@ Creating a folder inside a tagged folder or below it gets the refusal of a missi
 folder; next to a visible parent folder that refusal still shows that something is special
 there, which cannot be avoided without writing.
 Source: [folder-evidence.md, Folder next to a tagged folder](folder-evidence.md#folder-next-to-a-tagged-folder).
+
+<a id="tech-external-storage"></a>
+### External storage and names in another spelling
+
+An external storage such as SMB or NTFS may serve one entry under several spellings, and
+Nextcloud gives each its own file id, so the connector compares paths without regard to case or
+Unicode form. An untagged folder whose name differs from a tagged one only in case is therefore
+withheld as well, on every storage; `ß` and `ss` count as the same. The same goes for a name in the
+short form that Windows (`REPORT~1`) or Samba (`RX4T9Z~B`) gives a long name, in a folder that holds
+or leads to a tagged entry. That includes every ordinary name of the same shape, such as `photo~2.jpg`,
+and the home itself leads to every tagged entry. It also goes for a path with a letter that the
+Python of the connector does not know yet.
+The hits of the unified search, the notes search, Talk, Tables and Forms carry a file id only. As
+soon as a tagged file lies on a mount (external storage, share, group folder) or a folder is tagged,
+the connector looks up their paths as well, which costs one more request per 50 file ids.
+What remains: other names that a server invents for an entry, such as links on the storage, are not
+recognised, and Nextcloud does not report a data directory that itself lies on a storage without
+case as a mount. There, tag the folder instead of the file; then the path decides everywhere.
+Measured on 30 December 2026 with Nextcloud 33.0.12 and 35.0.3, over SMB and on NTFS.
 
 <a id="tech-tables-talk-sandbox"></a>
 ### Tables and Talk without a sandbox
