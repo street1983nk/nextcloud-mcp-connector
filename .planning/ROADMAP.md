@@ -312,7 +312,7 @@ Plans:
 - 43-11-PLAN.md: entfallen, D-43-04 entschieden, M-F9 entfällt, M-F8 nicht mehr tragend (24.12.2026)
 - [x] 43-12-PLAN.md: Spike-Doku Teil B (nachträglich), Statusmatrix, A6 bis A13, Abnahme des Belegs und Entscheid zu zwei Abweichungen
 - [x] 43-13-PLAN.md: notes_update in der Transportschicht: Kopfzwang, Ein-Feld-Rumpf, 412 ohne Rumpfverwertung, Vorbedingungen 43-13 a bis d, kein Versionszweig, erst mit BEFUND A9-NOTES-33 und FREIGABE teil-a aus 43-29
-- [ ] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
+- [x] 43-14-PLAN.md: notes_read liefert den Validator, Vorpruefung der Aenderung, ein Konfliktsatz, Audit-Liste
 - [ ] 43-15-PLAN.md: Schalter NC_MCP_NOTES_UPDATE in allen zwoelf Fundstellen, Registrierung, Budget und Byte-Gleichheit, samt TOTAL_SWITCHED_ON
 - [ ] 43-16-PLAN.md: NUPD-02: das Versprechen in clients/notes.py ersetzen, Bedrohungsmodell und Privacy nachziehen
 - 43-17-PLAN.md: entfallen, erledigt durch PR 95 (4284eab2)
